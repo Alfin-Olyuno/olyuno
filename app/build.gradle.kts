@@ -13,8 +13,8 @@ android {
         applicationId = "com.oyluno.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.2"
+        versionCode = 2
+        versionName = "1.0.3"
     }
 
     // Keystore release tetap (dari environment / GitHub Secrets) supaya setiap APK bisa dipasang sebagai

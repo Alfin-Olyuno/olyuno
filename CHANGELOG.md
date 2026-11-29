@@ -2,7 +2,7 @@
 
 Catatan semua perubahan, perbaikan, dan fitur baru Olyuno, dari yang terbaru ke yang lama.
 
-Nomor versi di sini dan di nama zip = `versionName` APK di `app/build.gradle.kts` (sekarang **V1.0.2**). Tidak ada nomor versi lain.
+Nomor versi di sini dan di nama zip = `versionName` APK di `app/build.gradle.kts` (sekarang **V1.0.3**). Tidak ada nomor versi lain.
 
 ---
 
@@ -60,6 +60,14 @@ Aturan singkat: nama zip dan judul versi di sini selalu sama dengan `versionName
 ```
 
 ---
+
+## V1.0.3 (2026-11-29)
+
+### Diubah
+- Versi APK dinaikkan ke 1.0.3 (`versionName`) dan `versionCode` dari 1 ke 2 di `app/build.gradle.kts`, supaya APK baru bisa menimpa yang lama. User-Agent permintaan lirik di `LyricsRepository.kt` ikut menjadi `Olyuno/1.0.3`. Nama zip: `olyuno-V1.0.3.zip`.
+
+### Perlu diperhatikan
+- Tidak ada perubahan fitur di versi ini selain nomor versi. Belum diuji build di sini.
 
 ## V1.0.2 (2026-11-26)
 
