@@ -63,8 +63,12 @@ Aturan singkat: nama zip dan judul versi di sini selalu sama dengan `versionName
 
 ## V1.0.3 (2026-11-29)
 
+### Ditambahkan
+- Judul riwayat chat di halaman Olyuno AI sekarang dibuat otomatis oleh model Olyuno 1.0 setelah jawaban pertama selesai: singkat (2-5 kata, maksimal 36 karakter) dan jelas seperti judul obrolan di aplikasi AI lain, mis. "Makna lagu Snowman", bukan lagi potongan panjang dari pesan pertama. Selalu memakai Olyuno 1.0 walau model yang dipilih Olyuno 2.0. Sebelum judulnya siap (atau kalau gagal dibuat), dipakai pesan pertama yang dipendekkan jadi 40 karakter dan akan dicoba lagi pada jawaban berikutnya. Obrolan lama ikut mendapat judul baru saat dilanjutkan. Kode di `LyricsAnalyzer.kt` (`chatTitle`), `MainViewModel.kt` (`maybeGenerateTitle`), `BedahHistoryStore.kt` (kolom `titled`). Belum diuji build di sini.
+
 ### Diubah
 - Versi APK dinaikkan ke 1.0.3 (`versionName`) dan `versionCode` dari 1 ke 2 di `app/build.gradle.kts`, supaya APK baru bisa menimpa yang lama. User-Agent permintaan lirik di `LyricsRepository.kt` ikut menjadi `Olyuno/1.0.3`. Nama zip: `olyuno-V1.0.3.zip`.
+- Teks Olyuno AI di halaman Tentang (`AboutPage.kt`, terjemahan di `EnglishStrings.kt`) dan panduan aplikasi untuk Olyuno AI (`LyricsAnalyzer.kt`) dibuat lebih umum: tidak lagi menyebut model lokal, server lokal, atau model buatan sendiri. Sebutan Gemini/Google dan pernyataan bahwa data dikirim ke server Olyuno dan ke Google tetap ada.
 
 ### Perlu diperhatikan
 - Tidak ada perubahan fitur di versi ini selain nomor versi. Belum diuji build di sini.

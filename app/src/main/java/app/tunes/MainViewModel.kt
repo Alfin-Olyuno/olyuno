@@ -523,6 +523,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     cur + ChatMessage(false, reply)
                 }
                 saveConversation()
+                _convoId.value?.let { maybeGenerateTitle(it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: app.tunes.ai.AiException) {
@@ -554,12 +555,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun saveConversation() {
         val id = _convoId.value ?: return
         val msgs = _chat.value
-        val first = msgs.firstOrNull { it.fromUser }?.text?.replace('\n', ' ')?.trim().orEmpty()
         val entry = app.tunes.data.BedahEntry(
-            id, first.take(80), "", 0, null,
+            id, fallbackTitle(msgs.firstOrNull { it.fromUser }?.text.orEmpty()), "", 0, null,
             aiPrefs.model.value.name, System.currentTimeMillis(), msgs.map { it.fromUser to it.text },
         )
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { container.bedahHistory.upsert(entry) }
+    }
+
+    /** Judul sementara (sampai judul dari model siap): pesan pertama, satu baris, dipendekkan. */
+    private fun fallbackTitle(text: String): String {
+        val one = text.replace(Regex("\\s+"), " ").trim()
+        return if (one.length <= 40) one else one.take(40).trimEnd() + "…"
+    }
+
+    private val titling = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    /**
+     * Setelah jawaban pertama selesai, minta Olyuno 1.0 membuat judul singkat untuk riwayat chat. Kalau gagal, judul
+     * sementara tetap dipakai dan dicoba lagi pada jawaban berikutnya. Selalu memakai Olyuno 1.0, apa pun model yang dipilih.
+     */
+    private fun maybeGenerateTitle(id: String) {
+        val msgs = _chat.value
+        val q = msgs.firstOrNull { it.fromUser }?.text ?: return
+        val a = msgs.firstOrNull { !it.fromUser }?.text ?: return
+        if (!titling.add(id)) return
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                if (container.bedahHistory.get(id)?.titled == true) return@launch
+                val title = container.lyricsAnalyzer.chatTitle(
+                    aiPrefs.deviceId, aiPrefs.idOf(app.tunes.data.AiModel.Olyuno10), q, a,
+                )
+                if (title != null) container.bedahHistory.setTitle(id, title)
+            } finally {
+                titling.remove(id)
+            }
+        }
     }
 
     /** Mulai obrolan kosong. */
