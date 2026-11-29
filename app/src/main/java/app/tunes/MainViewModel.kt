@@ -469,8 +469,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val q = text.trim()
         if (q.isEmpty() || _chatBusy.value) return
         if (_convoId.value == null) _convoId.value = java.util.UUID.randomUUID().toString()
+        val isFirst = _chat.value.none { it.fromUser }
         _chat.value = _chat.value + ChatMessage(true, q)
         saveConversation()
+        // Judul dibuat paralel dengan jawaban, langsung setelah pesan pertama (tidak menunggu jawaban Olyuno).
+        if (isFirst) _convoId.value?.let { generateTitle(it, q) }
         answer()
     }
 
@@ -554,12 +557,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun saveConversation() {
         val id = _convoId.value ?: return
         val msgs = _chat.value
-        val first = msgs.firstOrNull { it.fromUser }?.text?.replace('\n', ' ')?.trim().orEmpty()
         val entry = app.tunes.data.BedahEntry(
-            id, first.take(80), "", 0, null,
+            id, fallbackTitle(msgs.firstOrNull { it.fromUser }?.text.orEmpty()), "", 0, null,
             aiPrefs.model.value.name, System.currentTimeMillis(), msgs.map { it.fromUser to it.text },
         )
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { container.bedahHistory.upsert(entry) }
+    }
+
+    /**
+     * Judul sementara sampai judul dari model siap: sengaja kosong. UI menampilkan "Obrolan baru" untuk judul kosong
+     * (lewat t(), jadi ikut bahasa aplikasi), dan judul ini juga jadi fallback kalau pembuatan judul gagal.
+     */
+    private fun fallbackTitle(@Suppress("UNUSED_PARAMETER") text: String): String = ""
+
+    private val titling = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    /**
+     * Minta Olyuno 1.0 membuat judul singkat dari pesan pertama pengguna, segera setelah pesan itu dikirim (paralel
+     * dengan jawaban). Bahasa judul mengikuti pesan, default Inggris. Kalau gagal atau kosong, judulnya tetap
+     * "Obrolan baru". Selalu memakai Olyuno 1.0, apa pun model yang dipilih.
+     */
+    private fun generateTitle(id: String, firstMessage: String) {
+        if (!titling.add(id)) return
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                if (container.bedahHistory.get(id)?.titled == true) return@launch
+                val title = container.lyricsAnalyzer.chatTitle(
+                    aiPrefs.deviceId, aiPrefs.idOf(app.tunes.data.AiModel.Olyuno10), firstMessage,
+                )
+                if (title != null) container.bedahHistory.setTitle(id, title)
+            } finally {
+                titling.remove(id)
+            }
+        }
     }
 
     /** Mulai obrolan kosong. */

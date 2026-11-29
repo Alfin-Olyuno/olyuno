@@ -1,5 +1,6 @@
 package app.tunes.ai
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -229,6 +230,47 @@ class LyricsAnalyzer(cacheDir: File) {
         withRetry(canRetry = { !got }) {
             streamTurn(deviceId, modelId, body) { got = true; onText(it) }.text.trim()
         }
+    }
+
+    /**
+     * Judul singkat untuk riwayat chat (2-5 kata, seperti judul obrolan di aplikasi AI lain), dibuat dari pesan pertama
+     * pengguna. Dipanggil dengan model Olyuno 1.0. Model obrolan kecil sering mengabaikan perintah sistem dan malah
+     * menjawab pertanyaannya, jadi perintah + contoh ditaruh di pesan pengguna (few-shot) dan keluaran yang bukan
+     * judul (kepanjangan / kalimat jawaban) ditolak, bukan dipotong. Bahasa judul mengikuti pesan (default Inggris).
+     * Mengembalikan null kalau gagal; pemanggil tetap memakai judul "Obrolan baru".
+     */
+    suspend fun chatTitle(deviceId: String, modelId: String, question: String): String? =
+        withContext(Dispatchers.IO) {
+            if (deviceId.isBlank()) return@withContext null
+            val prompt = TITLE_EXAMPLES + "Message: " + question.replace(Regex("\\s+"), " ").trim().take(200) + "\nTitle:"
+            for (temp in doubleArrayOf(0.2, 0.0)) {
+                val body = JSONObject()
+                    .put("systemInstruction", textContent(null, SYSTEM_TITLE))
+                    .put("contents", JSONArray().put(textContent("user", prompt)))
+                    .put("generationConfig", JSONObject().put("temperature", temp))
+                try {
+                    cleanTitle(call(deviceId, modelId, body))?.let { return@withContext it }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // coba sekali lagi, lalu menyerah
+                }
+            }
+            null
+        }
+
+    /**
+     * Rapikan keluaran model jadi judul satu baris: tanpa awalan "Judul:", tanda kutip, markdown, atau tanda baca akhir.
+     * Null kalau hasilnya tidak mirip judul (lebih dari 6 kata atau lebih dari 40 karakter = kemungkinan besar jawaban).
+     */
+    private fun cleanTitle(raw: String): String? {
+        var s = raw.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
+        s = s.replace(Regex("^(judul|title)\\s*[:：-]\\s*", RegexOption.IGNORE_CASE), "")
+        s = s.replace(Regex("[*_`#]"), "")
+        s = s.trim('"', '“', '”', '\'', '‘', '’', ' ').trimEnd('.', '!', '?', ':', ',', ';', '…', ' ')
+        s = s.replace(Regex("\\s+"), " ")
+        if (s.length < 2 || s.length > MAX_TITLE || s.split(' ').size > 6) return null
+        return s.replaceFirstChar { it.uppercase() }
     }
 
     private fun chatContents(history: List<Pair<Boolean, String>>, question: String): JSONArray {
@@ -469,6 +511,20 @@ class LyricsAnalyzer(cacheDir: File) {
         /** Proxy Gemini di server Olyuno: kunci API disimpan di server, tidak pernah dikirim ke aplikasi. */
         const val AI_BASE = "https://wiglnpjlzawejqohqqlk.supabase.co/functions/v1/ai-proxy/v1beta/models"
         const val MAX_LYRICS = 6000
+        const val MAX_TITLE = 40
+        val SYSTEM_TITLE =
+            "Your ONLY task is to write a short chat-history title (like the conversation titles in ChatGPT or Gemini) for the user's message. " +
+                "Do not answer the message, do not introduce yourself, do not greet back. Output one title only."
+        val TITLE_EXAMPLES =
+            "Write a short chat title (2 to 5 words) for the user's message. Do not answer the message. " +
+                "No quotes, no period, no emoji, no markdown. Write the title in the same language as the message. " +
+                "If the language is unclear, use English.\n\n" +
+                "Message: hello\nTitle: Greeting\n" +
+                "Message: who are you\nTitle: Introducing Olyuno AI\n" +
+                "Message: makna lagu playdate\nTitle: Makna lagu Playdate\n" +
+                "Message: kasih rekomendasi lagu galau dong\nTitle: Rekomendasi lagu galau\n" +
+                "Message: create a playlist named Chill Vibes\nTitle: Chill Vibes playlist\n" +
+                "Message: what is the meaning of Snowman by Sia\nTitle: Meaning of Snowman\n\n"
         const val MAX_TURNS = 8
         const val MAX_CHAT_TURNS = 20
         const val MAX_TOOL_ROUNDS = 5
@@ -488,7 +544,7 @@ class LyricsAnalyzer(cacheDir: File) {
             "PEMUTAR: antrean (putar berikutnya, naikkan, turunkan, hapus, bersihkan), acak, ulangi, Mulai radio dari sebuah lagu, tambah ke playlist, unduh, bagikan lagu, timer tidur (berhenti di akhir lagu atau setelah waktu tertentu, volume bisa dipudarkan), kecepatan pemutaran (nada bisa dijaga tetap). Menu titik tiga di layar pemutar (Pemutaran) berisi Timer tidur, Unduh, Mulai radio, Tambah ke playlist, slider volume perangkat, Normalisasi volume, dan Jaga layar tetap hidup (pengaturan yang sama dengan di menu lirik). " +
             "LIRIK: lirik tersinkron per baris (Lyrics Plus bisa per kata), cari kata di dalam lirik, terjemahkan lirik ke 37 bahasa (termasuk Indonesia, Inggris, Jawa, Sunda), bagikan lirik, jaga layar tetap hidup. Sumber lirik dipilih di menu lirik atau Pengaturan > Lirik: Otomatis, LRCLIB, Better Lyrics, BiniLyrics, Lyrics Plus. " +
             "CARI LAGU (Anda > Cari lagu): ketuk mikrofon lalu nyanyikan atau ucapkan potongan lirik atau judul; suara diubah jadi teks oleh pengenal suara perangkat lalu dicari di YouTube Music. Butuh izin mikrofon dan internet. " +
-            "OLYUNO AI: punya dua model, Olyuno 1.0 (model buatan Olyuno sendiri, berjalan lokal di server Olyuno) dan Olyuno 2.0 (bukan buatan Olyuno sendiri, memakai Gemini dari Google); bisa mengobrol soal musik, mencari lagu, artis, album, playlist, mencari lagu dari potongan lirik, menjelaskan makna lirik, membuatkan playlist di Olyuno, dan (kalau diminta dan sudah login) mengirim playlist itu ke akun YouTube Music. Model diganti di kanan atas (Olyuno 1.0 atau Olyuno 2.0). Ada Obrolan baru dan Riwayat chat. Pemakaian gratis ada batasnya. " +
+            "OLYUNO AI: punya dua model, Olyuno 1.0 dan Olyuno 2.0 (memakai Gemini dari Google); bisa mengobrol soal musik, mencari lagu, artis, album, playlist, mencari lagu dari potongan lirik, menjelaskan makna lirik, membuatkan playlist di Olyuno, dan (kalau diminta dan sudah login) mengirim playlist itu ke akun YouTube Music. Model diganti di kanan atas (Olyuno 1.0 atau Olyuno 2.0). Ada Obrolan baru dan Riwayat chat. Pemakaian gratis ada batasnya. " +
             "STATISTIK & REKAP: lagu, artis, album, dan playlist teratas per periode, plus kartu rekap yang bisa dibagikan. " +
             "STREAK: hari beruntun mendengarkan. Sehari terhitung kalau 1 lagu didengar sampai 80% (atau 2 menit), atau total 5 menit. Freeze menyelamatkan streak saat 1 hari terlewat: dapat 1 tiap 7 hari streak, maksimal 2. " +
             "EKUALISER: ekualiser dan penguat bass. " +
