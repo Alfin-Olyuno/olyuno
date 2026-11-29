@@ -676,6 +676,7 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "Lirik tidak ditemukan, penjelasan berdasarkan judul dan artis" to "Lyrics not found, explanation is based on the title and artist",
     "Ringkasan makna" to "Summary of meaning",
     "Ringkasan" to "Summary",
+    "Olyuno AI bisa keliru. Cek ulang info penting." to "Olyuno AI can make mistakes. Double-check important info.",
     "Tema & suasana" to "Themes & mood",
     "Makna per bagian" to "Meaning by section",
     "Latar belakang" to "Background",

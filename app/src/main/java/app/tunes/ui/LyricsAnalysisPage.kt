@@ -296,6 +296,7 @@ fun LyricsAnalysisPage(
                             AiMessage(
                                 text = m.text,
                                 streaming = chatBusy && index == chat.lastIndex,
+                                showDisclaimer = index == chat.lastIndex,
                                 onGrow = { if (follow) listState.scrollBy(100000f) },
                                 vm = vm,
                                 currentId = player.current?.videoId,
@@ -530,6 +531,7 @@ private fun UserMessage(text: String) {
 private fun AiMessage(
     text: String,
     streaming: Boolean,
+    showDisclaimer: Boolean,
     onGrow: suspend () -> Unit,
     vm: MainViewModel,
     currentId: String?,
@@ -606,6 +608,15 @@ private fun AiMessage(
             Spacer(Modifier.height(12.dp))
         }
         if (parsed.text.isNotBlank()) AiMarkdown(parsed.text, live)
+        // Peringatan hanya di bawah jawaban Olyuno yang paling baru, dan baru muncul setelah jawabannya selesai ditulis.
+        if (showDisclaimer && !live && parsed.text.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                t("Olyuno AI bisa keliru. Cek ulang info penting."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

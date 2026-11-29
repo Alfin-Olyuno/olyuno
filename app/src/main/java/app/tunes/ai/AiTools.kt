@@ -54,8 +54,8 @@ class AiTools(
         .put(
             decl(
                 SEARCH_SONGS,
-                "Cari lagu di YouTube Music berdasarkan judul, nama artis, suasana, atau kata kunci apa pun. Pakai ini untuk setiap permintaan mencari / merekomendasikan lagu.",
-                props("query" to str("Kata kunci pencarian, mis. \"Tulus Hati-Hati di Jalan\" atau \"lagu galau 2000an\""), "limit" to int("Jumlah hasil, 1-10 (bawaan 8)")),
+                "Cari lagu di YouTube Music berdasarkan judul, nama artis, atau kata kunci. Pakai ini untuk setiap permintaan mencari / merekomendasikan lagu. Untuk rekomendasi suasana/genre: sebut beberapa lagu terkenal yang kamu yakin ada, dipisah titik koma, dan tiap lagu dicari sendiri (satu hasil per lagu).",
+                props("query" to str("Kata kunci pencarian, mis. \"Tulus Hati-Hati di Jalan\". Beberapa lagu sekaligus dipisah titik koma, mis. \"Pamit Tulus; Fix You Coldplay\" (maks 6)"), "limit" to int("Jumlah hasil, 1-10 (bawaan 8)")),
                 listOf("query"),
             ),
         )
@@ -173,11 +173,38 @@ class AiTools(
     private suspend fun searchSongs(query: String, limit: Int): JSONObject {
         val q = query.trim()
         if (q.isEmpty()) return JSONObject().put("error", "query kosong")
-        val songs = innerTube.search(q).distinctBy { it.videoId }.take(limit.coerceIn(1, 10))
+        if (q.contains(';')) {
+            // Beberapa lagu sekaligus ("Judul Artis; Judul Artis"): satu hasil terbaik per bagian, kompilasi dilewati.
+            val parts = q.split(';').map { it.trim() }.filter { it.isNotEmpty() }.take(6)
+            val found = parts.map { p ->
+                runCatching { innerTube.search(p) }.getOrNull().orEmpty().firstOrNull { !looksLikeCompilation(it) }
+            }
+            val list = found.filterNotNull().distinctBy { it.videoId }
+            remember(list)
+            val out = JSONObject().put("songs", JSONArray(list.map { songJson(it) }))
+            if (list.size < parts.size) out.put("note", "${parts.size - list.size} lagu tidak ditemukan dan dilewati; jangan masukkan ke jawaban")
+            if (list.isEmpty()) out.put("note", "tidak ada hasil")
+            return out
+        }
+        val raw = innerTube.search(q).distinctBy { it.videoId }
+        // Kata suasana/genre ("lagu santai", "lagu galau") di YouTube Music menghasilkan video kompilasi dan nama channel,
+        // bukan lagu. Kompilasi dibuang supaya AI tidak merekomendasikannya sebagai lagu.
+        val clean = raw.filterNot { looksLikeCompilation(it) }
+        val songs = clean.take(limit.coerceIn(1, 10))
         remember(songs)
         return JSONObject().put("songs", JSONArray(songs.map { songJson(it) })).also {
             if (songs.isEmpty()) it.put("note", "tidak ada hasil")
+            else if (clean.size < 3 || raw.size - clean.size >= 3) it.put(
+                "note",
+                "banyak hasil berupa kompilasi video dan sudah disaring. Untuk rekomendasi suasana/genre, jangan pakai hasil ini: " +
+                    "pilih sendiri 5 lagu terkenal yang kamu yakin ada, lalu panggil search_songs sekali dengan query 'Judul Artis; Judul Artis; ...' dan pakai hasilnya",
+            )
         }
+    }
+
+    private fun looksLikeCompilation(s: SongItem): Boolean {
+        if (s.durationSec > 600) return true
+        return COMPILATION.containsMatchIn(s.title)
     }
 
     private suspend fun searchEntities(query: String, kind: CollectionKind): JSONObject {
@@ -217,11 +244,12 @@ class AiTools(
         val ref = byName ?: (if (kind == CollectionKind.ALBUM) null else pool.firstOrNull())
             ?: return JSONObject().put("error", "tidak ditemukan")
         val data = innerTube.loadCollection(ref)
-        remember(data.songs)
+        val tracks = if (kind == CollectionKind.ARTIST) data.songs.filterNot { looksLikeCompilation(it) }.ifEmpty { data.songs } else data.songs
+        remember(tracks)
         val out = JSONObject()
             .put("name", ref.title)
             .put("type", type.trim().lowercase())
-            .put("songs", JSONArray(data.songs.take(15).map { songJson(it) }))
+            .put("songs", JSONArray(tracks.take(15).map { songJson(it) }))
         ref.subtitle?.takeIf { it.isNotBlank() }?.let { out.put("details", it) }
         data.info.description?.takeIf { it.isNotBlank() }?.let { out.put("description", it.take(300)) }
         if (data.songs.isEmpty()) out.put("note", "daftar lagu kosong")
@@ -541,6 +569,11 @@ class AiTools(
             )
 
     private companion object {
+        val COMPILATION = Regex(
+            "(?i)(\\b(playlist|compilation|kompilasi|non-?\\s?stop|full album|best of|top\\s?\\d+|mix(tape)?|" +
+                "(lagu|musik)\\s+(santai|galau|viral|terbaru|terpopuler|tiktok|trending|pilihan|enak)|\\d+\\s*(jam|hours?|hrs?))\\b|#\\d+|" +
+                "\\b20\\d\\d\\b.*\\b(lagu|musik|hits|viral|trending|tiktok)\\b|\\b(lagu|musik|hits|viral|trending|tiktok)\\b.*\\b20\\d\\d\\b)",
+        )
         const val SEARCH_SONGS = "search_songs"
         const val SEARCH_LYRICS = "search_lyrics"
         const val CHECK_LYRICS = "check_lyrics"
