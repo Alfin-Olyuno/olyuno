@@ -22,8 +22,6 @@ data class BedahEntry(
     val updatedAt: Long,
     /** (dariPengguna, teks). */
     val chat: List<Pair<Boolean, String>>,
-    /** True kalau [title] sudah dibuat model (judul singkat); false = judul sementara dari pesan pertama. */
-    val titled: Boolean = false,
 )
 
 /** Riwayat Olyuno AI, disimpan sebagai satu berkas JSON di filesDir (tidak ikut cadangan karena allowBackup mati). */
@@ -39,20 +37,7 @@ class BedahHistoryStore(context: Context) {
 
     fun upsert(entry: BedahEntry) {
         synchronized(lock) {
-            // Judul yang sudah dibuat model tidak ditimpa lagi oleh judul sementara.
-            val old = _entries.value.firstOrNull { it.videoId == entry.videoId }
-            val e = if (old?.titled == true) entry.copy(title = old.title, titled = true) else entry
-            val list = (listOf(e) + _entries.value.filter { it.videoId != entry.videoId }).take(MAX)
-            _entries.value = list
-            save(list)
-        }
-    }
-
-    /** Pasang judul buatan model tanpa mengubah urutan atau waktu pembaruan. */
-    fun setTitle(videoId: String, title: String) {
-        synchronized(lock) {
-            if (_entries.value.none { it.videoId == videoId }) return
-            val list = _entries.value.map { if (it.videoId == videoId) it.copy(title = title, titled = true) else it }
+            val list = (listOf(entry) + _entries.value.filter { it.videoId != entry.videoId }).take(MAX)
             _entries.value = list
             save(list)
         }
@@ -95,7 +80,6 @@ class BedahHistoryStore(context: Context) {
                 model = o.optString("model"),
                 updatedAt = o.optLong("updatedAt"),
                 chat = chat,
-                titled = o.optBoolean("titledV2", false),
             )
         }
     }.getOrDefault(emptyList())
@@ -108,7 +92,7 @@ class BedahHistoryStore(context: Context) {
                     JSONObject()
                         .put("videoId", e.videoId).put("title", e.title).put("artist", e.artist)
                         .put("durationSec", e.durationSec).put("thumbnail", e.thumbnail ?: JSONObject.NULL)
-                        .put("model", e.model).put("updatedAt", e.updatedAt).put("titledV2", e.titled)
+                        .put("model", e.model).put("updatedAt", e.updatedAt)
                         .put("chat", JSONArray(e.chat.map { JSONObject().put("user", it.first).put("text", it.second) })),
                 )
             }
