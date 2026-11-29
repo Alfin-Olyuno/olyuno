@@ -577,13 +577,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun maybeGenerateTitle(id: String) {
         val msgs = _chat.value
         val q = msgs.firstOrNull { it.fromUser }?.text ?: return
-        val a = msgs.firstOrNull { !it.fromUser }?.text ?: return
+        if (msgs.none { !it.fromUser }) return
         if (!titling.add(id)) return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 if (container.bedahHistory.get(id)?.titled == true) return@launch
                 val title = container.lyricsAnalyzer.chatTitle(
-                    aiPrefs.deviceId, aiPrefs.idOf(app.tunes.data.AiModel.Olyuno10), q, a,
+                    aiPrefs.deviceId, aiPrefs.idOf(app.tunes.data.AiModel.Olyuno10), q,
                 )
                 if (title != null) container.bedahHistory.setTitle(id, title)
             } finally {

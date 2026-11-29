@@ -95,7 +95,7 @@ class BedahHistoryStore(context: Context) {
                 model = o.optString("model"),
                 updatedAt = o.optLong("updatedAt"),
                 chat = chat,
-                titled = o.optBoolean("titled", false),
+                titled = o.optBoolean("titledV2", false),
             )
         }
     }.getOrDefault(emptyList())
@@ -108,7 +108,7 @@ class BedahHistoryStore(context: Context) {
                     JSONObject()
                         .put("videoId", e.videoId).put("title", e.title).put("artist", e.artist)
                         .put("durationSec", e.durationSec).put("thumbnail", e.thumbnail ?: JSONObject.NULL)
-                        .put("model", e.model).put("updatedAt", e.updatedAt).put("titled", e.titled)
+                        .put("model", e.model).put("updatedAt", e.updatedAt).put("titledV2", e.titled)
                         .put("chat", JSONArray(e.chat.map { JSONObject().put("user", it.first).put("text", it.second) })),
                 )
             }

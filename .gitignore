@@ -6,5 +6,6 @@ local.properties
 .DS_Store
 *.jks
 out/
+out2/
 Olyuno.apk
 RELEASE_NOTES.md

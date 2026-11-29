@@ -234,37 +234,42 @@ class LyricsAnalyzer(cacheDir: File) {
 
     /**
      * Judul singkat untuk riwayat chat (2-5 kata, seperti judul obrolan di aplikasi AI lain), dibuat dari pesan pertama
-     * pengguna dan awal jawaban. Dipanggil dengan model Olyuno 1.0. Mengembalikan null kalau gagal; pemanggil tetap
+     * pengguna. Dipanggil dengan model Olyuno 1.0. Model obrolan kecil sering mengabaikan perintah sistem dan malah
+     * menjawab pertanyaannya, jadi perintah + contoh ditaruh di pesan pengguna (few-shot) dan keluaran yang bukan
+     * judul (kepanjangan / kalimat jawaban) ditolak, bukan dipotong. Mengembalikan null kalau gagal; pemanggil tetap
      * memakai judul sementara dari pesan pertama.
      */
-    suspend fun chatTitle(deviceId: String, modelId: String, question: String, answer: String): String? =
+    suspend fun chatTitle(deviceId: String, modelId: String, question: String): String? =
         withContext(Dispatchers.IO) {
             if (deviceId.isBlank()) return@withContext null
-            val prompt = "Pesan pengguna:\n" + question.take(300) + "\n\nAwal jawaban:\n" + answer.take(300) + "\n\nTulis judulnya saja."
-            val body = JSONObject()
-                .put("systemInstruction", textContent(null, SYSTEM_TITLE))
-                .put("contents", JSONArray().put(textContent("user", prompt)))
-                .put("generationConfig", JSONObject().put("temperature", 0.3))
-            try {
-                cleanTitle(call(deviceId, modelId, body))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
+            val prompt = TITLE_EXAMPLES + "Pesan: " + question.replace(Regex("\\s+"), " ").trim().take(200) + "\nJudul:"
+            for (temp in doubleArrayOf(0.2, 0.0)) {
+                val body = JSONObject()
+                    .put("systemInstruction", textContent(null, SYSTEM_TITLE))
+                    .put("contents", JSONArray().put(textContent("user", prompt)))
+                    .put("generationConfig", JSONObject().put("temperature", temp))
+                try {
+                    cleanTitle(call(deviceId, modelId, body))?.let { return@withContext it }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // coba sekali lagi, lalu menyerah
+                }
             }
+            null
         }
 
-    /** Rapikan keluaran model jadi satu baris pendek: tanpa awalan "Judul:", tanda kutip, markdown, atau tanda baca akhir. */
+    /**
+     * Rapikan keluaran model jadi judul satu baris: tanpa awalan "Judul:", tanda kutip, markdown, atau tanda baca akhir.
+     * Null kalau hasilnya tidak mirip judul (lebih dari 6 kata atau lebih dari 40 karakter = kemungkinan besar jawaban).
+     */
     private fun cleanTitle(raw: String): String? {
         var s = raw.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
         s = s.replace(Regex("^(judul|title)\\s*[:：-]\\s*", RegexOption.IGNORE_CASE), "")
-        s = s.trim('"', '“', '”', '\'', '‘', '’', '*', '_', '`', '#', ' ').trimEnd('.', '!', '?', ':', ',', ';', '…', ' ')
+        s = s.replace(Regex("[*_`#]"), "")
+        s = s.trim('"', '“', '”', '\'', '‘', '’', ' ').trimEnd('.', '!', '?', ':', ',', ';', '…', ' ')
         s = s.replace(Regex("\\s+"), " ")
-        if (s.length > MAX_TITLE) {
-            val cut = s.take(MAX_TITLE)
-            s = cut.substringBeforeLast(' ', cut).trimEnd(',', ';', ':', '-', ' ')
-        }
-        if (s.length < 2) return null
+        if (s.length < 2 || s.length > MAX_TITLE || s.split(' ').size > 6) return null
         return s.replaceFirstChar { it.uppercase() }
     }
 
@@ -506,13 +511,19 @@ class LyricsAnalyzer(cacheDir: File) {
         /** Proxy Gemini di server Olyuno: kunci API disimpan di server, tidak pernah dikirim ke aplikasi. */
         const val AI_BASE = "https://wiglnpjlzawejqohqqlk.supabase.co/functions/v1/ai-proxy/v1beta/models"
         const val MAX_LYRICS = 6000
-        const val MAX_TITLE = 36
+        const val MAX_TITLE = 40
         val SYSTEM_TITLE =
-            "Kamu membuat judul untuk riwayat chat, seperti judul obrolan di ChatGPT atau Gemini. " +
-                "Balas HANYA dengan judulnya: 2 sampai 5 kata (maksimal 36 karakter), berupa topik yang jelas dan mudah dibaca, " +
-                "mis. \"Makna lagu Snowman\", \"Rekomendasi lagu galau\", \"Playlist untuk belajar\". " +
-                "Pakai bahasa yang sama dengan pesan pengguna. Tanpa tanda kutip, tanpa titik di akhir, tanpa emoji, " +
-                "tanpa awalan seperti \"Judul:\", tanpa penjelasan, dan jangan menjawab pertanyaannya."
+            "Tugasmu HANYA membuat judul riwayat chat (seperti judul obrolan di ChatGPT atau Gemini) dari pesan pengguna. " +
+                "Jangan menjawab pesannya, jangan memperkenalkan diri, jangan menyapa balik. Keluarkan satu judul saja."
+        val TITLE_EXAMPLES =
+            "Buat judul chat yang singkat (2 sampai 5 kata) dari pesan pengguna. Jangan menjawab pesannya. " +
+                "Tanpa tanda kutip, tanpa titik, tanpa emoji, tanpa markdown. Pakai bahasa yang sama dengan pesan.\n\n" +
+                "Pesan: halo\nJudul: Sapaan\n" +
+                "Pesan: siapa kamu\nJudul: Perkenalan Olyuno AI\n" +
+                "Pesan: makna lagu playdate\nJudul: Makna lagu Playdate\n" +
+                "Pesan: kasih rekomendasi lagu galau dong\nJudul: Rekomendasi lagu galau\n" +
+                "Pesan: buatkan playlist bernama Lagu Santai\nJudul: Playlist Lagu Santai\n" +
+                "Pesan: what is the meaning of Snowman by Sia\nJudul: Meaning of Snowman\n\n"
         const val MAX_TURNS = 8
         const val MAX_CHAT_TURNS = 20
         const val MAX_TOOL_ROUNDS = 5
