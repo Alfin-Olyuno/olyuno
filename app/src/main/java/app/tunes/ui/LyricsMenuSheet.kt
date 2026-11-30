@@ -353,6 +353,37 @@ internal fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> U
     }
 }
 
+/**
+ * Baris toggle yang tidak bisa dipakai (fitur belum aktif / terhalang): tampil abu-abu, posisi mati,
+ * tidak bisa diketuk. [hint] menjelaskan kenapa dan apa yang perlu dilakukan.
+ */
+@Composable
+internal fun DisabledToggleRow(label: String, hint: String? = null) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = sheetInk.copy(alpha = 0.38f), style = MaterialTheme.typography.bodyLarge)
+            if (hint != null) {
+                Text(hint, color = sheetInk.copy(alpha = 0.38f), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Switch(
+            checked = false,
+            onCheckedChange = null,
+            enabled = false,
+            colors = SwitchDefaults.colors(
+                disabledUncheckedThumbColor = sheetInk.copy(alpha = 0.3f),
+                disabledUncheckedTrackColor = sheetInk.copy(alpha = 0.08f),
+                disabledUncheckedBorderColor = sheetInk.copy(alpha = 0.2f),
+            ),
+        )
+    }
+}
+
 /** Baris "Cari lirik": membuka sheet pencarian di dalam lirik lagu yang sedang diputar. */
 @Composable
 internal fun SearchLyricsButton(onClick: () -> Unit) {

@@ -141,6 +141,14 @@ fun NowPlayingScreen(
     val autoPanel by animateColorAsState(autoLyricsPanel(songPalette.top), smoothSpec(tween<Color>(500)), label = "lyricsPanelAuto")
     val lyricsPanelColor = if (lyricsPanelCustom) Color(lyricsPanelPref) else autoPanel
     // Layar penuh lirik: kalau lama tidak disentuh, semua bagian selain panah & handle sheet disembunyikan.
+    // Warna teks lirik (Pengaturan > Lirik) untuk video: sama dengan yang dipakai halaman lirik.
+    val shareTextMode by vm.lyricsTextMode.collectAsStateWithLifecycle()
+    val shareTextCustom by vm.lyricsTextCustom.collectAsStateWithLifecycle()
+    val shareTextColor = when (shareTextMode) {
+        app.tunes.data.ColorMode.Dark -> Color.Black
+        app.tunes.data.ColorMode.Custom -> Color(shareTextCustom)
+        else -> Color.White
+    }
     var lyricsImmersive by remember { mutableStateOf(false) }
     val idle = remember { IdleTracker() }
     LaunchedEffect(showLyrics) {
@@ -346,6 +354,8 @@ fun NowPlayingScreen(
                 song = song,
                 palette = palette,
                 useThumbnail = bgThumbnail,
+                textColor = shareTextColor,
+                panelColor = if (lyricsBg) null else lyricsPanelColor,
                 onClose = { showShareVideo = false },
             )
         }

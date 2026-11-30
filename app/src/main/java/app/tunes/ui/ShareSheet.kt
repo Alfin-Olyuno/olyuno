@@ -68,7 +68,7 @@ fun ShareChoiceSheet(
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 )
                 Spacer(Modifier.height(8.dp))
-                ShareChoiceRow(Icons.Rounded.MusicNote, t("Bagikan musik"), onShareMusic)
+                ShareChoiceRow(Icons.Rounded.MusicNote, t("Bagikan lagu"), onShareMusic)
                 ShareChoiceRow(Icons.Rounded.Lyrics, t("Bagikan lirik"), onShareLyrics)
                 ShareChoiceRow(Icons.Rounded.PlayCircle, t("Bagikan video"), onShareVideo)
                 Spacer(Modifier.height(12.dp))

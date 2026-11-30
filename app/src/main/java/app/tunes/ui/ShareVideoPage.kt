@@ -38,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +65,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -71,6 +73,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontSynthesis
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.graphics.toArgb
+import android.graphics.Typeface
+import app.tunes.share.VideoFonts
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -88,6 +96,8 @@ import app.tunes.share.VideoBg
 import app.tunes.share.VideoExporter
 import app.tunes.share.VideoLine
 import app.tunes.share.VideoRatio
+import app.tunes.share.VideoResolution
+import app.tunes.share.sizeFor
 import app.tunes.share.VideoStyle
 import coil.imageLoader
 import coil.request.ImageRequest
@@ -100,6 +110,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -118,6 +129,8 @@ fun ShareVideoPage(
     song: SongItem,
     palette: SongPalette,
     useThumbnail: Boolean,
+    textColor: Color,
+    panelColor: Color?,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -133,6 +146,7 @@ fun ShareVideoPage(
 
     // ---- pilihan
     var ratio by remember { mutableStateOf(VideoRatio.Story) }
+    var res by remember { mutableStateOf(VideoResolution.P720) }
     var bg by remember { mutableStateOf(VideoBg.Lyrics) }
     var optTranslation by remember { mutableStateOf(false) }
     var optLetter by remember { mutableStateOf(true) }
@@ -152,20 +166,42 @@ fun ShareVideoPage(
     var cover by remember(song.thumbnail) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(song.thumbnail) { cover = loadCover(context, song.thumbnail) }
     val logo = remember { BitmapFactory.decodeResource(context.resources, R.drawable.ic_olyuno_logo) }
-    val renderer = remember(lines, palette, useThumbnail, cover, ratio, bg, optTranslation, optLetter, optMeta) {
-        LyricFrameRenderer(
-            width = ratio.w,
-            height = ratio.h,
-            title = song.title,
-            artist = song.artist,
-            lines = lines,
-            palette = palette,
-            useThumbnail = useThumbnail,
-            cover = cover,
-            logo = logo,
-            style = VideoStyle(bg = bg, translation = optTranslation, perLetter = optLetter, meta = optMeta),
-        )
+    // Font yang sama dengan halaman Lirik: diselesaikan lewat resolver Compose dari font aplikasi.
+    val fontResolver = LocalFontFamilyResolver.current
+    val fontFamily = MaterialTheme.typography.bodyLarge.fontFamily
+    val fonts = remember(fontResolver, fontFamily) {
+        fun face(weight: Int): Typeface =
+            fontResolver.resolve(fontFamily, FontWeight(weight), FontStyle.Normal, FontSynthesis.All).value as Typeface
+        VideoFonts(bold = face(700), semiBold = face(600), medium = face(500))
     }
+    val textArgb = textColor.toArgb()
+    val panelArgb = panelColor?.toArgb()
+    // Tiap pemakai (pratinjau, pembuatan file) memegang renderer sendiri: keadaan gulirnya tidak boleh dibagi.
+    fun newRenderer(w: Int, h: Int) = LyricFrameRenderer(
+        width = w,
+        height = h,
+        title = song.title,
+        artist = song.artist,
+        lines = lines,
+        palette = palette,
+        useThumbnail = useThumbnail,
+        cover = cover,
+        logo = logo,
+        style = VideoStyle(bg = bg, translation = optTranslation, perLetter = optLetter, meta = optMeta),
+        textColor = textArgb,
+        panelColor = panelArgb,
+        fonts = fonts,
+    )
+    // Pratinjau digambar setengah ukuran (proporsi dp sama persis, jadi tampilannya identik dengan hasil video).
+    val previewW = ratio.w / 2 // ratio.w x ratio.h = ukuran 720p; proporsi sama di semua resolusi
+    val previewH = ratio.h / 2
+    val previewBmp = remember(ratio) { Bitmap.createBitmap(previewW, previewH, Bitmap.Config.ARGB_8888) }
+    val renderer = remember(lines, palette, useThumbnail, cover, ratio, bg, optTranslation, optLetter, optMeta, textArgb, panelArgb, fonts) {
+        newRenderer(previewW, previewH)
+    }
+    DisposableEffect(renderer) { onDispose { renderer.release() } }
+
+    val previewPaint = remember { android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG) }
 
     // ---- pemutaran pratinjau: lagu yang sedang diputar diulang di dalam rentang klip
     var pos by remember { mutableLongStateOf(0L) }
@@ -203,6 +239,41 @@ fun ShareVideoPage(
     // ---- pembuatan file
     var exporting by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
+    // Render dihentikan pengguna: tombol menampilkan "Dijeda". Potongan yang sudah jadi tersimpan di [session],
+    // jadi diketuk lagi = melanjutkan dari titik berhenti (bukan mulai dari awal).
+    var paused by remember { mutableStateOf(false) }
+    var lastSave by remember { mutableStateOf(false) }
+    var exportJob by remember { mutableStateOf<Job?>(null) }
+    var session by remember { mutableStateOf<VideoExporter.Session?>(null) }
+    val sessionNow by rememberUpdatedState(session)
+    val exportJobNow by rememberUpdatedState(exportJob)
+
+    // Semua pilihan yang mempengaruhi isi video; sesi lama tidak bisa dilanjutkan kalau ada yang berubah.
+    val settingsKey = listOf<Any?>(
+        ratio, res, bg, optTranslation, optLetter, optMeta, clipStartMs, clipEndMs, textArgb, panelArgb, song.videoId,
+    )
+    LaunchedEffect(settingsKey) {
+        if (!exporting && paused) {
+            val old = session
+            session = null
+            paused = false
+            if (old != null) withContext(Dispatchers.IO) { old.close() }
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            exportJobNow?.cancel()
+            val old = sessionNow
+            if (old != null) Thread { old.close() }.start()
+        }
+    }
+
+    fun cancelExport() {
+        if (!exporting) return
+        exportJob?.cancel()
+        exporting = false
+        paused = true
+    }
     fun startExport(save: Boolean) {
         if (exporting) return
         if (lines.isEmpty()) {
@@ -214,31 +285,56 @@ fun ShareVideoPage(
             return
         }
         exporting = true
-        progress = 0f
-        val rend = renderer
+        paused = false
+        lastSave = save
+        val key = settingsKey
+        val (rw, rh) = ratio.sizeFor(res)
         val from = clipStartMs
         val to = clipEndMs
-        scope.launch {
-            val dir = File(context.cacheDir, "share/video").apply { mkdirs() }
-            dir.listFiles()?.forEach { it.delete() }
+        val previous = exportJob
+        exportJob = scope.launch {
+            // Tunggu render sebelumnya (yang dijeda) benar-benar berhenti supaya berkas sementara tidak bentrok.
+            previous?.join()
+            val dir = File(context.cacheDir, "share/video")
+            val existing = session
+            val sess: VideoExporter.Session = if (existing != null && existing.key == key) {
+                existing
+            } else {
+                // Sesi baru (atau pilihan berubah): buang sisa lama, mulai dari awal.
+                withContext(Dispatchers.IO) {
+                    existing?.close()
+                    dir.deleteRecursively()
+                    dir.mkdirs()
+                }
+                VideoExporter.createSession(
+                    context = context,
+                    song = song,
+                    startMs = from,
+                    endMs = to,
+                    width = rw,
+                    height = rh,
+                    key = key,
+                    workDir = dir,
+                    rendererFactory = { newRenderer(rw, rh) },
+                ).also { session = it }
+            }
+            progress = sess.progress()
             val name = song.title.replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').ifEmpty { "olyuno" }.take(40)
             val out = File(dir, "olyuno-$name.mp4")
+            val running = sess
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    VideoExporter.export(
-                        context = context,
-                        song = song,
-                        renderer = rend,
-                        startMs = from,
-                        endMs = to,
+                    VideoExporter.run(
+                        session = running,
                         out = out,
                         isCancelled = { !isActive },
-                        onProgress = { progress = it },
+                        onProgress = { if (exporting) progress = it },
                     )
                 }
             }
             exporting = false
             result.onSuccess {
+                session = null // run() sudah menutup sesi dan menghapus potongan sementara
                 if (save) {
                     val ok = saveVideoToGallery(context, out, "olyuno-$name")
                     Toast.makeText(
@@ -251,6 +347,8 @@ fun ShareVideoPage(
                 }
             }.onFailure { e ->
                 if (e is CancellationException) throw e
+                session = null
+                withContext(Dispatchers.IO) { running.close() }
                 Toast.makeText(context, t("Gagal membuat video: %s", e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
             }
         }
@@ -296,12 +394,15 @@ fun ShareVideoPage(
                     else Modifier.height(maxHeight).aspectRatio(aspect)
                     Canvas(sizeMod.clip(RoundedCornerShape(14.dp))) {
                         val t0 = pos
+                        // Digambar ke bitmap lunak dulu (blur & pudar tepi sama dengan hasil video), lalu ditampilkan.
+                        renderer.draw(android.graphics.Canvas(previewBmp), t0)
                         drawIntoCanvas { c ->
-                            val nc = c.nativeCanvas
-                            nc.save()
-                            nc.scale(size.width / renderer.width, size.height / renderer.height)
-                            renderer.draw(nc, t0)
-                            nc.restore()
+                            c.nativeCanvas.drawBitmap(
+                                previewBmp,
+                                null,
+                                android.graphics.RectF(0f, 0f, size.width, size.height),
+                                previewPaint,
+                            )
                         }
                     }
                     if (lines.isEmpty()) {
@@ -390,6 +491,18 @@ fun ShareVideoPage(
                         )
                     }
                     Spacer(Modifier.height(14.dp))
+                    Text(t("Resolusi"), color = Color.White, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        t("Makin tinggi makin tajam, tetapi render lebih lama dan file lebih besar"),
+                        color = Color.White.copy(alpha = 0.6f),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Segmented(
+                        VideoResolution.entries.map { it.label },
+                        res.ordinal,
+                    ) { res = VideoResolution.entries[it] }
+                    Spacer(Modifier.height(14.dp))
                     Text(t("Gaya latar"), color = Color.White, style = MaterialTheme.typography.bodyLarge)
                     Text(
                         t("Bawaan sama seperti latar halaman lirik"),
@@ -405,17 +518,9 @@ fun ShareVideoPage(
                     if (translated != null) {
                         ToggleRow(t("Terjemahan lirik"), optTranslation) { optTranslation = it }
                     } else {
-                        Text(
+                        DisabledToggleRow(
                             t("Terjemahan lirik"),
-                            color = Color.White.copy(alpha = 0.5f),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 4.dp, top = 10.dp),
-                        )
-                        Text(
                             t("Nyalakan Terjemahkan lirik di menu lirik dulu"),
-                            color = Color.White.copy(alpha = 0.5f),
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
                         )
                     }
                     ToggleRow(t("Teks menyala per huruf"), optLetter) { optLetter = it }
@@ -439,11 +544,17 @@ fun ShareVideoPage(
                         .weight(1f)
                         .height(50.dp)
                         .clip(RoundedCornerShape(25.dp))
-                        .background(if (exporting) primary.copy(alpha = 0.35f) else primary)
-                        .clickable(enabled = !exporting) { startExport(save = false) },
+                        .background(if (exporting || paused) primary.copy(alpha = 0.35f) else primary)
+                        .clickable {
+                            when {
+                                exporting -> cancelExport()
+                                paused -> startExport(save = lastSave)
+                                else -> startExport(save = false)
+                            }
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (exporting) {
+                    if (exporting || paused) {
                         Box(
                             Modifier
                                 .align(Alignment.CenterStart)
@@ -453,7 +564,11 @@ fun ShareVideoPage(
                         )
                     }
                     Text(
-                        if (exporting) t("Membuat video %d%%", (progress * 100).toInt()) else t("Bagikan video"),
+                        when {
+                            exporting -> t("Membuat video %d%%", (progress * 100).toInt())
+                            paused -> t("Dijeda")
+                            else -> t("Bagikan video")
+                        },
                         color = MaterialTheme.colorScheme.onPrimary,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Medium,
@@ -463,11 +578,22 @@ fun ShareVideoPage(
                     Modifier
                         .size(50.dp)
                         .clip(RoundedCornerShape(25.dp))
-                        .background(Color.White.copy(alpha = 0.12f))
-                        .clickable(enabled = !exporting) { startExport(save = true) },
+                        .background(
+                            if (exporting) {
+                                Brush.verticalGradient(listOf(primary, lerp(primary, Color.Black, 0.22f)))
+                            } else {
+                                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.12f)))
+                            },
+                        )
+                        .clickable { if (exporting) cancelExport() else startExport(save = true) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Download, contentDescription = t("Simpan ke Galeri"), tint = Color.White)
+                    // Saat render: tombol berubah jadi "stop" seperti tombol berhenti jawaban Olyuno AI.
+                    if (exporting) {
+                        Icon(Icons.Rounded.Stop, contentDescription = t("Berhenti"), tint = MaterialTheme.colorScheme.onPrimary)
+                    } else {
+                        Icon(Icons.Rounded.Download, contentDescription = t("Simpan ke Galeri"), tint = Color.White)
+                    }
                 }
             }
         }
@@ -689,14 +815,11 @@ private fun fmtSec(sec: Int): String = "${sec / 60}:${(sec % 60).toString().padS
 /** Baris lirik yang bisa dijadikan video: harus tersinkron; baris kosong dibuang. */
 private fun buildVideoLines(ready: LyricsState.Ready?, translations: List<String>?): List<VideoLine> {
     if (ready == null || !ready.synced) return emptyList()
+    // Sama dengan halaman Lirik: semua baris tersinkron dipertahankan (teks kosong = jeda "• • •"),
+    // terjemahan diambil sesuai nomor barisnya. Pengurutan stabil, jadi nomor baris asli tidak tertukar.
     val out = ArrayList<VideoLine>()
     ready.lines.forEachIndexed { i, l ->
-        val text = l.text.trim()
-        if (l.timeMs >= 0 && text.isNotEmpty()) {
-            val tr = translations?.getOrNull(i)?.trim()
-                ?.takeIf { it.isNotEmpty() && !it.equals(text, ignoreCase = true) }
-            out += VideoLine(l.timeMs, text, tr, l.words)
-        }
+        if (l.timeMs >= 0) out += VideoLine(l.timeMs, l.text, translations?.getOrNull(i), l.words)
     }
     return out.sortedBy { it.startMs }
 }

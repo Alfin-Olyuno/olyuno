@@ -29,41 +29,152 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
+import kotlin.math.max
 
 /**
  * Membuat file MP4 (H.264 + AAC) dari lirik yang sedang diputar.
  *
  * 1. Audio lagu (dari cache pemutar / unduhan / jaringan) disalin ke file sementara.
- * 2. Bagian yang dipilih didekode lalu dienkode ulang ke AAC (jadi format sumber apa pun, MP4 atau WebM/Opus, aman).
- * 3. Tiap frame digambar oleh [LyricFrameRenderer] ke bitmap, dikirim ke encoder H.264 lewat OpenGL
- *    dengan penanda waktu yang tepat, lalu video dan audio digabung oleh MediaMuxer.
+ * 2. Sumber AAC (m4a/MP4) cukup dipotong tanpa decode/encode ulang; format lain (WebM/Opus) didekode lalu dienkode ke AAC.
+ * 3. Tiap frame digambar oleh [LyricFrameRenderer] di thread terpisah (paralel dengan encoder) ke bitmap, dikirim ke
+ *    encoder H.264 lewat OpenGL dengan penanda waktu yang tepat, lalu video dan audio digabung oleh MediaMuxer.
  *
  * Fungsi ini memblokir; panggil dari thread latar. Tidak butuh izin penyimpanan.
  */
 object VideoExporter {
     private const val FPS = 30
 
-    private class AacSample(val data: ByteArray, val ptsUs: Long, val flags: Int)
-    private class AacClip(val format: MediaFormat, val samples: List<AacSample>)
+    internal class AacSample(val data: ByteArray, val ptsUs: Long, val flags: Int)
+    internal class AacClip(val format: MediaFormat, val samples: List<AacSample>)
+    private class Frame(val bmp: Bitmap)
+    private const val POOL = 3
 
-    @OptIn(UnstableApi::class)
-    fun export(
+    /** Panjang satu potongan render: 10 detik. */
+    private const val CHUNK_FRAMES = FPS * 10
+
+    /**
+     * Sesi pembuatan video yang bisa dijeda dan dilanjutkan. Video dirender per potongan ([CHUNK_FRAMES] frame,
+     * tiap potongan berupa MP4 video sendiri yang diawali keyframe). Potongan yang sudah jadi, audio klip, dan
+     * keadaan gulir lirik disimpan di sini; membatalkan [run] hanya membuang potongan yang sedang dikerjakan.
+     * Setelah semua potongan jadi, potongan disambung (tanpa encode ulang) bersama audio menjadi satu MP4.
+     */
+    class Session internal constructor(
+        val key: Any,
+        internal val context: Context,
+        internal val song: SongItem,
+        internal val startMs: Long,
+        internal val endMs: Long,
+        internal val width: Int,
+        internal val height: Int,
+        internal val rendererFactory: () -> LyricFrameRenderer,
+        internal val dir: File,
+    ) {
+        internal val total = (((endMs - startMs) * FPS) / 1000L).toInt().coerceAtLeast(1)
+        internal var nextFrame = 0
+        internal val chunks = ArrayList<Chunk>()
+        internal var aac: AacClip? = null
+        internal var renderer: LyricFrameRenderer? = null
+        internal var state: LyricFrameRenderer.RenderState? = null
+        @Volatile internal var running = false
+        @Volatile internal var closed = false
+
+        /** Kemajuan 0..1 dari pekerjaan yang sudah tersimpan (dipakai saat dilanjutkan). */
+        fun progress(): Float = if (nextFrame >= total) 0.95f else 0.1f + 0.85f * nextFrame / total
+
+        /** Hapus berkas sementara. Aman dipanggil kapan saja; renderer dilepas begitu [run] tidak berjalan. */
+        fun close() {
+            closed = true
+            runCatching { dir.deleteRecursively() }
+            if (!running) releaseRenderer()
+        }
+
+        internal fun releaseRenderer() {
+            runCatching { renderer?.release() }
+            renderer = null
+        }
+    }
+
+    internal class Chunk(val file: File, val startFrame: Int, val frames: Int)
+
+    fun createSession(
         context: Context,
         song: SongItem,
-        renderer: LyricFrameRenderer,
         startMs: Long,
         endMs: Long,
-        out: File,
-        isCancelled: () -> Boolean,
-        onProgress: (Float) -> Unit,
-    ) {
-        val tmp = File(out.parentFile, "audio-src.tmp")
-        out.parentFile?.mkdirs()
+        width: Int,
+        height: Int,
+        key: Any,
+        workDir: File,
+        rendererFactory: () -> LyricFrameRenderer,
+    ): Session {
+        val dir = File(workDir, "session-${System.nanoTime()}").apply { mkdirs() }
+        return Session(key, context, song, startMs, endMs, width, height, rendererFactory, dir)
+    }
+
+    /**
+     * Mengerjakan (atau melanjutkan) pembuatan video ke [out]. Memblokir; panggil dari thread latar.
+     * Kalau dibatalkan lewat [isCancelled] (CancellationException) sesi tetap utuh dan bisa dilanjutkan dengan
+     * memanggil [run] lagi. Berhasil = sesi ditutup dan berkas sementaranya dihapus.
+     */
+    @OptIn(UnstableApi::class)
+    fun run(session: Session, out: File, isCancelled: () -> Boolean, onProgress: (Float) -> Unit) {
+        val ss = session
+        if (ss.closed) throw CancellationException("sesi ditutup")
+        ss.running = true
         var ok = false
         try {
-            onProgress(0f)
-            // 1. Sumber audio.
+            out.parentFile?.mkdirs()
+            onProgress(ss.progress())
+
+            // 1. Audio klip (sekali saja; tersimpan untuk jeda berikutnya).
+            if (ss.aac == null) ss.aac = prepareAudio(ss, isCancelled) { onProgress(0.1f * it) }
+            val aac = ss.aac!!
+
+            // 2. Video per potongan. Renderer yang sama dipakai berurutan; keadaannya dipulihkan ke akhir potongan terakhir yang jadi.
+            val renderer = ss.renderer ?: ss.rendererFactory().also { ss.renderer = it }
+            renderer.restoreState(ss.state)
+            while (ss.nextFrame < ss.total) {
+                if (isCancelled() || ss.closed) throw CancellationException("dibatalkan")
+                val f0 = ss.nextFrame
+                val f1 = minOf(ss.total, f0 + CHUNK_FRAMES)
+                val file = File(ss.dir, "c${ss.chunks.size}.mp4")
+                try {
+                    encodeChunk(renderer, ss.startMs, f0, f1, ss.width, ss.height, file, isCancelled) { frac ->
+                        onProgress(0.1f + 0.85f * (f0 + frac * (f1 - f0)) / ss.total)
+                    }
+                } catch (e: Throwable) {
+                    runCatching { file.delete() }
+                    throw e
+                }
+                ss.chunks += Chunk(file, f0, f1 - f0)
+                ss.nextFrame = f1
+                ss.state = renderer.saveState()
+            }
+
+            // 3. Sambung potongan + audio.
+            onProgress(0.95f)
+            joinChunks(ss.chunks, aac, out, isCancelled)
+            ok = true
+            onProgress(1f)
+        } finally {
+            ss.running = false
+            if (!ok) runCatching { out.delete() }
+            if (ok) ss.close() else if (ss.closed) ss.releaseRenderer()
+        }
+    }
+
+    /** Menyalin lagu ke berkas sementara lalu memotong bagian klip menjadi sampel AAC (disalin langsung kalau sumbernya AAC). */
+    @OptIn(UnstableApi::class)
+    private fun prepareAudio(ss: Session, isCancelled: () -> Boolean, onProgress: (Float) -> Unit): AacClip {
+        val context = ss.context
+        val song = ss.song
+        val tmp = File(ss.dir, "audio-src.tmp")
+        try {
             val localUri: Uri? = if (song.isLocal) {
                 Uri.parse("content://media/external/audio/media/${song.videoId.substringAfter(':')}")
             } else null
@@ -86,38 +197,161 @@ object VideoExporter {
                             if (n == C.RESULT_END_OF_INPUT) break
                             os.write(buf, 0, n)
                             done += n
-                            if (len > 0) onProgress(0.2f * (done.toFloat() / len).coerceIn(0f, 1f))
+                            if (len > 0) onProgress(0.5f * (done.toFloat() / len).coerceIn(0f, 1f))
                         }
                     }
                 } finally {
                     runCatching { ds.close() }
                 }
             }
-            onProgress(0.2f)
-
-            // 2. Audio klip -> AAC.
-            val aac = transcodeAudio(
-                context = context,
-                uri = localUri,
-                path = if (localUri == null) tmp.absolutePath else null,
-                startUs = startMs * 1000L,
-                endUs = endMs * 1000L,
-                isCancelled = isCancelled,
-                onProgress = { onProgress(0.2f + 0.2f * it) },
-            )
-            onProgress(0.4f)
-
-            // 3. Video + penggabungan.
-            encodeVideo(renderer, startMs, endMs, aac, out, isCancelled) { onProgress(0.4f + 0.6f * it) }
-            ok = true
+            onProgress(0.5f)
+            val srcPath = if (localUri == null) tmp.absolutePath else null
+            val startUs = ss.startMs * 1000L
+            val endUs = ss.endMs * 1000L
+            val clip = copyAac(context, localUri, srcPath, startUs, endUs)
+                ?: transcodeAudio(
+                    context = context,
+                    uri = localUri,
+                    path = srcPath,
+                    startUs = startUs,
+                    endUs = endUs,
+                    isCancelled = isCancelled,
+                    onProgress = { onProgress(0.5f + 0.5f * it) },
+                )
             onProgress(1f)
+            return clip
         } finally {
             runCatching { tmp.delete() }
-            if (!ok) runCatching { out.delete() }
         }
     }
 
+    /** Menyambung potongan video (tanpa encode ulang) dan audio menjadi satu MP4. */
+    private fun joinChunks(chunks: List<Chunk>, aac: AacClip, out: File, isCancelled: () -> Boolean) {
+        if (chunks.isEmpty()) throw IOException("Video kosong")
+        var muxer: MediaMuxer? = null
+        var started = false
+        try {
+            // Format video dari potongan pertama.
+            val first = MediaExtractor()
+            val vFormat: MediaFormat = try {
+                first.setDataSource(chunks[0].file.absolutePath)
+                videoFormatOf(first) ?: throw IOException("Potongan video tidak terbaca")
+            } finally {
+                runCatching { first.release() }
+            }
+            val mux = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = mux
+            val vTrack = mux.addTrack(vFormat)
+            val aTrack = mux.addTrack(aac.format)
+            mux.start()
+            started = true
+
+            var audioIndex = 0
+            fun writeAudioUpTo(ptsUs: Long) {
+                while (audioIndex < aac.samples.size && aac.samples[audioIndex].ptsUs <= ptsUs) {
+                    val sm = aac.samples[audioIndex++]
+                    val bi = MediaCodec.BufferInfo()
+                    bi.set(0, sm.data.size, sm.ptsUs, sm.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                    mux.writeSampleData(aTrack, ByteBuffer.wrap(sm.data), bi)
+                }
+            }
+
+            val buf = ByteBuffer.allocate(4 * 1024 * 1024)
+            val info = MediaCodec.BufferInfo()
+            for (ch in chunks) {
+                val ex = MediaExtractor()
+                try {
+                    ex.setDataSource(ch.file.absolutePath)
+                    val idx = videoTrackOf(ex)
+                    if (idx < 0) throw IOException("Potongan video tidak punya jalur video")
+                    ex.selectTrack(idx)
+                    val offsetUs = ch.startFrame * 1_000_000L / FPS
+                    while (true) {
+                        if (isCancelled()) throw CancellationException("dibatalkan")
+                        buf.clear()
+                        val size = ex.readSampleData(buf, 0)
+                        if (size < 0) break
+                        val pts = ex.sampleTime + offsetUs
+                        val key = if ((ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                        writeAudioUpTo(pts)
+                        buf.position(0)
+                        buf.limit(size)
+                        info.set(0, size, pts, key)
+                        mux.writeSampleData(vTrack, buf, info)
+                        ex.advance()
+                    }
+                } finally {
+                    runCatching { ex.release() }
+                }
+            }
+            writeAudioUpTo(Long.MAX_VALUE)
+        } finally {
+            if (started) runCatching { muxer?.stop() }
+            runCatching { muxer?.release() }
+        }
+    }
+
+    private fun videoTrackOf(ex: MediaExtractor): Int {
+        for (i in 0 until ex.trackCount) {
+            if ((ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: "").startsWith("video/")) return i
+        }
+        return -1
+    }
+
+    private fun videoFormatOf(ex: MediaExtractor): MediaFormat? = videoTrackOf(ex).takeIf { it >= 0 }?.let { ex.getTrackFormat(it) }
+
     // ================================================================== audio
+
+    /**
+     * Sumber sudah AAC: sampelnya disalin apa adanya (tanpa decode + encode ulang), jauh lebih cepat dan tanpa
+     * penurunan kualitas. Mengembalikan null kalau sumbernya bukan AAC atau gagal dibaca; pemanggil lalu transcode.
+     */
+    private fun copyAac(context: Context, uri: Uri?, path: String?, startUs: Long, endUs: Long): AacClip? {
+        val extractor = MediaExtractor()
+        try {
+            if (uri != null) extractor.setDataSource(context, uri, null) else extractor.setDataSource(path!!)
+            var track = -1
+            var fmt: MediaFormat? = null
+            for (i in 0 until extractor.trackCount) {
+                val f = extractor.getTrackFormat(i)
+                val mime = f.getString(MediaFormat.KEY_MIME) ?: ""
+                if (mime.startsWith("audio/")) {
+                    track = i
+                    fmt = f
+                    break
+                }
+            }
+            if (track < 0 || fmt == null) return null
+            if (fmt.getString(MediaFormat.KEY_MIME) != MediaFormat.MIMETYPE_AUDIO_AAC) return null
+            extractor.selectTrack(track)
+            extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val maxIn = if (fmt.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) fmt.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 0
+            val buf = ByteBuffer.allocate(max(maxIn, 64 * 1024))
+            val samples = ArrayList<AacSample>()
+            while (true) {
+                buf.clear()
+                val size = extractor.readSampleData(buf, 0)
+                if (size < 0) break
+                val pts = extractor.sampleTime
+                if (pts > endUs) break
+                if (pts >= startUs) {
+                    val bytes = ByteArray(size)
+                    buf.position(0)
+                    buf.get(bytes, 0, size)
+                    samples += AacSample(bytes, pts - startUs, MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                }
+                if (!extractor.advance()) break
+            }
+            if (samples.isEmpty()) return null
+            return AacClip(fmt, samples)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            return null
+        } finally {
+            runCatching { extractor.release() }
+        }
+    }
 
     private fun createAacEncoder(rate: Int, channels: Int): MediaCodec {
         val f = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, channels)
@@ -325,27 +559,34 @@ object VideoExporter {
 
     // ================================================================== video
 
-    private fun encodeVideo(
+    /** Merender frame [f0] sampai sebelum [f1] menjadi MP4 video saja (penanda waktu mulai dari 0 di tiap potongan). */
+    private fun encodeChunk(
         renderer: LyricFrameRenderer,
         startMs: Long,
-        endMs: Long,
-        aac: AacClip,
+        f0: Int,
+        f1: Int,
+        w: Int,
+        h: Int,
         out: File,
         isCancelled: () -> Boolean,
         onProgress: (Float) -> Unit,
     ) {
-        val w = renderer.width
-        val h = renderer.height
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, (w.toLong() * h * FPS * 0.12).toInt().coerceIn(2_000_000, 8_000_000))
+            setInteger(MediaFormat.KEY_BIT_RATE, (w.toLong() * h * FPS * 0.12).toInt().coerceIn(2_000_000, 10_000_000))
             setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            // Render lepas (bukan siaran langsung): encoder boleh memakai kecepatan penuh.
+            setInteger(MediaFormat.KEY_PRIORITY, 1)
+            setInteger(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE.toInt())
         }
         val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         var gl: GlFrameSink? = null
         var muxer: MediaMuxer? = null
         var muxerStarted = false
+        var producer: Thread? = null
+        var stopFlag: AtomicBoolean? = null
+        val bitmaps = ArrayList<Bitmap>()
         try {
             enc.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             val surface = enc.createInputSurface()
@@ -357,18 +598,7 @@ object VideoExporter {
 
             val info = MediaCodec.BufferInfo()
             var videoTrack = -1
-            var audioTrack = -1
-            var audioIndex = 0
             var videoEos = false
-
-            fun writeAudioUpTo(ptsUs: Long) {
-                while (audioIndex < aac.samples.size && aac.samples[audioIndex].ptsUs <= ptsUs) {
-                    val s = aac.samples[audioIndex++]
-                    val bi = MediaCodec.BufferInfo()
-                    bi.set(0, s.data.size, s.ptsUs, s.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME)
-                    mux.writeSampleData(audioTrack, ByteBuffer.wrap(s.data), bi)
-                }
-            }
 
             fun drainVideo(timeoutUs: Long) {
                 while (true) {
@@ -377,7 +607,6 @@ object VideoExporter {
                         oi == MediaCodec.INFO_TRY_AGAIN_LATER -> return
                         oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             videoTrack = mux.addTrack(enc.outputFormat)
-                            audioTrack = mux.addTrack(aac.format)
                             mux.start()
                             muxerStarted = true
                         }
@@ -386,7 +615,6 @@ object VideoExporter {
                             val ob = enc.getOutputBuffer(oi)!!
                             if ((info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) info.size = 0
                             if (info.size > 0 && muxerStarted) {
-                                writeAudioUpTo(info.presentationTimeUs)
                                 ob.position(info.offset)
                                 ob.limit(info.offset + info.size)
                                 mux.writeSampleData(videoTrack, ob, info)
@@ -402,18 +630,52 @@ object VideoExporter {
                 }
             }
 
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bmp)
-            val total = (((endMs - startMs) * FPS) / 1000L).toInt().coerceAtLeast(1)
-            for (i in 0 until total) {
-                if (isCancelled()) throw CancellationException("dibatalkan")
-                val tMs = startMs + i * 1000L / FPS
-                renderer.draw(canvas, tMs)
-                sink.draw(bmp, i * 1_000_000_000L / FPS)
-                drainVideo(0)
-                if (i % 5 == 0) onProgress(i.toFloat() / total)
+            // Frame digambar di thread sendiri (CPU) sementara thread ini mengunggah ke GPU dan menyuap encoder,
+            // jadi keduanya berjalan bersamaan. Bitmap didaur ulang lewat antrean kecil.
+            val count = f1 - f0
+            val free = ArrayBlockingQueue<Bitmap>(POOL)
+            val ready = ArrayBlockingQueue<Frame>(POOL)
+            repeat(POOL) { bitmaps += Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b -> free.put(b) } }
+            val failure = AtomicReference<Throwable?>(null)
+            val stop = AtomicBoolean(false)
+            val body = Runnable {
+                try {
+                    val canvas = Canvas()
+                    for (i in f0 until f1) {
+                        var b: Bitmap? = null
+                        while (b == null) {
+                            if (stop.get()) return@Runnable
+                            b = free.poll(50, TimeUnit.MILLISECONDS)
+                        }
+                        canvas.setBitmap(b)
+                        // Waktu frame dibulatkan ke milidetik terdekat (bukan dipotong ke bawah).
+                        renderer.draw(canvas, startMs + (i * 1000L + FPS / 2) / FPS)
+                        val f = Frame(b)
+                        while (!ready.offer(f, 50, TimeUnit.MILLISECONDS)) {
+                            if (stop.get()) return@Runnable
+                        }
+                    }
+                } catch (e: Throwable) {
+                    failure.set(e)
+                }
             }
-            bmp.recycle()
+            val th = Thread(body, "olyuno-frame-render")
+            producer = th
+            stopFlag = stop
+            th.start()
+
+            for (i in 0 until count) {
+                var f: Frame? = null
+                while (f == null) {
+                    failure.get()?.let { throw it }
+                    if (isCancelled()) throw CancellationException("dibatalkan")
+                    f = ready.poll(50, TimeUnit.MILLISECONDS)
+                }
+                sink.draw(f.bmp, i * 1_000_000_000L / FPS)
+                free.put(f.bmp)
+                drainVideo(0)
+                if (i % 5 == 0) onProgress(i.toFloat() / count)
+            }
             enc.signalEndOfInputStream()
             var guard = 0
             while (!videoEos) {
@@ -422,9 +684,14 @@ object VideoExporter {
                 if (++guard > 1500) throw IOException("Encoder video tidak selesai")
             }
             if (!muxerStarted) throw IOException("Video kosong")
-            writeAudioUpTo(Long.MAX_VALUE)
             onProgress(1f)
         } finally {
+            stopFlag?.set(true)
+            producer?.let { th ->
+                runCatching { th.join(5_000) }
+                // Bitmap hanya didaur ulang kalau thread penggambar benar-benar sudah berhenti.
+                if (!th.isAlive) bitmaps.forEach { runCatching { it.recycle() } }
+            }
             runCatching { gl?.release() }
             runCatching { enc.stop() }
             runCatching { enc.release() }
@@ -443,6 +710,8 @@ object VideoExporter {
         private var program = 0
         private var texture = 0
         private var uploaded = false
+        private var aPos = 0
+        private var aTex = 0
         private val surf = surface
         private val quad: java.nio.FloatBuffer = ByteBuffer.allocateDirect(16 * 4)
             .order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
@@ -479,6 +748,8 @@ object VideoExporter {
             GLES20.glAttachShader(program, vs)
             GLES20.glAttachShader(program, fs)
             GLES20.glLinkProgram(program)
+            aPos = GLES20.glGetAttribLocation(program, "aPos")
+            aTex = GLES20.glGetAttribLocation(program, "aTex")
             val tex = IntArray(1)
             GLES20.glGenTextures(1, tex, 0)
             texture = tex[0]
@@ -506,8 +777,6 @@ object VideoExporter {
             }
             GLES20.glViewport(0, 0, w, h)
             GLES20.glUseProgram(program)
-            val aPos = GLES20.glGetAttribLocation(program, "aPos")
-            val aTex = GLES20.glGetAttribLocation(program, "aTex")
             quad.position(0)
             GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 16, quad)
             GLES20.glEnableVertexAttribArray(aPos)

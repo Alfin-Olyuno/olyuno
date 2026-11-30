@@ -814,7 +814,6 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "Lagu yang menenangkan pikiran" to "Songs that calm the mind",
     "Carikan lagu yang lagi viral" to "Find songs that are going viral",
     // Bagikan video
-    "Bagikan musik" to "Share song",
     "Bagikan video" to "Share video",
     "Ukuran video" to "Video size",
     "Persegi" to "Square",
@@ -837,6 +836,9 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "Memuat lirik…" to "Loading lyrics…",
     "Lirik tersinkron belum tersedia untuk lagu ini" to "Synced lyrics aren't available for this song",
     "Membuat video %d%%" to "Making video %d%%",
+    "Dijeda" to "Paused",
+    "Resolusi" to "Resolution",
+    "Makin tinggi makin tajam, tetapi render lebih lama dan file lebih besar" to "Higher is sharper, but takes longer to render and makes a bigger file",
     "Gagal membuat video: %s" to "Couldn't make the video: %s",
     "Video disimpan ke Galeri" to "Video saved to Gallery",
     "Gagal menyimpan video" to "Couldn't save the video",
