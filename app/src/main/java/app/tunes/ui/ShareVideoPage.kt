@@ -309,7 +309,7 @@ fun ShareVideoPage(
             Toast.makeText(context, t("Simpan butuh Android 10 ke atas, gunakan Bagikan"), Toast.LENGTH_LONG).show()
             return
         }
-        val (rw, rh) = app.tunes.share.VideoExporter.resolveSize(ratio, res)
+        val (rw, rh) = VideoExporter.resolveSize(ratio, res)
         // Salinan semua bahan gambar saat tombol diketuk: render bisa berjalan lama setelah halaman ditutup.
         val sTitle = song.title
         val sArtist = song.artist

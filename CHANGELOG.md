@@ -84,6 +84,8 @@ Aturan singkat: nama zip dan judul versi di sini selalu sama dengan `versionName
 - Teks Olyuno AI di halaman Tentang (`AboutPage.kt`, terjemahan di `EnglishStrings.kt`) dan panduan aplikasi untuk Olyuno AI (`LyricsAnalyzer.kt`) dibuat lebih umum: tidak lagi menyebut model lokal, server lokal, atau model buatan sendiri. Sebutan Gemini/Google dan pernyataan bahwa data dikirim ke server Olyuno dan ke Google tetap ada.
 
 ### Diperbaiki
+- Splash Olyuno tidak lagi terlihat dobel di Android 12 ke atas: ikon splash sistem dikosongkan dan latar jendela dibuat putih, jadi yang tampil hanya animasi logo `LaunchSplash`. Kode di `res/values-v31/themes.xml`, `res/values-night-v31/themes.xml`, `res/drawable/splash_empty.xml` (baru). Belum diuji di perangkat.
+- Build gagal di `MainViewModel.kt` ("Unresolved reference 'tunes'") karena `app` tertutup parameter konstruktor; sekarang memakai `import app.tunes.data.ArtistPhotoStore`.
 - Progres render Bagikan video tidak lagi melompat ke 10% lalu turun ke 5% saat dimulai atau dilanjutkan setelah dijeda. Sekarang mulai dari 0% selama audio disiapkan, dan angkanya tidak pernah turun dalam satu render. Kode di `VideoExporter.kt` (`progress`), `ShareExportManager.kt`. Belum diuji build di sini.
 
 ### Perlu diperhatikan

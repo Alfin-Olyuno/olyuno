@@ -7,6 +7,7 @@ import app.tunes.data.Backup
 import app.tunes.data.BackupData
 import app.tunes.data.BackupFormatException
 import app.tunes.data.DownloadEntry
+import app.tunes.data.ArtistPhotoStore
 import app.tunes.data.DownloadedCollection
 import app.tunes.data.HistoryEntry
 import app.tunes.data.StatArtist
@@ -1040,7 +1041,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val anchorArtists: StateFlow<List<StatArtist>> =
         combine(topArtists, container.artistPhotos.photos, photoMissed) { artists, photos, missed ->
             artists.map { a ->
-                val k = app.tunes.data.ArtistPhotoStore.key(a.name)
+                val k = ArtistPhotoStore.key(a.name)
                 a.copy(thumbnail = photos[k] ?: if (k in missed) a.thumbnail else null)
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -1051,7 +1052,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val gate = Semaphore(4)
                 coroutineScope {
                     artists.forEach { a ->
-                        val k = app.tunes.data.ArtistPhotoStore.key(a.name)
+                        val k = ArtistPhotoStore.key(a.name)
                         if (k.isEmpty() || k in container.artistPhotos.photos.value || k in photoMissed.value) return@forEach
                         launch {
                             gate.withPermit {
