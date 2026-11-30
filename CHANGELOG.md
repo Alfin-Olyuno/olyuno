@@ -86,6 +86,7 @@ Aturan singkat: nama zip dan judul versi di sini selalu sama dengan `versionName
 ### Diperbaiki
 - Splash Olyuno tidak lagi terlihat dobel di Android 12 ke atas: ikon splash sistem dikosongkan dan latar jendela dibuat putih, jadi yang tampil hanya animasi logo `LaunchSplash`. Kode di `res/values-v31/themes.xml`, `res/values-night-v31/themes.xml`, `res/drawable/splash_empty.xml` (baru). Belum diuji di perangkat.
 - Build gagal di `MainViewModel.kt` ("Unresolved reference 'tunes'") karena `app` tertutup parameter konstruktor; sekarang memakai `import app.tunes.data.ArtistPhotoStore`.
+- Build gagal di `ShareExportManager.kt` karena `conflate()` pada StateFlow sudah dilarang (error); dihapus karena StateFlow memang sudah menggabung nilai.
 - Progres render Bagikan video tidak lagi melompat ke 10% lalu turun ke 5% saat dimulai atau dilanjutkan setelah dijeda. Sekarang mulai dari 0% selama audio disiapkan, dan angkanya tidak pernah turun dalam satu render. Kode di `VideoExporter.kt` (`progress`), `ShareExportManager.kt`. Belum diuji build di sini.
 
 ### Perlu diperhatikan

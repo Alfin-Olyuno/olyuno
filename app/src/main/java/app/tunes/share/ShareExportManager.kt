@@ -37,7 +37,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -337,7 +336,7 @@ class ExportService : Service() {
         ServiceCompat.startForeground(this, ShareExportManager.PROGRESS_ID, manager.buildProgress(manager.state.value), type)
         if (job == null) {
             job = scope.launch {
-                manager.state.conflate().collect { s ->
+                manager.state.collect { s ->
                     if (!s.running) {
                         ServiceCompat.stopForeground(this@ExportService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                         stopSelf()
@@ -347,7 +346,7 @@ class ExportService : Service() {
                                 .notify(ShareExportManager.PROGRESS_ID, manager.buildProgress(s))
                         } catch (_: SecurityException) {
                         }
-                        // Batasi ~2x/detik; yang menumpuk digabung oleh conflate().
+                        // Batasi ~2x/detik; StateFlow sendiri sudah menggabung nilai yang menumpuk.
                         delay(500)
                     }
                 }
