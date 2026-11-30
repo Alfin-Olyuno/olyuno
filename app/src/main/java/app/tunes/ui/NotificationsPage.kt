@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
@@ -151,6 +152,7 @@ fun NotificationsPage(
     val failedOn by vm.notifyDownloadFailed.collectAsStateWithLifecycle()
     val doneOn by vm.notifyDownloadDone.collectAsStateWithLifecycle()
     val announceOn by vm.notifyAnnouncements.collectAsStateWithLifecycle()
+    val renderOn by vm.notifyRender.collectAsStateWithLifecycle()
     val streakOn by vm.notifyStreak.collectAsStateWithLifecycle()
     val reminderMin by vm.streakReminderMinute.collectAsStateWithLifecycle()
     val lastOn by vm.notifyStreakLast.collectAsStateWithLifecycle()
@@ -208,6 +210,19 @@ fun NotificationsPage(
                     description = t("Diberi tahu saat ada pengumuman baru dari Olyuno."),
                     checked = announceOn,
                     onChange = vm::setNotifyAnnouncements,
+                    dimmed = !granted,
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            SectionTitle(t("Bagikan video"))
+            MenuGroup {
+                SwitchMenuRow(
+                    leading = { Icon(Icons.Rounded.Movie, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    label = t("Render video di latar belakang"),
+                    description = t("Render tetap jalan saat aplikasi ditutup, dengan notifikasi progres dan hasil. Kalau dimatikan, render berhenti saat halaman Bagikan video ditutup."),
+                    checked = renderOn,
+                    onChange = vm::setNotifyRender,
                     dimmed = !granted,
                 )
             }

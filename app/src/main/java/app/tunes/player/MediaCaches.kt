@@ -21,8 +21,8 @@ import java.util.concurrent.TimeUnit
  * [SimpleCache] per folder, jadi dibuat sekali di sini, bukan di PlaybackService).
  *
  * - [playbackCache]: hasil streaming, LRU 512 MB, boleh dibuang otomatis (folder cache aplikasi).
- * - [downloadCache]: lagu yang diunduh pengguna, tidak pernah dibuang otomatis (folder files aplikasi,
- *   jadi tidak ikut terhapus saat "Hapus cache").
+ * - [downloadCache]: lagu yang diunduh pengguna, tidak pernah dibuang otomatis (folder files aplikasi di
+ *   Android/data/<paket>/files, jadi tidak ikut terhapus saat "Hapus cache").
  */
 @OptIn(UnstableApi::class)
 class MediaCaches(context: Context, resolver: StreamResolver, playbackLimitBytes: Long = 512L * 1024 * 1024) {
@@ -39,10 +39,28 @@ class MediaCaches(context: Context, resolver: StreamResolver, playbackLimitBytes
     fun setPlaybackLimit(bytes: Long) = playbackEvictor.setLimit(playbackCache, bytes)
 
     val downloadCache = SimpleCache(
-        File(context.filesDir, "downloads_cache"),
+        downloadsDir(context),
         NoOpCacheEvictor(),
         db,
     )
+
+    /**
+     * Folder unduhan ada di Android/data/<paket>/files/downloads_cache. Unduhan lama di penyimpanan internal
+     * dipindahkan sekali (sebelum cache dibuka); kalau penyimpanan eksternal tidak tersedia, tetap di internal.
+     */
+    private fun downloadsDir(context: Context): File {
+        val legacy = File(context.filesDir, "downloads_cache")
+        val ext = context.getExternalFilesDir(null) ?: return legacy
+        val target = File(ext, "downloads_cache")
+        if (legacy.exists() && !target.exists()) {
+            runCatching {
+                legacy.copyRecursively(target, overwrite = true)
+                legacy.deleteRecursively()
+            }.onFailure { target.deleteRecursively(); return legacy }
+        }
+        target.mkdirs()
+        return if (target.isDirectory) target else legacy
+    }
 
     private val okHttp = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)

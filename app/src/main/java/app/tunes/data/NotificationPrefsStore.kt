@@ -31,6 +31,18 @@ class NotificationPrefsStore(context: Context) {
         _downloadDone.value = on
     }
 
+    /**
+     * Render video Bagikan video di latar belakang, dengan notifikasi progres dan hasil. Bawaan nyala.
+     * Kalau mati, render hanya jalan selama halaman Bagikan video terbuka dan tidak ada notifikasi.
+     */
+    private val _renderVideo = MutableStateFlow(prefs.getBoolean(RENDER_VIDEO, true))
+    val renderVideo: StateFlow<Boolean> = _renderVideo.asStateFlow()
+
+    fun setRenderVideo(on: Boolean) {
+        prefs.edit().putBoolean(RENDER_VIDEO, on).apply()
+        _renderVideo.value = on
+    }
+
     /** Beri tahu saat ada pengumuman baru dari Olyuno. Bawaan nyala. */
     private val _announcements = MutableStateFlow(prefs.getBoolean(ANNOUNCEMENTS, true))
     val announcements: StateFlow<Boolean> = _announcements.asStateFlow()
@@ -92,5 +104,6 @@ class NotificationPrefsStore(context: Context) {
         const val ANNOUNCEMENTS = "announcements"
         const val DOWNLOAD_FAILED = "download_failed"
         const val DOWNLOAD_DONE = "download_done"
+        const val RENDER_VIDEO = "render_video"
     }
 }

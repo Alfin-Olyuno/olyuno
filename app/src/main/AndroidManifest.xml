@@ -89,6 +89,16 @@
             android:name=".player.DownloadActionReceiver"
             android:exported="false" />
 
+        <!-- Menjaga render video Bagikan video tetap jalan di latar belakang; berhenti sendiri kalau selesai. -->
+        <service
+            android:name=".share.ExportService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <receiver
+            android:name=".share.ExportActionReceiver"
+            android:exported="false" />
+
         <!-- Pengingat streak: alarm harian + pasang ulang setelah restart / pembaruan / ganti jam. -->
         <receiver
             android:name=".player.StreakReminderReceiver"

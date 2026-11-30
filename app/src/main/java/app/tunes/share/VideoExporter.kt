@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
@@ -84,7 +85,11 @@ object VideoExporter {
         @Volatile internal var closed = false
 
         /** Kemajuan 0..1 dari pekerjaan yang sudah tersimpan (dipakai saat dilanjutkan). */
-        fun progress(): Float = if (nextFrame >= total) 0.95f else 0.1f + 0.85f * nextFrame / total
+        fun progress(): Float = when {
+            aac == null -> 0f // audio belum siap: 0..10% dikerjakan prepareAudio, jangan lompat ke 10% dulu
+            nextFrame >= total -> 0.95f
+            else -> 0.1f + 0.85f * nextFrame / total
+        }
 
         /** Hapus berkas sementara. Aman dipanggil kapan saja; renderer dilepas begitu [run] tidak berjalan. */
         fun close() {
@@ -100,6 +105,28 @@ object VideoExporter {
     }
 
     internal class Chunk(val file: File, val startFrame: Int, val frames: Int)
+
+    /** Nama encoder H.264 pertama yang benar-benar mendukung ukuran [w] x [h] persis (null kalau tidak ada). */
+    internal fun pickEncoder(w: Int, h: Int): String? = runCatching {
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull { info ->
+            info.isEncoder && info.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_VIDEO_AVC, true) } &&
+                runCatching {
+                    info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities.isSizeSupported(w, h)
+                }.getOrDefault(false)
+        }?.name
+    }.getOrNull()
+
+    /**
+     * Ukuran video untuk [ratio] pada [res] dengan rasio persis (tidak dibulatkan ke kelipatan 16).
+     * Kalau perangkat tidak punya encoder untuk ukuran itu, turun ke resolusi di bawahnya (rasio tetap persis).
+     */
+    fun resolveSize(ratio: VideoRatio, res: VideoResolution): Pair<Int, Int> {
+        VideoResolution.entries.sortedByDescending { it.short }.filter { it.short <= res.short }.forEach { r ->
+            val (w, h) = ratio.sizeFor(r)
+            if (pickEncoder(w, h) != null) return w to h
+        }
+        return ratio.sizeFor(res)
+    }
 
     fun createSession(
         context: Context,
@@ -580,7 +607,9 @@ object VideoExporter {
             setInteger(MediaFormat.KEY_PRIORITY, 1)
             setInteger(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE.toInt())
         }
-        val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        val encName = pickEncoder(w, h)
+        val enc = if (encName != null) MediaCodec.createByCodecName(encName)
+        else MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         var gl: GlFrameSink? = null
         var muxer: MediaMuxer? = null
         var muxerStarted = false

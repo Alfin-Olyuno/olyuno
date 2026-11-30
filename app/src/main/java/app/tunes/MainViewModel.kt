@@ -32,6 +32,7 @@ import app.tunes.innertube.trendingSongs
 import app.tunes.innertube.NewRelease
 import app.tunes.innertube.SimilarArtists
 import app.tunes.innertube.pickQuickGenres
+import app.tunes.innertube.artistPhoto
 import app.tunes.innertube.newReleases
 import app.tunes.innertube.similarArtists
 import app.tunes.innertube.searchAll
@@ -59,6 +60,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -1028,6 +1030,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Artis yang sudah dicari fotonya tapi tidak ketemu (sesi ini), supaya tidak dicari berulang. */
+    private val photoMissed = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Daftar "Andalanmu": artis yang sama dengan [topArtists], tapi gambarnya foto profil artis, bukan sampul lagu
+     * terakhir. Sebelum fotonya ada gambarnya kosong (placeholder); sampul lagu hanya dipakai kalau foto artis tidak ketemu.
+     */
+    val anchorArtists: StateFlow<List<StatArtist>> =
+        combine(topArtists, container.artistPhotos.photos, photoMissed) { artists, photos, missed ->
+            artists.map { a ->
+                val k = app.tunes.data.ArtistPhotoStore.key(a.name)
+                a.copy(thumbnail = photos[k] ?: if (k in missed) a.thumbnail else null)
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        viewModelScope.launch {
+            topArtists.collectLatest { artists ->
+                val gate = Semaphore(4)
+                coroutineScope {
+                    artists.forEach { a ->
+                        val k = app.tunes.data.ArtistPhotoStore.key(a.name)
+                        if (k.isEmpty() || k in container.artistPhotos.photos.value || k in photoMissed.value) return@forEach
+                        launch {
+                            gate.withPermit {
+                                val url = try {
+                                    innerTube.artistPhoto(a.name)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    null
+                                }
+                                if (url != null) container.artistPhotos.put(a.name, url)
+                                else photoMissed.update { it + k }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /** Log putaran sejak [from] (ms), terbaru di depan, untuk halaman Statistik. */
     fun playRows(from: Long) = repo.plays(from)
 
@@ -1660,6 +1704,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Notifikasi pengumuman baru dari Olyuno (halaman Notifikasi). */
     val notifyAnnouncements: StateFlow<Boolean> = container.notificationPrefs.announcements
     fun setNotifyAnnouncements(on: Boolean) = container.notificationPrefs.setAnnouncements(on)
+
+    val notifyRender: StateFlow<Boolean> = container.notificationPrefs.renderVideo
+    fun setNotifyRender(on: Boolean) = container.notificationPrefs.setRenderVideo(on)
 
     /** Pengingat streak: saklar dan waktunya (menit sejak 00:00). */
     val notifyStreak: StateFlow<Boolean> = container.notificationPrefs.streakReminder

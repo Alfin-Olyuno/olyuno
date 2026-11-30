@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -91,7 +93,10 @@ import app.tunes.innertube.SongItem
 import app.tunes.lyrics.LyricsState
 import app.tunes.lyrics.TranslationState
 import app.tunes.player.PlayerState
+import app.tunes.OlyunoApp
 import app.tunes.share.LyricFrameRenderer
+import app.tunes.share.ShareExportManager
+import app.tunes.share.shareVideoFile
 import app.tunes.share.VideoBg
 import app.tunes.share.VideoExporter
 import app.tunes.share.VideoLine
@@ -236,46 +241,66 @@ fun ShareVideoPage(
         }
     }
 
-    // ---- pembuatan file
-    var exporting by remember { mutableStateOf(false) }
-    var progress by remember { mutableFloatStateOf(0f) }
-    // Render dihentikan pengguna: tombol menampilkan "Dijeda". Potongan yang sudah jadi tersimpan di [session],
-    // jadi diketuk lagi = melanjutkan dari titik berhenti (bukan mulai dari awal).
-    var paused by remember { mutableStateOf(false) }
-    var lastSave by remember { mutableStateOf(false) }
-    var exportJob by remember { mutableStateOf<Job?>(null) }
-    var session by remember { mutableStateOf<VideoExporter.Session?>(null) }
-    val sessionNow by rememberUpdatedState(session)
-    val exportJobNow by rememberUpdatedState(exportJob)
+    // ---- pembuatan file: dikerjakan ShareExportManager, jadi tidak ikut berhenti saat halaman ditutup
+    // (tetap jalan di latar belakang kalau "Render video" di halaman Notifikasi nyala).
+    val manager = remember { (context.applicationContext as OlyunoApp).container.shareExport }
+    val exportState by manager.state.collectAsStateWithLifecycle()
+    val mine = exportState.songId == song.videoId
+    val exporting = exportState.running && mine
+    // Tombol utama diketuk saat render: "Dijeda". Potongan yang sudah jadi tersimpan di manager,
+    // jadi diketuk lagi = melanjutkan dari titik berhenti. Tombol stop = batalkan (buang semuanya).
+    val paused = exportState.paused && mine
+    val progress = if (mine) exportState.progress else 0f
+    val lastSave = exportState.save
 
     // Semua pilihan yang mempengaruhi isi video; sesi lama tidak bisa dilanjutkan kalau ada yang berubah.
     val settingsKey = listOf<Any?>(
         ratio, res, bg, optTranslation, optLetter, optMeta, clipStartMs, clipEndMs, textArgb, panelArgb, song.videoId,
     )
     LaunchedEffect(settingsKey) {
-        if (!exporting && paused) {
-            val old = session
-            session = null
-            paused = false
-            if (old != null) withContext(Dispatchers.IO) { old.close() }
+        if (!exporting && paused) manager.discard()
+    }
+
+    // Halaman terlihat atau tidak: menentukan apakah menu berbagi dibuka di sini atau lewat notifikasi.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var visible by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> { visible = true; manager.uiVisible = true }
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> { visible = false; manager.uiVisible = false }
+                else -> {}
+            }
+        }
+        val started = lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        visible = started
+        manager.uiVisible = started
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            manager.uiVisible = false
+            manager.onPageClosed()
         }
     }
-    DisposableEffect(Unit) {
-        onDispose {
-            exportJobNow?.cancel()
-            val old = sessionNow
-            if (old != null) Thread { old.close() }.start()
+    // Render selesai saat halaman terlihat: buka menu berbagi.
+    val finished = exportState.finished
+    LaunchedEffect(finished, visible) {
+        if (finished != null && visible) {
+            shareVideoFile(context, finished.file, finished.song)
+            manager.consumeFinished()
         }
     }
 
-    fun cancelExport() {
-        if (!exporting) return
-        exportJob?.cancel()
-        exporting = false
-        paused = true
-    }
+    /** Tombol utama saat render berjalan: jeda (potongan yang sudah jadi tersimpan). */
+    fun pauseExport() = manager.pause()
+    /** Tombol stop: batalkan render (berjalan atau dijeda) dan buang berkas sementaranya. */
+    fun cancelExport() = manager.discard()
     fun startExport(save: Boolean) {
         if (exporting) return
+        if (exportState.running) {
+            Toast.makeText(context, t("Video lain masih dibuat"), Toast.LENGTH_SHORT).show()
+            return
+        }
         if (lines.isEmpty()) {
             Toast.makeText(context, t("Lirik tersinkron belum tersedia untuk lagu ini"), Toast.LENGTH_SHORT).show()
             return
@@ -284,74 +309,47 @@ fun ShareVideoPage(
             Toast.makeText(context, t("Simpan butuh Android 10 ke atas, gunakan Bagikan"), Toast.LENGTH_LONG).show()
             return
         }
-        exporting = true
-        paused = false
-        lastSave = save
-        val key = settingsKey
-        val (rw, rh) = ratio.sizeFor(res)
-        val from = clipStartMs
-        val to = clipEndMs
-        val previous = exportJob
-        exportJob = scope.launch {
-            // Tunggu render sebelumnya (yang dijeda) benar-benar berhenti supaya berkas sementara tidak bentrok.
-            previous?.join()
-            val dir = File(context.cacheDir, "share/video")
-            val existing = session
-            val sess: VideoExporter.Session = if (existing != null && existing.key == key) {
-                existing
-            } else {
-                // Sesi baru (atau pilihan berubah): buang sisa lama, mulai dari awal.
-                withContext(Dispatchers.IO) {
-                    existing?.close()
-                    dir.deleteRecursively()
-                    dir.mkdirs()
-                }
-                VideoExporter.createSession(
-                    context = context,
-                    song = song,
-                    startMs = from,
-                    endMs = to,
-                    width = rw,
-                    height = rh,
-                    key = key,
-                    workDir = dir,
-                    rendererFactory = { newRenderer(rw, rh) },
-                ).also { session = it }
-            }
-            progress = sess.progress()
-            val name = song.title.replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').ifEmpty { "olyuno" }.take(40)
-            val out = File(dir, "olyuno-$name.mp4")
-            val running = sess
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    VideoExporter.run(
-                        session = running,
-                        out = out,
-                        isCancelled = { !isActive },
-                        onProgress = { if (exporting) progress = it },
+        val (rw, rh) = app.tunes.share.VideoExporter.resolveSize(ratio, res)
+        // Salinan semua bahan gambar saat tombol diketuk: render bisa berjalan lama setelah halaman ditutup.
+        val sTitle = song.title
+        val sArtist = song.artist
+        val sLines = lines
+        val sPalette = palette
+        val sUseThumbnail = useThumbnail
+        val sCover = cover
+        val sLogo = logo
+        val sStyle = VideoStyle(bg = bg, translation = optTranslation, perLetter = optLetter, meta = optMeta)
+        val sText = textArgb
+        val sPanel = panelArgb
+        val sFonts = fonts
+        manager.start(
+            ShareExportManager.Request(
+                song = song,
+                save = save,
+                key = settingsKey,
+                startMs = clipStartMs,
+                endMs = clipEndMs,
+                width = rw,
+                height = rh,
+                rendererFactory = {
+                    LyricFrameRenderer(
+                        width = rw,
+                        height = rh,
+                        title = sTitle,
+                        artist = sArtist,
+                        lines = sLines,
+                        palette = sPalette,
+                        useThumbnail = sUseThumbnail,
+                        cover = sCover,
+                        logo = sLogo,
+                        style = sStyle,
+                        textColor = sText,
+                        panelColor = sPanel,
+                        fonts = sFonts,
                     )
-                }
-            }
-            exporting = false
-            result.onSuccess {
-                session = null // run() sudah menutup sesi dan menghapus potongan sementara
-                if (save) {
-                    val ok = saveVideoToGallery(context, out, "olyuno-$name")
-                    Toast.makeText(
-                        context,
-                        if (ok) t("Video disimpan ke Galeri") else t("Gagal menyimpan video"),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                } else {
-                    shareVideoFile(context, out, song)
-                }
-            }.onFailure { e ->
-                if (e is CancellationException) throw e
-                session = null
-                withContext(Dispatchers.IO) { running.close() }
-                Toast.makeText(context, t("Gagal membuat video: %s", e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
-            }
-        }
+                },
+            ),
+        )
     }
 
     // ---- tampilan
@@ -443,6 +441,27 @@ fun ShareVideoPage(
                             vm.seekTo(p)
                         },
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                        thumb = {
+                            Box(
+                                Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary),
+                            )
+                        },
+                        track = { sliderState ->
+                            SliderDefaults.Track(
+                                sliderState = sliderState,
+                                modifier = Modifier.height(4.dp),
+                                colors = SliderDefaults.colors(
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = Color.White.copy(alpha = 0.25f),
+                                ),
+                                thumbTrackGapSize = 0.dp,
+                                trackInsideCornerSize = 0.dp,
+                                drawStopIndicator = null,
+                            )
+                        },
                     )
                     Text(
                         fmtSec((clipLen / 1000L).toInt()),
@@ -452,7 +471,7 @@ fun ShareVideoPage(
                 }
 
                 // Ukuran video
-                VideoSectionLabel(t("Ukuran video"))
+                VideoSectionLabel(t("Rasio"))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     VideoRatio.entries.forEach { r ->
                         RatioChip(r, r == ratio, Modifier.weight(1f)) { ratio = r }
@@ -547,7 +566,7 @@ fun ShareVideoPage(
                         .background(if (exporting || paused) primary.copy(alpha = 0.35f) else primary)
                         .clickable {
                             when {
-                                exporting -> cancelExport()
+                                exporting -> pauseExport()
                                 paused -> startExport(save = lastSave)
                                 else -> startExport(save = false)
                             }
@@ -579,17 +598,17 @@ fun ShareVideoPage(
                         .size(50.dp)
                         .clip(RoundedCornerShape(25.dp))
                         .background(
-                            if (exporting) {
+                            if (exporting || paused) {
                                 Brush.verticalGradient(listOf(primary, lerp(primary, Color.Black, 0.22f)))
                             } else {
                                 Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.12f)))
                             },
                         )
-                        .clickable { if (exporting) cancelExport() else startExport(save = true) },
+                        .clickable { if (exporting || paused) cancelExport() else startExport(save = true) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    // Saat render: tombol berubah jadi "stop" seperti tombol berhenti jawaban Olyuno AI.
-                    if (exporting) {
+                    // Saat render berjalan atau dijeda: tombol jadi "stop" yang membatalkan render.
+                    if (exporting || paused) {
                         Icon(Icons.Rounded.Stop, contentDescription = t("Berhenti"), tint = MaterialTheme.colorScheme.onPrimary)
                     } else {
                         Icon(Icons.Rounded.Download, contentDescription = t("Simpan ke Galeri"), tint = Color.White)
@@ -833,46 +852,5 @@ private suspend fun loadCover(context: Context, url: String?): Bitmap? {
             val src = (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
             src?.copy(Bitmap.Config.ARGB_8888, false)
         }.getOrNull()
-    }
-}
-
-private fun shareVideoFile(context: Context, file: File, song: SongItem) {
-    runCatching {
-        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
-        val label = listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" — ")
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "video/mp4"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, label)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.startActivity(
-            Intent.createChooser(send, t("Bagikan video")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-        )
-    }.onFailure {
-        Toast.makeText(context, t("Tidak ada aplikasi untuk berbagi"), Toast.LENGTH_SHORT).show()
-    }
-}
-
-/** Simpan ke Galeri (Movies/Olyuno). Hanya Android 10+, tanpa izin penyimpanan. */
-private fun saveVideoToGallery(context: Context, file: File, displayName: String): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
-    val resolver = context.contentResolver
-    val values = ContentValues().apply {
-        put(MediaStore.Video.Media.DISPLAY_NAME, "$displayName.mp4")
-        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-        put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Olyuno")
-        put(MediaStore.Video.Media.IS_PENDING, 1)
-    }
-    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-    return try {
-        resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
-        values.clear()
-        values.put(MediaStore.Video.Media.IS_PENDING, 0)
-        resolver.update(uri, values, null, null)
-        true
-    } catch (e: Exception) {
-        runCatching { resolver.delete(uri, null, null) }
-        false
     }
 }

@@ -52,6 +52,8 @@ class AppContainer(context: Context) {
     val translations = TranslationRepository(context.cacheDir)
     val info = InfoStore(context)
     val searchHistory = SearchHistoryStore(context)
+    val artistPhotos = app.tunes.data.ArtistPhotoStore(context)
+    val shareExport = app.tunes.share.ShareExportManager(context, notificationPrefs)
     val account = AccountStore(context)
     val appearance = AppearanceStore(context)
     val playlistLinks = app.tunes.data.PlaylistLinkStore(context)

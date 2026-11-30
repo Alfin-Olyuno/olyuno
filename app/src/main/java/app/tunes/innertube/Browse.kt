@@ -581,6 +581,10 @@ private suspend fun InnerTube.resolveArtist(name: String): CollectionRef? {
         .firstOrNull { it.title.trim().equals(q, ignoreCase = true) }
 }
 
+/** Foto profil artis di YouTube Music untuk [name] (hanya yang namanya sama persis), atau null kalau tidak ketemu. */
+suspend fun InnerTube.artistPhoto(name: String): String? =
+    resolveArtist(name)?.thumbnail?.takeIf { it.isNotBlank() }?.hiRes(400)
+
 /** Batas artis mirip per bagian "Mirip dengan", dan batas bawah supaya bagiannya layak tampil. */
 private const val MAX_SIMILAR_ARTISTS = 12
 private const val MIN_SIMILAR_ARTISTS = 3

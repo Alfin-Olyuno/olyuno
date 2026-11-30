@@ -113,7 +113,7 @@ fun HomeScreen(
     }
     val trending by vm.trending.collectAsStateWithLifecycle()
     val recent by vm.recent.collectAsStateWithLifecycle()
-    val topArtists by vm.topArtists.collectAsStateWithLifecycle()
+    val topArtists by vm.anchorArtists.collectAsStateWithLifecycle()
     val account by vm.account.collectAsStateWithLifecycle()
     val mixOwner by vm.mixOwner.collectAsStateWithLifecycle()
     val mixPlaylists by vm.mixPlaylists.collectAsStateWithLifecycle()

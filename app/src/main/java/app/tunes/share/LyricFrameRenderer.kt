@@ -45,12 +45,18 @@ enum class VideoResolution(val label: String, val short: Int) {
     P1080("1080p", 1080),
 }
 
-/** Ukuran video ([w] x [h]) untuk [res]: sisi pendek = resolusi, sisi panjang menurut rasio, dibulatkan ke kelipatan 16. */
+/**
+ * Ukuran video ([w] x [h]) untuk [res] dengan rasio persis (9:16, 1:1, 4:5, 16:9 tanpa pembulatan ke kelipatan 16):
+ * kedua sisi = kelipatan bilangan rasio dengan pengali genap (syarat H.264), sisi pendek sedekat mungkin dengan resolusi.
+ * Contoh 9:16 = 486x864 / 720x1280 / 1080x1920, 4:5 = 480x600 / 720x900 / 1080x1350.
+ */
 fun VideoRatio.sizeFor(res: VideoResolution): Pair<Int, Int> {
-    val shortBase = min(w, h).toFloat()
-    val k = res.short / shortBase
-    fun snap16(v: Float) = max(16, (v / 16f).roundToInt() * 16)
-    return snap16(w * k) to snap16(h * k)
+    fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
+    val g = gcd(w, h)
+    val rw = w / g
+    val rh = h / g
+    val k = (((res.short.toFloat() / min(rw, rh)) / 2f).roundToInt() * 2).coerceAtLeast(2)
+    return rw * k to rh * k
 }
 
 /** Latar video: [Lyrics] = sama seperti latar halaman lirik di pemutar. */
