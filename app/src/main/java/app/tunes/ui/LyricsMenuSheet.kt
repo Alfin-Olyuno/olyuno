@@ -127,7 +127,7 @@ fun LyricsMenuSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    t("Bagikan lirik"),
+                    t("Bagikan"),
                     color = sheetInk,
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f),

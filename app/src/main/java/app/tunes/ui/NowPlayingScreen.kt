@@ -130,6 +130,8 @@ fun NowPlayingScreen(
         songPalette.copy(top = top, bottom = bottom, extra1 = top, extra2 = top, extra3 = top)
     } ?: songPalette
     var showLyrics by rememberSaveable { mutableStateOf(false) }
+    // Halaman "Bagikan video" (dibuka dari menu lirik > Bagikan > Bagikan video).
+    var showShareVideo by remember { mutableStateOf(false) }
     // Background tampilan lirik: nyala = tanpa panel; mati = panel warna di sekitar teks lirik (thumbnail tetap ada).
     val lyricsBg by vm.lyricsBg.collectAsStateWithLifecycle()
     val lyricsPanelCustom by vm.lyricsPanelCustom.collectAsStateWithLifecycle()
@@ -260,6 +262,7 @@ fun NowPlayingScreen(
                         navBottom = navBottom,
                         immersive = lyricsImmersive,
                         panelColor = if (lyricsBg) null else lyricsPanelColor,
+                        onShareVideo = { showShareVideo = true },
                     )
                 }
 
@@ -679,6 +682,24 @@ private fun PlayerPage(
             onDismiss = { showSleepSheet = false },
         )
     }
+    if (showShareVideo) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showShareVideo = false },
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            ShareVideoPage(
+                vm = vm,
+                state = state,
+                song = song,
+                palette = palette,
+                useThumbnail = bgThumbnail,
+                onClose = { showShareVideo = false },
+            )
+        }
+    }
     }
 }
 
@@ -694,6 +715,7 @@ private fun LyricsPage(
     navBottom: androidx.compose.ui.unit.Dp,
     immersive: Boolean,
     panelColor: Color?,
+    onShareVideo: () -> Unit,
 ) {
     // Hanya dikoleksi saat halaman lirik tampil, jadi lirik baru diunduh ketika benar-benar dibuka.
     val lyrics by vm.lyrics.collectAsStateWithLifecycle()
@@ -733,6 +755,8 @@ private fun LyricsPage(
     }
     // Menu titik tiga: muat ulang, salin, mengikuti per lirik, terjemahan, bagikan.
     var showMenuSheet by remember { mutableStateOf(false) }
+    // Sheet "Bagikan": musik, lirik, atau video.
+    var showShareSheet by remember { mutableStateOf(false) }
     // Cari lirik: sheet pencarian + permintaan gulir ke baris hasil yang dipilih.
     var showSearchSheet by remember { mutableStateOf(false) }
     var lyricsJump by remember(song.videoId) { mutableStateOf<LyricsJump?>(null) }
@@ -803,6 +827,19 @@ private fun LyricsPage(
             },
             onShare = {
                 showMenuSheet = false
+                showShareSheet = true
+            },
+            onDismiss = { showMenuSheet = false },
+        )
+    }
+    if (showShareSheet) {
+        ShareChoiceSheet(
+            onShareMusic = {
+                showShareSheet = false
+                shareSongLink(lyricsContext, song.title, song.artist, song.videoId)
+            },
+            onShareLyrics = {
+                showShareSheet = false
                 val text = readyText()
                 if (text == null) {
                     Toast.makeText(lyricsContext, t("Lirik belum tersedia"), Toast.LENGTH_SHORT).show()
@@ -810,7 +847,11 @@ private fun LyricsPage(
                     shareLyrics(lyricsContext, song.title, song.artist, text)
                 }
             },
-            onDismiss = { showMenuSheet = false },
+            onShareVideo = {
+                showShareSheet = false
+                onShareVideo()
+            },
+            onDismiss = { showShareSheet = false },
         )
     }
     if (showSearchSheet) {

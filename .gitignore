@@ -9,3 +9,10 @@ out/
 out2/
 Olyuno.apk
 RELEASE_NOTES.md
+
+*.jks
+*.keystore
+Olyuno.apk
+RELEASE_NOTES.md
+out/
+out2/

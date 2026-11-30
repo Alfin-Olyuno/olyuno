@@ -49,3 +49,22 @@ fun shareLyrics(context: Context, title: String, artist: String, text: String) {
         Toast.makeText(context, t("Tidak ada aplikasi untuk berbagi"), Toast.LENGTH_SHORT).show()
     }
 }
+
+/** Bagikan judul, artis, dan tautan YouTube Music lagu lewat menu berbagi bawaan Android. */
+fun shareSongLink(context: Context, title: String, artist: String, videoId: String) {
+    val label = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" — ")
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, title)
+        putExtra(
+            Intent.EXTRA_TEXT,
+            if (videoId.startsWith(app.tunes.innertube.LOCAL_ID_PREFIX)) label
+            else "$label\nhttps://music.youtube.com/watch?v=$videoId",
+        )
+    }
+    try {
+        context.startActivity(Intent.createChooser(send, t("Bagikan lagu")))
+    } catch (e: Exception) {
+        Toast.makeText(context, t("Tidak ada aplikasi untuk berbagi"), Toast.LENGTH_SHORT).show()
+    }
+}
