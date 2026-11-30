@@ -332,6 +332,24 @@ fun NowPlayingScreen(
             }
         }
     }
+    if (showShareVideo) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showShareVideo = false },
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            ShareVideoPage(
+                vm = vm,
+                state = state,
+                song = song,
+                palette = palette,
+                useThumbnail = bgThumbnail,
+                onClose = { showShareVideo = false },
+            )
+        }
+    }
 }
 
 private const val QUEUE_HEADER_INDEX = 5
@@ -681,24 +699,6 @@ private fun PlayerPage(
             onCancel = vm::cancelSleepTimer,
             onDismiss = { showSleepSheet = false },
         )
-    }
-    if (showShareVideo) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showShareVideo = false },
-            properties = androidx.compose.ui.window.DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
-        ) {
-            ShareVideoPage(
-                vm = vm,
-                state = state,
-                song = song,
-                palette = palette,
-                useThumbnail = bgThumbnail,
-                onClose = { showShareVideo = false },
-            )
-        }
     }
     }
 }
