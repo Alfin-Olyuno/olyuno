@@ -1827,6 +1827,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Kecepatan pemutaran (0.5x-2x) dan Jaga nada. */
     val playbackSpeed: StateFlow<Float> = container.playbackPrefs.speed
     fun setPlaybackSpeed(v: Float) = container.playbackPrefs.setSpeed(v)
+    val crossfade: StateFlow<Boolean> = container.playbackPrefs.crossfade
+    fun setCrossfade(on: Boolean) = container.playbackPrefs.setCrossfade(on)
+    val crossfadeSkip: StateFlow<Boolean> = container.playbackPrefs.crossfadeSkip
+    fun setCrossfadeSkip(on: Boolean) = container.playbackPrefs.setCrossfadeSkip(on)
+    val crossfadeSec: StateFlow<Int> = container.playbackPrefs.crossfadeSec
+    fun setCrossfadeSec(v: Int) = container.playbackPrefs.setCrossfadeSec(v)
     val keepPitch: StateFlow<Boolean> = container.playbackPrefs.keepPitch
     fun setKeepPitch(on: Boolean) = container.playbackPrefs.setKeepPitch(on)
 
@@ -1922,8 +1928,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun resetIslandAppearance() = container.islandPrefs.resetAppearance()
 
     // ------------------------------------------------------------ kualitas audio
-    val audioQuality: StateFlow<app.tunes.data.AudioQuality> = container.playbackPrefs.quality
-    fun setAudioQuality(q: app.tunes.data.AudioQuality) = container.playbackPrefs.setQuality(q)
+    val dataQuality: StateFlow<app.tunes.data.WifiQuality> = container.playbackPrefs.dataQuality
+    fun setDataQuality(q: app.tunes.data.WifiQuality) = container.playbackPrefs.setDataQuality(q)
     val wifiQuality: StateFlow<app.tunes.data.WifiQuality> = container.playbackPrefs.wifiQuality
     fun setWifiQuality(q: app.tunes.data.WifiQuality) = container.playbackPrefs.setWifiQuality(q)
 

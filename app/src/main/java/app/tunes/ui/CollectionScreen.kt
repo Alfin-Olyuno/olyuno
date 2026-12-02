@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import app.tunes.CollectionState
 import app.tunes.MainViewModel
 import app.tunes.innertube.CollectionInfo
+import app.tunes.innertube.isLocal
 import app.tunes.innertube.CollectionKind
 import app.tunes.innertube.CollectionRef
 import app.tunes.innertube.SongItem
@@ -94,6 +95,13 @@ fun CollectionScreen(
     PageBackHandler(enabled = searching) {
         searching = false
         query = ""
+    }
+    // Mode pilih manual untuk unduhan (selain lagu solo).
+    var selecting by remember(ref.key) { mutableStateOf(false) }
+    var selected by remember(ref.key) { mutableStateOf(emptySet<String>()) }
+    PageBackHandler(enabled = selecting) {
+        selecting = false
+        selected = emptySet()
     }
     val bars = rememberBarsCollapse(countUnconsumed = true)
     // Playlist / album yang sudah diunduh sebagai paket: menu berubah jadi "Hapus unduhan".
@@ -162,7 +170,14 @@ fun CollectionScreen(
                                     onPlay = { vm.playList(songs, 0) },
                                     onShuffle = { vm.playList(songs.shuffled(), 0) },
                                     onAddAll = { vm.addAllToQueue(songs) },
-                                    onDownload = { vm.downloadCollection(ref, state.info, songs) },
+                                    onDownload = {
+                                        if (songs.count { !it.isLocal } > 1) {
+                                            searching = false
+                                            query = ""
+                                            selected = emptySet()
+                                            selecting = true
+                                        } else vm.downloadCollection(ref, state.info, songs)
+                                    },
                                     downloaded = packDownloaded,
                                     onRemoveDownload = { vm.removeCollectionDownload(ref.key) },
                                     following = followed.any { it.title.trim().equals(ref.title.trim(), true) || (it.browseId != null && it.browseId == ref.browseId) },
@@ -174,8 +189,14 @@ fun CollectionScreen(
                                     modifier = smoothItem(),
                                     song = song,
                                     isCurrent = song.videoId == currentId,
-                                    onClick = { vm.playList(shown, index) },
-                                    menu = { dismiss -> SongMenu(vm, song, dismiss) },
+                                    onClick = {
+                                        if (!selecting) vm.playList(shown, index)
+                                        else if (!song.isLocal) {
+                                            selected = if (song.videoId in selected) selected - song.videoId else selected + song.videoId
+                                        }
+                                    },
+                                    menu = if (selecting) null else ({ dismiss -> SongMenu(vm, song, dismiss) }),
+                                    selected = if (selecting && !song.isLocal) song.videoId in selected else null,
                                 )
                             }
                         }
@@ -193,7 +214,47 @@ fun CollectionScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (searching) {
+                    if (selecting) {
+                        val loaded = state as? CollectionState.Loaded
+                        val pickable = loaded?.songs.orEmpty().filter { !it.isLocal }
+                        val allSelected = pickable.isNotEmpty() && pickable.all { it.videoId in selected }
+                        HeroIconButton(Icons.Rounded.Close, t("Batal")) { selecting = false; selected = emptySet() }
+                        Text(
+                            t("%d dipilih", selected.size),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        // Pilih semua: ikon saja, tanpa teks. Menyala saat semua terpilih.
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (allSelected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                                )
+                                .clickable {
+                                    selected = if (allSelected) emptySet() else pickable.map { it.videoId }.toSet()
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                SelectAllLinesIcon,
+                                contentDescription = t("Pilih semua"),
+                                tint = if (allSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        if (selected.isNotEmpty() && loaded != null) {
+                            HeroIconButton(Icons.Rounded.Download, t("Unduh")) {
+                                val picked = loaded.songs.filter { it.videoId in selected }
+                                val whole = picked.size == pickable.size &&
+                                    (ref.kind == CollectionKind.PLAYLIST || ref.kind == CollectionKind.ALBUM)
+                                if (whole) vm.downloadCollection(ref, loaded.info, loaded.songs) else vm.downloadAll(picked)
+                                selecting = false
+                                selected = emptySet()
+                            }
+                        }
+                    } else if (searching) {
                         TextField(
                             value = query,
                             onValueChange = { query = it },

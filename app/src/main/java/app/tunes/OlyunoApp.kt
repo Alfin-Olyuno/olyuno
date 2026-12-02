@@ -68,29 +68,23 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
     /**
-     * Tingkat bitrate yang benar-benar dipakai. Hemat data -> Rendah. Tinggi/Rendah (pilihan manual) berlaku di
-     * mana pun. Otomatis: jaringan berkuota (data seluler/hotspot) -> Rendah; Wi-Fi/ethernet -> sesuai
-     * "Kualitas audio di Wi-Fi"; kalau status jaringan tak terbaca, dianggap Wi-Fi.
+     * Tingkat bitrate yang benar-benar dipakai. Hemat data -> Rendah. Jaringan berkuota (data seluler/hotspot)
+     * memakai "Kualitas audio di Data"; Wi-Fi/ethernet memakai "Kualitas audio di Wi-Fi". Kalau status jaringan
+     * tak terbaca, dianggap Wi-Fi.
      */
     private fun effectiveQuality(ctx: Context): StreamTier {
         if (playbackPrefs.dataSaver.value) return StreamTier.Low
-        return when (playbackPrefs.quality.value) {
-            app.tunes.data.AudioQuality.High -> StreamTier.Best
-            app.tunes.data.AudioQuality.Low -> StreamTier.Low
-            app.tunes.data.AudioQuality.Auto -> {
-                val metered = try {
-                    val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-                    cm.isActiveNetworkMetered
-                } catch (e: Exception) {
-                    false
-                }
-                if (metered) StreamTier.Low
-                else when (playbackPrefs.wifiQuality.value) {
-                    app.tunes.data.WifiQuality.High -> StreamTier.Best
-                    app.tunes.data.WifiQuality.Standard -> StreamTier.Standard
-                    app.tunes.data.WifiQuality.Saver -> StreamTier.Low
-                }
-            }
+        val metered = try {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            cm.isActiveNetworkMetered
+        } catch (e: Exception) {
+            false
+        }
+        val choice = if (metered) playbackPrefs.dataQuality.value else playbackPrefs.wifiQuality.value
+        return when (choice) {
+            app.tunes.data.WifiQuality.High -> StreamTier.Best
+            app.tunes.data.WifiQuality.Standard -> StreamTier.Standard
+            app.tunes.data.WifiQuality.Saver -> StreamTier.Low
         }
     }
 

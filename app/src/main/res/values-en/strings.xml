@@ -5,4 +5,9 @@
     <string name="shortcut_shuffle_liked_long">Shuffle liked songs</string>
     <string name="shortcut_search">Search</string>
     <string name="shortcut_search_long">Search songs</string>
+    <string name="widget_description">Olyuno music controls on your home screen</string>
+    <string name="widget_prev">Previous</string>
+    <string name="widget_play_pause">Play or pause</string>
+    <string name="widget_next">Next</string>
+    <string name="widget_idle_hint">Tap to play</string>
 </resources>

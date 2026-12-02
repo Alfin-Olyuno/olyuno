@@ -6,8 +6,17 @@ Kalau build diulang karena perbaikan atau fitur yang sama belum berhasil dan tid
 
 Ingat itu juga berlaku ke notes ketika build apk Olyuno ke Github.
 
+Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal karena sebab apa pun) lalu kodenya diperbaiki dan di-push ulang, itu BUKAN perbaikan baru. Perbaikan itu hanya usaha ulang untuk fitur atau perbaikan yang sama. Jadi catatan build tidak diubah sama sekali: tidak ada entri baru, tanggal tidak diganti, tidak ada baris `perbaikan:` tambahan, dan pesan commit sama persis dengan sebelumnya. Entri baru hanya dibuat kalau ada fitur atau perbaikan baru yang benar-benar terlihat oleh pengguna aplikasi.
+
 ### 2026-12-02
 penambahan: Notifikasi rilis baru dari artis yang diikuti, saklar Simpan riwayat pencarian di Pemutaran, dan tombol Atur ulang tampilan di Dynamic Island.
+penambahan: Kualitas audio di Wi-Fi dan Kualitas audio di Data sekarang terpisah, masing-masing berlaku sesuai jaringan yang dipakai.
+penambahan: Crossfade jadi satu penggeser 0-12 detik, ada opsi Crossfade saat skip, dan widget kontrol musik di layar utama.
+perbaikan: Warna tombol dan pilihan di halaman Bagikan video sekarang menyatu dengan warna lagu.
+perbaikan: Warna tampilan Putih dan Ikuti sistem sekarang putih keabu-abuan lembut, sedangkan kartu, menu, dan sheet putih bersih.
+perbaikan: Kartu Disukai di Mix untukmu kembali berwarna gradien ungu ke pink.
+perbaikan: Kontrol musik dihapus dari halaman Notifikasi.
+perbaikan: Transisi crossfade lebih halus dan tampilannya dirapikan.
 
 ### 2026-11-30
 penambahan: Render Bagikan video bisa jalan di latar belakang dengan notifikasi progres dan hasil, bisa dimatikan di halaman Notifikasi.

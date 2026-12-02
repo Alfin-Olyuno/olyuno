@@ -41,7 +41,7 @@ fun sheetIsLight(): Boolean {
 /** Warna latar sheet: putih bersemburat aksen (Ikuti sistem) atau permukaan gelap tema (lainnya). */
 @Composable
 fun sheetContainerColor(): Color =
-    if (sheetIsLight()) glassContainer(lerp(Color.White, systemLightScheme().primary, 0.035f))
+    if (sheetIsLight()) glassContainer(Color.White)
     else glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh)
 
 /** Nilai contentColor untuk ModalBottomSheet. */

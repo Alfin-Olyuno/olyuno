@@ -33,7 +33,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -132,6 +134,8 @@ fun SongRow(
     /** Beri latar warna aksen (dari cover lagu) 75% transparan pada lagu yang sedang diputar (dipakai di antrean). */
     highlightCurrent: Boolean = false,
     menu: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
+    /** null = mode biasa; true/false = mode pilih manual (centang menggantikan menu titik tiga). */
+    selected: Boolean? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
@@ -171,7 +175,14 @@ fun SongRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (menu != null) {
+        if (selected != null) {
+            Icon(
+                if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(12.dp),
+            )
+        } else if (menu != null) {
             IconButton(onClick = { menuOpen = true }) {
                 Icon(Icons.Rounded.MoreVert, contentDescription = t("Menu"))
             }

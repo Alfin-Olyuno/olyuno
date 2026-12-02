@@ -549,7 +549,7 @@ private fun MixLikedCard(likedCount: Int, onClick: () -> Unit) {
             modifier = Modifier
                 .size(MIX_CARD_SIZE)
                 .clip(RoundedCornerShape(16.dp))
-                .background(androidx.compose.ui.graphics.SolidColor(Color(0xFF2C2C2E))),
+                .background(Brush.linearGradient(listOf(Color(0xFF7C4DFF), Color(0xFFFF4F9A)))),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Rounded.ThumbUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(72.dp))

@@ -336,17 +336,6 @@ fun NotificationsPage(
             }
 
             Spacer(Modifier.height(8.dp))
-            SectionTitle(t("Pemutaran"))
-            MenuGroup {
-                SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.MusicNote, contentDescription = null, modifier = Modifier.size(24.dp)) },
-                    label = t("Kontrol musik"),
-                    description = t("Selalu tampil saat musik diputar."),
-                    dimmed = !granted,
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
             MenuGroup {
                 MenuItem(Icons.Rounded.Settings, t("Pengaturan notifikasi aplikasi"), { openAppNotificationSettings(context) })
             }

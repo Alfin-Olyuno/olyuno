@@ -92,6 +92,7 @@ Aturan singkat: nama zip dan judul versi di sini selalu sama dengan `versionName
 - Judul riwayat chat di halaman Olyuno AI sekarang dibuat otomatis oleh model Olyuno 1.0 setelah jawaban pertama selesai: singkat (2-5 kata, maksimal 36 karakter) dan jelas seperti judul obrolan di aplikasi AI lain, mis. "Makna lagu Snowman", bukan lagi potongan panjang dari pesan pertama. Selalu memakai Olyuno 1.0 walau model yang dipilih Olyuno 2.0. Perintah judul ditulis sebagai pesan pengguna lengkap dengan contoh (few-shot) karena Olyuno 1.0 sering mengabaikan perintah sistem dan malah menjawab pertanyaannya; keluaran yang bukan judul (lebih dari 6 kata / 40 karakter) ditolak, bukan dipotong, dan dicoba sekali lagi. Sebelum judulnya siap (atau kalau gagal dibuat), dipakai pesan pertama yang dipendekkan jadi 40 karakter dan akan dicoba lagi pada jawaban berikutnya. Obrolan lama ikut mendapat judul baru saat dilanjutkan. Penanda judul disimpan di kunci `titledV2`, jadi judul jelek dari uji awal (jawaban AI yang terpotong) ikut dibuat ulang. Kode di `LyricsAnalyzer.kt` (`chatTitle`), `MainViewModel.kt` (`maybeGenerateTitle`), `BedahHistoryStore.kt` (kolom `titled`). Belum diuji build di sini.
 
 ### Diubah
+- Warna tampilan **Putih** dan **Ikuti sistem** (terang): latar jadi putih keabu-abuan lembut (EEEEEE), sedangkan kartu, menu, dialog, bilah bawah, dan sheet putih bersih. Diubah di `LightScheme` (`ui/theme/Theme.kt`) dan `ui/SheetStyle.kt`. Mode Hitam dan Kustom tidak berubah.
 - Di halaman Bagikan video, tombol utama ("Membuat video %" / "Dijeda") sekarang yang menjeda dan melanjutkan render. Tombol ikon stop di sebelah kanannya sekarang membatalkan render sepenuhnya (berjalan atau sedang dijeda), membuang potongan sementara, dan tombol kembali jadi "Bagikan video" + unduh. Sebelumnya stop hanya menjeda. Kode di `ShareVideoPage.kt`. Belum diuji build di sini.
 - Di halaman Bagikan video, teks "Ukuran video" diganti "Rasio". Ukuran video hasil sekarang memakai rasio persis 9:16, 1:1, 4:5, dan 16:9 di semua resolusi (mis. 9:16 = 486x864 / 720x1280 / 1080x1920, 4:5 = 480x600 / 720x900 / 1080x1350), tidak lagi dibulatkan ke kelipatan 16. Encoder dipilih yang benar-benar mendukung ukuran itu; kalau perangkat tidak mendukung, turun ke resolusi di bawahnya dengan rasio tetap sama. Kode di `LyricFrameRenderer.kt` (`sizeFor`), `VideoExporter.kt` (`pickEncoder`, `resolveSize`), `ShareVideoPage.kt`, `EnglishStrings.kt`. Belum diuji build dan belum dijalankan di perangkat.
 - Unduhan lagu sekarang disimpan di `Android/data/app.tunes/files/downloads_cache` (bukan penyimpanan internal), lewat `MediaCaches.kt`. Unduhan lama dipindahkan otomatis.
@@ -102,12 +103,19 @@ Aturan singkat: nama zip dan judul versi di sini selalu sama dengan `versionName
 - Teks Olyuno AI di halaman Tentang (`AboutPage.kt`, terjemahan di `EnglishStrings.kt`) dan panduan aplikasi untuk Olyuno AI (`LyricsAnalyzer.kt`) dibuat lebih umum: tidak lagi menyebut model lokal, server lokal, atau model buatan sendiri. Sebutan Gemini/Google dan pernyataan bahwa data dikirim ke server Olyuno dan ke Google tetap ada.
 
 ### Diperbaiki
+- Build gagal karena import yang kurang: `getValue` dan `setValue` di `AndaScreen.kt`, ikon `Person` di `LibraryScreen.kt`.
+- Kartu **Disukai** di Beranda > Mix untukmu kembali bergradien ungu ke pink (`MixLikedCard` di `HomeScreen.kt`), tidak lagi kotak abu-abu polos.
+- Halaman **Bagikan video**: tombol, pilihan, dan penggeser memakai warna aksen lagu seperti pemutar, tidak lagi hitam. `ShareVideoPage` dibungkus skema warna pemutar di `NowPlayingScreen.kt`.
 - Splash Olyuno tidak lagi terlihat dobel di Android 12 ke atas: ikon splash sistem dikosongkan dan latar jendela dibuat putih, jadi yang tampil hanya animasi logo `LaunchSplash`. Kode di `res/values-v31/themes.xml`, `res/values-night-v31/themes.xml`, `res/drawable/splash_empty.xml` (baru). Belum diuji di perangkat.
 - Build gagal di `MainViewModel.kt` ("Unresolved reference 'tunes'") karena `app` tertutup parameter konstruktor; sekarang memakai `import app.tunes.data.ArtistPhotoStore`.
 - Build gagal di `ShareExportManager.kt` karena `conflate()` pada StateFlow sudah dilarang (error); dihapus karena StateFlow memang sudah menggabung nilai.
 - Progres render Bagikan video tidak lagi melompat ke 10% lalu turun ke 5% saat dimulai atau dilanjutkan setelah dijeda. Sekarang mulai dari 0% selama audio disiapkan, dan angkanya tidak pernah turun dalam satu render. Kode di `VideoExporter.kt` (`progress`), `ShareExportManager.kt`. Belum diuji build di sini.
 
+### Dihapus
+- Bagian **Pemutaran > Kontrol musik** dihapus dari halaman Pengaturan > Notifikasi (`ui/NotificationsPage.kt`). Notifikasi kontrol musik saat lagu diputar tidak diubah.
+
 ### Perlu diperhatikan
+- Warna tema terang, warna tombol Bagikan video, dan gradien kartu Disukai belum diuji build di sini. Warna ungu (7C4DFF) dan pink (FF4F9A) kartu Disukai ditebak dari komentar di kode, bukan dari versi lamanya.
 - Tidak ada perubahan fitur di versi ini selain nomor versi. Belum diuji build di sini.
 
 ## V1.0.2 (2026-11-26)

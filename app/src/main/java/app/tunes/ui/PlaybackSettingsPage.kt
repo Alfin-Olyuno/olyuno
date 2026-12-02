@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -47,7 +49,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tunes.MainViewModel
-import app.tunes.data.AudioQuality
 import app.tunes.data.WifiQuality
 import app.tunes.i18n.t
 import app.tunes.player.PlayerState
@@ -65,19 +66,22 @@ fun PlaybackSettingsPage(
     val sleep by vm.sleepTimer.collectAsStateWithLifecycle()
     val skipSilence by vm.skipSilence.collectAsStateWithLifecycle()
     val normalizeVolume by vm.normalizeVolume.collectAsStateWithLifecycle()
-    val quality by vm.audioQuality.collectAsStateWithLifecycle()
+    val dataQuality by vm.dataQuality.collectAsStateWithLifecycle()
     val wifiQuality by vm.wifiQuality.collectAsStateWithLifecycle()
     val dataSaver by vm.dataSaver.collectAsStateWithLifecycle()
     var showDataSaver by rememberSaveable { mutableStateOf(false) }
     val speed by vm.playbackSpeed.collectAsStateWithLifecycle()
     val resumeOnHeadset by vm.resumeOnHeadset.collectAsStateWithLifecycle()
     val keepPitch by vm.keepPitch.collectAsStateWithLifecycle()
+    val crossfade by vm.crossfade.collectAsStateWithLifecycle()
+    val crossfadeSec by vm.crossfadeSec.collectAsStateWithLifecycle()
+    val crossfadeSkip by vm.crossfadeSkip.collectAsStateWithLifecycle()
     val sleepFade by vm.sleepFade.collectAsStateWithLifecycle()
     val privateMode by vm.privateMode.collectAsStateWithLifecycle()
     val recordSearch by vm.recordSearchHistory.collectAsStateWithLifecycle()
     val wifiOnly by vm.wifiOnlyDownloads.collectAsStateWithLifecycle()
     var showSpeed by rememberSaveable { mutableStateOf(false) }
-    var showQuality by rememberSaveable { mutableStateOf(false) }
+    var showDataQuality by rememberSaveable { mutableStateOf(false) }
     var showWifiQuality by rememberSaveable { mutableStateOf(false) }
     var showSleep by rememberSaveable { mutableStateOf(false) }
     SubPage(title = t("Pemutaran"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
@@ -134,7 +138,71 @@ fun PlaybackSettingsPage(
                     onChange = vm::setSleepFade,
                 )
             }
-            // Privasi: kartu terpisah, karena ini soal pencatatan, bukan cara memutar.
+            // Transisi antar lagu: durasi hanya tampil saat Pudar antar lagu nyala.
+            SectionTitle(t("Crossfade"))
+            MenuGroup {
+                val crossfadeValue = if (crossfade) crossfadeSec else 0
+                Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(24.dp))
+                        Text(
+                            t("Pudar antar lagu"),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f).padding(start = 16.dp),
+                        )
+                        Text(
+                            if (crossfadeValue == 0) t("Mati") else t("%d detik", crossfadeValue),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (crossfadeValue == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    androidx.compose.material3.Slider(
+                        value = crossfadeValue.toFloat(),
+                        onValueChange = {
+                            val v = it.toInt()
+                            if (v == 0) {
+                                if (crossfade) vm.setCrossfade(false)
+                            } else {
+                                vm.setCrossfadeSec(v)
+                                if (!crossfade) vm.setCrossfade(true)
+                            }
+                        },
+                        valueRange = 0f..12f,
+                        steps = 11,
+                    )
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(
+                            t("Mati"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            t("%d detik", 12),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        t("Lagu berikutnya mulai sebelum lagu sekarang selesai, lalu keduanya saling memudar."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                androidx.compose.animation.AnimatedVisibility(visible = crossfadeValue > 0) {
+                    Column {
+                        MenuDivider()
+                        SwitchMenuRow(
+                            leading = { Icon(Icons.Rounded.SkipNext, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                            label = t("Crossfade saat skip"),
+                            description = t("Tombol next juga memudarkan lagu, bukan memotongnya langsung."),
+                            checked = crossfadeSkip,
+                            onChange = vm::setCrossfadeSkip,
+                        )
+                    }
+                }
+            }
             SectionTitle(t("Privasi"))
             MenuGroup {
                 SwitchMenuRow(
@@ -188,14 +256,14 @@ fun PlaybackSettingsPage(
                     dimmed = dataSaver,
                 )
                 MenuDivider()
-                // Kualitas audio: diketuk membuka modal pilihan (Otomatis / Tinggi / Rendah).
-                // Saat Hemat data nyala, kualitas dikunci Rendah dan baris ini tidak bisa diubah.
+                // Kualitas audio di Wi-Fi dan di Data berdiri sendiri: yang dipakai tergantung jaringan aktif.
+                // Saat Hemat data nyala, keduanya dikunci Rendah.
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.HighQuality, contentDescription = null, modifier = Modifier.size(24.dp)) },
-                    label = t("Kualitas audio"),
-                    description = if (dataSaver) t("Dikunci Rendah oleh Hemat data") else t("Kualitas suara %s", qualityLabel(quality)),
+                    leading = { Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    label = t("Kualitas audio di Wi-Fi"),
+                    description = if (dataSaver) t("Dikunci Rendah oleh Hemat data") else wifiQualityLabel(wifiQuality),
                     dimmed = dataSaver,
-                    onClick = if (dataSaver) null else ({ showQuality = true }),
+                    onClick = if (dataSaver) null else ({ showWifiQuality = true }),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -204,18 +272,12 @@ fun PlaybackSettingsPage(
                     )
                 }
                 MenuDivider()
-                // Kualitas audio di Wi-Fi: hanya berlaku bila Kualitas audio = Otomatis dan Hemat data mati.
-                val wifiActive = !dataSaver && quality == AudioQuality.Auto
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(24.dp)) },
-                    label = t("Kualitas audio di Wi-Fi"),
-                    description = when {
-                        dataSaver -> t("Dikunci Rendah oleh Hemat data")
-                        quality != AudioQuality.Auto -> t("Berlaku bila Kualitas audio diatur Otomatis")
-                        else -> wifiQualityLabel(wifiQuality)
-                    },
-                    dimmed = !wifiActive,
-                    onClick = if (wifiActive) ({ showWifiQuality = true }) else null,
+                    leading = { Icon(Icons.Rounded.HighQuality, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    label = t("Kualitas audio di Data"),
+                    description = if (dataSaver) t("Dikunci Rendah oleh Hemat data") else wifiQualityLabel(dataQuality),
+                    dimmed = dataSaver,
+                    onClick = if (dataSaver) null else ({ showDataQuality = true }),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -289,25 +351,27 @@ fun PlaybackSettingsPage(
         )
     }
 
-    if (showQuality) {
-        AudioQualityDialog(
-            selected = quality,
-            onSelect = {
-                vm.setAudioQuality(it)
-                showQuality = false
-            },
-            onDismiss = { showQuality = false },
-        )
-    }
-
     if (showWifiQuality) {
-        WifiQualityDialog(
+        QualityDialog(
+            title = t("Kualitas audio di Wi-Fi"),
             selected = wifiQuality,
             onSelect = {
                 vm.setWifiQuality(it)
                 showWifiQuality = false
             },
             onDismiss = { showWifiQuality = false },
+        )
+    }
+
+    if (showDataQuality) {
+        QualityDialog(
+            title = t("Kualitas audio di Data"),
+            selected = dataQuality,
+            onSelect = {
+                vm.setDataQuality(it)
+                showDataQuality = false
+            },
+            onDismiss = { showDataQuality = false },
         )
     }
 
@@ -324,19 +388,7 @@ fun PlaybackSettingsPage(
 }
 
 /** Nama pilihan kualitas audio (dipakai di baris halaman dan di modal). */
-private fun qualityLabel(q: AudioQuality): String = when (q) {
-    AudioQuality.Auto -> t("Otomatis")
-    AudioQuality.High -> t("Tinggi")
-    AudioQuality.Low -> t("Rendah")
-}
-
 /** Penjelasan singkat tiap pilihan kualitas audio. */
-private fun qualityDescription(q: AudioQuality): String = when (q) {
-    AudioQuality.Auto -> t("Di Wi-Fi mengikuti pilihan \"Kualitas audio di Wi-Fi\", di data seluler rendah.")
-    AudioQuality.High -> t("Selalu memutar dengan kualitas suara tertinggi. Memakai lebih banyak data.")
-    AudioQuality.Low -> t("Selalu memutar dengan kualitas suara rendah. Hemat data.")
-}
-
 private fun wifiQualityLabel(q: WifiQuality): String = when (q) {
     WifiQuality.High -> t("Tinggi (hingga 256 kbps)")
     WifiQuality.Standard -> t("Standar (128 kbps)")
@@ -349,9 +401,10 @@ private fun wifiQualityDescription(q: WifiQuality): String = when (q) {
     WifiQuality.Saver -> t("Bitrate terendah yang tersedia. Hemat data, kualitas suara berkurang.")
 }
 
-/** Modal pilihan kualitas audio di Wi-Fi: Tinggi, Standar, Hemat. */
+/** Modal pilihan kualitas audio (Wi-Fi atau Data): Tinggi, Standar, Hemat. */
 @Composable
-private fun WifiQualityDialog(
+private fun QualityDialog(
+    title: String,
     selected: WifiQuality,
     onSelect: (WifiQuality) -> Unit,
     onDismiss: () -> Unit,
@@ -363,7 +416,7 @@ private fun WifiQualityDialog(
         containerColor = glassContainer(scheme.surfaceContainerHigh),
         title = {
             DialogDim()
-            Text(t("Kualitas audio di Wi-Fi"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         },
         text = {
             Column {
@@ -396,56 +449,6 @@ private fun WifiQualityDialog(
 }
 
 /** Modal pilihan kualitas audio: Otomatis, lalu Tinggi, lalu Rendah. */
-@Composable
-private fun AudioQualityDialog(
-    selected: AudioQuality,
-    onSelect: (AudioQuality) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = glassContainer(scheme.surfaceContainerHigh),
-        title = {
-            DialogDim()
-            Text(t("Kualitas audio"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        },
-        text = {
-            Column {
-                listOf(AudioQuality.Auto, AudioQuality.High, AudioQuality.Low).forEach { q ->
-                    QualityOption(q, selected = q == selected) { onSelect(q) }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(t("Batal")) }
-        },
-    )
-}
-
-@Composable
-private fun QualityOption(quality: AudioQuality, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = onClick)
-        Column(Modifier.weight(1f).padding(start = 8.dp)) {
-            Text(qualityLabel(quality), style = MaterialTheme.typography.titleMedium)
-            Text(
-                qualityDescription(quality),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
 /** Modal konfirmasi Hemat data: menjelaskan apa saja yang dimatikan atau dibatasi. */
 @Composable
 private fun DataSaverDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {

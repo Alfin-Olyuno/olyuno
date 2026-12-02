@@ -348,6 +348,7 @@ fun NowPlayingScreen(
                 decorFitsSystemWindows = false,
             ),
         ) {
+            MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
             ShareVideoPage(
                 vm = vm,
                 state = state,
@@ -358,6 +359,7 @@ fun NowPlayingScreen(
                 panelColor = if (lyricsBg) null else lyricsPanelColor,
                 onClose = { showShareVideo = false },
             )
+            }
         }
     }
 }

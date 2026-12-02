@@ -9,13 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Pilihan kualitas audio. [Auto] = disesuaikan otomatis dengan jaringan (Wi-Fi/tanpa batas kuota = tinggi,
- * data seluler/berkuota = rendah); [High] = selalu bitrate tertinggi; [Low] = selalu bitrate terendah.
- */
-enum class AudioQuality { Auto, High, Low }
-
-/**
- * Kualitas saat tersambung Wi-Fi (jaringan tak berkuota), berlaku bila [AudioQuality.Auto] dipilih.
+ * Pilihan kualitas audio, dipakai untuk "Kualitas audio di Wi-Fi" (jaringan tak berkuota) dan
+ * "Kualitas audio di Data" (data seluler/jaringan berkuota), masing-masing punya pilihan sendiri.
  * Semua pilihan adalah audio lossy dari YouTube (AAC/Opus), bukan MP3/FLAC.
  * [High] = bitrate tertinggi yang tersedia (hingga ~256 kbps AAC / ~160 kbps Opus); [Standard] = ~128 kbps;
  * [Saver] = bitrate terendah.
@@ -34,18 +29,18 @@ class PlaybackPrefsStore(context: Context) {
         _autoplay.value = on
     }
 
-    /** Kualitas audio streaming (Otomatis / Tinggi / Rendah). Bawaannya Otomatis. */
-    private val _quality = MutableStateFlow(
-        runCatching { AudioQuality.valueOf(prefs.getString(QUALITY, null) ?: "") }.getOrDefault(AudioQuality.Auto),
+    /** Kualitas audio di Data (data seluler/jaringan berkuota). Bawaan Hemat. */
+    private val _dataQuality = MutableStateFlow(
+        runCatching { WifiQuality.valueOf(prefs.getString(DATA_QUALITY, null) ?: "") }.getOrDefault(WifiQuality.Saver),
     )
-    val quality: StateFlow<AudioQuality> = _quality.asStateFlow()
+    val dataQuality: StateFlow<WifiQuality> = _dataQuality.asStateFlow()
 
-    fun setQuality(q: AudioQuality) {
-        prefs.edit().putString(QUALITY, q.name).apply()
-        _quality.value = q
+    fun setDataQuality(q: WifiQuality) {
+        prefs.edit().putString(DATA_QUALITY, q.name).apply()
+        _dataQuality.value = q
     }
 
-    /** Kualitas audio di Wi-Fi. Bawaan Tinggi (sama seperti perilaku Otomatis sebelumnya). */
+    /** Kualitas audio di Wi-Fi. Bawaan Tinggi. */
     private val _wifiQuality = MutableStateFlow(
         runCatching { WifiQuality.valueOf(prefs.getString(WIFI_QUALITY, null) ?: "") }.getOrDefault(WifiQuality.High),
     )
@@ -93,6 +88,34 @@ class PlaybackPrefsStore(context: Context) {
     fun setDataSaver(on: Boolean) {
         prefs.edit().putBoolean(DATA_SAVER, on).apply()
         _dataSaver.value = on
+    }
+
+    /** Pudar antar lagu: lagu memudar di ujung dan lagu berikutnya naik perlahan. Bawaan mati, total 6 detik. */
+    private val _crossfade = MutableStateFlow(prefs.getBoolean(CROSSFADE, false))
+    val crossfade: StateFlow<Boolean> = _crossfade.asStateFlow()
+
+    fun setCrossfade(on: Boolean) {
+        prefs.edit().putBoolean(CROSSFADE, on).apply()
+        _crossfade.value = on
+    }
+
+    /** Lama total transisi (detik): separuh untuk memudar keluar, separuh untuk naik. */
+    private val _crossfadeSec = MutableStateFlow(prefs.getInt(CROSSFADE_SEC, 6).coerceIn(MIN_CROSSFADE, MAX_CROSSFADE))
+    val crossfadeSec: StateFlow<Int> = _crossfadeSec.asStateFlow()
+
+    fun setCrossfadeSec(v: Int) {
+        val x = v.coerceIn(MIN_CROSSFADE, MAX_CROSSFADE)
+        prefs.edit().putInt(CROSSFADE_SEC, x).apply()
+        _crossfadeSec.value = x
+    }
+
+    /** Crossfade juga berlaku saat skip manual ke lagu berikutnya. Bawaan mati. */
+    private val _crossfadeSkip = MutableStateFlow(prefs.getBoolean(CROSSFADE_SKIP, false))
+    val crossfadeSkip: StateFlow<Boolean> = _crossfadeSkip.asStateFlow()
+
+    fun setCrossfadeSkip(on: Boolean) {
+        prefs.edit().putBoolean(CROSSFADE_SKIP, on).apply()
+        _crossfadeSkip.value = on
     }
 
     /** Kecepatan pemutaran (0.5x-2x), bawaan 1x. */
@@ -242,11 +265,16 @@ class PlaybackPrefsStore(context: Context) {
     }
 
     private companion object {
-        const val QUALITY = "audio_quality"
+        const val DATA_QUALITY = "data_audio_quality"
         const val WIFI_QUALITY = "wifi_audio_quality"
         const val RESUME_ON_HEADSET = "resume_on_headset"
         const val SPEED = "playback_speed"
         const val KEEP_PITCH = "keep_pitch"
+        const val CROSSFADE = "crossfade_on"
+        const val CROSSFADE_SEC = "crossfade_sec"
+        const val CROSSFADE_SKIP = "crossfade_skip"
+        const val MIN_CROSSFADE = 1
+        const val MAX_CROSSFADE = 12
         const val SLEEP_FADE = "sleep_fade"
         const val PRIVATE_MODE = "private_mode"
         const val WIFI_ONLY = "wifi_only_downloads"
