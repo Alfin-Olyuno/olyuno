@@ -10,4 +10,8 @@
     <string name="widget_play_pause">Play or pause</string>
     <string name="widget_next">Next</string>
     <string name="widget_idle_hint">Tap to play</string>
+    <string name="widget_like">Like song</string>
+    <string name="widget_square_description">Mini music control: tap to show the play button</string>
+    <string name="widget_wide_label">Player 4x1</string>
+    <string name="widget_square_label">Player 1x1</string>
 </resources>

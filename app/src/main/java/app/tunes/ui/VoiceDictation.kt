@@ -231,7 +231,7 @@ internal fun SquircleButton(
     }
     Crossfade(
         targetState = icon,
-        animationSpec = tween(150),
+        animationSpec = smoothSpec(tween(150)),
         label = "squircleIcon",
         modifier = Modifier
             .size(40.dp)

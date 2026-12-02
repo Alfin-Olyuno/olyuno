@@ -11,4 +11,8 @@
     <string name="widget_play_pause">Putar atau jeda</string>
     <string name="widget_next">Berikutnya</string>
     <string name="widget_idle_hint">Ketuk untuk memutar</string>
+    <string name="widget_like">Sukai lagu</string>
+    <string name="widget_square_description">Kontrol musik mini: ketuk untuk memunculkan tombol putar</string>
+    <string name="widget_wide_label">Pemutar 4x1</string>
+    <string name="widget_square_label">Pemutar 1x1</string>
 </resources>

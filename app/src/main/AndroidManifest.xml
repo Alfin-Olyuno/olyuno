@@ -70,6 +70,16 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <activity
+            android:name=".WidgetConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Olyuno">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".player.PlaybackService"
             android:exported="true"
@@ -87,13 +97,26 @@
 
         <receiver
             android:name=".player.OlyunoWidget"
-            android:exported="false">
+            android:exported="false"
+            android:label="@string/widget_wide_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/olyuno_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".player.OlyunoWidgetSquare"
+            android:exported="false"
+            android:label="@string/widget_square_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/olyuno_widget_square_info" />
         </receiver>
 
         <receiver

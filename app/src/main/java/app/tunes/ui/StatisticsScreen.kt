@@ -169,6 +169,8 @@ fun StatisticsPage(
     // Jenis yang ditampilkan (indeks di KINDS), dipilih lewat dropdown chip periode.
     var kind by rememberSaveable { mutableIntStateOf(0) }
 
+    var showWrapped by remember { mutableStateOf(false) }
+    if (showWrapped) WrappedDialog(vm = vm, onDismiss = { showWrapped = false })
     val from = remember(scope, range) { fromMillis(scope, range) }
     val rows: List<PlayRow>? by remember(from) { vm.playRows(from).map<List<PlayRow>, List<PlayRow>?> { it } }
         .collectAsStateWithLifecycle(initialValue = null)
@@ -185,6 +187,9 @@ fun StatisticsPage(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = LocalTopInset.current, bottom = 16.dp + LocalBottomInset.current),
         ) {
+            item(key = "wrapped") {
+                WrappedEntryCard(onClick = { showWrapped = true }, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+            }
             item(key = "scope") {
                 ScopeDropdown(selected = scope, onSelect = { scope = it; range = -1; kind = 0 })
             }

@@ -209,7 +209,7 @@ private const val H = 1920
 private const val PAD = 84f
 
 /** Membuat gambar 1080x1920 dari [data], menyimpannya di cache, lalu membuka menu berbagi. false = gagal / tak ada aplikasi tujuan. */
-private suspend fun shareRekapImage(context: Context, data: RekapData): Boolean {
+internal suspend fun shareRekapImage(context: Context, data: RekapData): Boolean {
     val file = withContext(Dispatchers.IO) {
         runCatching {
             val bmp = renderRekap(context, data)

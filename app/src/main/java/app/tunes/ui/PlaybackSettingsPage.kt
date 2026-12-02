@@ -190,7 +190,7 @@ fun PlaybackSettingsPage(
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
-                androidx.compose.animation.AnimatedVisibility(visible = crossfadeValue > 0) {
+                SmoothVisibility(visible = crossfadeValue > 0) {
                     Column {
                         MenuDivider()
                         SwitchMenuRow(

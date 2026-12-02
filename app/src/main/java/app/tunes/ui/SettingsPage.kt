@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
@@ -96,6 +97,9 @@ fun SettingsPage(
                 MenuItem(Icons.Rounded.Storage, t("Penyimpanan"), onOpenStorage)
                 MenuDivider()
                 MenuItem(Icons.Rounded.Notifications, t("Notifikasi"), onOpenNotifications)
+                MenuDivider()
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                MenuItem(Icons.Rounded.Widgets, t("Widget"), { app.tunes.WidgetConfigActivity.open(ctx) })
             }
             // Pemutar: perilaku pemutaran (termasuk audio), lirik & Olyuno AI.
             MenuGroup {

@@ -88,25 +88,25 @@ private val LightScheme = lightColorScheme(
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFE0E0E0),
     onTertiaryContainer = Color(0xFF000000),
-    background = Color(0xFFEEEEEE),
+    background = Color(0xFFE8E8E8),
     onBackground = Color(0xFF0A0A0A),
-    surface = Color(0xFFEEEEEE),
+    surface = Color(0xFFE8E8E8),
     onSurface = Color(0xFF0A0A0A),
-    surfaceVariant = Color(0xFFE6E6E6),
+    surfaceVariant = Color(0xFFDEDEDE),
     onSurfaceVariant = Color(0xFF5E5E5E),
     surfaceTint = Color(0xFF000000),
     inverseSurface = Color(0xFF0A0A0A),
     inverseOnSurface = Color(0xFFFFFFFF),
     inversePrimary = Color(0xFFFFFFFF),
     outline = Color(0xFF8C8C8C),
-    outlineVariant = Color(0xFFDCDCDC),
-    surfaceDim = Color(0xFFEEEEEE),
+    outlineVariant = Color(0xFFD0D0D0),
+    surfaceDim = Color(0xFFE8E8E8),
     surfaceBright = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFFFFFFF),
-    surfaceContainerHighest = Color(0xFFE6E6E6),
+    surfaceContainerHighest = Color(0xFFDCDCDC),
 )
 
 /** Sudut seragam dan tidak berlebihan (menu, snackbar, kartu, dialog, dll). */
@@ -319,4 +319,27 @@ fun OlyunoTheme(content: @Composable () -> Unit) {
     ) {
         MaterialTheme(colorScheme = scheme, typography = typography, shapes = OlyunoShapes, content = content)
     }
+}
+
+/** Halaman Olyuno AI: putih asli di mode terang (Ikuti sistem / Terang); mode lain tidak berubah. */
+@Composable
+fun AiWhiteTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val appearance = remember(context) { (context.applicationContext as OlyunoApp).container.appearance }
+    val mode by appearance.mode.collectAsState()
+    val cs = MaterialTheme.colorScheme
+    val white = mode != ColorMode.Custom && cs.background.luminance() > 0.5f
+    val scheme = if (!white) cs else cs.copy(
+        background = Color.White,
+        surface = Color.White,
+        surfaceDim = Color.White,
+        surfaceVariant = Color(0xFFEFEFEF),
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = Color(0xFFF7F7F7),
+        surfaceContainer = Color(0xFFF3F3F3),
+        surfaceContainerHigh = Color(0xFFF0F0F0),
+        surfaceContainerHighest = Color(0xFFEAEAEA),
+        outlineVariant = Color(0xFFE2E2E2),
+    )
+    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, content = content)
 }

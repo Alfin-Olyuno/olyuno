@@ -29,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -191,6 +192,11 @@ class PlaybackService : MediaSessionService() {
                     player.volume = normBase * fadeGain
                     ghost?.volume = ghostBase * kotlin.math.cos(k * half)
                     if (k >= 1f) endCross()
+                    else if (ghost?.playbackState == Player.STATE_ENDED) {
+                        // Ghost habis lebih awal: naikkan lagu baru ke penuh dengan mulus, bukan menggantung.
+                        ghost?.let { g -> runCatching { g.stop(); g.release() } }
+                        ghost = null
+                    }
                 } else {
                     val ms = prefs.crossfadeSec.value * 1000L
                     val dur = player.duration
@@ -218,7 +224,9 @@ class PlaybackService : MediaSessionService() {
                         }
                         val g = ghost
                         if (g != null && left <= ms && g.playbackState == Player.STATE_READY) {
-                            crossMs = ms
+                            // Sisa lagu bisa lebih pendek dari durasi crossfade (ghost telat siap / durasi stream lebih
+                            // pendek): pudarkan selama sisa itu saja supaya ghost tidak habis sebelum volumenya nol.
+                            crossMs = minOf(ms, maxOf(left, 600L))
                             ghostBase = normBase
                             // Ghost siap lebih awal dari posisi sekarang? Samakan posisinya dulu.
                             if (player.currentPosition - (dur - ms) > 300L) g.seekTo(player.currentPosition)
@@ -232,7 +240,7 @@ class PlaybackService : MediaSessionService() {
                         }
                     }
                 }
-                mainHandler.postDelayed(this, 100L)
+                mainHandler.postDelayed(this, if (crossStart != 0L) 40L else 100L)
             }
         }
         player.addListener(object : Player.Listener {
@@ -403,7 +411,8 @@ class PlaybackService : MediaSessionService() {
                 g.prepare()
                 g.playWhenReady = true
                 ghost = g
-                crossMs = prefs.crossfadeSec.value * 1000L
+                val remain = player.duration.let { d -> if (d == C.TIME_UNSET) Long.MAX_VALUE else d - player.currentPosition }
+                crossMs = minOf(prefs.crossfadeSec.value * 1000L, maxOf(remain, 600L))
                 ghostBase = normBase
                 fadeGain = 0f
                 player.volume = 0f
@@ -436,8 +445,19 @@ class PlaybackService : MediaSessionService() {
                 m?.artworkUri?.toString(),
             )
         }
+        // Hati di widget: ikuti status suka lagu yang sedang diputar (berubah juga kalau disukai dari layar pemutar).
+        val widgetSongId = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+        mainScope.launch {
+            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+            widgetSongId
+                .flatMapLatest { id -> if (id == null) kotlinx.coroutines.flow.flowOf(false) else container.songs.isLiked(id) }
+                .collect { OlyunoWidget.setLiked(this@PlaybackService, it) }
+        }
         player.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = widgetSync()
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                widgetSongId.value = mediaItem?.mediaId
+                widgetSync()
+            }
             override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) = widgetSync()
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = widgetSync()
         })

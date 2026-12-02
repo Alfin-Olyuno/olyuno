@@ -119,7 +119,7 @@ private fun openOverlaySettings(context: Context) {
 private fun OverlayPermissionRow(granted: Boolean, onClick: () -> Unit) {
     val badge by animateColorAsState(
         if (granted) Color(0xFF2FB36B) else MaterialTheme.colorScheme.error,
-        tween(250),
+        smoothSpec(tween(250)),
         label = "overlayPermBadge",
     )
     Row(
@@ -134,7 +134,7 @@ private fun OverlayPermissionRow(granted: Boolean, onClick: () -> Unit) {
             Modifier.size(28.dp).clip(CircleShape).background(badge),
             contentAlignment = Alignment.Center,
         ) {
-            Crossfade(targetState = granted, label = "overlayPermIcon") { ok ->
+            Crossfade(targetState = granted, animationSpec = smoothSpec(tween(300)), label = "overlayPermIcon") { ok ->
                 Icon(
                     if (ok) Icons.Rounded.Check else Icons.Rounded.Close,
                     contentDescription = null,
@@ -730,7 +730,7 @@ private fun IslandColorRow(label: String, description: String?, selected: Boolea
 private fun IslandStyleCard(current: IslandStyle, onSelect: (IslandStyle) -> Unit) {
     MenuGroup {
         Column(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 20.dp)) {
-            Crossfade(targetState = current, animationSpec = tween(200), label = "islandStyleText") { st ->
+            Crossfade(targetState = current, animationSpec = smoothSpec(tween(200)), label = "islandStyleText") { st ->
                 Column(Modifier.padding(horizontal = 24.dp)) {
                     Text(t(st.label), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                     Text(
@@ -762,15 +762,15 @@ private fun IslandStyleCard(current: IslandStyle, onSelect: (IslandStyle) -> Uni
 private fun StyleChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(
         if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHighest,
-        tween(220),
+        smoothSpec(tween(220)),
         label = "chipBg",
     )
     val textColor by animateColorAsState(
         if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-        tween(220),
+        smoothSpec(tween(220)),
         label = "chipText",
     )
-    val elevation by animateDpAsState(if (selected) 6.dp else 0.dp, tween(220), label = "chipElev")
+    val elevation by animateDpAsState(if (selected) 6.dp else 0.dp, smoothSpec(tween(220)), label = "chipElev")
     Box(
         Modifier
             .shadow(elevation, CircleShape, clip = false)

@@ -395,7 +395,7 @@ private fun LanguageChips(selected: String, onSelect: (String) -> Unit, modifier
     val options = listOf("" to t("Otomatis"), "id-ID" to "Indonesia", "en-US" to "English")
     var open by remember { mutableStateOf(false) }
     val current = options.firstOrNull { it.first == selected } ?: options.first()
-    val arrow by animateFloatAsState(if (open) 90f else 0f, tween(180), label = "lang_arrow")
+    val arrow by animateFloatAsState(if (open) 90f else 0f, smoothSpec(tween(180)), label = "lang_arrow")
     Box(modifier) {
         Row(
             Modifier

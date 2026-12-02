@@ -97,7 +97,7 @@ private fun openAppNotificationSettings(context: Context) {
 private fun NotificationPermissionRow(granted: Boolean, onClick: () -> Unit) {
     val badge by animateColorAsState(
         if (granted) Color(0xFF2FB36B) else MaterialTheme.colorScheme.error,
-        tween(250),
+        smoothSpec(tween(250)),
         label = "notifPermBadge",
     )
     Row(
@@ -112,7 +112,7 @@ private fun NotificationPermissionRow(granted: Boolean, onClick: () -> Unit) {
             Modifier.size(28.dp).clip(CircleShape).background(badge),
             contentAlignment = Alignment.Center,
         ) {
-            Crossfade(targetState = granted, label = "notifPermIcon") { ok ->
+            Crossfade(targetState = granted, animationSpec = smoothSpec(tween(300)), label = "notifPermIcon") { ok ->
                 Icon(
                     if (ok) Icons.Rounded.Check else Icons.Rounded.Close,
                     contentDescription = null,

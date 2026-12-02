@@ -132,13 +132,13 @@ internal fun IslandPreviewDialog(
         modifier = Modifier.padding(horizontal = 12.dp),
         properties = DialogProperties(usePlatformDefaultWidth = false),
         containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = { Text(t("Preview Dynamic Island")) },
+        title = { Text(t("Preview Dynamic Island"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
         text = {
             DialogDim()
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 StageLabel(t("Kartu kecil"))
-                PreviewStage(Modifier.height(200.dp), glow = null, statusLine = true) { IslandMini(data) }
-                Spacer(Modifier.height(8.dp))
+                PreviewStage(Modifier.height(88.dp), glow = null, statusLine = true) { IslandMini(data) }
+                Spacer(Modifier.height(6.dp))
                 StageLabel(t("Kartu diperluas"))
                 PreviewStage(Modifier, glow = data.accent, statusLine = false) { IslandBig(data) }
             }
@@ -151,9 +151,9 @@ internal fun IslandPreviewDialog(
 private fun StageLabel(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp),
+        modifier = Modifier.padding(start = 6.dp),
     )
 }
 
@@ -186,29 +186,20 @@ private fun PreviewStage(modifier: Modifier, glow: Color?, statusLine: Boolean, 
     Box(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF3A4458), Color(0xFF11131A)))),
-        contentAlignment = if (statusLine) Alignment.TopCenter else Alignment.Center,
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF2A303D), Color(0xFF0E1015)))),
+        contentAlignment = Alignment.Center,
     ) {
         if (glow != null) {
             Box(
                 Modifier.matchParentSize().background(
-                    Brush.radialGradient(listOf(glow.copy(alpha = 0.38f), Color.Transparent)),
+                    Brush.radialGradient(listOf(glow.copy(alpha = 0.22f), Color.Transparent)),
                 ),
             )
         }
-        if (statusLine) {
-            Box(
-                Modifier
-                    .padding(top = 34.dp, start = 32.dp, end = 32.dp)
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Color.White.copy(alpha = 0.10f)),
-            )
-        }
         Box(
-            Modifier.padding(horizontal = 18.dp, vertical = if (statusLine) 44.dp else 22.dp),
-            contentAlignment = Alignment.TopCenter,
+            Modifier.padding(horizontal = 18.dp, vertical = if (statusLine) 0.dp else 18.dp),
+            contentAlignment = Alignment.Center,
         ) { content() }
     }
 }

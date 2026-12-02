@@ -176,6 +176,7 @@ fun LyricsAnalysisPage(
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
 ) {
+    val smoothAutoScroll = LocalSmoothAnim.current
     val chat by vm.chat.collectAsStateWithLifecycle()
     val chatBusy by vm.chatBusy.collectAsStateWithLifecycle()
     val aiStatus by vm.aiStatus.collectAsStateWithLifecycle()
@@ -202,7 +203,7 @@ fun LyricsAnalysisPage(
         if (justFinished && chatError == null) return@LaunchedEffect
         if (chatBusy && chat.lastOrNull()?.fromUser == false) return@LaunchedEffect
         val last = listState.layoutInfo.totalItemsCount - 1
-        if (last >= 0) listState.animateScrollToItem(last)
+        if (last >= 0) { if (smoothAutoScroll) listState.animateScrollToItem(last) else listState.scrollToItem(last) }
     }
     // Jawaban mengalir: layar mengikuti ujung teks. Begitu pengguna menggulir sendiri ke atas, berhenti mengikuti
     // (tidak ditarik balik ke bawah); kembali mengikuti kalau mereka menggulir sampai dasar lagi atau mengirim pertanyaan baru.
@@ -236,6 +237,7 @@ fun LyricsAnalysisPage(
             input = merged
         }
     }
+    app.tunes.ui.theme.AiWhiteTheme {
     SubPage(
         title = t("Olyuno AI"),
         vm = vm,
@@ -270,8 +272,8 @@ fun LyricsAnalysisPage(
                 // Dipanggil dengan nama lengkap: di dalam Column, "AnimatedVisibility" biasa terbaca sebagai versi ColumnScope.
                 androidx.compose.animation.AnimatedVisibility(
                     visible = chat.isEmpty() && !chatBusy,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    enter = smoothEnter(fadeIn()),
+                    exit = smoothExit(fadeOut()),
                     modifier = Modifier.align(Alignment.Center).padding(bottom = dockHeight / 2),
                 ) {
                     Text(
@@ -394,6 +396,7 @@ fun LyricsAnalysisPage(
                 },
             )
         }
+    }
     }
 
 }
@@ -1403,7 +1406,7 @@ private fun AskBar(
     ) {
         androidx.compose.animation.Crossfade(
             targetState = dictation.listening,
-            animationSpec = tween(150),
+            animationSpec = smoothSpec(tween(150)),
             label = "askBarMode",
             modifier = Modifier.weight(1f),
         ) { voice ->

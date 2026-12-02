@@ -1,12 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:padding="10dp">
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_bg" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="10dp">
 
     <ImageView
         android:id="@+id/widget_cover"
@@ -45,9 +56,17 @@
     </LinearLayout>
 
     <ImageButton
+        android:id="@+id/widget_like"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="@null"
+        android:contentDescription="@string/widget_like"
+        android:src="@drawable/ic_widget_heart" />
+
+    <ImageButton
         android:id="@+id/widget_prev"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
         android:background="@null"
         android:contentDescription="@string/widget_prev"
         android:src="@drawable/ic_island_prev"
@@ -55,8 +74,8 @@
 
     <ImageButton
         android:id="@+id/widget_play"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
         android:background="@null"
         android:contentDescription="@string/widget_play_pause"
         android:src="@drawable/ic_island_play"
@@ -64,10 +83,11 @@
 
     <ImageButton
         android:id="@+id/widget_next"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
         android:background="@null"
         android:contentDescription="@string/widget_next"
         android:src="@drawable/ic_island_next"
         android:tint="#FFFFFF" />
-</LinearLayout>
+    </LinearLayout>
+</FrameLayout>
