@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * Warna semburat di bagian atas layar (mode "Ikuti sistem"). [Color.Unspecified] = latar polos satu warna.
- * Diisi oleh OlyunoTheme dari warna wallpaper (Material You).
+ * Saat ini tidak dipakai (selalu Unspecified): tema Olyuno hitam-putih netral.
  */
 val LocalTopTint = staticCompositionLocalOf { Color.Unspecified }
 

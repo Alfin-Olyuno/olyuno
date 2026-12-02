@@ -17,6 +17,13 @@ fun String.isLocalId(): Boolean = startsWith(LOCAL_ID_PREFIX)
 
 val SongItem.isLocal: Boolean get() = videoId.isLocalId()
 
+/**
+ * Tingkat bitrate yang diminta ke YouTube. Yang tersedia hanya AAC/Opus (lossy): hingga ~256 kbps AAC atau
+ * ~160 kbps Opus. YouTube tidak menyediakan MP3 320 atau FLAC, jadi tidak ada pilihan itu.
+ * [Best] = bitrate tertinggi; [Standard] = paling dekat ~128 kbps; [Low] = bitrate terendah.
+ */
+enum class StreamTier { Best, Standard, Low }
+
 data class AudioStream(
     val url: String,
     val mimeType: String,
@@ -27,6 +34,8 @@ data class AudioStream(
     val itag: Int = 0,
     /** Selisih kerasnya lagu dari patokan YouTube (dB); positif = lebih keras. Null bila tidak diberikan. */
     val loudnessDb: Float? = null,
+    /** Tingkat yang diminta saat stream ini diambil (dipakai sebagai bagian kunci cache). */
+    val tier: StreamTier = StreamTier.Best,
 )
 
 /** Turunan IOException supaya ExoPlayer memperlakukannya sebagai error sumber yang bisa di-retry. */

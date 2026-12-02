@@ -599,7 +599,7 @@ fun ShareVideoPage(
                         .clip(RoundedCornerShape(25.dp))
                         .background(
                             if (exporting || paused) {
-                                Brush.verticalGradient(listOf(primary, lerp(primary, Color.Black, 0.22f)))
+                                Brush.verticalGradient(listOf(primary, primary))
                             } else {
                                 Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.12f)))
                             },

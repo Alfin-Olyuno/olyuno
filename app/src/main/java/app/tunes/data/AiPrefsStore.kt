@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class AiModel(val label: String, val defaultId: String) {
     /** Model buatan Olyuno sendiri (hasil fine-tune), berjalan di server Olyuno; kalau server mati, proxy memakai Gemini. */
     Olyuno10("Olyuno 1.0", "olyuno-1.0"),
-    Olyuno35("Olyuno 2.0", "gemini-3.5-flash"),
+    Olyuno35("Gemini 3.5 Flash", "gemini-3.5-flash"),
 }
 
 /**
@@ -39,6 +39,15 @@ class AiPrefsStore(context: Context) {
     private val _modelIds = MutableStateFlow(AiModel.entries.associateWith { m -> prefs.getString(ID_PREFIX + m.name, null)?.takeIf { it.isNotBlank() } ?: m.defaultId })
     val modelIds: StateFlow<Map<AiModel, String>> = _modelIds.asStateFlow()
 
+    private val _saveHistory = MutableStateFlow(prefs.getBoolean(SAVE_HISTORY, true))
+    /** Simpan obrolan Olyuno AI ke Riwayat chat (bawaan nyala). */
+    val saveHistory: StateFlow<Boolean> = _saveHistory.asStateFlow()
+
+    fun setSaveHistory(on: Boolean) {
+        prefs.edit().putBoolean(SAVE_HISTORY, on).apply()
+        _saveHistory.value = on
+    }
+
     fun idOf(model: AiModel): String = _modelIds.value[model] ?: model.defaultId
 
     fun setModel(model: AiModel) {
@@ -57,6 +66,7 @@ class AiPrefsStore(context: Context) {
         const val DEVICE = "device_id"
         fun newDeviceId(): String = java.util.UUID.randomUUID().toString().replace("-", "")
         const val MODEL = "model"
+        const val SAVE_HISTORY = "save_history"
         const val ID_PREFIX = "model_id_"
     }
 }

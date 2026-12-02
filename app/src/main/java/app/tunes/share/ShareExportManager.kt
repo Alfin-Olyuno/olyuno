@@ -80,6 +80,9 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
     private var job: Job? = null
     private var session: VideoExporter.Session? = null
 
+    /** Permintaan terakhir, dipakai tombol \"Lanjutkan\" di notifikasi (semua isinya sudah berupa salinan, aman dipakai ulang). */
+    private var lastRequest: Request? = null
+
     class Request(
         val song: SongItem,
         val save: Boolean,
@@ -96,6 +99,7 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
     /** Mulai, atau lanjutkan kalau sesi dengan [Request.key] yang sama masih tersimpan. */
     fun start(req: Request) {
         if (_state.value.running) return
+        lastRequest = req
         ensureChannels()
         val previous = job
         _state.value = ExportState(
@@ -168,9 +172,17 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
         _state.update { it.copy(running = false, paused = true) }
     }
 
+    /** Tombol \"Lanjutkan\" di notifikasi: sambung render yang dijeda dari potongan yang sudah jadi. */
+    fun resume() {
+        val req = lastRequest ?: return
+        if (_state.value.paused && !_state.value.running) start(req)
+    }
+
     /** Buang render (berjalan atau dijeda) beserta berkas sementaranya. */
     fun discard() {
         job?.cancel()
+        lastRequest = null
+        nm.cancel(PROGRESS_ID) // notifikasi \"Dijeda\" tidak lagi dipegang service, jadi dihapus di sini
         val old = session
         session = null
         _state.value = ExportState()
@@ -249,24 +261,31 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
     /** Notifikasi progres (juga dipakai sebagai notifikasi foreground service). */
     internal fun buildProgress(s: ExportState): Notification {
         val pct = (s.progress * 100).toInt().coerceIn(0, 100)
-        val cancel = PendingIntent.getBroadcast(
+        fun action(code: Int, name: String) = PendingIntent.getBroadcast(
             app,
-            2,
-            Intent(app, ExportActionReceiver::class.java).setAction(ExportActionReceiver.ACTION_CANCEL),
+            code,
+            Intent(app, ExportActionReceiver::class.java).setAction(name),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val cancel = action(2, ExportActionReceiver.ACTION_CANCEL)
+        val toggle = if (s.paused) {
+            action(3, ExportActionReceiver.ACTION_RESUME)
+        } else {
+            action(4, ExportActionReceiver.ACTION_PAUSE)
+        }
         return NotificationCompat.Builder(app, CHANNEL_PROGRESS)
             .setSmallIcon(R.drawable.ic_notif_video)
-            .setContentTitle(t("Membuat video %d%%", pct))
+            .setContentTitle(if (s.paused) t("Dijeda") + " " + pct + "%" else t("Membuat video %d%%", pct))
             .setContentText(s.songTitle)
             .setProgress(100, pct, false)
-            .setOngoing(true)
+            .setOngoing(!s.paused)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openApp())
+            .addAction(0, if (s.paused) t("Lanjutkan") else t("Jeda"), toggle)
             .addAction(0, t("Batalkan"), cancel)
             .build()
     }
@@ -337,7 +356,16 @@ class ExportService : Service() {
         if (job == null) {
             job = scope.launch {
                 manager.state.collect { s ->
-                    if (!s.running) {
+                    if (s.paused && !s.running) {
+                        // Dijeda: notifikasi dipertahankan (tombol Lanjutkan), tapi layanan tidak perlu tetap foreground.
+                        try {
+                            NotificationManagerCompat.from(this@ExportService)
+                                .notify(ShareExportManager.PROGRESS_ID, manager.buildProgress(s))
+                        } catch (_: SecurityException) {
+                        }
+                        ServiceCompat.stopForeground(this@ExportService, ServiceCompat.STOP_FOREGROUND_DETACH)
+                        stopSelf()
+                    } else if (!s.running) {
                         ServiceCompat.stopForeground(this@ExportService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                         stopSelf()
                     } else {
@@ -366,15 +394,20 @@ class ExportService : Service() {
     }
 }
 
-/** Tombol "Batalkan" di notifikasi progres render. */
+/** Tombol "Jeda" / "Lanjutkan" / "Batalkan" di notifikasi progres render. */
 class ExportActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_CANCEL) {
-            (context.applicationContext as OlyunoApp).container.shareExport.discard()
+        val manager = (context.applicationContext as OlyunoApp).container.shareExport
+        when (intent.action) {
+            ACTION_CANCEL -> manager.discard()
+            ACTION_PAUSE -> manager.pause()
+            ACTION_RESUME -> manager.resume()
         }
     }
 
     companion object {
         const val ACTION_CANCEL = "app.tunes.RENDER_CANCEL"
+        const val ACTION_PAUSE = "app.tunes.RENDER_PAUSE"
+        const val ACTION_RESUME = "app.tunes.RENDER_RESUME"
     }
 }

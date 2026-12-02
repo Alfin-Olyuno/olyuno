@@ -90,6 +90,10 @@ private fun List<JsonObject>.podcastRefs(): List<CollectionRef> = tiles().mapNot
     CollectionRef(CollectionKind.PLAYLIST, title, id, null, r.flexText(1).takeIf { it.isNotBlank() }, r.rowThumb())
 }
 
+/** Artis yang benar-benar di-subscribe akun (tanpa artis dari lagu di perpustakaan). */
+suspend fun InnerTube.fetchSubscribedArtists(cookie: String): List<CollectionRef> =
+    browsePages("FEmusic_library_corpus_artists", requireAuth(cookie)).artistRefs().distinctBy { it.browseId }
+
 /**
  * Isi satu tab halaman "Akun", seluruhnya dari perpustakaan akun YouTube Music (butuh login):
  * playlist (FEmusic_liked_playlists), artis (FEmusic_library_corpus_artists + artis dari lagu di perpustakaan),

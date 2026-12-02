@@ -117,7 +117,7 @@ fun AboutPage(
             SectionTitle(t("Olyuno AI"))
             MenuGroup {
                 Text(
-                    t("Olyuno AI punya dua model: Olyuno 1.0 dan Olyuno 2.0. Olyuno 2.0 memakai Gemini dari Google. Pertanyaanmu, judul, artis, lirik yang dianalisis, dan hasil pencarian yang diminta Olyuno AI dikirim ke server Olyuno, dan ke Google bila kamu memakai Olyuno 2.0 atau bila permintaan Olyuno 1.0 dialihkan ke Gemini. Di paket gratis, isi permintaan yang dikirim ke Google dapat dipakai Google untuk meningkatkan produknya."),
+                    t("Olyuno AI punya dua model: Olyuno 1.0 buatan Olyuno dan Gemini 3.5 Flash dari Google. Pertanyaan dan data lagu yang kamu minta dikirim ke server Olyuno, dan ke Google bila memakai Gemini."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),

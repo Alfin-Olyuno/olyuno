@@ -63,6 +63,7 @@ class PlaybackService : MediaSessionService() {
 
     // true selama service sendiri mengubah antrean (supaya tidak dikira pengguna memulai antrean baru).
     private var selfEdit = false
+    private var topUpBusy = false
 
     override fun onCreate() {
         super.onCreate()
@@ -163,8 +164,13 @@ class PlaybackService : MediaSessionService() {
                 applyNormalization()
                 if (mediaItem == null || restoring) return
                 val song = mediaItem.toSongItem()
-                scope.launch { container.songs.markPlayed(song) }
-                if (!song.videoId.startsWith(app.tunes.innertube.LOCAL_ID_PREFIX)) {
+                val private = container.playbackPrefs.privateMode.value
+                if (!private) scope.launch { container.songs.markPlayed(song) }
+                // Antrean cerdas: sudah di lagu terakhir -> tambah lagu serupa sekarang, jadi tidak ada jeda saat antrean habis.
+                if (player.repeatMode == Player.REPEAT_MODE_OFF && !player.shuffleModeEnabled && !player.hasNextMediaItem()) {
+                    autoplayRadio(player, container, early = true)
+                }
+                if (!private && !song.videoId.startsWith(app.tunes.innertube.LOCAL_ID_PREFIX)) {
                     scope.launch { container.sync.registerPlay(song.videoId) }
                 }
             }
@@ -281,6 +287,13 @@ class PlaybackService : MediaSessionService() {
         // memakai kualitas baru; yang sedang diputar tidak berganti format di tengah lagu.
         mainScope.launch {
             container.playbackPrefs.quality.drop(1).collect {
+                container.streamResolver.dropExcept(player.currentMediaItem?.mediaId)
+            }
+        }
+
+        // Kualitas audio di Wi-Fi diganti: perlakuan sama.
+        mainScope.launch {
+            container.playbackPrefs.wifiQuality.drop(1).collect {
                 container.streamResolver.dropExcept(player.currentMediaItem?.mediaId)
             }
         }
@@ -419,7 +432,9 @@ class PlaybackService : MediaSessionService() {
         val streakTick = object : Runnable {
             override fun run() {
                 val dur = player.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET && it > 0 } ?: 0L
-                val event = runCatching { container.streak.onTick(player.isPlaying, dur) }.getOrNull()
+                // Mode privat: waktu dengar tidak dihitung untuk streak.
+                val event = if (container.playbackPrefs.privateMode.value) null
+                else runCatching { container.streak.onTick(player.isPlaying, dur) }.getOrNull()
                 if (event != null) showStreakToast(event)
                 mainHandler.postDelayed(this, 1_000L)
             }
@@ -496,7 +511,8 @@ class PlaybackService : MediaSessionService() {
      * (seperti Autoplay Spotify). Tidak berlaku untuk antrean yang semuanya sudah diunduh, dan bisa dimatikan
      * di Pengaturan. Kalau gagal / tidak ada hasil, berhenti seperti biasa.
      */
-    private fun autoplayRadio(player: Player, container: app.tunes.AppContainer) {
+    private fun autoplayRadio(player: Player, container: app.tunes.AppContainer, early: Boolean = false) {
+        if (early && topUpBusy) return
         // Hemat data: tidak mengambil lagu serupa (radio) saat antrean habis.
         if (!container.playbackPrefs.autoplay.value || container.playbackPrefs.dataSaver.value || isOffline()) return
         val n = player.mediaItemCount
@@ -507,6 +523,7 @@ class PlaybackService : MediaSessionService() {
         val done = container.downloads.entries.value.filter { it.done }.map { it.song.videoId }.toSet()
         if (items.all { it.mediaId.startsWith(app.tunes.innertube.LOCAL_ID_PREFIX) || it.mediaId in done }) return
         val inQueue = items.map { it.mediaId }.toSet()
+        if (early) topUpBusy = true
         scope.launch {
             val radio = try {
                 container.innerTube.radio(lastId).filter { it.videoId !in inQueue }
@@ -515,8 +532,16 @@ class PlaybackService : MediaSessionService() {
             } catch (e: Exception) {
                 emptyList()
             }
-            if (radio.isEmpty()) return@launch
+            if (radio.isEmpty()) { topUpBusy = false; return@launch }
             kotlinx.coroutines.withContext(Dispatchers.Main) {
+                topUpBusy = false
+                if (early) {
+                    // Lagu terakhir masih berjalan: cukup tambahkan ke ujung antrean tanpa mengganggu pemutaran.
+                    if (player.playbackState != Player.STATE_ENDED && player.mediaItemCount == n) {
+                        player.addMediaItems(radio.map { it.toMediaItem() })
+                    }
+                    return@withContext
+                }
                 // Pengguna belum mengubah antrean / memulai lagu lain selama radio dimuat.
                 if (player.playbackState == Player.STATE_ENDED && player.mediaItemCount == n) {
                     player.addMediaItems(radio.map { it.toMediaItem() })

@@ -236,13 +236,13 @@ class AppearanceStore(context: Context) {
         const val LYRICS_BG = "lyrics_bg"
         const val LYRICS_PANEL = "lyrics_panel"
         const val LYRICS_PANEL_CUSTOM = "lyrics_panel_custom"
-        val DEFAULT_LYRICS_PANEL = 0xFF1F4E79.toInt()
+        val DEFAULT_LYRICS_PANEL = 0xFF1C1C1E.toInt()
         const val LYRICS_TEXT_MODE = "lyrics_text_mode"
         const val LYRICS_TEXT_CUSTOM = "lyrics_text_custom"
-        val DEFAULT_LYRICS_TEXT = 0xFFFFE082.toInt()
+        val DEFAULT_LYRICS_TEXT = 0xFFFFFFFF.toInt()
         const val FONT = "font"
         const val WEIGHT = "font_weight"
         const val DEFAULT_WEIGHT = 4
-        val DEFAULT_CUSTOM = 0xFF1F2A44.toInt()
+        val DEFAULT_CUSTOM = 0xFF111111.toInt()
     }
 }

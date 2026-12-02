@@ -181,6 +181,7 @@ fun DynamicIslandPage(
     var showPreview by rememberSaveable { mutableStateOf(false) }
     var showColor by rememberSaveable { mutableStateOf(false) }
     var showShape by rememberSaveable { mutableStateOf(false) }
+    var showReset by rememberSaveable { mutableStateOf(false) }
     var showButtons by rememberSaveable { mutableStateOf(false) }
     val islandButtonStyle by vm.islandButtonStyle.collectAsStateWithLifecycle()
     val islandPauseHideSec by vm.islandPauseHideSec.collectAsStateWithLifecycle()
@@ -252,9 +253,16 @@ fun DynamicIslandPage(
 
             // Jarak + "Preview": tombol membuka modal berisi pratinjau island kecil & besar yang hidup.
             Spacer(Modifier.height(8.dp))
-            SectionTitle(t("Preview"))
+            SectionTitle(t("Preview & atur ulang"))
             MenuGroup {
                 MenuItem(Icons.Rounded.Visibility, t("Preview Dynamic Island"), { showPreview = true })
+                MenuDivider()
+                MenuRow(
+                    leading = { Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    label = t("Atur ulang tampilan"),
+                    description = t("Gaya, warna, ukuran, dan perilaku kartu kembali ke bawaan."),
+                    onClick = { showReset = true },
+                )
             }
 
             // Jarak + "Tampilan Dynamic Island": pengaturan warna kartu island.
@@ -457,6 +465,19 @@ fun DynamicIslandPage(
             showTitle = islandShowTitle,
             opacity = islandOpacity,
             onDismiss = { showPreview = false },
+        )
+    }
+
+    if (showReset) {
+        ConfirmDeleteDialog(
+            title = t("Atur ulang tampilan?"),
+            message = t("Semua pengaturan tampilan dan perilaku Dynamic Island kembali ke bawaan. Dynamic Island tetap nyala atau mati seperti sekarang."),
+            confirmText = t("Atur ulang"),
+            onConfirm = {
+                showReset = false
+                vm.resetIslandAppearance()
+            },
+            onDismiss = { showReset = false },
         )
     }
 

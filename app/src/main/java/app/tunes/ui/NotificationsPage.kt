@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Schedule
@@ -152,6 +153,7 @@ fun NotificationsPage(
     val failedOn by vm.notifyDownloadFailed.collectAsStateWithLifecycle()
     val doneOn by vm.notifyDownloadDone.collectAsStateWithLifecycle()
     val announceOn by vm.notifyAnnouncements.collectAsStateWithLifecycle()
+    val releasesOn by vm.notifyNewReleases.collectAsStateWithLifecycle()
     val renderOn by vm.notifyRender.collectAsStateWithLifecycle()
     val streakOn by vm.notifyStreak.collectAsStateWithLifecycle()
     val reminderMin by vm.streakReminderMinute.collectAsStateWithLifecycle()
@@ -202,7 +204,7 @@ fun NotificationsPage(
             }
 
             Spacer(Modifier.height(8.dp))
-            SectionTitle(t("Pengumuman"))
+            SectionTitle(t("Pengumuman & rilis"))
             MenuGroup {
                 SwitchMenuRow(
                     leading = { Icon(Icons.Rounded.Mail, contentDescription = null, modifier = Modifier.size(24.dp)) },
@@ -210,6 +212,15 @@ fun NotificationsPage(
                     description = t("Diberi tahu saat ada pengumuman baru dari Olyuno."),
                     checked = announceOn,
                     onChange = vm::setNotifyAnnouncements,
+                    dimmed = !granted,
+                )
+                MenuDivider()
+                SwitchMenuRow(
+                    leading = { Icon(Icons.Rounded.LibraryMusic, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    label = t("Rilis baru artis yang diikuti"),
+                    description = t("Diberi tahu saat artis yang kamu ikuti merilis album, single, atau EP baru. Dicek beberapa kali sehari."),
+                    checked = releasesOn,
+                    onChange = vm::setNotifyNewReleases,
                     dimmed = !granted,
                 )
             }

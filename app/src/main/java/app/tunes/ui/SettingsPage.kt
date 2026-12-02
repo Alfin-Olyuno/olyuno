@@ -44,6 +44,8 @@ import app.tunes.i18n.t
 @Composable
 fun SettingsPage(
     account: AccountInfo?,
+    hasCustomName: Boolean,
+    onRenameAccount: (String) -> Unit,
     autoSync: Boolean,
     onAutoSyncChange: (Boolean) -> Unit,
     onLogout: () -> Unit,
@@ -51,6 +53,7 @@ fun SettingsPage(
     onOpenLanguage: () -> Unit,
     onOpenPlayback: () -> Unit,
     onOpenLyrics: () -> Unit,
+    onOpenAi: () -> Unit,
     onOpenStorage: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -70,17 +73,7 @@ fun SettingsPage(
             // dengan jarak (dari padding atas MenuGroup).
             if (account != null) {
                 MenuGroup {
-                    MenuRow(
-                        // Foto 32dp di slot 24dp (requiredSize) supaya label sejajar dengan baris di bawahnya.
-                        leading = {
-                            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                                Artwork(url = account.photoUrl, modifier = Modifier.requiredSize(32.dp), shape = CircleShape)
-                            }
-                        },
-                        label = account.name,
-                        onClick = null,
-                        bold = true,
-                    )
+                    AccountNameRow(account, hasCustomName, onRenameAccount)
                     MenuDivider()
                     SwitchMenuRow(
                         leading = {
@@ -104,11 +97,13 @@ fun SettingsPage(
                 MenuDivider()
                 MenuItem(Icons.Rounded.Notifications, t("Notifikasi"), onOpenNotifications)
             }
-            // Pemutar: perilaku pemutaran (termasuk audio) & lirik.
+            // Pemutar: perilaku pemutaran (termasuk audio), lirik & Olyuno AI.
             MenuGroup {
                 MenuItem(Icons.Rounded.QueueMusic, t("Pemutaran"), onOpenPlayback)
                 MenuDivider()
                 MenuItem(LyricsBubbleIcon, t("Lirik"), onOpenLyrics)
+                MenuDivider()
+                MenuItem(OlyunoAiIcon, t("Olyuno AI"), onOpenAi)
             }
             // Tentang: info aplikasi & pembuat.
             MenuGroup {

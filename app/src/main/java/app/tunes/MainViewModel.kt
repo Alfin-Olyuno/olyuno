@@ -34,6 +34,9 @@ import app.tunes.innertube.NewRelease
 import app.tunes.innertube.SimilarArtists
 import app.tunes.innertube.pickQuickGenres
 import app.tunes.innertube.artistPhoto
+import app.tunes.innertube.artistRef
+import app.tunes.innertube.setSubscribe
+import app.tunes.innertube.fetchSubscribedArtists
 import app.tunes.innertube.newReleases
 import app.tunes.innertube.similarArtists
 import app.tunes.innertube.searchAll
@@ -216,6 +219,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeSearchHistory(q: String) = container.searchHistory.remove(q)
+
+    /** Saklar "Simpan riwayat pencarian" (halaman Pemutaran > Privasi). */
+    val recordSearchHistory: StateFlow<Boolean> = container.searchHistory.recording
+    fun setRecordSearchHistory(on: Boolean) = container.searchHistory.setRecording(on)
 
     // ------------------------------------------------ Cari lagu (lewat suara)
     // Terpisah dari state pencarian biasa supaya kolom Cari di tab Cari tidak ikut berubah.
@@ -558,6 +565,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun saveConversation() {
+        if (!aiPrefs.saveHistory.value) return
         val id = _convoId.value ?: return
         val msgs = _chat.value
         val entry = app.tunes.data.BedahEntry(
@@ -581,7 +589,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * "Obrolan baru". Selalu memakai Olyuno 1.0, apa pun model yang dipilih.
      */
     private fun generateTitle(id: String, firstMessage: String) {
-        if (!titling.add(id)) return
+        if (!aiPrefs.saveHistory.value || !titling.add(id)) return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 if (container.bedahHistory.get(id)?.titled == true) return@launch
@@ -1025,6 +1033,126 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    val followedArtists: StateFlow<List<CollectionRef>> = container.followedArtists.artists
+
+    /** Sudah login: daftar langganan akun jadi sumber kebenaran, cerminnya di perangkat disamakan. */
+    fun refreshFollowed() {
+        if (migratingFollows) return // jangan menimpa daftar lokal selagi artis lokal dikirim ke akun
+        val cookie = container.account.cookie() ?: return
+        viewModelScope.launch {
+            try {
+                container.followedArtists.replaceAll(innerTube.fetchSubscribedArtists(cookie))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // gagal: pakai cermin yang ada
+            }
+        }
+    }
+
+    @Volatile
+    private var migratingFollows = false
+
+    /**
+     * Login pertama di sebuah akun: kirim artis yang diikuti secara lokal ke akun YouTube Music SEBELUM
+     * [FollowedArtistStore.replaceAll] menimpa daftar lokal dengan langganan akun. Sekali per akun
+     * ([AccountStore.followMigrated]). Satu artis gagal = dilewati dan tetap ada di daftar lokal.
+     * Sesi ditolak (isAuthError) = berhenti tanpa replaceAll dan tanpa penanda, daftar lokal tidak disentuh.
+     */
+    private fun migrateLocalFollows(cookie: String, accountName: String) {
+        if (container.account.followMigrated(accountName)) return
+        val store = container.followedArtists
+        val local = store.artists.value
+        if (local.isEmpty()) {
+            container.account.markFollowMigrated(accountName)
+            return
+        }
+        migratingFollows = true
+        viewModelScope.launch {
+            try {
+                val remote = innerTube.fetchSubscribedArtists(cookie)
+                val remoteIds = remote.mapNotNull { it.browseId }.toHashSet()
+                val remoteNames = remote.map { it.title.trim().lowercase() }.toHashSet()
+                var sent = 0
+                val failed = ArrayList<CollectionRef>()
+                for (ref in local) {
+                    if ((ref.browseId != null && ref.browseId in remoteIds) || ref.title.trim().lowercase() in remoteNames) continue
+                    try {
+                        val full = if (ref.browseId != null) ref else innerTube.artistRef(ref.title)?.let {
+                            it.copy(title = ref.title, thumbnail = it.thumbnail ?: ref.thumbnail)
+                        }
+                        val id = full?.browseId
+                        if (id == null) {
+                            failed += ref
+                        } else {
+                            innerTube.setSubscribe(cookie, id, true)
+                            sent++
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (e.isAuthError()) throw e
+                        failed += ref
+                    }
+                    delay(400)
+                }
+                // Ambil ulang langganan akun (sekarang termasuk yang baru terkirim), baru timpa cermin lokal.
+                val fresh = try {
+                    innerTube.fetchSubscribedArtists(cookie)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (e.isAuthError()) throw e
+                    null
+                }
+                if (fresh != null) {
+                    store.replaceAll(fresh)
+                    // Artis yang gagal terkirim jangan hilang dari daftar lokal.
+                    failed.asReversed().forEach { store.add(it) }
+                }
+                container.account.markFollowMigrated(accountName)
+                if (sent > 0) _messages.tryEmit(t("%d artis diikuti dikirim ke YouTube Music", sent))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Sesi ditolak / jaringan putus di tengah jalan: daftar lokal dibiarkan apa adanya, tanpa penanda.
+            } finally {
+                migratingFollows = false
+            }
+        }
+    }
+
+    /** Ikuti / berhenti ikuti. Login: lewat YouTube Music (innertube). Belum login: simpan lokal saja. */
+    fun toggleFollow(ref: CollectionRef) {
+        val store = container.followedArtists
+        val follow = !store.isFollowing(ref)
+        val cookie = container.account.cookie()
+        if (cookie == null) {
+            if (follow) store.add(ref) else store.remove(ref)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val full = (if (ref.browseId != null) ref else innerTube.artistRef(ref.title)?.let {
+                    it.copy(title = ref.title, thumbnail = it.thumbnail ?: ref.thumbnail)
+                }) ?: run {
+                    _messages.tryEmit(t("Artis ini belum bisa diikuti di YouTube Music"))
+                    return@launch
+                }
+                val id = full.browseId ?: run {
+                    _messages.tryEmit(t("Artis ini belum bisa diikuti di YouTube Music"))
+                    return@launch
+                }
+                innerTube.setSubscribe(cookie, id, follow)
+                if (follow) store.add(full) else store.remove(full)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportSyncError(e, t("Gagal mengubah status ikuti di YouTube Music"))
+            }
+        }
+    }
+
     /** Artis yang paling sering diputar (seluruh waktu), untuk bagian "Andalanmu" di Beranda. */
     val topArtists: StateFlow<List<StatArtist>> =
         repo.plays(0L).map { rows -> rows.toStats(12).artists }
@@ -1084,6 +1212,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** null = belum masuk. */
     val account: StateFlow<AccountInfo?> = container.account.account
 
+    /** Nama tampilan buatan pengguna (null = nama asli akun). */
+    val customAccountName: StateFlow<String?> = container.account.customName
+
+    /**
+     * Akun untuk ditampilkan: sama dengan [account] tapi namanya diganti nama kustom bila ada. Hanya untuk tampilan;
+     * logika sinkronisasi tetap memakai [account] (nama asli).
+     */
+    val shownAccount: StateFlow<AccountInfo?> = kotlinx.coroutines.flow.combine(container.account.account, container.account.customName) { acc, custom ->
+        if (acc != null && custom != null) acc.copy(name = custom) else acc
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, container.account.account.value)
+
+    fun setAccountName(name: String) = container.account.setCustomName(name)
+
     /** Dipanggil setelah login di WebView selesai; [done] menerima true kalau akun berhasil dibaca. */
     fun completeLogin(cookie: String, done: (Boolean) -> Unit) {
         viewModelScope.launch {
@@ -1096,6 +1237,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (info != null) {
                 container.account.save(cookie, info)
+                migrateLocalFollows(cookie, info.name)
                 autoSyncNow()
             }
             done(info != null)
@@ -1688,6 +1830,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val keepPitch: StateFlow<Boolean> = container.playbackPrefs.keepPitch
     fun setKeepPitch(on: Boolean) = container.playbackPrefs.setKeepPitch(on)
 
+    /** Mode privat: putaran tidak dicatat (riwayat, statistik, streak, riwayat akun). */
+    val privateMode: StateFlow<Boolean> = container.playbackPrefs.privateMode
+    fun setPrivateMode(on: Boolean) = container.playbackPrefs.setPrivateMode(on)
+
     /** Timer tidur memudarkan volume sebelum jeda. */
     val sleepFade: StateFlow<Boolean> = container.playbackPrefs.sleepFade
     fun setSleepFade(on: Boolean) = container.playbackPrefs.setSleepFade(on)
@@ -1705,6 +1851,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Notifikasi pengumuman baru dari Olyuno (halaman Notifikasi). */
     val notifyAnnouncements: StateFlow<Boolean> = container.notificationPrefs.announcements
     fun setNotifyAnnouncements(on: Boolean) = container.notificationPrefs.setAnnouncements(on)
+
+    /** Notifikasi rilis baru dari artis yang diikuti (halaman Notifikasi). */
+    val notifyNewReleases: StateFlow<Boolean> = container.notificationPrefs.newReleases
+    fun setNotifyNewReleases(on: Boolean) = container.notificationPrefs.setNewReleases(on)
 
     val notifyRender: StateFlow<Boolean> = container.notificationPrefs.renderVideo
     fun setNotifyRender(on: Boolean) = container.notificationPrefs.setRenderVideo(on)
@@ -1768,10 +1918,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setIslandCorner(v: Float, persist: Boolean) = container.islandPrefs.setCorner(v, persist)
     val islandOpacity: StateFlow<Float> = container.islandPrefs.opacity
     fun setIslandOpacity(v: Float, persist: Boolean) = container.islandPrefs.setOpacity(v, persist)
+    /** Atur ulang semua tampilan dan perilaku kartu Dynamic Island ke bawaan (saklar aktifnya tidak berubah). */
+    fun resetIslandAppearance() = container.islandPrefs.resetAppearance()
 
     // ------------------------------------------------------------ kualitas audio
     val audioQuality: StateFlow<app.tunes.data.AudioQuality> = container.playbackPrefs.quality
     fun setAudioQuality(q: app.tunes.data.AudioQuality) = container.playbackPrefs.setQuality(q)
+    val wifiQuality: StateFlow<app.tunes.data.WifiQuality> = container.playbackPrefs.wifiQuality
+    fun setWifiQuality(q: app.tunes.data.WifiQuality) = container.playbackPrefs.setWifiQuality(q)
 
     // ------------------------------------------------------------ timer tidur
     val sleepTimer: StateFlow<app.tunes.data.SleepTimerState> = container.sleepTimer.state

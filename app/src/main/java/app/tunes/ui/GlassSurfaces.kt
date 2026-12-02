@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 val ModalScrim: Color = Color.Black.copy(alpha = 0.5f)
 
 /** Sudut atas bottom sheet: sedikit lebih besar dari dialog supaya terasa lebih lembut. */
-val ModalSheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+val ModalSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 /** Pegangan tarik bottom sheet: pil tipis, warnanya mengikuti warna teks sheet. */
 @Composable

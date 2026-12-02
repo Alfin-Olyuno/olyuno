@@ -163,7 +163,7 @@ import app.tunes.i18n.t
 import app.tunes.player.PlayerState
 
 /**
- * Halaman "Olyuno AI": obrolan bebas soal musik dengan AI (Olyuno 1.0 lokal atau Olyuno 2.0 berbasis Gemini).
+ * Halaman "Olyuno AI": obrolan bebas soal musik dengan AI (Olyuno 1.0 buatan Olyuno atau Gemini 3.5 Flash).
  *
  * Saat dibuka halaman ini kosong: hanya panah + judul, tombol riwayat (hamburger) di kiri atas, dan kolom
  * "Tanya Olyuno" di bawah. Jawaban tampil seperti asisten AI pada umumnya (teks polos, bukan kartu).

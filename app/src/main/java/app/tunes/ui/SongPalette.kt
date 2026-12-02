@@ -38,9 +38,9 @@ data class SongPalette(
 ) {
     companion object {
         val Default = SongPalette(
-            top = Color(0xFF2E2A3D),
-            bottom = Color(0xFF121014),
-            accent = Color(0xFFC9BFFF),
+            top = Color(0xFF2A2A2C),
+            bottom = Color(0xFF000000),
+            accent = Color(0xFFF2F2F2),
         )
     }
 }

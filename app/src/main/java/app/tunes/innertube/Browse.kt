@@ -582,6 +582,8 @@ private suspend fun InnerTube.resolveArtist(name: String): CollectionRef? {
 }
 
 /** Foto profil artis di YouTube Music untuk [name] (hanya yang namanya sama persis), atau null kalau tidak ketemu. */
+suspend fun InnerTube.artistRef(name: String): CollectionRef? = resolveArtist(name)
+
 suspend fun InnerTube.artistPhoto(name: String): String? =
     resolveArtist(name)?.thumbnail?.takeIf { it.isNotBlank() }?.hiRes(400)
 

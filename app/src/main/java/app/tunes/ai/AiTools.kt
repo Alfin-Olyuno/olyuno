@@ -10,6 +10,7 @@ import app.tunes.innertube.SongItem
 import app.tunes.innertube.isAuthError
 import app.tunes.innertube.loadCollection
 import app.tunes.innertube.searchAll
+import app.tunes.innertube.trendingSongs
 import app.tunes.lyrics.LyricsRepository
 import app.tunes.lyrics.LyricsSource
 import app.tunes.lyrics.LyricsState
@@ -54,6 +55,8 @@ class AiTools(
         ADD_TO_YT -> "Mengirim ke YouTube Music"
         MUSIC_INFO -> "Mencari informasi musik"
         MUSIC_FACTS -> "Mengecek data musik"
+        SONG_CREDITS -> "Mengecek kredit lagu"
+        TRENDING_SONGS -> "Melihat lagu populer"
         else -> "Mencari"
     }
 
@@ -65,6 +68,14 @@ class AiTools(
                 "Cari lagu di YouTube Music berdasarkan judul, nama artis, atau kata kunci. Pakai ini untuk setiap permintaan mencari / merekomendasikan lagu. Untuk rekomendasi suasana/genre: sebut beberapa lagu terkenal yang kamu yakin ada, dipisah titik koma, dan tiap lagu dicari sendiri (satu hasil per lagu).",
                 props("query" to str("Kata kunci pencarian, mis. \"Tulus Hati-Hati di Jalan\". Beberapa lagu sekaligus dipisah titik koma, mis. \"Pamit Tulus; Fix You Coldplay\" (maks 6)"), "limit" to int("Jumlah hasil, 1-10 (bawaan 8)")),
                 listOf("query"),
+            ),
+        )
+        .put(
+            decl(
+                TRENDING_SONGS,
+                "Ambil daftar lagu yang sedang POPULER / trending SEKARANG langsung dari tangga lagu YouTube Music (data terbaru, bukan ingatan). Pakai untuk pertanyaan seperti lagu populer / terpopuler / viral / hits / tangga lagu saat ini, dan sebagai bahan rekomendasi atau playlist lagu yang lagi naik daun.",
+                props("limit" to int("Jumlah lagu, 1-20 (bawaan 15)")),
+                emptyList(),
             ),
         )
         .put(
@@ -171,6 +182,17 @@ class AiTools(
         )
         .put(
             decl(
+                SONG_CREDITS,
+                "Cari kredit sebuah lagu dari MusicBrainz: siapa memainkan instrumen apa (gitar, piano, drum, dll), vokalis, penulis lagu dan lirik, produser, mixing dan mastering. Pakai untuk pertanyaan tentang instrumen, pemain, pembuat atau penulis, dan produser sebuah lagu. Hanya data di hasil yang boleh dipakai; bagian yang tidak ada di hasil berarti tidak tercatat, katakan datanya tidak ada dan jangan menebak.",
+                props(
+                    "title" to str("Judul lagu"),
+                    "artist" to str("Nama artis (sangat disarankan, agar lagunya tepat)"),
+                ),
+                listOf("title"),
+            ),
+        )
+        .put(
+            decl(
                 ADD_TO_YT,
                 "Kirim playlist Olyuno yang SUDAH ADA ke akun YouTube Music pengguna (harus sudah login). Panggil hanya kalau pengguna meminta. Kalau playlist itu sudah pernah dikirim, lagu yang belum ada ditambahkan.",
                 props("name" to str("Nama playlist di Olyuno (persis atau mirip)")),
@@ -182,6 +204,7 @@ class AiTools(
     suspend fun run(name: String, args: JSONObject): JSONObject = try {
         when (name) {
             SEARCH_SONGS -> searchSongs(args.optString("query"), args.optInt("limit", 8))
+            TRENDING_SONGS -> trendingNow(args.optInt("limit", 15))
             SEARCH_LYRICS -> searchLyrics(args.optString("lyrics"))
             CHECK_LYRICS -> checkLyrics(args.optString("title"), args.optString("artist"), args.optString("lyrics_snippet"))
             GET_LYRICS -> getLyrics(args.optString("title"), args.optString("artist"))
@@ -193,6 +216,7 @@ class AiTools(
             ADD_TO_YT -> addPlaylistToYt(args.optString("name"))
             MUSIC_INFO -> musicInfo(args.optString("query"), args.optString("lang"))
             MUSIC_FACTS -> musicFacts(args.optString("kind"), args.optString("name"), args.optString("artist"))
+            SONG_CREDITS -> songCredits(args.optString("title"), args.optString("artist"))
             else -> JSONObject().put("error", "alat tidak dikenal: $name")
         }
     } catch (e: CancellationException) {
@@ -241,11 +265,14 @@ class AiTools(
             if (title.isBlank()) continue
             val ext = base.toHttpUrl().newBuilder()
                 .addQueryParameter("action", "query").addQueryParameter("prop", "extracts")
-                .addQueryParameter("exintro", "1").addQueryParameter("explaintext", "1").addQueryParameter("redirects", "1")
+                .addQueryParameter("explaintext", "1").addQueryParameter("redirects", "1")
                 .addQueryParameter("titles", title).addQueryParameter("format", "json").addQueryParameter("utf8", "1").build().toString()
             val pages = wikiGet(ext)?.optJSONObject("query")?.optJSONObject("pages") ?: continue
             val page = pages.keys().asSequence().firstOrNull()?.let { pages.optJSONObject(it) } ?: continue
-            val text = page.optString("extract").trim()
+            // Artikel penuh (latar belakang, komposisi, personel), dipotong sebelum referensi / pranala luar.
+            val raw = page.optString("extract").trim()
+            val tail = WIKI_TAIL.find(raw)?.range?.first ?: -1
+            val text = (if (tail > 200) raw.substring(0, tail) else raw).replace(Regex("\\n{3,}"), "\n\n").trim()
             if (text.length < 60) continue
             val head = text.take(1500).lowercase()
             // Lewati halaman disambiguasi dan halaman yang jelas bukan tentang musik (mis. lagu vs nama tempat).
@@ -370,17 +397,36 @@ class AiTools(
         return out.put("source", "MusicBrainz").put("note", MB_NOTE)
     }
 
-    private fun mbSong(t: String, artist: String): JSONObject? {
+    private fun mbSong(t0: String, artist0: String): JSONObject? {
+        var t = t0.trim(); var artist = artist0.trim()
+        // Model kecil kadang mengirim "Judul - Artis" sebagai judul.
+        if (artist.isEmpty() && t.contains(" - ")) { artist = t.substringAfterLast(" - ").trim(); t = t.substringBeforeLast(" - ").trim() }
+        else if (artist.isNotEmpty() && t.endsWith(" - $artist", true)) t = t.dropLast(artist.length + 3).trim()
         val query = "recording:" + lq(t) + if (artist.isNotEmpty()) " AND artist:" + lq(artist) else ""
-        val res = mbGet("recording", "query" to query, "limit" to "10")?.optJSONArray("recordings") ?: return null
-        val cands = (0 until res.length()).map { res.getJSONObject(it) }
-            .filter { it.optInt("score") >= 90 && it.optString("title").equals(t.trim(), true) }
-        val dated = cands.filter { it.optString("first-release-date").isNotBlank() }
-        val best = dated.minByOrNull { it.optString("first-release-date") } ?: cands.firstOrNull() ?: return null
+        val res = mbGet("recording", "query" to query, "limit" to "25")?.optJSONArray("recordings") ?: return null
+        val cands = (0 until res.length()).map { res.getJSONObject(it) }.filter {
+            it.optInt("score") >= 90 && it.optString("title").equals(t, true) &&
+                (artist.isEmpty() || mbCredit(it).contains(artist, true)) &&
+                it.optString("disambiguation").let { d -> !d.contains("live", true) && !d.contains("demo", true) && !d.contains("remix", true) && !d.contains("karaoke", true) }
+        }
+        if (cands.isEmpty()) return null
+        val dated = cands.filter { it.optString("first-release-date").length >= 4 }
+        val best = dated.minByOrNull { it.optString("first-release-date") } ?: cands.first()
         val out = JSONObject().put("found", true).put("kind", "song").put("title", best.optString("title")).put("artist", mbCredit(best))
-        best.optString("first-release-date").takeIf { it.isNotBlank() }?.let { out.put("first_release_date", it) }
-        best.optJSONArray("releases")?.optJSONObject(0)?.optString("title")?.takeIf { it.isNotBlank() }?.let { out.put("album", it) }
-        return out.put("source", "MusicBrainz").put("note", MB_NOTE)
+        val fr = best.optString("first-release-date")
+        fr.takeIf { it.isNotBlank() }?.let { out.put("first_release_date", it) }
+        // Album = rilisan resmi tertua yang bukan kompilasi/live; kalau tak ada, jangan sebut album.
+        val rels = best.optJSONArray("releases")
+        if (rels != null) {
+            val ok = (0 until rels.length()).map { rels.getJSONObject(it) }.filter { r ->
+                r.optString("status").let { it.isBlank() || it.equals("Official", true) } &&
+                    (r.optJSONObject("release-group")?.optJSONArray("secondary-types")?.length() ?: 0) == 0 &&
+                    r.optJSONObject("release-group")?.optString("primary-type").let { it == "Album" || it == "EP" } &&
+                    (fr.length < 4 || r.optString("date").take(4).let { d -> d.length < 4 || d <= fr.take(4) })
+            }.sortedBy { it.optString("date").ifBlank { "9999" } }
+            ok.firstOrNull()?.optString("title")?.takeIf { it.isNotBlank() }?.let { out.put("album", it) }
+        }
+        return out.put("source", "MusicBrainz").put("note", MB_NOTE + "; kalau album tidak tertulis, katakan album tidak tercatat")
     }
 
     private fun mbAlbum(t: String, artist: String): JSONObject? {
@@ -392,6 +438,88 @@ class AiTools(
         best.optString("first-release-date").takeIf { it.isNotBlank() }?.let { out.put("first_release_date", it) }
         best.optString("primary-type").takeIf { it.isNotBlank() }?.let { out.put("type", it) }
         return out.put("source", "MusicBrainz").put("note", MB_NOTE)
+    }
+
+    // ------------------------------------------------------------------ kredit lagu (MusicBrainz)
+
+    private suspend fun songCredits(title: String, artist: String): JSONObject = withContext(Dispatchers.IO) {
+        val t = title.trim()
+        if (t.isEmpty()) return@withContext JSONObject().put("error", "title kosong")
+        val r = runCatching { mbCredits(t, artist.trim()) }.getOrNull()
+        r ?: JSONObject().put("found", false).put("note", "lagu atau kreditnya tidak ditemukan di MusicBrainz; katakan datanya tidak ada dan jangan menebak")
+    }
+
+    private fun mbCredits(t0: String, artist0: String): JSONObject? {
+        var t = t0.trim(); var artist = artist0.trim()
+        if (artist.isEmpty() && t.contains(" - ")) { artist = t.substringAfterLast(" - ").trim(); t = t.substringBeforeLast(" - ").trim() }
+        else if (artist.isNotEmpty() && t.endsWith(" - $artist", true)) t = t.dropLast(artist.length + 3).trim()
+        val query = "recording:" + lq(t) + if (artist.isNotEmpty()) " AND artist:" + lq(artist) else ""
+        val res = mbGet("recording", "query" to query, "limit" to "25")?.optJSONArray("recordings") ?: return null
+        val cands = (0 until res.length()).map { res.getJSONObject(it) }.filter {
+            it.optInt("score") >= 90 && it.optString("title").equals(t, true) &&
+                (artist.isEmpty() || mbCredit(it).contains(artist, true)) &&
+                it.optString("disambiguation").let { d -> !d.contains("live", true) && !d.contains("demo", true) && !d.contains("remix", true) && !d.contains("karaoke", true) }
+        }.sortedBy { it.optString("first-release-date").ifBlank { "9999" } }
+        if (cands.isEmpty()) return null
+        // Rekaman tertua belum tentu punya kredit: coba sampai 3 rekaman dan pakai yang pertama berisi kredit.
+        for (c in cands.take(3)) {
+            val rec = mbGet("recording/" + c.optString("id"), "inc" to "artist-rels work-rels work-level-rels") ?: continue
+            val out = creditsOf(rec) ?: continue
+            out.put("title", c.optString("title")).put("artist", mbCredit(c))
+            c.optString("first-release-date").takeIf { it.isNotBlank() }?.let { out.put("first_release_date", it) }
+            return out
+        }
+        return JSONObject().put("found", false).put("title", cands[0].optString("title")).put("artist", mbCredit(cands[0]))
+            .put("note", "lagu ini ada di MusicBrainz tetapi kredit pemain, penulis, dan produsernya tidak tercatat; katakan datanya tidak ada dan jangan menebak")
+    }
+
+    private fun creditsOf(rec: JSONObject): JSONObject? {
+        val plays = linkedMapOf<String, MutableSet<String>>()
+        val vocals = linkedMapOf<String, MutableSet<String>>()
+        val producers = linkedSetOf<String>(); val engineers = linkedSetOf<String>()
+        val mixing = linkedSetOf<String>(); val mastering = linkedSetOf<String>(); val arrangers = linkedSetOf<String>()
+        val writers = linkedSetOf<String>()
+        val skip = setOf("additional", "guest", "solo", "co", "assistant")
+        fun attrs(r: JSONObject): List<String> {
+            val a = r.optJSONArray("attributes") ?: return emptyList()
+            return (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() && it !in skip }
+        }
+        val rels = rec.optJSONArray("relations")
+        if (rels != null) for (i in 0 until rels.length()) {
+            val r = rels.getJSONObject(i)
+            val who = r.optJSONObject("artist")?.optString("name").orEmpty()
+            if (who.isNotBlank()) when (r.optString("type")) {
+                "instrument" -> plays.getOrPut(who) { linkedSetOf() }.addAll(attrs(r).ifEmpty { listOf("instrumen") })
+                "vocal" -> vocals.getOrPut(who) { linkedSetOf() }.addAll(attrs(r).ifEmpty { listOf("vocals") })
+                "producer" -> producers.add(who)
+                "recording", "engineer", "audio", "sound" -> engineers.add(who)
+                "mix" -> mixing.add(who)
+                "mastering" -> mastering.add(who)
+                "arranger", "orchestrator" -> arrangers.add(who)
+            }
+            val wr = r.optJSONObject("work")?.optJSONArray("relations")
+            if (wr != null) for (j in 0 until wr.length()) {
+                val w = wr.getJSONObject(j)
+                val wn = w.optJSONObject("artist")?.optString("name").orEmpty()
+                if (wn.isNotBlank() && w.optString("type") in setOf("composer", "lyricist", "writer")) writers.add(wn)
+            }
+        }
+        if (plays.isEmpty() && vocals.isEmpty() && producers.isEmpty() && engineers.isEmpty() && mixing.isEmpty() &&
+            mastering.isEmpty() && arrangers.isEmpty() && writers.isEmpty()) return null
+        val out = JSONObject().put("found", true).put("kind", "credits")
+        fun people(m: Map<String, Set<String>>, key: String, field: String) {
+            if (m.isEmpty()) return
+            val a = JSONArray()
+            m.entries.take(14).forEach { (n, v) -> a.put(JSONObject().put("person", n).put(field, JSONArray(v.take(6)))) }
+            out.put(key, a)
+        }
+        people(plays, "instruments", "plays")
+        people(vocals, "vocals", "role")
+        fun list(s: Set<String>, key: String) { if (s.isNotEmpty()) out.put(key, JSONArray(s.take(10))) }
+        list(writers, "writers"); list(producers, "producers"); list(arrangers, "arrangers")
+        list(engineers, "engineers"); list(mixing, "mixing"); list(mastering, "mastering")
+        return out.put("source", "MusicBrainz")
+            .put("note", MB_NOTE + "; bagian yang tidak ada di hasil (mis. instrumen atau produser) berarti tidak tercatat, jangan ditebak; nama instrumen boleh diterjemahkan ke bahasa pengguna")
     }
 
     // ------------------------------------------------------------------ pencarian
@@ -426,6 +554,17 @@ class AiTools(
                     "pilih sendiri 5 lagu terkenal yang kamu yakin ada, lalu panggil search_songs sekali dengan query 'Judul Artis; Judul Artis; ...' dan pakai hasilnya",
             )
         }
+    }
+
+    /** Lagu populer saat ini dari tangga lagu YouTube Music (InnerTube.trendingSongs), bukan tebakan AI. */
+    private suspend fun trendingNow(limit: Int): JSONObject {
+        val songs = runCatching { innerTube.trendingSongs() }.getOrNull().orEmpty()
+            .distinctBy { it.videoId }.take(limit.coerceIn(1, 20))
+        if (songs.isEmpty()) return JSONObject().put("songs", JSONArray()).put("note", "daftar populer tidak tersedia sekarang; katakan apa adanya, jangan menebak")
+        remember(songs)
+        return JSONObject()
+            .put("songs", JSONArray(songs.map { songJson(it) }))
+            .put("note", "urutan = peringkat tangga lagu YouTube Music saat ini; hanya sebut lagu dari daftar ini sebagai yang sedang populer")
     }
 
     private fun looksLikeCompilation(s: SongItem): Boolean {
@@ -801,6 +940,7 @@ class AiTools(
                 "\\b20\\d\\d\\b.*\\b(lagu|musik|hits|viral|trending|tiktok)\\b|\\b(lagu|musik|hits|viral|trending|tiktok)\\b.*\\b20\\d\\d\\b)",
         )
         const val SEARCH_SONGS = "search_songs"
+        const val TRENDING_SONGS = "get_trending_songs"
         const val SEARCH_LYRICS = "search_lyrics"
         const val CHECK_LYRICS = "check_lyrics"
         const val GET_LYRICS = "get_lyrics"
@@ -812,7 +952,9 @@ class AiTools(
         const val ADD_TO_YT = "add_playlist_to_youtube_music"
         const val MUSIC_INFO = "music_info"
         const val MUSIC_FACTS = "music_facts"
-        const val MAX_WIKI_CHARS = 1200
+        const val SONG_CREDITS = "song_credits"
+        const val MAX_WIKI_CHARS = 3000
+        val WIKI_TAIL = Regex("\\n=+ *(References|External links|See also|Notes|Sources|Footnotes|Further reading|Referensi|Pranala luar|Lihat pula|Catatan|Catatan kaki|Bacaan lanjutan|Daftar pustaka) *=+")
         const val MB_GAP_MS = 700L
         const val MB_UA = "Olyuno/1.0 ( https://olyuno.my.id )"
         const val MB_NOTE = "data dari MusicBrainz; hanya fakta yang tertulis di sini yang boleh dipakai, sisanya katakan tidak tersedia"

@@ -98,6 +98,8 @@ fun CollectionScreen(
     val bars = rememberBarsCollapse(countUnconsumed = true)
     // Playlist / album yang sudah diunduh sebagai paket: menu berubah jadi "Hapus unduhan".
     val packs by vm.downloadedCollections.collectAsStateWithLifecycle()
+    val followed by vm.followedArtists.collectAsStateWithLifecycle()
+    LaunchedEffect(ref.key) { if (ref.kind == app.tunes.innertube.CollectionKind.ARTIST) vm.refreshFollowed() }
     val packDownloaded = packs.any { it.ref.key == ref.key }
 
     // Surface menahan sentuhan supaya tidak tembus ke layar di belakangnya.
@@ -163,6 +165,8 @@ fun CollectionScreen(
                                     onDownload = { vm.downloadCollection(ref, state.info, songs) },
                                     downloaded = packDownloaded,
                                     onRemoveDownload = { vm.removeCollectionDownload(ref.key) },
+                                    following = followed.any { it.title.trim().equals(ref.title.trim(), true) || (it.browseId != null && it.browseId == ref.browseId) },
+                                    onToggleFollow = { vm.toggleFollow(ref) },
                                 )
                             }
                             itemsIndexed(shown, key = { _, s -> s.videoId }) { index, song ->
@@ -260,6 +264,8 @@ private fun CollectionHeader(
     onDownload: () -> Unit,
     downloaded: Boolean,
     onRemoveDownload: () -> Unit,
+    following: Boolean = false,
+    onToggleFollow: (() -> Unit)? = null,
 ) {
     val bg = MaterialTheme.colorScheme.background
     val thumb = info?.thumbnail ?: ref.thumbnail
@@ -372,6 +378,27 @@ private fun CollectionHeader(
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Putar", style = MaterialTheme.typography.titleMedium)
+                }
+
+                if (ref.kind == app.tunes.innertube.CollectionKind.ARTIST && onToggleFollow != null) {
+                    val followSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    Button(
+                        onClick = onToggleFollow,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 18.dp),
+                        interactionSource = followSource,
+                        modifier = Modifier.height(56.dp).pressScale(followSource, 0.96f),
+                    ) {
+                        Text(
+                            if (following) t("Mengikuti") else t("Ikuti"),
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                        )
+                    }
                 }
 
                 var menuOpen by remember { mutableStateOf(false) }

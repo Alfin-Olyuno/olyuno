@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
  *   Android/data/<paket>/files, jadi tidak ikut terhapus saat "Hapus cache").
  */
 @OptIn(UnstableApi::class)
-class MediaCaches(context: Context, resolver: StreamResolver, playbackLimitBytes: Long = 512L * 1024 * 1024) {
+class MediaCaches(context: Context, private val resolver: StreamResolver, playbackLimitBytes: Long = 512L * 1024 * 1024) {
     private val db = StandaloneDatabaseProvider(context)
     private val playbackEvictor = AdjustableLruEvictor(playbackLimitBytes)
 
@@ -74,8 +74,14 @@ class MediaCaches(context: Context, resolver: StreamResolver, playbackLimitBytes
      * Unduhan tidak ikut terisi saat streaming biasa.
      */
     fun playbackFactory(): DataSource.Factory {
+        // Kunci cache streaming = videoId + tingkat kualitas: tanpa ini lagu yang separuh ter-cache di
+        // kualitas lama akan tercampur byte format lain (suara pecah) setelah kualitas diganti.
         val streaming = CacheDataSource.Factory()
             .setCache(playbackCache)
+            .setCacheKeyFactory { spec ->
+                val id = spec.uri.authority ?: spec.key ?: spec.uri.toString()
+                "$id#${resolver.tierFor(id).name}"
+            }
             .setUpstreamDataSourceFactory(upstream)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         return CacheDataSource.Factory()

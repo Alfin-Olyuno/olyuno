@@ -143,7 +143,7 @@ private fun LikedRow(count: Int, onClick: () -> Unit) {
             modifier = Modifier
                 .size(52.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF8E6CF7), Color(0xFFFF5FA8)))),
+                .background(androidx.compose.ui.graphics.SolidColor(Color(0xFF2C2C2E))),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Rounded.ThumbUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))

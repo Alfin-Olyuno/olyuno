@@ -6,6 +6,9 @@ Kalau build diulang karena perbaikan atau fitur yang sama belum berhasil dan tid
 
 Ingat itu juga berlaku ke notes ketika build apk Olyuno ke Github.
 
+### 2026-12-02
+penambahan: Notifikasi rilis baru dari artis yang diikuti, saklar Simpan riwayat pencarian di Pemutaran, dan tombol Atur ulang tampilan di Dynamic Island.
+
 ### 2026-11-30
 penambahan: Render Bagikan video bisa jalan di latar belakang dengan notifikasi progres dan hasil, bisa dimatikan di halaman Notifikasi.
 penambahan: Bagikan video otomatis tersimpan ke Galeri, unduhan lagu disimpan di Android/data/app.tunes/files.

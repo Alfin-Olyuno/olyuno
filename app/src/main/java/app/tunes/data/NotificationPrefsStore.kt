@@ -52,6 +52,19 @@ class NotificationPrefsStore(context: Context) {
         _announcements.value = on
     }
 
+    /**
+     * Beri tahu saat artis yang diikuti merilis album, single, atau EP baru. Bawaan nyala (hanya berlaku kalau ada artis
+     * yang diikuti). Saat dinyalakan, rilisan yang sudah ada dianggap lama dan tidak diberi notifikasi.
+     */
+    private val _newReleases = MutableStateFlow(prefs.getBoolean(NEW_RELEASES, true))
+    val newReleases: StateFlow<Boolean> = _newReleases.asStateFlow()
+
+    fun setNewReleases(on: Boolean) {
+        prefs.edit().putBoolean(NEW_RELEASES, on).apply()
+        _newReleases.value = on
+        if (on) app.tunes.player.ReleaseNotifier.forgetSeeded(appContext)
+    }
+
     /** Pengingat streak: notifikasi sore kalau streak hari ini belum terhitung. Bawaan nyala, pukul 20:00. */
     private val _streakReminder = MutableStateFlow(prefs.getBoolean(STREAK_REMINDER, true))
     val streakReminder: StateFlow<Boolean> = _streakReminder.asStateFlow()
@@ -102,6 +115,7 @@ class NotificationPrefsStore(context: Context) {
         const val STREAK_REMINDER = "streak_reminder"
         const val REMINDER_TIME = "streak_reminder_time"
         const val ANNOUNCEMENTS = "announcements"
+        const val NEW_RELEASES = "new_releases"
         const val DOWNLOAD_FAILED = "download_failed"
         const val DOWNLOAD_DONE = "download_done"
         const val RENDER_VIDEO = "render_video"

@@ -14,6 +14,14 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 enum class AudioQuality { Auto, High, Low }
 
+/**
+ * Kualitas saat tersambung Wi-Fi (jaringan tak berkuota), berlaku bila [AudioQuality.Auto] dipilih.
+ * Semua pilihan adalah audio lossy dari YouTube (AAC/Opus), bukan MP3/FLAC.
+ * [High] = bitrate tertinggi yang tersedia (hingga ~256 kbps AAC / ~160 kbps Opus); [Standard] = ~128 kbps;
+ * [Saver] = bitrate terendah.
+ */
+enum class WifiQuality { High, Standard, Saver }
+
 /** Pengaturan pemutaran: Putar otomatis (lanjut ke lagu serupa saat antrean streaming habis). */
 class PlaybackPrefsStore(context: Context) {
     private val prefs = context.getSharedPreferences("playback_prefs", Context.MODE_PRIVATE)
@@ -35,6 +43,17 @@ class PlaybackPrefsStore(context: Context) {
     fun setQuality(q: AudioQuality) {
         prefs.edit().putString(QUALITY, q.name).apply()
         _quality.value = q
+    }
+
+    /** Kualitas audio di Wi-Fi. Bawaan Tinggi (sama seperti perilaku Otomatis sebelumnya). */
+    private val _wifiQuality = MutableStateFlow(
+        runCatching { WifiQuality.valueOf(prefs.getString(WIFI_QUALITY, null) ?: "") }.getOrDefault(WifiQuality.High),
+    )
+    val wifiQuality: StateFlow<WifiQuality> = _wifiQuality.asStateFlow()
+
+    fun setWifiQuality(q: WifiQuality) {
+        prefs.edit().putString(WIFI_QUALITY, q.name).apply()
+        _wifiQuality.value = q
     }
 
     /** Lanjut sendiri saat headset (Bluetooth / kabel) tersambung lagi setelah musik terhenti karena terputus. Bawaan nyala. */
@@ -93,6 +112,18 @@ class PlaybackPrefsStore(context: Context) {
     fun setKeepPitch(on: Boolean) {
         prefs.edit().putBoolean(KEEP_PITCH, on).apply()
         _keepPitch.value = on
+    }
+
+    /**
+     * Mode privat: lagu yang diputar tidak dicatat ke Riwayat/statistik, streak, dan riwayat akun.
+     * Bawaan mati. Sengaja tidak ikut cadangan: ini pilihan sesaat, bukan data pengguna.
+     */
+    private val _privateMode = MutableStateFlow(prefs.getBoolean(PRIVATE_MODE, false))
+    val privateMode: StateFlow<Boolean> = _privateMode.asStateFlow()
+
+    fun setPrivateMode(on: Boolean) {
+        prefs.edit().putBoolean(PRIVATE_MODE, on).apply()
+        _privateMode.value = on
     }
 
     /** Timer tidur: volume dipudarkan perlahan sebelum jeda. Bawaan nyala. */
@@ -212,10 +243,12 @@ class PlaybackPrefsStore(context: Context) {
 
     private companion object {
         const val QUALITY = "audio_quality"
+        const val WIFI_QUALITY = "wifi_audio_quality"
         const val RESUME_ON_HEADSET = "resume_on_headset"
         const val SPEED = "playback_speed"
         const val KEEP_PITCH = "keep_pitch"
         const val SLEEP_FADE = "sleep_fade"
+        const val PRIVATE_MODE = "private_mode"
         const val WIFI_ONLY = "wifi_only_downloads"
         const val MIN_SPEED = 0.5f
         const val MAX_SPEED = 2f

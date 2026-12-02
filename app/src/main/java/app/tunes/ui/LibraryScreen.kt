@@ -74,6 +74,7 @@ fun CollectionHomeScreen(
     onOpenDownloads: () -> Unit,
     onOpenDeviceSongs: () -> Unit,
     onOpenPlaylists: () -> Unit,
+    onOpenFollowed: () -> Unit = {},
 ) {
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(top = LocalTabTopInset.current)) {
         Text(
@@ -86,6 +87,7 @@ fun CollectionHomeScreen(
             MenuItem(androidx.compose.material.icons.Icons.Rounded.History, t("Terakhir dilihat"), onOpenRecent)
             MenuItem(androidx.compose.material.icons.Icons.Rounded.Favorite, t("Disukai"), onOpenLiked)
             MenuItem(androidx.compose.material.icons.Icons.Rounded.QueueMusic, t("Playlist saya"), onOpenPlaylists)
+            MenuItem(androidx.compose.material.icons.Icons.Rounded.Person, t("Artis diikuti"), onOpenFollowed)
             MenuItem(androidx.compose.material.icons.Icons.Rounded.Download, t("Diunduh"), onOpenDownloads)
             MenuItem(androidx.compose.material.icons.Icons.Rounded.PhoneAndroid, t("Lagu perangkat"), onOpenDeviceSongs)
         }

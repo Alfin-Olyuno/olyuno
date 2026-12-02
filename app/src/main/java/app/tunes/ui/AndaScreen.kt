@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
@@ -59,6 +60,8 @@ import app.tunes.i18n.t
 @Composable
 fun AndaScreen(
     account: AccountInfo?,
+    hasCustomName: Boolean,
+    onRenameAccount: (String) -> Unit,
     onLogin: () -> Unit,
     onLogout: () -> Unit,
     onExport: () -> Unit,
@@ -84,19 +87,14 @@ fun AndaScreen(
         SectionTitle(t("Akun Anda"))
         MenuGroup {
             if (account == null) {
-                MenuItem(Icons.Rounded.AccountCircle, t("Masuk dengan Google"), onLogin)
-            } else {
-                MenuRow(
-                    // Foto 32dp di slot 24dp (requiredSize) supaya label sejajar dengan baris di bawahnya.
-                    leading = {
-                        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                            Artwork(url = account.photoUrl, modifier = Modifier.requiredSize(32.dp), shape = CircleShape)
-                        }
-                    },
-                    label = account.name,
-                    onClick = null,
-                    bold = true,
+                MenuItem(
+                    Icons.Rounded.AccountCircle,
+                    t("Masuk dengan Google"),
+                    onLogin,
+                    description = t("Sinkronkan lagu disukai, riwayat, dan playlist dengan YouTube Music."),
                 )
+            } else {
+                AccountNameRow(account, hasCustomName, onRenameAccount)
                 MenuDivider()
                 MenuItem(Icons.AutoMirrored.Rounded.Logout, t("Keluar"), onLogout)
             }
@@ -135,9 +133,10 @@ fun AndaScreen(
 internal fun SectionTitle(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 32.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 32.dp, end = 24.dp, top = 20.dp, bottom = 8.dp),
     )
 }
 
@@ -148,12 +147,12 @@ internal fun MenuGroup(content: @Composable ColumnScope.() -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(20.dp))
             // Gaya Kaca: kartu agak tembus dengan garis tipis di tepinya; gaya Biasa: solid seperti semula.
             .background(glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh))
             .then(
                 if (LocalGlass.current.enabled) {
-                    Modifier.border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(28.dp))
+                    Modifier.border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
                 } else {
                     Modifier
                 },
@@ -229,13 +228,14 @@ internal fun MenuRow(
 
 /** Menu biasa: ikon polos di kiri, label, (badge angka), panah di kanan. */
 @Composable
-internal fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit, badge: Int = 0) {
+internal fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit, badge: Int = 0, description: String? = null) {
     MenuRow(
         leading = {
             Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
         },
         label = label,
         onClick = onClick,
+        description = description,
     ) {
         if (badge > 0) {
             Badge(Modifier.padding(end = 10.dp)) { Text(badge.toString()) }
@@ -246,4 +246,98 @@ internal fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit, bad
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/**
+ * Baris nama akun. Ketuk barisnya (nama + ikon pensil) untuk membuka modal ganti nama. Nama hanya berubah di
+ * Olyuno; akun Google tetap sama. Dipakai di tab Anda dan halaman Pengaturan.
+ */
+@Composable
+internal fun AccountNameRow(account: AccountInfo, hasCustomName: Boolean, onRename: (String) -> Unit) {
+    var editing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    MenuRow(
+        // Foto 32dp di slot 24dp (requiredSize) supaya label sejajar dengan baris di bawahnya.
+        leading = {
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                Artwork(url = account.photoUrl, modifier = Modifier.requiredSize(32.dp), shape = CircleShape)
+            }
+        },
+        label = account.name,
+        onClick = { editing = true },
+        bold = true,
+        trailing = {
+            // Pensil di dalam lingkaran tipis: terbaca sebagai tombol, tidak ramai.
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Edit,
+                    contentDescription = t("Ganti nama"),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        },
+    )
+    if (editing) {
+        RenameAccountDialog(
+            current = account.name,
+            canReset = hasCustomName,
+            onSave = {
+                onRename(it)
+                editing = false
+            },
+            onDismiss = { editing = false },
+        )
+    }
+}
+
+/** Modal ganti nama akun: satu kolom teks (maks. 30 karakter), Simpan, Batal, dan Atur ulang ke nama asli. */
+@Composable
+private fun RenameAccountDialog(current: String, canReset: Boolean, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(current) }
+    val clean = text.trim()
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
+        title = {
+            DialogDim()
+            Text(t("Ganti nama"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        },
+        text = {
+            Column {
+                androidx.compose.material3.OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(30) },
+                    singleLine = true,
+                    label = { Text(t("Nama")) },
+                    supportingText = { Text("${text.length}/30") },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    t("Nama akun Olyuno"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                if (canReset) {
+                    androidx.compose.material3.TextButton(onClick = { onSave("") }, modifier = Modifier.padding(top = 4.dp)) {
+                        Text(t("Pakai nama asli"))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onSave(clean) }, enabled = clean.isNotEmpty() && clean != current) {
+                Text(t("Simpan"))
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(t("Batal")) } },
+    )
 }

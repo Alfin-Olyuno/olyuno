@@ -29,7 +29,17 @@ class SearchHistoryStore(context: Context) {
         _items.value = list
     }
 
+    /** Catat kata kunci yang dicari. Bawaan nyala; kalau mati, pencarian baru tidak disimpan (yang sudah ada tetap sampai dihapus). */
+    private val _recording = MutableStateFlow(prefs.getBoolean(RECORDING, true))
+    val recording: StateFlow<Boolean> = _recording.asStateFlow()
+
+    fun setRecording(on: Boolean) {
+        prefs.edit().putBoolean(RECORDING, on).apply()
+        _recording.value = on
+    }
+
     fun add(query: String) {
+        if (!_recording.value) return
         val q = query.trim()
         if (q.isEmpty()) return
         save((listOf(q) + _items.value.filterNot { it.equals(q, ignoreCase = true) }).take(MAX))
@@ -50,6 +60,7 @@ class SearchHistoryStore(context: Context) {
 
     private companion object {
         const val KEY = "items"
+        const val RECORDING = "recording"
         const val MAX = 10
     }
 }

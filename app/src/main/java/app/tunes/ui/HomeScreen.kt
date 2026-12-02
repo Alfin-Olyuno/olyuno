@@ -114,7 +114,8 @@ fun HomeScreen(
     val trending by vm.trending.collectAsStateWithLifecycle()
     val recent by vm.recent.collectAsStateWithLifecycle()
     val topArtists by vm.anchorArtists.collectAsStateWithLifecycle()
-    val account by vm.account.collectAsStateWithLifecycle()
+    val account by vm.shownAccount.collectAsStateWithLifecycle()
+    val customName by vm.customAccountName.collectAsStateWithLifecycle()
     val mixOwner by vm.mixOwner.collectAsStateWithLifecycle()
     val mixPlaylists by vm.mixPlaylists.collectAsStateWithLifecycle()
     val mixStatus by vm.mixStatus.collectAsStateWithLifecycle()
@@ -235,7 +236,7 @@ fun HomeScreen(
             item(key = "mix_header") {
                 // Nama + foto dari header rak Mix di YouTube Music kalau sudah terbaca, selain itu dari data akun.
                 val shown = AccountInfo(
-                    name = mixOwner?.name?.takeIf { it.isNotBlank() } ?: acc.name,
+                    name = customName ?: mixOwner?.name?.takeIf { it.isNotBlank() } ?: acc.name,
                     photoUrl = mixOwner?.photoUrl ?: acc.photoUrl,
                 )
                 MixHeader(shown, onClick = onOpenAccount)
@@ -548,7 +549,7 @@ private fun MixLikedCard(likedCount: Int, onClick: () -> Unit) {
             modifier = Modifier
                 .size(MIX_CARD_SIZE)
                 .clip(RoundedCornerShape(16.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF8E6CF7), Color(0xFFFF5FA8)))),
+                .background(androidx.compose.ui.graphics.SolidColor(Color(0xFF2C2C2E))),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Rounded.ThumbUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(72.dp))

@@ -65,10 +65,29 @@ private object CookieCipher {
 class AccountStore(context: Context) {
     private val prefs = context.getSharedPreferences("account", Context.MODE_PRIVATE)
 
+    // Penanda per akun disimpan di file terpisah supaya tidak ikut terhapus oleh clear() saat keluar.
+    private val flagPrefs = context.getSharedPreferences("account_flags", Context.MODE_PRIVATE)
+
     private val _account = MutableStateFlow(load())
 
     /** null = belum masuk. */
     val account: StateFlow<AccountInfo?> = _account.asStateFlow()
+
+    private val _customName = MutableStateFlow(prefs.getString(KEY_CUSTOM_NAME, null)?.takeIf { it.isNotBlank() })
+
+    /**
+     * Nama tampilan buatan pengguna (hanya di Olyuno; akun Google tidak berubah). null = pakai nama asli akun.
+     * Ikut terhapus saat keluar karena disimpan di file yang sama dengan data akun.
+     */
+    val customName: StateFlow<String?> = _customName.asStateFlow()
+
+    /** Atur nama tampilan; kosong / spasi saja = kembali ke nama asli akun. */
+    @Synchronized
+    fun setCustomName(name: String) {
+        val clean = name.trim().replace(Regex("\\s+"), " ").take(MAX_NAME).ifBlank { null }
+        prefs.edit().apply { if (clean == null) remove(KEY_CUSTOM_NAME) else putString(KEY_CUSTOM_NAME, clean) }.apply()
+        _customName.value = clean
+    }
 
     private fun load(): AccountInfo? {
         val name = prefs.getString("name", null) ?: return null
@@ -122,6 +141,18 @@ class AccountStore(context: Context) {
             prefs.edit().putBoolean("likesSynced", v).apply()
         }
 
+    /** Artis yang diikuti secara lokal sudah dikirim ke akun [accountName] (sekali per akun, bukan per login). */
+    @Synchronized
+    fun followMigrated(accountName: String): Boolean =
+        flagPrefs.getStringSet("followMigrated", null)?.contains(accountName.trim().lowercase()) == true
+
+    @Synchronized
+    fun markFollowMigrated(accountName: String) {
+        val set = HashSet<String>(flagPrefs.getStringSet("followMigrated", null) ?: emptySet())
+        set.add(accountName.trim().lowercase())
+        flagPrefs.edit().putStringSet("followMigrated", set).apply()
+    }
+
     // Perubahan suka yang belum sampai ke akun (offline / gagal), format "videoId:1" (suka) / "videoId:0" (batal).
     private fun pendingSet(): HashSet<String> = HashSet<String>(prefs.getStringSet("pending", null) ?: emptySet())
 
@@ -153,11 +184,14 @@ class AccountStore(context: Context) {
     fun clear() {
         // Pilihan sinkronisasi otomatis adalah pengaturan aplikasi, jadi tidak ikut terhapus saat keluar.
         prefs.edit().clear().putBoolean("autoSync", _autoSync.value).apply()
+        _customName.value = null
         _account.value = null
     }
 
     private companion object {
         const val KEY_COOKIE = "cookie"
         const val KEY_COOKIE_ENC = "cookie_enc"
+        const val KEY_CUSTOM_NAME = "custom_name"
+        const val MAX_NAME = 30
     }
 }

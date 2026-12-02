@@ -88,7 +88,8 @@ fun OlyunoRoot(
     val currentLiked by vm.currentLiked.collectAsStateWithLifecycle()
     val openCollection by vm.openCollection.collectAsStateWithLifecycle()
     val collectionState by vm.collection.collectAsStateWithLifecycle()
-    val account by vm.account.collectAsStateWithLifecycle()
+    val account by vm.shownAccount.collectAsStateWithLifecycle()
+    val hasCustomName = vm.customAccountName.collectAsStateWithLifecycle().value != null
     val autoSync by vm.autoSync.collectAsStateWithLifecycle()
     val historyEntries by vm.historyEntries.collectAsStateWithLifecycle()
     val eqState by vm.equalizer.collectAsStateWithLifecycle()
@@ -326,9 +327,12 @@ fun OlyunoRoot(
                         onOpenDownloads = { libraryPage = 2 },
                         onOpenDeviceSongs = { libraryPage = 3 },
                         onOpenPlaylists = { libraryPage = 4 },
+                        onOpenFollowed = { libraryPage = 6 },
                     )
                     else -> AndaScreen(
                         account = account,
+                        hasCustomName = hasCustomName,
+                        onRenameAccount = vm::setAccountName,
                         onLogin = { showLogin = true },
                         onLogout = { showLogoutConfirm = true },
                         onExport = {
@@ -458,6 +462,15 @@ fun OlyunoRoot(
             )
         }
 
+        PageTransition(visible = libraryPage == 6, covered = openCollection != null) {
+            FollowedArtistsPage(
+                vm = vm,
+                player = player,
+                onBack = { libraryPage = -1 },
+                onOpenPlayer = { showPlayer = true },
+            )
+        }
+
         PageTransition(visible = libraryPage == 3) {
             DeviceSongsPage(
                 vm = vm,
@@ -544,9 +557,11 @@ fun OlyunoRoot(
             )
         }
 
-        PageTransition(visible = andaPage in 3..10 || andaPage == 13 || (andaPage == 12 && aboutBackTo == 3), covered = andaPage >= 4) {
+        PageTransition(visible = andaPage in 3..10 || andaPage == 13 || andaPage == 17 || (andaPage == 12 && aboutBackTo == 3), covered = andaPage >= 4) {
             SettingsPage(
                 account = account,
+                hasCustomName = hasCustomName,
+                onRenameAccount = vm::setAccountName,
                 autoSync = autoSync,
                 onAutoSyncChange = vm::setAutoSync,
                 onLogout = { showLogoutConfirm = true },
@@ -554,6 +569,7 @@ fun OlyunoRoot(
                 onOpenLanguage = { andaPage = 6 },
                 onOpenPlayback = { andaPage = 8 },
                 onOpenLyrics = { andaPage = 7 },
+                onOpenAi = { andaPage = 17 },
                 onOpenStorage = { andaPage = 10 },
                 onOpenNotifications = { andaPage = 13 },
                 onOpenAbout = {
@@ -625,6 +641,15 @@ fun OlyunoRoot(
 
         PageTransition(visible = andaPage == 13) {
             NotificationsPage(
+                vm = vm,
+                player = player,
+                onBack = { andaPage = 3 },
+                onOpenPlayer = { showPlayer = true },
+            )
+        }
+
+        PageTransition(visible = andaPage == 17) {
+            AiSettingsPage(
                 vm = vm,
                 player = player,
                 onBack = { andaPage = 3 },

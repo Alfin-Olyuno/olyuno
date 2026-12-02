@@ -220,7 +220,7 @@ internal fun SquircleButton(
     // Padat (tidak tembus): dilapis di atas warna latar supaya isi chat di belakang tidak terlihat lewat tombol.
     val neutral = scheme.onSurface.copy(alpha = 0.08f).compositeOver(scheme.background)
     val bg = if (accent && enabled) {
-        Brush.verticalGradient(listOf(scheme.primary, lerp(scheme.primary, Color.Black, 0.22f)))
+        Brush.verticalGradient(listOf(scheme.primary, scheme.primary))
     } else {
         Brush.verticalGradient(listOf(neutral, neutral))
     }

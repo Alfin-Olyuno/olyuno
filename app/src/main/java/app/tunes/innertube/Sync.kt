@@ -46,6 +46,14 @@ suspend fun InnerTube.setLike(cookie: String, videoId: String, liked: Boolean) {
     }
 }
 
+/** Ikuti / berhenti mengikuti (subscribe) satu artis di akun YouTube Music. [channelId] = browseId artis (UC...). */
+suspend fun InnerTube.setSubscribe(cookie: String, channelId: String, subscribed: Boolean) {
+    val headers = requireAuth(cookie)
+    post(Clients.WEB_REMIX, if (subscribed) "subscription/subscribe" else "subscription/unsubscribe", headers) {
+        put("channelIds", buildJsonArray { add(JsonPrimitive(channelId)) })
+    }
+}
+
 /**
  * Buat playlist baru di akun YouTube Music (endpoint `playlist/create`, sama dengan yang dipakai situs YouTube Music).
  * [videoIds] ikut langsung masuk. Mengembalikan id playlist baru. Bukan API resmi: bisa berubah sewaktu-waktu.

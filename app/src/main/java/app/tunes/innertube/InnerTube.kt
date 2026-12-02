@@ -1,7 +1,6 @@
 package app.tunes.innertube
 
 import kotlinx.coroutines.CancellationException
-import app.tunes.data.AudioQuality
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -205,7 +204,7 @@ class InnerTube(
      * format progresif (mis. itag 18: mp4 360p + AAC) yang masih lolos tanpa token. Jadi tiap kandidat
      * URL dites dulu dengan request kecil, dan kalau ditolak dipakai kandidat berikutnya.
      */
-    suspend fun resolveStream(videoId: String, quality: AudioQuality = AudioQuality.High): AudioStream {
+    suspend fun resolveStream(videoId: String, quality: StreamTier = StreamTier.Best): AudioStream {
         // Kumpulkan hasil tiap client supaya pesan error menunjukkan semuanya, bukan hanya yang terakhir.
         val report = ArrayList<String>()
         var lastError: Throwable? = null
@@ -259,7 +258,7 @@ class InnerTube(
     }
 
     /** Urutan: audio-only dengan bitrate tertinggi dulu (atau terendah dulu untuk kualitas Rendah), lalu format progresif (audio+video) sebagai cadangan. */
-    private fun audioCandidates(root: JsonObject, client: ClientConfig, quality: AudioQuality): List<AudioStream> {
+    private fun audioCandidates(root: JsonObject, client: ClientConfig, quality: StreamTier): List<AudioStream> {
         val sd = root["streamingData"] as? JsonObject ?: return emptyList()
         val ttlSec = sd["expiresInSeconds"].text?.toLongOrNull() ?: 21_000L
         val expiresAt = System.currentTimeMillis() + (ttlSec - 120).coerceAtLeast(60) * 1000
@@ -283,14 +282,22 @@ class InnerTube(
             clientName = client.name,
             itag = f["itag"].int ?: 0,
             loudnessDb = f["loudnessDb"].text?.toFloatOrNull() ?: configDb,
+            tier = quality,
         )
 
         val adaptive = sd["adaptiveFormats"].objects()
             .filter { it["mimeType"].text?.startsWith("audio/") == true && it["url"].text != null }
-            // Tinggi (dan Otomatis yang sudah diputuskan Tinggi) = bitrate terbesar dulu; Rendah = terkecil dulu.
+            // Best = bitrate terbesar dulu; Low = terkecil dulu; Standard = paling dekat ~128 kbps
+            // (yang sama dekat: bitrate lebih tinggi didahulukan).
             .let { l ->
-                if (quality == AudioQuality.Low) l.sortedBy { it["bitrate"].int ?: 0 }
-                else l.sortedByDescending { it["bitrate"].int ?: 0 }
+                when (quality) {
+                    StreamTier.Low -> l.sortedBy { it["bitrate"].int ?: 0 }
+                    StreamTier.Best -> l.sortedByDescending { it["bitrate"].int ?: 0 }
+                    StreamTier.Standard -> l.sortedWith(
+                        compareBy<JsonObject> { Math.abs((it["bitrate"].int ?: 0) - STANDARD_BITRATE) }
+                            .thenByDescending { it["bitrate"].int ?: 0 },
+                    )
+                }
             }
             .map(::toStream)
 
@@ -302,5 +309,9 @@ class InnerTube(
 
         // Probe hanya audio terbaik (kalau 403, yang lain di grup yang sama hampir pasti ikut 403).
         return adaptive.take(2) + progressive
+    }
+
+    private companion object {
+        const val STANDARD_BITRATE = 128_000
     }
 }

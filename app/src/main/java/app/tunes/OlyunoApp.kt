@@ -17,6 +17,7 @@ import app.tunes.data.YtSync
 import app.tunes.data.OlyunoDatabase
 import app.tunes.innertube.InnerTube
 import app.tunes.innertube.StreamResolver
+import app.tunes.innertube.StreamTier
 import app.tunes.lyrics.LyricsRepository
 import app.tunes.lyrics.TranslationRepository
 import app.tunes.player.EqualizerController
@@ -53,6 +54,7 @@ class AppContainer(context: Context) {
     val info = InfoStore(context)
     val searchHistory = SearchHistoryStore(context)
     val artistPhotos = app.tunes.data.ArtistPhotoStore(context)
+    val followedArtists = app.tunes.data.FollowedArtistStore(context)
     val shareExport = app.tunes.share.ShareExportManager(context, notificationPrefs)
     val account = AccountStore(context)
     val appearance = AppearanceStore(context)
@@ -66,20 +68,31 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
     /**
-     * Kualitas yang benar-benar dipakai. Otomatis: jaringan berkuota (data seluler/hotspot) -> Rendah,
-     * selain itu (Wi-Fi/ethernet) -> Tinggi; kalau status jaringan tak terbaca, Tinggi.
+     * Tingkat bitrate yang benar-benar dipakai. Hemat data -> Rendah. Tinggi/Rendah (pilihan manual) berlaku di
+     * mana pun. Otomatis: jaringan berkuota (data seluler/hotspot) -> Rendah; Wi-Fi/ethernet -> sesuai
+     * "Kualitas audio di Wi-Fi"; kalau status jaringan tak terbaca, dianggap Wi-Fi.
      */
-    private fun effectiveQuality(ctx: Context): app.tunes.data.AudioQuality =
-        if (playbackPrefs.dataSaver.value) app.tunes.data.AudioQuality.Low
-        else when (val q = playbackPrefs.quality.value) {
-            app.tunes.data.AudioQuality.Auto -> try {
-                val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-                if (cm.isActiveNetworkMetered) app.tunes.data.AudioQuality.Low else app.tunes.data.AudioQuality.High
-            } catch (e: Exception) {
-                app.tunes.data.AudioQuality.High
+    private fun effectiveQuality(ctx: Context): StreamTier {
+        if (playbackPrefs.dataSaver.value) return StreamTier.Low
+        return when (playbackPrefs.quality.value) {
+            app.tunes.data.AudioQuality.High -> StreamTier.Best
+            app.tunes.data.AudioQuality.Low -> StreamTier.Low
+            app.tunes.data.AudioQuality.Auto -> {
+                val metered = try {
+                    val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                    cm.isActiveNetworkMetered
+                } catch (e: Exception) {
+                    false
+                }
+                if (metered) StreamTier.Low
+                else when (playbackPrefs.wifiQuality.value) {
+                    app.tunes.data.WifiQuality.High -> StreamTier.Best
+                    app.tunes.data.WifiQuality.Standard -> StreamTier.Standard
+                    app.tunes.data.WifiQuality.Saver -> StreamTier.Low
+                }
             }
-            else -> q
         }
+    }
 
     // Dibuat saat pertama dipakai (bukan saat aplikasi dibuka) supaya startup tetap cepat.
     private val cachesLazy = lazy { MediaCaches(appContext, streamResolver, storagePrefs.audioCacheLimitMb.value.toLong() * 1024 * 1024) }
@@ -116,6 +129,7 @@ class OlyunoApp : Application() {
         container = AppContainer(this)
         app.tunes.player.StreakReminder.schedule(this, container.notificationPrefs)
         app.tunes.player.AnnouncementNotifier.schedule(this)
+        app.tunes.player.ReleaseNotifier.schedule(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
                 startedActivities++

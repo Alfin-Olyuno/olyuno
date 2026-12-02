@@ -16,7 +16,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.VolumeDown
 import androidx.compose.material.icons.rounded.Wifi
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tunes.MainViewModel
 import app.tunes.data.AudioQuality
+import app.tunes.data.WifiQuality
 import app.tunes.i18n.t
 import app.tunes.player.PlayerState
 
@@ -63,15 +66,19 @@ fun PlaybackSettingsPage(
     val skipSilence by vm.skipSilence.collectAsStateWithLifecycle()
     val normalizeVolume by vm.normalizeVolume.collectAsStateWithLifecycle()
     val quality by vm.audioQuality.collectAsStateWithLifecycle()
+    val wifiQuality by vm.wifiQuality.collectAsStateWithLifecycle()
     val dataSaver by vm.dataSaver.collectAsStateWithLifecycle()
     var showDataSaver by rememberSaveable { mutableStateOf(false) }
     val speed by vm.playbackSpeed.collectAsStateWithLifecycle()
     val resumeOnHeadset by vm.resumeOnHeadset.collectAsStateWithLifecycle()
     val keepPitch by vm.keepPitch.collectAsStateWithLifecycle()
     val sleepFade by vm.sleepFade.collectAsStateWithLifecycle()
+    val privateMode by vm.privateMode.collectAsStateWithLifecycle()
+    val recordSearch by vm.recordSearchHistory.collectAsStateWithLifecycle()
     val wifiOnly by vm.wifiOnlyDownloads.collectAsStateWithLifecycle()
     var showSpeed by rememberSaveable { mutableStateOf(false) }
     var showQuality by rememberSaveable { mutableStateOf(false) }
+    var showWifiQuality by rememberSaveable { mutableStateOf(false) }
     var showSleep by rememberSaveable { mutableStateOf(false) }
     SubPage(title = t("Pemutaran"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         Column(
@@ -86,8 +93,8 @@ fun PlaybackSettingsPage(
                     leading = {
                         Icon(Icons.Rounded.QueueMusic, contentDescription = null, modifier = Modifier.size(24.dp))
                     },
-                    label = t("Putar otomatis"),
-                    description = t("Saat antrean habis, lanjut memutar lagu serupa."),
+                    label = t("Antrean cerdas"),
+                    description = t("Saat antrean hampir habis, otomatis menambah lagu serupa agar musik tidak berhenti."),
                     checked = autoplay,
                     onChange = vm::setAutoplay,
                 )
@@ -125,6 +132,25 @@ fun PlaybackSettingsPage(
                     description = t("Volume turun perlahan beberapa detik sebelum musik berhenti."),
                     checked = sleepFade,
                     onChange = vm::setSleepFade,
+                )
+            }
+            // Privasi: kartu terpisah, karena ini soal pencatatan, bukan cara memutar.
+            SectionTitle(t("Privasi"))
+            MenuGroup {
+                SwitchMenuRow(
+                    leading = { Icon(Icons.Rounded.VisibilityOff, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    label = t("Mode privat"),
+                    description = t("Lagu yang diputar tidak masuk Riwayat, statistik, dan streak."),
+                    checked = privateMode,
+                    onChange = vm::setPrivateMode,
+                )
+                MenuDivider()
+                SwitchMenuRow(
+                    leading = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    label = t("Simpan riwayat pencarian"),
+                    description = t("Kata kunci yang kamu cari muncul sebagai saran di kolom pencarian."),
+                    checked = recordSearch,
+                    onChange = vm::setRecordSearchHistory,
                 )
             }
             // Audio: kartu terpisah (beda jenis dengan Putar otomatis dan Timer tidur).
@@ -170,6 +196,26 @@ fun PlaybackSettingsPage(
                     description = if (dataSaver) t("Dikunci Rendah oleh Hemat data") else t("Kualitas suara %s", qualityLabel(quality)),
                     dimmed = dataSaver,
                     onClick = if (dataSaver) null else ({ showQuality = true }),
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                MenuDivider()
+                // Kualitas audio di Wi-Fi: hanya berlaku bila Kualitas audio = Otomatis dan Hemat data mati.
+                val wifiActive = !dataSaver && quality == AudioQuality.Auto
+                MenuRow(
+                    leading = { Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    label = t("Kualitas audio di Wi-Fi"),
+                    description = when {
+                        dataSaver -> t("Dikunci Rendah oleh Hemat data")
+                        quality != AudioQuality.Auto -> t("Berlaku bila Kualitas audio diatur Otomatis")
+                        else -> wifiQualityLabel(wifiQuality)
+                    },
+                    dimmed = !wifiActive,
+                    onClick = if (wifiActive) ({ showWifiQuality = true }) else null,
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -254,6 +300,17 @@ fun PlaybackSettingsPage(
         )
     }
 
+    if (showWifiQuality) {
+        WifiQualityDialog(
+            selected = wifiQuality,
+            onSelect = {
+                vm.setWifiQuality(it)
+                showWifiQuality = false
+            },
+            onDismiss = { showWifiQuality = false },
+        )
+    }
+
     if (showSleep) {
         SleepTimerSheet(
             state = sleep,
@@ -275,9 +332,67 @@ private fun qualityLabel(q: AudioQuality): String = when (q) {
 
 /** Penjelasan singkat tiap pilihan kualitas audio. */
 private fun qualityDescription(q: AudioQuality): String = when (q) {
-    AudioQuality.Auto -> t("Kualitas suara disesuaikan otomatis: tinggi di Wi-Fi, rendah di data seluler.")
+    AudioQuality.Auto -> t("Di Wi-Fi mengikuti pilihan \"Kualitas audio di Wi-Fi\", di data seluler rendah.")
     AudioQuality.High -> t("Selalu memutar dengan kualitas suara tertinggi. Memakai lebih banyak data.")
     AudioQuality.Low -> t("Selalu memutar dengan kualitas suara rendah. Hemat data.")
+}
+
+private fun wifiQualityLabel(q: WifiQuality): String = when (q) {
+    WifiQuality.High -> t("Tinggi (hingga 256 kbps)")
+    WifiQuality.Standard -> t("Standar (128 kbps)")
+    WifiQuality.Saver -> t("Hemat (kbps terendah)")
+}
+
+private fun wifiQualityDescription(q: WifiQuality): String = when (q) {
+    WifiQuality.High -> t("Bitrate tertinggi yang tersedia dari YouTube (AAC hingga 256 kbps atau Opus hingga 160 kbps). Format lossy, bukan MP3/FLAC.")
+    WifiQuality.Standard -> t("Sekitar 128 kbps. Kualitas bagus dengan pemakaian data sedang.")
+    WifiQuality.Saver -> t("Bitrate terendah yang tersedia. Hemat data, kualitas suara berkurang.")
+}
+
+/** Modal pilihan kualitas audio di Wi-Fi: Tinggi, Standar, Hemat. */
+@Composable
+private fun WifiQualityDialog(
+    selected: WifiQuality,
+    onSelect: (WifiQuality) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = glassContainer(scheme.surfaceContainerHigh),
+        title = {
+            DialogDim()
+            Text(t("Kualitas audio di Wi-Fi"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        },
+        text = {
+            Column {
+                WifiQuality.values().forEach { q ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(q) }
+                            .heightIn(min = 56.dp)
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = q == selected, onClick = { onSelect(q) })
+                        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                            Text(wifiQualityLabel(q), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                wifiQualityDescription(q),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(t("Batal")) }
+        },
+    )
 }
 
 /** Modal pilihan kualitas audio: Otomatis, lalu Tinggi, lalu Rendah. */
@@ -353,7 +468,7 @@ private fun DataSaverDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
                 )
                 listOf(
                     t("Kualitas audio dikunci Rendah"),
-                    t("Putar otomatis dimatikan"),
+                    t("Antrean cerdas dimatikan"),
                     t("Terjemahan lirik dimatikan"),
                     t("Unduhan hanya lewat Wi-Fi, bukan data seluler"),
                 ).forEach { line ->

@@ -195,6 +195,28 @@ class IslandPrefsStore(context: Context) {
         _pauseHideSec.value = value
     }
 
+    /**
+     * Kembalikan semua pengaturan tampilan dan perilaku kartu ke nilai bawaan. Saklar "Aktifkan Dynamic Island"
+     * tidak disentuh (nyala/matinya terikat izin "Tampilkan di atas aplikasi lain", bukan soal tampilan).
+     */
+    fun resetAppearance() {
+        setStyle(IslandStyle.IPhone)
+        setColor(IslandColor.Default)
+        setCustom(DEFAULT_CUSTOM)
+        setShape(IslandShape.Rounded)
+        setCorner(1f)
+        setOpacity(1f)
+        setCardWidth(MAX_CARD_WIDTH)
+        setTextScale(1f)
+        setButtonStyle(IslandButtonStyle.Filled)
+        setShowButtons(true)
+        setShowArtist(true)
+        setShowTitle(true)
+        setOnlyWhenPlaying(false)
+        setPauseHideSec(DEFAULT_PAUSE_HIDE_SEC)
+        setCollapseSec(DEFAULT_COLLAPSE_SEC)
+    }
+
     companion object {
         const val MAX_PAUSE_HIDE_SEC = 300f
         const val DEFAULT_PAUSE_HIDE_SEC = 30f
