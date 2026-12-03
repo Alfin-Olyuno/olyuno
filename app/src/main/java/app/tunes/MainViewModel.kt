@@ -1169,6 +1169,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Ikuti / berhenti ikuti. Login: lewat YouTube Music (innertube). Belum login: simpan lokal saja. */
+    /** Muat lagu sebuah artis (pakai cache bila ada), lalu jalankan [block]. Dipakai menu per artis. */
+    private fun withArtistSongs(ref: CollectionRef, block: (List<SongItem>) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val data = collectionCache[ref.key] ?: innerTube.loadCollection(ref, container.account.cookie())
+                if (data.songs.isEmpty()) {
+                    _messages.tryEmit(t("Tidak ada lagu dari artis ini"))
+                    return@launch
+                }
+                collectionCache[ref.key] = data
+                block(data.songs)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.tryEmit(t("Gagal memuat lagu artis"))
+            }
+        }
+    }
+
+    fun shuffleArtist(ref: CollectionRef) = withArtistSongs(ref) { playList(it.shuffled(), 0) }
+
+    fun queueArtist(ref: CollectionRef) = withArtistSongs(ref) {
+        addAllToQueue(it)
+        _messages.tryEmit(t("Lagu %s ditambahkan ke antrean", ref.title))
+    }
+
     fun toggleFollow(ref: CollectionRef) {
         val store = container.followedArtists
         val follow = !store.isFollowing(ref)

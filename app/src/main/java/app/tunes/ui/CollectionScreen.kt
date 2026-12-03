@@ -515,7 +515,7 @@ private fun CollectionHeader(
 
 /** Baris artis / album / playlist di hasil pencarian. Artis berbentuk lingkaran. */
 @Composable
-fun EntityRow(ref: CollectionRef, onClick: () -> Unit) {
+fun EntityRow(ref: CollectionRef, onClick: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -548,5 +548,6 @@ fun EntityRow(ref: CollectionRef, onClick: () -> Unit) {
                 )
             }
         }
+        trailing?.invoke()
     }
 }

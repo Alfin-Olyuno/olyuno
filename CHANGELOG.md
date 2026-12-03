@@ -10,6 +10,20 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Fitur: Menu titik tiga di tiap artis (Artis diikuti)
+
+- Tiap baris di **Koleksi > Artis diikuti** punya tombol titik tiga di kanan. Isinya:
+  - **Putar acak**: muat lagu artis lalu putar dalam urutan acak.
+  - **Tambah ke antrean**: semua lagu artis masuk ke antrean, dengan pesan konfirmasi.
+  - **Bagikan artis**: nama dan tautan YouTube Music lewat menu berbagi Android.
+  - **Berhenti ikuti**: langsung unfollow (saat login ikut unsubscribe di akun YouTube Music).
+- `EntityRow` punya slot `trailing` opsional untuk tombol di kanan baris.
+
+## Perbaikan: Grid Genre tidak bolong
+
+- Halaman Genre cepat (Gaming, Focus, dst.): jumlah item Lagu dan Playlist dibuat genap, jadi grid 2 baris tidak menyisakan kotak kosong di kolom terakhir. Satu item tetap tampil satu baris.
+- Bagian **Lagu** dilengkapi dari hasil pencarian umum bila hasil "lagu saja" kurang dari 8, supaya tidak cuma 5 item.
+
 ## Fitur: Geser waktu lirik
 
 - Menu lirik punya baris **Geser waktu lirik** dengan tombol − dan +, langkah 100 ms, rentang ±10 detik. Tahan tombol untuk menggeser terus.

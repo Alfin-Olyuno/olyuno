@@ -457,6 +457,7 @@ fun pickQuickGenres(previous: List<CollectionRef> = emptyList()): List<Collectio
 }
 
 private const val MAX_MOOD_PLAYLISTS = 12
+private const val MIN_MOOD_SONGS = 8
 
 /** Lagu + playlist untuk satu genre cepat: tiap kata kunci dicari, hasilnya digabung selang-seling. */
 private suspend fun InnerTube.moodData(ref: CollectionRef): CollectionData {
@@ -483,7 +484,12 @@ private suspend fun InnerTube.moodData(ref: CollectionRef): CollectionData {
         for (i in 0 until longest) lists.forEach { l -> l.getOrNull(i)?.let(mixed::add) }
         return mixed
     }
-    val songs = interleave(results.map { (_, onlySongs) -> onlySongs }).distinctBy { it.videoId }
+    val primary = interleave(results.map { (_, onlySongs) -> onlySongs }).distinctBy { it.videoId }
+    // Hasil filter "lagu saja" sering sedikit (mis. 5): lengkapi dari hasil pencarian umum supaya bagian Lagu lebih penuh.
+    val songs = if (primary.size >= MIN_MOOD_SONGS) primary else {
+        val extra = interleave(results.map { (all, _) -> all.songs }).musicOnly()
+        (primary + extra).distinctBy { it.videoId }
+    }
     val playlists = interleave(results.map { (all, _) -> all.playlists })
         .distinctBy { it.key }
         .take(MAX_MOOD_PLAYLISTS)

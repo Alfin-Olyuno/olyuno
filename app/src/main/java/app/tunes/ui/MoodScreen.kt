@@ -102,8 +102,9 @@ fun MoodScreen(
                 is CollectionState.Error -> CenterMessageWithRetry(state.message, vm::retryCollection)
 
                 is CollectionState.Loaded -> {
-                    val songs = state.songs
-                    val playlists = state.playlists
+                    // Jumlah genap supaya grid 2 baris tidak menyisakan slot kosong di kolom terakhir.
+                    val songs = state.songs.evenCount()
+                    val playlists = state.playlists.evenCount()
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
@@ -144,6 +145,9 @@ fun MoodScreen(
         }
     }
 }
+
+/** Buang item terakhir bila jumlahnya ganjil (lebih dari 1); satu item tetap tampil. */
+private fun <T> List<T>.evenCount(): List<T> = if (size > 1 && size % 2 == 1) dropLast(1) else this
 
 @Composable
 private fun MoodSectionTitle(text: String) {
