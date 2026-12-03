@@ -10,6 +10,23 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Fitur: Geser waktu lirik
+
+- Menu lirik punya baris **Geser waktu lirik** dengan tombol − dan +, langkah 100 ms, rentang ±10 detik. Tahan tombol untuk menggeser terus.
+- Tersimpan per lagu. Berlaku di tampilan lirik, ketuk baris untuk lompat, karaoke per kata, dan Bagikan video.
+- Ikut di cadangan JSON. Saat impor, lagu yang sudah punya geseran di perangkat tidak ditimpa.
+
+## Fitur: Urutkan daftar lagu
+
+- Tombol **Urutkan** di sebelah Cari pada Terakhir dilihat, Disukai, Diunduh, Lagu perangkat, dan isi playlist saya.
+- Pilihan: urutan asli halaman, judul A–Z, artis A–Z, paling sering diputar, durasi terpendek, durasi terpanjang. Diingat per halaman.
+- Di playlist saya urutan hanya mengubah tampilan; Naikkan / Turunkan hanya aktif di urutan playlist asli.
+
+## Fitur: Playlist pintar
+
+- Menu baru **Koleksi > Playlist pintar**: Paling sering 30 hari terakhir (dari log putaran), Disukai yang lama tidak diputar (lebih dari 30 hari), dan Disukai yang belum pernah diputar.
+- Dihitung dari riwayat putar dan Disukai di perangkat, tanpa jaringan. Batas waktu dihitung ulang tiap jam.
+
 ## Fitur: Ikuti artis
 
 - Halaman artis punya tombol **Ikuti / Mengikuti** di samping tombol Putar.

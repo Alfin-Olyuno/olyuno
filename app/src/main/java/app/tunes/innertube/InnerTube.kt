@@ -31,8 +31,14 @@ class InnerTube(
         .readTimeout(20, TimeUnit.SECONDS)
         .build(),
     private val hl: String = "en",
-    private val gl: String = "ID",
+    gl0: String = "ID",
 ) {
+    /** Negara untuk permintaan (diisi dari negara perangkat saat aplikasi mulai). */
+    @Volatile var gl: String = gl0
+
+    /** Wilayah musik Beranda (urut dari yang paling dominan); kosong = pakai [gl]. Diisi dari riwayat putar. */
+    @Volatile var homeRegions: List<String> = emptyList()
+
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonType = "application/json".toMediaType()
 
@@ -45,6 +51,7 @@ class InnerTube(
         client: ClientConfig,
         endpoint: String,
         extraHeaders: Map<String, String> = emptyMap(),
+        region: String? = null,
         body: JsonObjectBuilder.() -> Unit,
     ): JsonObject = withContext(Dispatchers.IO) {
         val vd = visitorData
@@ -54,7 +61,7 @@ class InnerTube(
                     put("clientName", client.name)
                     put("clientVersion", client.version)
                     put("hl", hl)
-                    put("gl", gl)
+                    put("gl", region ?: gl)
                     if (vd != null) put("visitorData", vd)
                     client.extra.forEach { (k, v) -> put(k, v) }
                 })

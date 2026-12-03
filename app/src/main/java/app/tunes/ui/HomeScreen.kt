@@ -786,10 +786,7 @@ private fun AiHomeCard(now: Long, lastSong: SongItem?, seed: Int, onOpenAi: (Str
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(shape)
             .background(glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh))
-            .then(
-                if (LocalGlass.current.enabled) Modifier.border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                else Modifier,
-            ),
+,
     ) {
         Row(
             Modifier.fillMaxWidth().clickable { onOpenAi(null) }.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),

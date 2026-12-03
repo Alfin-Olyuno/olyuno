@@ -147,7 +147,7 @@ private fun Modifier.barSurface(
             motion = { (sheet?.progress?.value ?: 0f) + motion() },
         )
     } else clip(shape).background(solid)
-    return base.border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+    return base
 }
 
 // Seberapa jauh isi pil memudar saat digeser tanpa lagu tetangga untuk ditampilkan (pecahan dari lebar pil).

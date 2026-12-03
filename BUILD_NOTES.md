@@ -8,6 +8,11 @@ Ingat itu juga berlaku ke notes ketika build apk Olyuno ke Github.
 
 Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal karena sebab apa pun) lalu kodenya diperbaiki dan di-push ulang, itu BUKAN perbaikan baru. Perbaikan itu hanya usaha ulang untuk fitur atau perbaikan yang sama. Jadi catatan build tidak diubah sama sekali: tidak ada entri baru, tanggal tidak diganti, tidak ada baris `perbaikan:` tambahan, dan pesan commit sama persis dengan sebelumnya. Entri baru hanya dibuat kalau ada fitur atau perbaikan baru yang benar-benar terlihat oleh pengguna aplikasi.
 
+### 2026-12-03
+penambahan: Geser waktu lirik per lagu di menu lirik, ikut ke Bagikan video dan cadangan.
+penambahan: Tombol Urutkan di Disukai, Terakhir dilihat, Diunduh, Lagu perangkat, dan isi playlist.
+penambahan: Playlist pintar di Koleksi: paling sering 30 hari terakhir, disukai lama tidak diputar, dan disukai belum pernah diputar.
+
 ### 2026-12-02
 penambahan: Notifikasi rilis baru dari artis yang diikuti, saklar Simpan riwayat pencarian di Pemutaran, dan tombol Atur ulang tampilan di Dynamic Island.
 penambahan: Kualitas audio di Wi-Fi dan Kualitas audio di Data sekarang terpisah, masing-masing berlaku sesuai jaringan yang dipakai.
@@ -17,6 +22,13 @@ perbaikan: Warna tampilan Putih dan Ikuti sistem sekarang putih keabu-abuan lemb
 perbaikan: Kartu Disukai di Mix untukmu kembali berwarna gradien ungu ke pink.
 perbaikan: Kontrol musik dihapus dari halaman Notifikasi.
 perbaikan: Transisi crossfade lebih halus dan tampilannya dirapikan.
+perbaikan: Pengaturan widget sekarang punya satu pratinjau di atas dengan pilihan 4×1 atau 1×1, dan kepekatan latar juga berlaku untuk widget 1×1.
+perbaikan: Warna tampilan Putih dan Ikuti sistem lebih putih (tidak keabu-abuan), dan di mode gelap kartu, menu, serta bilah bawah lebih terlihat terpisah dari latar hitam.
+perbaikan: Garis tipis di tepi kartu, bilah bawah, menu, dan kartu analisis lirik dihapus supaya tampilan lebih bersih.
+perbaikan: Widget 1×1 tidak lagi gagal dimuat, bisa diatur dari Pengaturan widget, dan tombol putar/jeda muncul serta hilang dengan fade halus.
+perbaikan: Pesan gagal memutar lagu sekarang ramah (mis. "Tidak ada koneksi internet"), tidak lagi menampilkan kode error, nama client, atau alamat server.
+penambahan: Lagu di Beranda sekarang global: mengikuti negara perangkat untuk pengguna baru dan bahasa lagu yang sering diputar untuk pengguna lama, ditambah tangga lagu global.
+penambahan: Ketuk nama artis di layar pemutar dan lirik untuk membuka halaman artisnya.
 
 ### 2026-11-30
 penambahan: Render Bagikan video bisa jalan di latar belakang dengan notifikasi progres dan hasil, bisa dimatikan di halaman Notifikasi.

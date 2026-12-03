@@ -357,8 +357,14 @@ fun LocalPlaylistDetailPage(
     // Playlist dihapus saat halaman ini terbuka: kembali ke daftar.
     LaunchedEffect(playlist == null) { if (playlist == null) onBack() }
     val songs: List<SongItem> = playlist?.songs.orEmpty()
-    val shown = remember(songs, search.query) { songs.filterBySearch(search.query) }
+    val sortState = rememberSortState(vm, "playlist", t("Urutan playlist"))
+    sortState.Sheet()
+    // Urutan pilihan hanya tampilan; urutan playlist yang sebenarnya (Naikkan / Turunkan) tidak berubah.
+    val ordered = remember(songs, sortState.cacheKey) { sortState.sorted(songs) }
+    val shown = remember(ordered, search.query) { ordered.filterBySearch(search.query) }
     val filtering = search.query.isNotBlank()
+    // Naikkan / Turunkan hanya masuk akal di urutan playlist sendiri, tanpa pencarian.
+    val canReorder = !filtering && sortState.sort == app.tunes.data.SongSort.DEFAULT
 
     PageSurface {
         MiniPlayerScaffold(
@@ -368,6 +374,7 @@ fun LocalPlaylistDetailPage(
                     onBack = onBack,
                     search = search,
                     canSearch = songs.isNotEmpty(),
+                    sort = sortState.takeIf { songs.size > 1 },
                 )
             },
             bars = bars,
@@ -391,7 +398,7 @@ fun LocalPlaylistDetailPage(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Button(
-                                onClick = { vm.playList(songs, 0) },
+                                onClick = { vm.playList(ordered, 0) },
                                 shape = RoundedCornerShape(50),
                                 modifier = Modifier.weight(1f),
                             ) {
@@ -400,7 +407,7 @@ fun LocalPlaylistDetailPage(
                                 Text(t("Putar"))
                             }
                             FilledTonalButton(
-                                onClick = { vm.playList(songs.shuffled(), 0) },
+                                onClick = { vm.playList(ordered.shuffled(), 0) },
                                 shape = RoundedCornerShape(50),
                                 modifier = Modifier.weight(1f),
                             ) {
@@ -418,12 +425,12 @@ fun LocalPlaylistDetailPage(
                             onClick = { vm.playList(shown, index) },
                             menu = { dismiss ->
                                 SongMenu(vm, song, dismiss)
-                                if (!filtering && index > 0) {
+                                if (canReorder && index > 0) {
                                     SheetMenuItem(t("Naikkan"), Icons.Rounded.ArrowUpward) {
                                         vm.moveInPlaylist(playlist.id, song.videoId, -1); dismiss()
                                     }
                                 }
-                                if (!filtering && index < songs.lastIndex) {
+                                if (canReorder && index < songs.lastIndex) {
                                     SheetMenuItem(t("Turunkan"), Icons.Rounded.ArrowDownward) {
                                         vm.moveInPlaylist(playlist.id, song.videoId, 1); dismiss()
                                     }

@@ -76,7 +76,7 @@ private const val DIALOG_DIM = 0.5f
 const val GLASS_ALPHA = 0.86f
 
 /** Kepekatan kaca khusus bilah tab & pemutar mini: sedikit lebih tembus dari [GLASS_ALPHA]; cukup pekat supaya warna isi di belakang tidak menempel. */
-const val BAR_GLASS_ALPHA = 0.86f
+const val BAR_GLASS_ALPHA = 0.94f
 
 /** true kalau tema sedang terang (latar terang): kaca dibuat putih. Di tema gelap kaca tetap gelap. */
 @Composable
@@ -105,10 +105,10 @@ fun glassContainer(solid: Color, blurAlpha: Float = 0.80f, plainAlpha: Float = 0
 @Composable
 fun glassMenuColor(): Color = glassContainer(MaterialTheme.colorScheme.surfaceContainer, 0.86f, 0.97f)
 
-/** Garis tipis di tepi menu / kartu hanya di gaya Kaca (menegaskan tepi kaca); null di gaya Biasa. */
+/** Tanpa garis tepi pada menu / kartu hanya di gaya Kaca (menegaskan tepi kaca); null di gaya Biasa. */
 @Composable
 fun glassEdge(): BorderStroke? =
-    if (LocalGlass.current.enabled) BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant) else null
+    null // tanpa garis tepi
 
 /**
  * Panggil di dalam isi dialog: menggelapkan isi di belakang jendela dialog (tanpa blur).

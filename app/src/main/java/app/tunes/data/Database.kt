@@ -13,7 +13,11 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.tunes.innertube.CollectionRef
 import app.tunes.innertube.SongItem
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 @Entity(tableName = "songs")
@@ -46,6 +50,9 @@ data class PlayEntity(
 )
 
 /** Satu putaran digabung dengan info lagunya (hasil query untuk statistik). */
+/** Satu lagu dan jumlah putarnya. */
+data class PlayCountRow(val videoId: String, val playCount: Int)
+
 data class PlayRow(
     val videoId: String,
     val playedAt: Long,
@@ -128,6 +135,13 @@ const val MOST_PLAYED_MIN_COUNT = 3
 const val REPLAY_MIN_COUNT = 2
 const val REPLAY_GAP_DAYS = 14L
 
+/** Playlist pintar: jendela waktu "paling sering" dan batas "lama tidak diputar" (hari), serta batas panjang daftar. */
+const val SMART_TOP_DAYS = 30L
+const val SMART_FORGOTTEN_DAYS = 30L
+const val SMART_LIMIT = 200
+const val SMART_TOP_LIMIT = 50
+private const val DAY_MS = 24L * 60L * 60L * 1000L
+
 @Dao
 interface SongDao {
     @Query("SELECT * FROM songs WHERE liked = 1 ORDER BY likedAt DESC")
@@ -144,6 +158,30 @@ interface SongDao {
 
     @Query("SELECT * FROM songs")
     suspend fun all(): List<SongEntity>
+
+    /** Jumlah putar tiap lagu yang pernah diputar (untuk urutan "Paling sering diputar"). */
+    @Query("SELECT videoId, playCount FROM songs WHERE playCount > 0")
+    fun playCounts(): Flow<List<PlayCountRow>>
+
+    /** Disukai tapi terakhir diputar sebelum [before]; yang dulu paling sering diputar lebih dulu. */
+    @Query(
+        "SELECT * FROM songs WHERE liked = 1 AND lastPlayedAt > 0 AND lastPlayedAt < :before " +
+            "ORDER BY playCount DESC, lastPlayedAt ASC LIMIT $SMART_LIMIT",
+    )
+    fun forgottenLiked(before: Long): Flow<List<SongEntity>>
+
+    /** Disukai tapi belum pernah diputar di Olyuno (mis. suka dari akun YouTube Music), yang terbaru disukai dulu. */
+    @Query("SELECT * FROM songs WHERE liked = 1 AND lastPlayedAt = 0 ORDER BY likedAt DESC LIMIT $SMART_LIMIT")
+    fun unplayedLiked(): Flow<List<SongEntity>>
+
+    /** Lagu yang paling sering diputar sejak [since], dihitung dari log putaran (bukan hitungan seumur hidup). */
+    @Query(
+        "SELECT s.* FROM songs s INNER JOIN (" +
+            "SELECT videoId, COUNT(*) AS c, MAX(playedAt) AS m FROM plays WHERE playedAt >= :since " +
+            "GROUP BY videoId ORDER BY c DESC, m DESC LIMIT $SMART_TOP_LIMIT" +
+            ") p ON s.videoId = p.videoId ORDER BY p.c DESC, p.m DESC",
+    )
+    fun topSince(since: Long): Flow<List<SongEntity>>
 
     @Query("SELECT * FROM songs WHERE liked = 1")
     suspend fun likedNow(): List<SongEntity>
@@ -257,6 +295,29 @@ class SongRepository(private val dao: SongDao) {
     val historyEntries: Flow<List<HistoryEntry>> =
         dao.history().map { l -> l.map { HistoryEntry(it.toSong(), it.lastPlayedAt) } }
     val mostPlayed: Flow<List<SongItem>> = dao.mostPlayed().map { l -> l.map { it.toSong() } }
+
+    val playCounts: Flow<Map<String, Int>> = dao.playCounts().map { l -> l.associate { it.videoId to it.playCount } }
+
+    // Batas waktu playlist pintar dihitung ulang tiap jam, supaya aplikasi yang dibiarkan terbuka berhari-hari tidak basi.
+    private val hourly: Flow<Long> = flow {
+        while (true) {
+            emit(System.currentTimeMillis())
+            delay(60L * 60L * 1000L)
+        }
+    }
+
+    /** Paling sering diputar dalam [SMART_TOP_DAYS] hari terakhir. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val smartTop: Flow<List<SongItem>> =
+        hourly.flatMapLatest { now -> dao.topSince(now - SMART_TOP_DAYS * DAY_MS) }.map { l -> l.map { it.toSong() } }
+
+    /** Disukai tapi sudah lebih dari [SMART_FORGOTTEN_DAYS] hari tidak diputar. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val smartForgotten: Flow<List<SongItem>> =
+        hourly.flatMapLatest { now -> dao.forgottenLiked(now - SMART_FORGOTTEN_DAYS * DAY_MS) }.map { l -> l.map { it.toSong() } }
+
+    /** Disukai tapi belum pernah diputar. */
+    val smartUnplayed: Flow<List<SongItem>> = dao.unplayedLiked().map { l -> l.map { it.toSong() } }
 
     /** Lagu yang dulu sering diputar tapi sudah lama tidak, paling sering lebih dulu. Dihitung ulang tiap tabel lagu berubah. */
     val replay: Flow<List<SongItem>> = dao.replayPool().map { l ->

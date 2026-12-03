@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Wiring manual (tanpa Hilt) supaya build tetap sederhana. */
 class AppContainer(context: Context) {
-    val innerTube = InnerTube()
+    val innerTube = InnerTube().also { it.gl = app.tunes.data.MusicRegion.device(context) }
     val playbackPrefs = app.tunes.data.PlaybackPrefsStore(context)
     val streamResolver = StreamResolver(innerTube, onLoudness = playbackPrefs::saveLoudness) { effectiveQuality(context.applicationContext) }
 
@@ -42,6 +42,8 @@ class AppContainer(context: Context) {
     val lyrics = LyricsRepository(context.cacheDir)
     val lyricsSource = LyricsSourceStore(context)
     val lyricsPrefs = LyricsPrefsStore(context)
+    val lyricsOffsets = app.tunes.data.LyricsOffsetStore(context)
+    val listSort = app.tunes.data.ListSortStore(context)
     val aiPrefs = app.tunes.data.AiPrefsStore(context)
     val bedahHistory = app.tunes.data.BedahHistoryStore(context)
     val lyricsAnalyzer = app.tunes.ai.LyricsAnalyzer(context.cacheDir)

@@ -86,6 +86,12 @@ fun DeviceSongsPage(
     PageBackHandler(onBack = onBack)
     val search = rememberListSearch()
     ListSearchBackHandler(search)
+    // Daftar dari MediaStore sudah urut judul A–Z; itu urutan aslinya, jadi "Judul" tidak ditawarkan lagi.
+    val sortState = rememberSortState(
+        vm, "device", t("Judul (A–Z)"),
+        options = app.tunes.data.SongSort.entries.filter { it != app.tunes.data.SongSort.TITLE },
+    )
+    sortState.Sheet()
     val context = LocalContext.current
     val bars = rememberBarsCollapse(countUnconsumed = true)
 
@@ -115,6 +121,7 @@ fun DeviceSongsPage(
                     onBack = onBack,
                     search = search,
                     canSearch = granted && state is DeviceSongsState.Loaded && state.songs.isNotEmpty(),
+                    sort = sortState.takeIf { granted && state is DeviceSongsState.Loaded && state.songs.size > 1 },
                 )
             },
             bars = bars,
@@ -184,7 +191,7 @@ fun DeviceSongsPage(
                     }
 
                     is DeviceSongsState.Loaded -> {
-                        val songs = state.songs.filterBySearch(search.query)
+                        val songs = sortState.sorted(state.songs).filterBySearch(search.query)
                         if (state.songs.isEmpty()) {
                             CenterMessage(t("Tidak ada lagu di perangkat"))
                         } else if (songs.isEmpty()) {

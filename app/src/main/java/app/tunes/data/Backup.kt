@@ -15,6 +15,8 @@ data class BackupData(
     val streak: StreakBackup? = null,
     /** true = file punya bagian streak tapi tanda tangannya tidak cocok / isinya tidak valid. */
     val streakRejected: Boolean = false,
+    /** Geseran waktu lirik per lagu: videoId -> ms (opsional; cadangan lama tidak punya). */
+    val lyricsOffsets: Map<String, Int> = emptyMap(),
 )
 
 /** File yang dipilih bukan cadangan Olyuno yang valid. */
@@ -105,6 +107,11 @@ object Backup {
             .put("plays", plays)
             .put("playlists", playlists)
             .apply { if (streakJson != null) put("streak", streakJson) }
+            .apply {
+                if (data.lyricsOffsets.isNotEmpty()) {
+                    put("lyricsOffsets", JSONObject().also { o -> data.lyricsOffsets.forEach { (id, ms) -> o.put(id, ms) } })
+                }
+            }
             .toString()
     }
 
@@ -211,6 +218,17 @@ object Backup {
                 if (StreakSigner.verify(b, sig)) streak = b else rejected = true
             }
         }
-        return BackupData(songs, searches, plays, playlists, streak, rejected)
+        // Geseran lirik juga opsional. Id tidak aman dan nilai di luar rentang / nol dibuang.
+        val offsets = LinkedHashMap<String, Int>()
+        root.optJSONObject("lyricsOffsets")?.let { oo ->
+            val keys = oo.keys()
+            while (keys.hasNext() && offsets.size < MAX_SONGS) {
+                val id = keys.next()
+                if (!SAFE_ID.matches(id)) continue
+                val ms = oo.optInt(id, 0)
+                if (ms != 0 && ms in -LyricsOffsetStore.MAX_MS..LyricsOffsetStore.MAX_MS) offsets[id] = ms
+            }
+        }
+        return BackupData(songs, searches, plays, playlists, streak, rejected, offsets)
     }
 }

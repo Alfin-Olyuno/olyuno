@@ -650,12 +650,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var quickJob: Job? = null
 
+    /** Wilayah musik Beranda: dari lagu yang paling sering diputar; belum ada riwayat = negara perangkat. */
+    private suspend fun refreshHomeRegions() {
+        val taste = try {
+            app.tunes.data.MusicRegion.fromTaste(repo.mostPlayed.first().filter { !it.videoId.isLocalId() }.take(40))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+        innerTube.homeRegions = taste.ifEmpty { listOf(app.tunes.data.MusicRegion.device(getApplication<Application>())) }
+    }
+
     fun loadQuickPicks(force: Boolean = false) {
         if (!force && !_quickPicks.value.isNullOrEmpty()) return
         quickJob?.cancel()
         quickJob = viewModelScope.launch {
             _quickPicks.value = null
             // Benih acak dari 5 lagu terfavorit supaya tiap dibuka agak berbeda.
+            refreshHomeRegions()
             val seed = repo.mostPlayed.first().filter { !it.videoId.isLocalId() }.take(5).randomOrNull()?.videoId
             _quickPicks.value = try {
                 innerTube.quickPicks(seed)
@@ -680,6 +693,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         trendingJob?.cancel()
         trendingJob = viewModelScope.launch {
             _trending.value = null
+            refreshHomeRegions()
             _trending.value = try {
                 innerTube.trendingSongs()
             } catch (e: CancellationException) {
@@ -997,6 +1011,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Lagu yang paling sering diputar (urut dari jumlah putar terbanyak). */
     val mostPlayed: StateFlow<List<SongItem>> =
         repo.mostPlayed.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Jumlah putar tiap lagu, untuk urutan "Paling sering diputar" di halaman daftar. */
+    val playCounts: StateFlow<Map<String, Int>> =
+        repo.playCounts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Pilihan urutan halaman daftar [key] (diingat antar sesi). */
+    fun songSort(key: String): StateFlow<app.tunes.data.SongSort> = container.listSort.flow(key)
+
+    fun setSongSort(key: String, sort: app.tunes.data.SongSort) = container.listSort.set(key, sort)
+
+    // Playlist pintar (dari riwayat putar dan Disukai).
+    val smartTop: StateFlow<List<SongItem>> =
+        repo.smartTop.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val smartForgotten: StateFlow<List<SongItem>> =
+        repo.smartForgotten.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val smartUnplayed: StateFlow<List<SongItem>> =
+        repo.smartUnplayed.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** "Dengarkan lagi": lagu yang dulu sering diputar tapi sudah lama tidak diputar. */
     val replay: StateFlow<List<SongItem>> =
@@ -1514,7 +1545,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             var ok = false
             val msg = try {
-                val data = BackupData(repo.exportAll(), container.searchHistory.items.value, repo.exportPlays(), container.playlists.exportAll(), container.streak.toBackup())
+                val data = BackupData(repo.exportAll(), container.searchHistory.items.value, repo.exportPlays(), container.playlists.exportAll(), container.streak.toBackup(), lyricsOffsets = container.lyricsOffsets.all.value)
                 val json = Backup.toJson(data)
                 withContext(Dispatchers.IO) {
                     val out = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
@@ -1560,6 +1591,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 repo.mergePlays(data.plays)
                 container.playlists.mergeImported(data.playlists)
                 container.searchHistory.mergeIn(data.searches)
+                container.lyricsOffsets.mergeImported(data.lyricsOffsets)
                 // Streak: hanya diterima kalau streak lokal hampir kosong (pemulihan), dan tanda tangannya cocok.
                 if (data.streakRejected) {
                     _messages.tryEmit(t("Data streak tidak valid, dilewati."))
@@ -1791,6 +1823,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val lyricsFollowLine: StateFlow<Boolean> = container.lyricsPrefs.followLine
     val lyricsTranslate: StateFlow<Boolean> = container.lyricsPrefs.translate
     val lyricsTargetLang: StateFlow<String> = container.lyricsPrefs.target
+
+    /** Geseran waktu lirik lagu yang sedang diputar (ms); positif = lirik tampil lebih cepat. */
+    val lyricsOffsetMs: StateFlow<Int> = combine(
+        player.map { it.current?.videoId }.distinctUntilChanged(),
+        container.lyricsOffsets.all,
+    ) { id, all -> if (id == null) 0 else all[id] ?: 0 }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(60_000), 0)
+
+    /** Geser waktu lirik lagu ini sebanyak [deltaMs] dari nilai sekarang. */
+    fun nudgeLyricsOffset(deltaMs: Int) {
+        val id = player.value.current?.videoId ?: return
+        container.lyricsOffsets.set(id, (container.lyricsOffsets.all.value[id] ?: 0) + deltaMs)
+    }
+
+    fun resetLyricsOffset() {
+        val id = player.value.current?.videoId ?: return
+        container.lyricsOffsets.set(id, 0)
+    }
 
     /** Putar otomatis: antrean streaming habis -> lanjut ke lagu serupa (radio). */
     val autoplay: StateFlow<Boolean> = container.playbackPrefs.autoplay

@@ -240,7 +240,7 @@ fun MiniPlayer(
         // Kaca: latar transparan; blur + lapisan tipis digambar oleh Modifier.glass.
         color = if (glass.enabled) androidx.compose.ui.graphics.Color.Transparent
         else MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = null,
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)

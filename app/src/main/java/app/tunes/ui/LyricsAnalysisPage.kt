@@ -814,7 +814,6 @@ private fun SongCard(
             .height(CARD_HEIGHT)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             .then(if (onClick != null && song != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -886,7 +885,6 @@ private fun EntityCard(
             .height(CARD_HEIGHT)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             .then(if (onClick != null && found != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,

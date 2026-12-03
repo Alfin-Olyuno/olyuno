@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import app.tunes.i18n.t
+import app.tunes.i18n.userMessage
 
 data class PlayerState(
     val current: SongItem? = null,
@@ -199,18 +200,16 @@ class PlayerConnection(
 }
 
 
-/** Tambahkan kode HTTP / pesan penyebab supaya tahu kenapa gagal (mis. 403 vs 416). */
+/**
+ * Pesan gagal putar untuk pengguna: nama error yang ramah (tanpa kode, nama client, atau alamat server).
+ * Penyebab teknis lengkap sengaja tidak ditampilkan.
+ */
 private fun describeError(e: androidx.media3.common.PlaybackException): String {
     var c: Throwable? = e.cause
-    var detail: String? = null
-    while (c != null && detail == null) {
-        detail = when (c) {
-            is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException ->
-                "HTTP ${c.responseCode}"
-            is app.tunes.innertube.InnerTubeException -> c.message
-            else -> "${c.javaClass.simpleName} ${c.message.orEmpty().take(60)}".trim()
-        }
+    var inner: app.tunes.innertube.InnerTubeException? = null
+    while (c != null && inner == null) {
+        inner = c as? app.tunes.innertube.InnerTubeException
         c = c.cause
     }
-    return t("Gagal memutar [b5] (%s)", "${e.errorCodeName}${detail?.let { ": $it" }.orEmpty()}")
+    return (inner ?: e).userMessage("Gagal memutar lagu, coba lagi")
 }

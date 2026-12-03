@@ -136,8 +136,11 @@ class OlyunoWidget : AppWidgetProvider() {
             refresh(ctx)
         }
 
-        fun hasWidgets(ctx: Context): Boolean =
-            AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, OlyunoWidget::class.java)).isNotEmpty()
+        fun hasWidgets(ctx: Context): Boolean {
+            val m = AppWidgetManager.getInstance(ctx)
+            return m.getAppWidgetIds(ComponentName(ctx, OlyunoWidget::class.java)).isNotEmpty() ||
+                m.getAppWidgetIds(ComponentName(ctx, OlyunoWidgetSquare::class.java)).isNotEmpty()
+        }
 
         /** Simpan status terbaru lalu perbarui widget. Sampul dimuat di belakang layar kalau URL-nya berganti. */
         fun publish(ctx: Context, scope: CoroutineScope, title: String?, artist: String?, playing: Boolean, coverUrl: String?) {
@@ -226,15 +229,46 @@ class OlyunoWidget : AppWidgetProvider() {
         private fun controlsVisible(ctx: Context): Boolean =
             System.currentTimeMillis() < ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("controls_until", 0L)
 
-        /** Widget 1x1: munculkan tombol putar / jeda di tengah selama [CONTROLS_MS], lalu sembunyikan lagi. */
+        private val ui = Handler(Looper.getMainLooper())
+        private var sqAlpha = 0f // 0 = tombol tersembunyi, 1 = terlihat penuh
+        private var sqOn = false
+        private var fadeToken = 0
+        private var hideTask: Runnable? = null
+        private const val FADE_STEPS = 8
+        private const val FADE_STEP_MS = 32L
+
+        /** Widget 1x1: munculkan tombol putar / jeda di tengah dengan fade, lalu hilang dengan fade setelah [CONTROLS_MS]. */
         private fun revealControls(app: Context) {
             val until = System.currentTimeMillis() + CONTROLS_MS
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("controls_until", until).apply()
-            refresh(app)
-            Handler(Looper.getMainLooper()).postDelayed({
-                // Ketukan berikutnya memperpanjang waktu: hanya sembunyikan kalau batas waktunya memang sudah lewat.
-                if (!controlsVisible(app)) refresh(app)
-            }, CONTROLS_MS + 100L)
+            hideTask?.let { ui.removeCallbacks(it) }
+            // Ketukan berikutnya memperpanjang waktu: jadwal sembunyi lama diganti yang baru.
+            val task = Runnable {
+                if (!controlsVisible(app)) { sqOn = false; fadeSquare(app, 0f) }
+            }
+            hideTask = task
+            ui.postDelayed(task, CONTROLS_MS + 100L)
+            if (!sqOn) { sqOn = true; fadeSquare(app, 1f) } else refresh(app)
+        }
+
+        private fun fadeSquare(app: Context, to: Float) {
+            val token = ++fadeToken
+            val from = sqAlpha
+            val manager = AppWidgetManager.getInstance(app)
+            refreshSquare(app, manager) // memasang ketukan sesuai status (tombol aktif / hanya memunculkan)
+            val ids = manager.getAppWidgetIds(ComponentName(app, OlyunoWidgetSquare::class.java))
+            if (ids.isEmpty()) { sqAlpha = to; return }
+            fun step(i: Int) {
+                if (token != fadeToken) return
+                val f = i / FADE_STEPS.toFloat()
+                sqAlpha = from + (to - from) * (f * f * (3f - 2f * f)) // smoothstep
+                val v = RemoteViews(app.packageName, R.layout.widget_square)
+                v.setFloat(R.id.widget_sq_scrim, "setAlpha", sqAlpha)
+                v.setFloat(R.id.widget_sq_play, "setAlpha", sqAlpha)
+                manager.partiallyUpdateAppWidget(ids, v)
+                if (i < FADE_STEPS) ui.postDelayed({ step(i + 1) }, FADE_STEP_MS) else refreshSquare(app, manager)
+            }
+            step(1)
         }
 
         private fun refreshSquare(ctx: Context, manager: AppWidgetManager) {
@@ -243,20 +277,25 @@ class OlyunoWidget : AppWidgetProvider() {
             val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val hasSong = !prefs.getString("title", null).isNullOrBlank()
             val playing = prefs.getBoolean("playing", false) && hasSong
-            val show = hasSong && controlsVisible(ctx)
+            val opacity = look(ctx).opacity
             val views = RemoteViews(ctx.packageName, R.layout.widget_square)
             val cover = File(ctx.cacheDir, COVER_FILE)
             val hasCover = hasSong && prefs.getBoolean("cover_ready", false) && cover.exists()
             if (hasCover) {
                 BitmapFactory.decodeFile(cover.path)?.let { views.setImageViewBitmap(R.id.widget_sq_cover, it) }
             }
-            views.setInt(R.id.widget_sq_cover, "setImageAlpha", look(ctx).opacity * 255 / 100)
+            views.setImageViewResource(R.id.widget_sq_icon, R.mipmap.ic_launcher)
+            views.setInt(R.id.widget_sq_bg, "setImageAlpha", opacity * 255 / 100)
+            views.setFloat(R.id.widget_sq_cover, "setAlpha", opacity / 100f)
             views.setViewVisibility(R.id.widget_sq_cover, if (hasCover) View.VISIBLE else View.GONE)
             views.setViewVisibility(R.id.widget_sq_icon, if (hasCover) View.GONE else View.VISIBLE)
-            views.setViewVisibility(R.id.widget_sq_scrim, if (show) View.VISIBLE else View.GONE)
-            views.setViewVisibility(R.id.widget_sq_play, if (show) View.VISIBLE else View.GONE)
+            // Scrim dan tombol selalu ada tetapi transparan; munculnya lewat fade ([fadeSquare]).
+            val a = if (hasSong) sqAlpha else 0f
+            views.setFloat(R.id.widget_sq_scrim, "setAlpha", a)
+            views.setFloat(R.id.widget_sq_play, "setAlpha", a)
             views.setImageViewResource(R.id.widget_sq_play, if (playing) R.drawable.ic_island_pause else R.drawable.ic_island_play)
-            views.setOnClickPendingIntent(R.id.widget_sq_play, broadcast(ctx, ACTION_PLAY_PAUSE))
+            // Tombol tersembunyi hanya memunculkan kontrol (tidak ikut memutar / menjeda tanpa sengaja).
+            views.setOnClickPendingIntent(R.id.widget_sq_play, broadcast(ctx, if (sqOn) ACTION_PLAY_PAUSE else ACTION_SHOW_CONTROLS))
             // Belum ada lagu: ketuk membuka aplikasi. Ada lagu: ketuk memunculkan tombol putar / jeda.
             val tap = if (hasSong) broadcast(ctx, ACTION_SHOW_CONTROLS) else PendingIntent.getActivity(
                 ctx, 1, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),

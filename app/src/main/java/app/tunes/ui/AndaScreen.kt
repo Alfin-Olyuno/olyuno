@@ -151,14 +151,7 @@ internal fun MenuGroup(content: @Composable ColumnScope.() -> Unit) {
             .padding(start = 16.dp, end = 16.dp, top = 16.dp)
             .clip(RoundedCornerShape(20.dp))
             // Gaya Kaca: kartu agak tembus dengan garis tipis di tepinya; gaya Biasa: solid seperti semula.
-            .background(glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh))
-            .then(
-                if (LocalGlass.current.enabled) {
-                    Modifier.border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
-                } else {
-                    Modifier
-                },
-            ),
+            .background(glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh)),
         content = content,
     )
 }

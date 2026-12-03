@@ -118,6 +118,7 @@ fun LyricsView(
     textColor: Color = Color.White,
     jump: LyricsJump? = null,
     onJumpHandled: () -> Unit = {},
+    offsetMs: Long = 0L,
 ) {
     CompositionLocalProvider(LocalLyricsTextColor provides textColor) {
     Crossfade(targetState = state, animationSpec = smoothSpec(tween(350)), modifier = modifier, label = "lyricsState") { s ->
@@ -149,7 +150,7 @@ fun LyricsView(
                 }
             }
             is LyricsState.Ready ->
-                if (s.synced) SyncedLyrics(s.lines, songKey, isPlaying, positionProvider, onSeek, follow, translations, jump, onJumpHandled)
+                if (s.synced) SyncedLyrics(s.lines, songKey, isPlaying, positionProvider, onSeek, follow, translations, jump, onJumpHandled, offsetMs)
                 else PlainLyrics(s.lines, songKey, translations, jump, onJumpHandled)
         }
     }
@@ -169,18 +170,21 @@ private fun SyncedLyrics(
     translations: List<String>?,
     jump: LyricsJump?,
     onJumpHandled: () -> Unit,
+    offsetMs: Long,
 ) {
     val listState = rememberLazyListState()
     val followNow by rememberUpdatedState(follow)
+    val offset by rememberUpdatedState(offsetMs)
     val playing by rememberUpdatedState(isPlaying)
     val provider by rememberUpdatedState(positionProvider)
 
     // Posisi dibaca setiap frame langsung dari player (jauh lebih rapat daripada polling 500 ms di state UI).
     // Nilainya hanya dibaca di dalam derivedStateOf, jadi komposisi baru berulang saat baris aktif berganti.
-    var positionMs by remember(songKey) { mutableLongStateOf(positionProvider()) }
+    // Posisi lirik = posisi lagu + geseran per lagu (positif = lirik lebih cepat).
+    var positionMs by remember(songKey) { mutableLongStateOf(positionProvider() + offsetMs) }
     LaunchedEffect(songKey) {
         while (isActive) {
-            positionMs = provider()
+            positionMs = provider() + offset
             if (playing) withFrameNanos { } else delay(250L)
         }
     }
@@ -345,7 +349,8 @@ private fun SyncedLyrics(
                     blurEnabled = !userHold,
                     onClick = {
                         userHold = false
-                        onSeek(line.timeMs)
+                        // Baris ini dinyanyikan di (waktu lirik - geseran) pada lagu.
+                        onSeek((line.timeMs - offset).coerceAtLeast(0L))
                     },
                 )
             }

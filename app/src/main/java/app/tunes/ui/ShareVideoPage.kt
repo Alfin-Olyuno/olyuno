@@ -147,7 +147,8 @@ fun ShareVideoPage(
     val translation by vm.lyricsTranslation.collectAsStateWithLifecycle()
     val translated = (translation as? TranslationState.Done)?.lines
     val ready = lyrics as? LyricsState.Ready
-    val lines = remember(ready, translated) { buildVideoLines(ready, translated) }
+    val lyricsOffset by vm.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val lines = remember(ready, translated, lyricsOffset) { buildVideoLines(ready, translated, lyricsOffset) }
 
     // ---- pilihan
     var ratio by remember { mutableStateOf(VideoRatio.Story) }
@@ -832,13 +833,18 @@ private fun RangeStat(label: String, value: String) {
 private fun fmtSec(sec: Int): String = "${sec / 60}:${(sec % 60).toString().padStart(2, '0')}"
 
 /** Baris lirik yang bisa dijadikan video: harus tersinkron; baris kosong dibuang. */
-private fun buildVideoLines(ready: LyricsState.Ready?, translations: List<String>?): List<VideoLine> {
+private fun buildVideoLines(ready: LyricsState.Ready?, translations: List<String>?, offsetMs: Int): List<VideoLine> {
     if (ready == null || !ready.synced) return emptyList()
     // Sama dengan halaman Lirik: semua baris tersinkron dipertahankan (teks kosong = jeda "• • •"),
     // terjemahan diambil sesuai nomor barisnya. Pengurutan stabil, jadi nomor baris asli tidak tertukar.
     val out = ArrayList<VideoLine>()
     ready.lines.forEachIndexed { i, l ->
-        if (l.timeMs >= 0) out += VideoLine(l.timeMs, l.text, translations?.getOrNull(i), l.words)
+        if (l.timeMs < 0) return@forEachIndexed
+        // Geseran lirik per lagu: baris ini dinyanyikan di (waktu lirik - geseran) pada audio.
+        val words = if (offsetMs == 0) l.words else l.words.map {
+            it.copy(startMs = (it.startMs - offsetMs).coerceAtLeast(0L), endMs = (it.endMs - offsetMs).coerceAtLeast(0L))
+        }
+        out += VideoLine((l.timeMs - offsetMs).coerceAtLeast(0L), l.text, translations?.getOrNull(i), words)
     }
     return out.sortedBy { it.startMs }
 }

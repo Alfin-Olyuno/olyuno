@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.runtime.remember
 import androidx.compose.material3.Icon
@@ -76,6 +77,7 @@ fun CollectionHomeScreen(
     onOpenDeviceSongs: () -> Unit,
     onOpenPlaylists: () -> Unit,
     onOpenFollowed: () -> Unit = {},
+    onOpenSmart: () -> Unit = {},
 ) {
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(top = LocalTabTopInset.current)) {
         Text(
@@ -88,6 +90,7 @@ fun CollectionHomeScreen(
             MenuItem(androidx.compose.material.icons.Icons.Rounded.History, t("Terakhir dilihat"), onOpenRecent)
             MenuItem(androidx.compose.material.icons.Icons.Rounded.Favorite, t("Disukai"), onOpenLiked)
             MenuItem(androidx.compose.material.icons.Icons.Rounded.QueueMusic, t("Playlist saya"), onOpenPlaylists)
+            MenuItem(androidx.compose.material.icons.Icons.Rounded.PlaylistPlay, t("Playlist pintar"), onOpenSmart)
             MenuItem(androidx.compose.material.icons.Icons.Rounded.Person, t("Artis diikuti"), onOpenFollowed)
             MenuItem(androidx.compose.material.icons.Icons.Rounded.Download, t("Diunduh"), onOpenDownloads)
             MenuItem(androidx.compose.material.icons.Icons.Rounded.PhoneAndroid, t("Lagu perangkat"), onOpenDeviceSongs)
@@ -138,16 +141,28 @@ fun SongListPage(
     currentId: String?,
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
+    /** Kunci penyimpanan urutan halaman ini (tiap daftar punya pilihan sendiri) dan nama urutan aslinya. */
+    sortKey: String,
+    defaultSortLabel: String,
 ) {
     PageBackHandler(onBack = onBack)
     val search = rememberListSearch()
     ListSearchBackHandler(search)
-    val shown = remember(songs, search.query) { songs.filterBySearch(search.query) }
+    val sortState = rememberSortState(vm, sortKey, defaultSortLabel)
+    val ordered = remember(songs, sortState.cacheKey) { sortState.sorted(songs) }
+    val shown = remember(ordered, search.query) { ordered.filterBySearch(search.query) }
+    sortState.Sheet()
     val bars = rememberBarsCollapse(countUnconsumed = true)
     PageSurface {
         MiniPlayerScaffold(
             topBar = {
-                SearchableTopBar(title = title, onBack = onBack, search = search, canSearch = songs.isNotEmpty())
+                SearchableTopBar(
+                    title = title,
+                    onBack = onBack,
+                    search = search,
+                    canSearch = songs.isNotEmpty(),
+                    sort = sortState.takeIf { songs.size > 1 },
+                )
             },
             bars = bars,
             vm = vm,

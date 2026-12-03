@@ -72,10 +72,6 @@ private fun Modifier.streakCard(corner: Int = 24): Modifier {
     return this
         .clip(shape)
         .background(glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh))
-        .then(
-            if (LocalGlass.current.enabled) Modifier.border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            else Modifier,
-        )
 }
 
 /** Api streak: lihat [FlameLogo]. Animasinya ikut pengaturan animasi smooth. */

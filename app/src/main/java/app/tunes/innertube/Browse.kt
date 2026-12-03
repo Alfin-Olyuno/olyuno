@@ -63,8 +63,9 @@ internal suspend fun InnerTube.browse(
     browseId: String,
     params: String? = null,
     headers: Map<String, String> = emptyMap(),
+    region: String? = null,
 ): JsonObject =
-    post(Clients.WEB_REMIX, "browse", headers) {
+    post(Clients.WEB_REMIX, "browse", headers, region) {
         put("browseId", browseId)
         if (params != null) put("params", params)
     }
@@ -258,7 +259,7 @@ suspend fun InnerTube.quickPicks(seedVideoId: String?): List<SongItem> {
         }
     }
     try {
-        val root = browse("FEmusic_home")
+        val root = browse("FEmusic_home", region = homeRegions.firstOrNull())
         val shelves = root.findAll("musicCarouselShelfRenderer")
         fun titleOf(s: JsonObject) = s.path(
             "header", "musicCarouselShelfBasicHeaderRenderer", "title", "runs", 0, "text",
@@ -277,7 +278,7 @@ suspend fun InnerTube.quickPicks(seedVideoId: String?): List<SongItem> {
     } catch (e: Exception) {
         // lanjut ke cadangan
     }
-    return searchSongsOnly("lagu populer indonesia")
+    return searchSongsOnly("popular songs ${app.tunes.data.MusicRegion.name(homeRegions.firstOrNull() ?: gl)}")
 }
 
 // ------------------------------------------------------- Sedang trending
@@ -287,8 +288,35 @@ suspend fun InnerTube.quickPicks(seedVideoId: String?): List<SongItem> {
  * bila tidak ada, cadangan lewat pencarian kata kunci trending.
  */
 suspend fun InnerTube.trendingSongs(): List<SongItem> {
+    // Wilayah selera pengguna (atau negara perangkat) + tangga lagu global, digabung selang-seling.
+    val regions = (homeRegions.ifEmpty { listOf(gl) }.take(2) + app.tunes.data.MusicRegion.GLOBAL).distinct()
+    val lists = coroutineScope {
+        regions.map { r ->
+            async {
+                try {
+                    chartSongs(r)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    emptyList()
+                }
+            }
+        }.awaitAll()
+    }
+    val merged = ArrayList<SongItem>()
+    val seen = HashSet<String>()
+    var i = 0
+    while (merged.size < MAX_TRENDING && lists.any { i < it.size }) {
+        for (l in lists) if (i < l.size && seen.add(l[i].videoId)) merged += l[i]
+        i++
+    }
+    return merged.take(MAX_TRENDING)
+}
+
+/** Tangga lagu satu wilayah; bila rak tangga lagu tidak ada, cadangan lewat pencarian kata kunci trending. */
+private suspend fun InnerTube.chartSongs(region: String): List<SongItem> {
     try {
-        val root = browse("FEmusic_charts")
+        val root = browse("FEmusic_charts", region = region)
         val shelves = root.findAll("musicCarouselShelfRenderer")
         fun titleOf(s: JsonObject) = s.path(
             "header", "musicCarouselShelfBasicHeaderRenderer", "title", "runs", 0, "text",
@@ -309,7 +337,10 @@ suspend fun InnerTube.trendingSongs(): List<SongItem> {
     } catch (e: Exception) {
         // lanjut ke cadangan
     }
-    return querySongs("lagu trending indonesia 2026").take(MAX_TRENDING)
+    val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    val q = if (region == app.tunes.data.MusicRegion.GLOBAL) "global top hits $year"
+    else "trending songs ${app.tunes.data.MusicRegion.name(region)} $year"
+    return querySongs(q).take(MAX_TRENDING)
 }
 
 private const val MAX_TRENDING = 20
@@ -318,7 +349,7 @@ private const val MAX_TRENDING = 20
 
 /** Cadangan bila daftar genre dari YouTube Music gagal dimuat: dibuka lewat pencarian kata kunci. */
 val fallbackGenres: List<CollectionRef> = listOf(
-    "Pop", "Rock", "Hip-hop", "Dangdut", "Indie", "R&B", "Jazz", "K-pop", "Elektronik",
+    "Pop", "Rock", "Hip-hop", "Afrobeats", "Indie", "R&B", "Jazz", "K-pop", "Elektronik",
     "Dance", "Reggae", "Metal", "Akustik", "Klasik", "Country", "Latin",
 ).map { CollectionRef(CollectionKind.QUERY, it, query = "$it music") }
 
@@ -429,7 +460,10 @@ private const val MAX_MOOD_PLAYLISTS = 12
 
 /** Lagu + playlist untuk satu genre cepat: tiap kata kunci dicari, hasilnya digabung selang-seling. */
 private suspend fun InnerTube.moodData(ref: CollectionRef): CollectionData {
-    val queries = (ref.query ?: ref.title).split("|").map { it.trim() }.filter { it.isNotEmpty() }
+    val all = (ref.query ?: ref.title).split("|").map { it.trim() }.filter { it.isNotEmpty() }
+    // Kata kunci kedua berbahasa Indonesia: hanya dipakai kalau selera / negara pengguna Indonesia.
+    val local = ("ID" in homeRegions) || (homeRegions.isEmpty() && gl == "ID")
+    val queries = if (local) all else all.take(1)
     val results = coroutineScope {
         queries.map { q ->
             async {

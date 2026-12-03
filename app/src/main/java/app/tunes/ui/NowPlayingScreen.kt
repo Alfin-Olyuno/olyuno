@@ -448,6 +448,15 @@ private fun NowPlayingBackdrop(thumbnail: String?, palette: SongPalette, showThu
 
 // --------------------------------------------------------- halaman pemutar
 
+/** Lagu YouTube dengan nama artis terisi bisa membuka halaman artis (lagu perangkat tidak). */
+private fun canOpenArtist(song: SongItem): Boolean =
+    song.artist.isNotBlank() && !song.videoId.startsWith(app.tunes.innertube.LOCAL_ID_PREFIX)
+
+/** Beberapa artis ("A, B & C", "A feat. B", "A x B"): yang dibuka artis pertama. */
+private fun leadArtist(artist: String): String =
+    artist.split(Regex("""\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b)\s*""", RegexOption.IGNORE_CASE))
+        .firstOrNull { it.isNotBlank() }?.trim() ?: artist
+
 @Composable
 private fun PlayerPage(
     vm: MainViewModel,
@@ -537,6 +546,11 @@ private fun PlayerPage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        // Ketuk nama artis: tutup pemutar dan buka halaman artisnya.
+                        modifier = Modifier.clickable(enabled = canOpenArtist(song)) {
+                            vm.openArtist(leadArtist(song.artist))
+                            onClose()
+                        },
                     )
                 }
                 SmoothIconButton(onClick = { vm.toggleLike(song) }) { LikedIcon(liked) }
@@ -779,6 +793,7 @@ private fun LyricsPage(
     val allDownloadFailed by vm.downloadFailed.collectAsStateWithLifecycle()
     val followLine by vm.lyricsFollowLine.collectAsStateWithLifecycle()
     val keepAwake by vm.keepScreenAwake.collectAsStateWithLifecycle()
+    val lyricsOffset by vm.lyricsOffsetMs.collectAsStateWithLifecycle()
     val translateOn by vm.lyricsTranslate.collectAsStateWithLifecycle()
     val targetLang by vm.lyricsTargetLang.collectAsStateWithLifecycle()
     val translation by vm.lyricsTranslation.collectAsStateWithLifecycle()
@@ -807,6 +822,9 @@ private fun LyricsPage(
             },
             keepAwake = keepAwake,
             onKeepAwakeChange = vm::setKeepScreenAwake,
+            offsetMs = lyricsOffset,
+            onNudgeOffset = vm::nudgeLyricsOffset,
+            onResetOffset = vm::resetLyricsOffset,
             downloaded = songDownloaded,
             downloadProgress = allDownloadProgress[song.videoId],
             downloadFailed = song.videoId in allDownloadFailed,
@@ -970,6 +988,10 @@ private fun LyricsPage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable(enabled = !immersive && canOpenArtist(song)) {
+                            vm.openArtist(leadArtist(song.artist))
+                            onClose()
+                        },
                     )
                 }
                 SmoothIconButton(
@@ -1008,6 +1030,7 @@ private fun LyricsPage(
                 textColor = lyricsTextColor,
                 jump = lyricsJump,
                 onJumpHandled = { lyricsJump = null },
+                offsetMs = lyricsOffset.toLong(),
             )
             // Status terjemahan: kecil di bawah area lirik, tidak menggeser baris lirik.
             val status = when (translation) {

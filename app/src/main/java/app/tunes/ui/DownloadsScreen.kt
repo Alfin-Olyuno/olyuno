@@ -74,7 +74,9 @@ fun DownloadsPage(
     val bars = rememberBarsCollapse(countUnconsumed = true)
     // Lagu yang hanya bagian dari paket tidak ditampilkan sendiri; paketnya yang tampil.
     val allPending = entries.filter { !it.done && it.standalone }
-    val allDone = entries.filter { it.done && it.standalone }.sortedByDescending { it.addedAt }.map { it.song }
+    val sortState = rememberSortState(vm, "downloads", t("Terbaru diunduh"))
+    sortState.Sheet()
+    val allDone = sortState.sorted(entries.filter { it.done && it.standalone }.sortedByDescending { it.addedAt }.map { it.song })
     val allPacks = collections.sortedByDescending { it.addedAt }
     val q = search.query.trim()
     // Pencarian menyaring lagu (judul / artis) dan paket (nama playlist atau album).
@@ -91,6 +93,7 @@ fun DownloadsPage(
                     onBack = onBack,
                     search = search,
                     canSearch = allPending.isNotEmpty() || allPacks.isNotEmpty() || allDone.isNotEmpty(),
+                    sort = sortState.takeIf { allDone.size > 1 },
                 )
             },
             bars = bars,

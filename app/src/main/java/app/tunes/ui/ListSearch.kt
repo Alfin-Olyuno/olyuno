@@ -93,6 +93,8 @@ fun SearchableTopBar(
     onBack: () -> Unit,
     search: ListSearchState,
     canSearch: Boolean = true,
+    /** Bila diberi, tombol Urutkan muncul di kiri tombol Cari (hanya saat pencarian tertutup). */
+    sort: SortState? = null,
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(search.active) { if (search.active) focus.requestFocus() }
@@ -140,6 +142,10 @@ fun SearchableTopBar(
         },
         actions = {
             if (!search.active && canSearch) {
+                if (sort != null) {
+                    SortCircleButton(changed = sort.sort != app.tunes.data.SongSort.DEFAULT, onClick = sort.open)
+                    Spacer(Modifier.width(8.dp))
+                }
                 SearchCircleButton(onClick = search::open)
                 Spacer(Modifier.width(12.dp))
             }

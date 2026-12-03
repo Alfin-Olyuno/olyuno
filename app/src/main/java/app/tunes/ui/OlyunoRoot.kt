@@ -121,6 +121,8 @@ fun OlyunoRoot(
     var libraryPage by rememberSaveable { mutableIntStateOf(-1) }
     // libraryPage 4 = daftar Playlist saya, 5 = isi satu playlist (id-nya di sini).
     var localPlaylistId by rememberSaveable { mutableLongStateOf(-1L) }
+    // libraryPage 7 = daftar Playlist pintar, 8 = isi satu playlist pintar (id-nya di sini).
+    var smartListId by rememberSaveable { mutableStateOf(SmartList.Top.id) }
     val localPlaylists by vm.localPlaylists.collectAsStateWithLifecycle()
     // Halaman penuh dari tab Anda: -1 tidak ada, 0 Ekualiser, 1 Riwayat lagu, 2 Informasi, 3 Pengaturan, 4 Tampilan, 11 Statistik & Rekap (satu halaman), 14 Streak, 15 Cari lagu (suara), 16 Olyuno AI.
     var andaPage by rememberSaveable { mutableIntStateOf(-1) }
@@ -328,6 +330,7 @@ fun OlyunoRoot(
                         onOpenDeviceSongs = { libraryPage = 3 },
                         onOpenPlaylists = { libraryPage = 4 },
                         onOpenFollowed = { libraryPage = 6 },
+                        onOpenSmart = { libraryPage = 7 },
                     )
                     else -> AndaScreen(
                         account = account,
@@ -419,6 +422,8 @@ fun OlyunoRoot(
                 currentId = currentId,
                 onBack = { libraryPage = -1 },
                 onOpenPlayer = { showPlayer = true },
+                sortKey = if (heldLibraryPage.intValue == 0) "recent" else "liked",
+                defaultSortLabel = if (heldLibraryPage.intValue == 0) t("Terakhir dilihat") else t("Terakhir disukai"),
             )
         }
 
@@ -458,6 +463,31 @@ fun OlyunoRoot(
                 player = player,
                 currentId = currentId,
                 onBack = { libraryPage = 4 },
+                onOpenPlayer = { showPlayer = true },
+            )
+        }
+
+        PageTransition(visible = libraryPage == 7 || libraryPage == 8, covered = libraryPage == 8 || openCollection != null) {
+            // Daftar tetap ada di belakang isi, jadi "kembali" dari isi memperlihatkannya tanpa memuat ulang.
+            SmartListsPage(
+                vm = vm,
+                player = player,
+                onBack = { libraryPage = -1 },
+                onOpen = {
+                    smartListId = it.id
+                    libraryPage = 8
+                },
+                onOpenPlayer = { showPlayer = true },
+            )
+        }
+
+        PageTransition(visible = libraryPage == 8, covered = openCollection != null) {
+            SmartListDetailPage(
+                list = SmartList.fromId(smartListId),
+                vm = vm,
+                player = player,
+                currentId = currentId,
+                onBack = { libraryPage = 7 },
                 onOpenPlayer = { showPlayer = true },
             )
         }

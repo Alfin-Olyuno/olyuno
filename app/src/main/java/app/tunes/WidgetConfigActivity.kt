@@ -84,11 +84,14 @@ class WidgetConfigActivity : ComponentActivity() {
         widgetId = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
         val start = OlyunoWidget.look(this)
+        // Widget 1x1 yang baru ditaruh langsung membuka pratinjau 1x1.
+        val startSquare = widgetId != AppWidgetManager.INVALID_APPWIDGET_ID &&
+            AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider?.className?.endsWith("OlyunoWidgetSquare") == true
         setContent {
             OlyunoTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     var look by remember { mutableStateOf(start) }
-                    var kind by remember { mutableStateOf(0) } // 0 = 4x1, 1 = 1x1
+                    var kind by remember { mutableStateOf(if (startSquare) 1 else 0) } // 0 = 4x1, 1 = 1x1
                     var playing by remember { mutableStateOf(true) }
                     Column(Modifier.fillMaxSize().statusBarsPadding()) {
                         // Pratinjau widget yang dipilih, selalu di paling atas.
