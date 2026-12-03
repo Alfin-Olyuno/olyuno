@@ -30,8 +30,6 @@ import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
@@ -154,7 +152,7 @@ fun OlyunoRoot(
             vm.consumeLyricsAnalysisRequest()
         }
     }
-    val snackbar = remember { SnackbarHostState() }
+    val topMessage = remember { TopMessageState() }
     val currentId = player.current?.videoId
 
     // Dari ketukan notifikasi: buka layar pemutar begitu lagu sudah terhubung.
@@ -216,7 +214,7 @@ fun OlyunoRoot(
 
     // Pesan dari sinkron akun (mis. sesi habis).
     LaunchedEffect(Unit) {
-        vm.messages.collect { snackbar.showSnackbar(it) }
+        vm.messages.collect { topMessage.show(it) }
     }
 
     // Buka "Terakhir dilihat": muat ulang riwayat dari akun (kalau sudah masuk).
@@ -237,7 +235,7 @@ fun OlyunoRoot(
         val message = player.error
         if (message != null) {
             delay(1_500)
-            snackbar.showSnackbar(message)
+            topMessage.show(message)
         }
     }
 
@@ -269,7 +267,6 @@ fun OlyunoRoot(
         Scaffold(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
-            snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 // Bilah bawah melayang; mengecil jadi bulatan di kanan bawah saat isi di-scroll ke bawah.
                 FloatingBars(
@@ -812,6 +809,9 @@ fun OlyunoRoot(
                 )
             }
         }
+
+        // Pesan singkat di atas layar; paling akhir supaya berada di atas halaman dan layar pemutar.
+        TopMessageHost(topMessage, Modifier.align(androidx.compose.ui.Alignment.TopCenter))
     }
     }
 }

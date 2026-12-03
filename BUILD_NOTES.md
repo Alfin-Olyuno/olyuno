@@ -6,12 +6,15 @@ Kalau build diulang karena perbaikan atau fitur yang sama belum berhasil dan tid
 
 Ingat itu juga berlaku ke notes ketika build apk Olyuno ke Github.
 
+Catatan build harus pendek. Sebut hanya apa yang diperbaiki atau fitur barunya, tanpa penjelasan detail (cara kerja, nama file, angka, atau isi teknis) dan tanpa hal sensitif. Satu fitur atau satu perbaikan cukup satu kalimat pendek.
+
 Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal karena sebab apa pun) lalu kodenya diperbaiki dan di-push ulang, itu BUKAN perbaikan baru. Perbaikan itu hanya usaha ulang untuk fitur atau perbaikan yang sama. Jadi catatan build tidak diubah sama sekali: tidak ada entri baru, tanggal tidak diganti, tidak ada baris `perbaikan:` tambahan, dan pesan commit sama persis dengan sebelumnya. Entri baru hanya dibuat kalau ada fitur atau perbaikan baru yang benar-benar terlihat oleh pengguna aplikasi.
 
 ### 2026-12-03
-penambahan: Geser waktu lirik per lagu di menu lirik, ikut ke Bagikan video dan cadangan.
-penambahan: Tombol Urutkan di Disukai, Terakhir dilihat, Diunduh, Lagu perangkat, dan isi playlist.
-penambahan: Playlist pintar di Koleksi: paling sering 30 hari terakhir, disukai lama tidak diputar, dan disukai belum pernah diputar.
+penambahan: Geser waktu lirik per lagu.
+penambahan: Tombol Urutkan di daftar lagu.
+penambahan: Playlist pintar di Koleksi.
+perbaikan: Pesan singkat (mis. "Sudah ada di playlist") kini muncul di atas layar dengan animasi halus dan tampil di halaman mana pun.
 
 ### 2026-12-02
 penambahan: Notifikasi rilis baru dari artis yang diikuti, saklar Simpan riwayat pencarian di Pemutaran, dan tombol Atur ulang tampilan di Dynamic Island.

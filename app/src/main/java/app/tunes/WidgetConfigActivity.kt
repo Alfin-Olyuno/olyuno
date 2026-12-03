@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tunes.i18n.t
 import app.tunes.player.OlyunoWidget
+import app.tunes.player.OlyunoWidgetSquare
 import app.tunes.ui.theme.OlyunoTheme
 
 /**
@@ -105,6 +106,8 @@ class WidgetConfigActivity : ComponentActivity() {
                             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            // Dari peluncur, jenis widget sudah ditentukan oleh widget yang ditaruh, jadi pilihan disembunyikan.
+                            if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
                             Text(t("Pilih widget"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp),
@@ -123,6 +126,7 @@ class WidgetConfigActivity : ComponentActivity() {
                                         )
                                     }
                                 }
+                            }
                             }
                             Spacer(Modifier.height(4.dp))
                             if (kind == 0) {
@@ -149,7 +153,7 @@ class WidgetConfigActivity : ComponentActivity() {
                             )
                         }
                         Button(
-                            onClick = { finishWith(look) },
+                            onClick = { finishWith(look, kind) },
                             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp).height(52.dp),
                             shape = RoundedCornerShape(26.dp),
                         ) { Text(t("Selesai"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
@@ -159,10 +163,13 @@ class WidgetConfigActivity : ComponentActivity() {
         }
     }
 
-    private fun finishWith(look: OlyunoWidget.Companion.Look) {
+    private fun finishWith(look: OlyunoWidget.Companion.Look, kind: Int) {
         OlyunoWidget.saveLook(this, look)
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             setResult(Activity.RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+        } else {
+            // Dibuka dari Pengaturan: kalau jenis yang dipilih belum ada di layar utama, minta peluncur menaruhnya.
+            pinIfMissing(this, kind == 1)
         }
         finish()
     }
@@ -173,13 +180,18 @@ class WidgetConfigActivity : ComponentActivity() {
          * menaruhnya (satu ketukan di Android 8+), atau tampilkan petunjuk manual bila peluncur tidak mendukung.
          */
         fun open(ctx: Context) {
-            if (OlyunoWidget.hasWidgets(ctx)) {
-                ctx.startActivity(Intent(ctx, WidgetConfigActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                return
-            }
+            // Selalu buka pengaturan dulu: di sana pengguna memilih 4x1 atau 1x1, lalu Selesai menaruh jenis yang dipilih.
+            ctx.startActivity(Intent(ctx, WidgetConfigActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+
+        private fun pinIfMissing(ctx: Context, square: Boolean) {
+            val provider = ComponentName(
+                ctx, if (square) OlyunoWidgetSquare::class.java else OlyunoWidget::class.java,
+            )
             val mgr = AppWidgetManager.getInstance(ctx)
+            if (mgr.getAppWidgetIds(provider).isNotEmpty()) return
             if (mgr.isRequestPinAppWidgetSupported) {
-                mgr.requestPinAppWidget(ComponentName(ctx, OlyunoWidget::class.java), null, null)
+                mgr.requestPinAppWidget(provider, null, null)
             } else {
                 Toast.makeText(ctx, t("Tahan layar utama, pilih Widget, lalu cari Olyuno"), Toast.LENGTH_LONG).show()
             }

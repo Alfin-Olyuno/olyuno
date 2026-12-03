@@ -366,7 +366,6 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "Dulu paling sering diputar" to "Once most played",
     "Terbaru disukai" to "Recently liked",
     "Geser waktu lirik" to "Shift lyrics timing",
-    "Lirik terlambat? Ketuk +. Terlalu cepat? Ketuk −." to "Lyrics late? Tap +. Too early? Tap −.",
     "Lebih lambat" to "Later",
     "Lebih cepat" to "Earlier",
     "Sudah diunduh" to "Downloaded",

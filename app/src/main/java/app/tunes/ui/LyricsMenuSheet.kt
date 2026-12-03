@@ -424,53 +424,65 @@ internal fun SearchLyricsButton(onClick: () -> Unit) {
  */
 @Composable
 private fun OffsetRow(offsetMs: Int, onNudge: (Int) -> Unit, onReset: () -> Unit) {
-    val step = app.tunes.data.LyricsOffsetStore.STEP_MS
-    val max = app.tunes.data.LyricsOffsetStore.MAX_MS
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(t("Geser waktu lirik"), color = sheetInk, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    t("Lirik terlambat? Ketuk +. Terlalu cepat? Ketuk −."),
-                    color = sheetInk.copy(alpha = 0.72f),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            OffsetStepButton(Icons.Rounded.Remove, t("Lebih lambat"), enabled = offsetMs > -max) { onNudge(-step) }
             Text(
-                if (offsetMs == 0) "0 ms" else String.format(java.util.Locale.ROOT, "%+d ms", offsetMs),
-                color = if (offsetMs == 0) sheetInk.copy(alpha = 0.72f) else MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.width(72.dp),
+                t("Geser waktu lirik"),
+                color = sheetInk,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
             )
-            OffsetStepButton(Icons.Rounded.Add, t("Lebih cepat"), enabled = offsetMs < max) { onNudge(step) }
+            OffsetControls(offsetMs, sheetInk, onNudge)
         }
-        SmoothVisibility(visible = offsetMs != 0) {
-            Text(
-                t("Atur ulang"),
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onReset)
-                    .padding(vertical = 8.dp, horizontal = 4.dp),
-            )
-        }
+        OffsetResetLink(offsetMs, onReset)
+    }
+}
+
+/** Tombol − / nilai / + untuk geser waktu lirik; dipakai di menu layar lirik dan halaman Lirik. */
+@Composable
+internal fun OffsetControls(offsetMs: Int, ink: Color, onNudge: (Int) -> Unit) {
+    val step = app.tunes.data.LyricsOffsetStore.STEP_MS
+    val max = app.tunes.data.LyricsOffsetStore.MAX_MS
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OffsetStepButton(Icons.Rounded.Remove, t("Lebih lambat"), ink, enabled = offsetMs > -max) { onNudge(-step) }
+        Text(
+            if (offsetMs == 0) "0 ms" else String.format(java.util.Locale.ROOT, "%+d ms", offsetMs),
+            color = if (offsetMs == 0) ink.copy(alpha = 0.72f) else MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.width(72.dp),
+        )
+        OffsetStepButton(Icons.Rounded.Add, t("Lebih cepat"), ink, enabled = offsetMs < max) { onNudge(step) }
+    }
+}
+
+/** Tautan "Atur ulang"; muncul hanya kalau geser waktunya bukan 0. */
+@Composable
+internal fun OffsetResetLink(offsetMs: Int, onReset: () -> Unit) {
+    SmoothVisibility(visible = offsetMs != 0) {
+        Text(
+            t("Atur ulang"),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onReset)
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+        )
     }
 }
 
 /** Tombol bulat +/−: satu ketukan = satu langkah; ditahan = berulang setelah jeda singkat. */
 @Composable
-private fun OffsetStepButton(icon: ImageVector, description: String, enabled: Boolean, onStep: () -> Unit) {
+private fun OffsetStepButton(icon: ImageVector, description: String, ink: Color, enabled: Boolean, onStep: () -> Unit) {
     val stepNow by androidx.compose.runtime.rememberUpdatedState(onStep)
     val enabledNow by androidx.compose.runtime.rememberUpdatedState(enabled)
     Box(
         Modifier
             .size(44.dp)
             .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(sheetInk.copy(alpha = if (enabled) 0.12f else 0.05f))
+            .background(ink.copy(alpha = if (enabled) 0.12f else 0.05f))
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
@@ -496,7 +508,7 @@ private fun OffsetStepButton(icon: ImageVector, description: String, enabled: Bo
         Icon(
             icon,
             contentDescription = description,
-            tint = sheetInk.copy(alpha = if (enabled) 1f else 0.35f),
+            tint = ink.copy(alpha = if (enabled) 1f else 0.35f),
             modifier = Modifier.size(22.dp),
         )
     }

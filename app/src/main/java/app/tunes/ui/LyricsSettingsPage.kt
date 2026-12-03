@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.FormatColorText
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VerticalAlignCenter
 import androidx.compose.material3.DropdownMenu
@@ -216,6 +217,18 @@ fun LyricsSettingsPage(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (currentSong != null) {
+                    // Per lagu: berlaku untuk lagu yang sedang diputar (sama dengan di menu titik tiga layar lirik).
+                    MenuDivider()
+                    val offsetMs by vm.lyricsOffsetMs.collectAsStateWithLifecycle()
+                    MenuRow(
+                        leading = { Icon(Icons.Rounded.Timer, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                        label = t("Geser waktu lirik"),
+                    ) {
+                        OffsetControls(offsetMs, MaterialTheme.colorScheme.onSurface, vm::nudgeLyricsOffset)
+                    }
+                    Box(Modifier.padding(start = 56.dp)) { OffsetResetLink(offsetMs, vm::resetLyricsOffset) }
                 }
                 MenuDivider()
                 MenuRow(
