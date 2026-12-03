@@ -288,6 +288,7 @@ fun OlyunoRoot(
                     onToggle = vm::togglePlay,
                     onNext = vm::next,
                     onPrevious = vm::previousItem,
+                    onSeek = vm::seekTo,
                 )
             },
         ) { padding ->

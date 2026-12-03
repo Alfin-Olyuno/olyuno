@@ -25,7 +25,9 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -132,7 +134,7 @@ fun rememberSortState(
     )
 }
 
-/** Tombol bulat Urutkan, sebentuk dengan [SearchCircleButton]; titik kecil menandai urutan bukan bawaan. */
+/** Tombol bulat Urutkan, sebentuk dengan [SearchCircleButton]. [changed] dipertahankan demi pemanggil lama; tidak ada penanda titik lagi. */
 @Composable
 fun SortCircleButton(changed: Boolean, onClick: () -> Unit) {
     Box(
@@ -144,16 +146,6 @@ fun SortCircleButton(changed: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = t("Urutkan"))
-        if (changed) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 9.dp, end = 9.dp)
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-            )
-        }
     }
 }
 
@@ -226,5 +218,23 @@ private fun SortOption(label: String, selected: Boolean, onClick: () -> Unit) {
                 unselectedColor = sheetInk.copy(alpha = 0.72f),
             ),
         )
+    }
+}
+
+/**
+ * Saat urutan berganti, daftar tidak boleh ikut "mengejar" lagu yang tadi paling atas ke posisi barunya
+ * (perilaku bawaan LazyColumn untuk item ber-key, terasa seperti auto scroll). Posisi gulir (indeks + offset)
+ * dikunci seperti sebelum urutan berganti; animasi pindah antar baris tetap berjalan.
+ * Dipanggil sekali per halaman, dengan [listState] yang sama dengan yang dipakai LazyColumn-nya.
+ */
+@Composable
+fun KeepScrollOnSort(sortState: SortState, listState: LazyListState) {
+    val last = remember { arrayOfNulls<Any>(1).also { it[0] = sortState.cacheKey } }
+    // SideEffect jalan sebelum tata letak berikutnya, jadi nilai listState masih posisi sebelum daftar berganti urutan.
+    SideEffect {
+        if (last[0] != sortState.cacheKey) {
+            last[0] = sortState.cacheKey
+            listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+        }
     }
 }

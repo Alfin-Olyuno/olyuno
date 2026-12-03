@@ -170,6 +170,15 @@ class IslandPrefsStore(context: Context) {
         _onlyWhenPlaying.value = on
     }
 
+    /** Geser kartu ke kanan = lagu sebelumnya, ke kiri = lagu berikutnya. Bawaan: nyala. */
+    private val _swipeToSkip = MutableStateFlow(prefs.getBoolean(SWIPE_TO_SKIP, true))
+    val swipeToSkip: StateFlow<Boolean> = _swipeToSkip.asStateFlow()
+
+    fun setSwipeToSkip(on: Boolean) {
+        prefs.edit().putBoolean(SWIPE_TO_SKIP, on).apply()
+        _swipeToSkip.value = on
+    }
+
     /** Detik sebelum kartu besar mengecil otomatis: [MIN_COLLAPSE_SEC]..[MAX_COLLAPSE_SEC], bawaan 5. */
     private val _collapseSec = MutableStateFlow(
         prefs.getFloat(COLLAPSE_SEC, DEFAULT_COLLAPSE_SEC).roundToInt().toFloat().coerceIn(MIN_COLLAPSE_SEC, MAX_COLLAPSE_SEC),
@@ -213,6 +222,7 @@ class IslandPrefsStore(context: Context) {
         setShowArtist(true)
         setShowTitle(true)
         setOnlyWhenPlaying(false)
+        setSwipeToSkip(true)
         setPauseHideSec(DEFAULT_PAUSE_HIDE_SEC)
         setCollapseSec(DEFAULT_COLLAPSE_SEC)
     }
@@ -226,6 +236,7 @@ class IslandPrefsStore(context: Context) {
         const val DEFAULT_COLLAPSE_SEC = 5f
         private const val COLLAPSE_SEC = "collapse_sec"
         private const val ONLY_WHEN_PLAYING = "only_when_playing"
+        private const val SWIPE_TO_SKIP = "swipe_to_skip"
         private const val SHOW_BUTTONS = "show_buttons"
         private const val SHOW_ARTIST = "show_artist"
         private const val SHOW_TITLE = "show_title"

@@ -43,7 +43,7 @@ fun FollowedArtistsPage(
                 )
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = LocalBottomInset.current)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalTopInset.current + 8.dp, bottom = LocalBottomInset.current)) {
                 items(list, key = { it.key }) { ref -> EntityRow(ref, onClick = { vm.openCollection(ref) }) }
             }
         }

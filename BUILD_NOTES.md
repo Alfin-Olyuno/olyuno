@@ -14,6 +14,10 @@ Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal kar
 penambahan: Geser waktu lirik per lagu.
 penambahan: Tombol Urutkan di daftar lagu.
 penambahan: Playlist pintar di Koleksi.
+penambahan: Garis durasi di mini player bisa digeser untuk pindah posisi lagu.
+penambahan: Daftar baru di Playlist pintar: disukai baru-baru ini, favorit pagi, favorit malam, dan diunduh belum pernah diputar.
+perbaikan: Status gagal terjemahan lirik kini punya tombol tutup (X).
+perbaikan: Daftar Artis diikuti tidak lagi tertimpa judul, urutan daftar tidak lagi auto scroll, dan titik di tombol Urutkan dihapus.
 perbaikan: Pesan singkat (mis. "Sudah ada di playlist") kini muncul di atas layar dengan animasi halus dan tampil di halaman mana pun.
 
 ### 2026-12-02

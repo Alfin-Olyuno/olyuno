@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -144,14 +145,18 @@ fun SongListPage(
     /** Kunci penyimpanan urutan halaman ini (tiap daftar punya pilihan sendiri) dan nama urutan aslinya. */
     sortKey: String,
     defaultSortLabel: String,
+    /** Urutan yang ditawarkan di sheet Urutkan; harus memuat [app.tunes.data.SongSort.DEFAULT]. */
+    sortOptions: List<app.tunes.data.SongSort> = app.tunes.data.SongSort.entries,
 ) {
     PageBackHandler(onBack = onBack)
     val search = rememberListSearch()
     ListSearchBackHandler(search)
-    val sortState = rememberSortState(vm, sortKey, defaultSortLabel)
+    val sortState = rememberSortState(vm, sortKey, defaultSortLabel, sortOptions)
     val ordered = remember(songs, sortState.cacheKey) { sortState.sorted(songs) }
     val shown = remember(ordered, search.query) { ordered.filterBySearch(search.query) }
     sortState.Sheet()
+    val listState = rememberLazyListState()
+    KeepScrollOnSort(sortState, listState)
     val bars = rememberBarsCollapse(countUnconsumed = true)
     PageSurface {
         MiniPlayerScaffold(
@@ -176,6 +181,7 @@ fun SongListPage(
                 } else {
                     LazyColumn(
                         Modifier.fillMaxSize(),
+                        state = listState,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = LocalTopInset.current, bottom = LocalBottomInset.current),
                     ) {
                         itemsIndexed(shown, key = { _, s -> s.videoId }) { index, song ->

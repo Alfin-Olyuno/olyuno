@@ -171,6 +171,7 @@ private fun MiniPillContent(
     onToggle: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    onSeek: ((Long) -> Unit)? = null,
 ) {
     val showFull by remember { derivedStateOf { progress.value < 0.999f } }
     val showDot by remember { derivedStateOf { progress.value > 0.001f } }
@@ -297,7 +298,7 @@ private fun MiniPillContent(
                         .requiredHeight(MINI_H.dp)
                         .align(Alignment.Center)
                         .graphicsLayer { alpha = (1f - progress.value * 2.4f).coerceIn(0f, 1f) },
-                ) { MiniPlayerBody(player, song, onToggle, onNext) }
+                ) { MiniPlayerBody(player, song, onToggle, onNext, onSeek = onSeek) }
             }
             if (showDot) {
                 Box(
@@ -346,6 +347,7 @@ fun CollapsingMiniPlayer(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     modifier: Modifier = Modifier,
+    onSeek: ((Long) -> Unit)? = null,
 ) {
     val song = player.current
     val glass = LocalGlass.current
@@ -407,7 +409,7 @@ fun CollapsingMiniPlayer(
                         )
                         .clickable(onClick = onOpenPlayer),
                 ) {
-                    MiniPillContent(player, song, progress, onToggle, onNext, onPrevious)
+                    MiniPillContent(player, song, progress, onToggle, onNext, onPrevious, onSeek)
                 }
             }
         }
@@ -437,6 +439,7 @@ fun FloatingBars(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     modifier: Modifier = Modifier,
+    onSeek: ((Long) -> Unit)? = null,
     /** Ada halaman penuh yang menutupi bilah ini (bilah tab tidak terlihat). */
     pageOpen: Boolean = false,
 ) {
@@ -504,7 +507,7 @@ fun FloatingBars(
                         )
                         .clickable(onClick = onOpenPlayer),
                 ) {
-                    MiniPillContent(player, song, progress, onToggle, onNext, onPrevious)
+                    MiniPillContent(player, song, progress, onToggle, onNext, onPrevious, onSeek)
                 }
             }
         }

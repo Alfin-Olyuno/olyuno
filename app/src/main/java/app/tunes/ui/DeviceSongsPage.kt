@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -92,6 +93,8 @@ fun DeviceSongsPage(
         options = app.tunes.data.SongSort.entries.filter { it != app.tunes.data.SongSort.TITLE },
     )
     sortState.Sheet()
+    val listState = rememberLazyListState()
+    KeepScrollOnSort(sortState, listState)
     val context = LocalContext.current
     val bars = rememberBarsCollapse(countUnconsumed = true)
 
@@ -199,6 +202,7 @@ fun DeviceSongsPage(
                         } else {
                             LazyColumn(
                                 Modifier.fillMaxSize(),
+                                state = listState,
                                 contentPadding = PaddingValues(top = LocalTopInset.current, bottom = LocalBottomInset.current),
                             ) {
                                 itemsIndexed(songs, key = { _, s -> s.videoId }) { index, song ->

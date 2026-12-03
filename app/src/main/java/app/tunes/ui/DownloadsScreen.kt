@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -76,6 +77,8 @@ fun DownloadsPage(
     val allPending = entries.filter { !it.done && it.standalone }
     val sortState = rememberSortState(vm, "downloads", t("Terbaru diunduh"))
     sortState.Sheet()
+    val listState = rememberLazyListState()
+    KeepScrollOnSort(sortState, listState)
     val allDone = sortState.sorted(entries.filter { it.done && it.standalone }.sortedByDescending { it.addedAt }.map { it.song })
     val allPacks = collections.sortedByDescending { it.addedAt }
     val q = search.query.trim()
@@ -108,6 +111,7 @@ fun DownloadsPage(
                 } else {
                     LazyColumn(
                         Modifier.fillMaxSize(),
+                        state = listState,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = LocalTopInset.current, bottom = LocalBottomInset.current),
                     ) {
                         items(pending, key = { "p_" + it.song.videoId }) { e ->

@@ -109,6 +109,8 @@ class IslandOverlay(
     private val collapseSec: StateFlow<Float>,
     /** Detik setelah dijeda sampai kartu disembunyikan (0 = langsung); dipakai bila [onlyWhenPlaying] nyala. */
     private val pauseHideSec: StateFlow<Float>,
+    /** Geser kartu mendatar untuk ganti lagu (kanan = sebelumnya, kiri = berikutnya). */
+    private val swipeToSkip: StateFlow<Boolean>,
     /** True kalau tampilan aplikasi sedang gelap (dipakai gaya Kaca & Biasa untuk memilih warna teks). */
     private val isDark: () -> Boolean,
     /** Level suara asli lagu; menggerakkan batang equalizer. */
@@ -618,6 +620,7 @@ class IslandOverlay(
         cd.onSwipeAway = { collapse() }
         // Sapuan mendatar: kanan = lagu sebelumnya, kiri = lagu berikutnya; kalau tidak ada, kartu hanya bergetar sedikit.
         cd.maxShift = dp(SWIPE_PAD_DP - 2).toFloat()
+        cd.swipeEnabled = { swipeToSkip.value }
         cd.canSwipePrev = { player.hasPreviousMediaItem() }
         cd.canSwipeNext = { player.hasNextMediaItem() }
         cd.onSwipePrev = { safe { player.seekToPreviousMediaItem() } }
@@ -1225,6 +1228,7 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
     private var dismissed = false
 
     /** Sapuan mendatar: kanan = lagu sebelumnya, kiri = lagu berikutnya. Kartu ikut bergeser sedikit mengikuti jari. */
+    var swipeEnabled: () -> Boolean = { true }
     var canSwipePrev: () -> Boolean = { true }
     var canSwipeNext: () -> Boolean = { true }
     var onSwipePrev: (() -> Unit)? = null
@@ -1302,14 +1306,14 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
             // Kartu kecil: sapuan vertikal (3) dan mendatar (4) ditangkap di sini (tidak jadi ketukan).
             return when {
                 abs(dy) > slop && abs(dy) > abs(dx) -> 3
-                abs(dx) > slop && abs(dx) > abs(dy) -> 4
+                abs(dx) > slop && abs(dx) > abs(dy) && swipeEnabled() -> 4
                 else -> 0
             }
         }
         return when {
             dy > slop && dy > abs(dx) -> 1
             -dy > slop && -dy > abs(dx) -> 2
-            abs(dx) > slop && abs(dx) > abs(dy) -> 4
+            abs(dx) > slop && abs(dx) > abs(dy) && swipeEnabled() -> 4
             else -> 0
         }
     }

@@ -66,8 +66,10 @@ class PlaybackService : MediaSessionService() {
     private var selfEdit = false
     private var topUpBusy = false
 
-    // Pemutar bayangan untuk crossfade (ekor lagu lama yang memudar); null = tidak ada.
-    private var ghost: ExoPlayer? = null
+    // Pemutar kedua untuk crossfade: lagu berikutnya yang disiapkan lebih dulu; null = tidak ada.
+    private var incoming: ExoPlayer? = null
+
+    private enum class Cross { Idle, Prewarm, SkipWait, Fade, Handoff }
 
     override fun onCreate() {
         super.onCreate()
@@ -138,33 +140,65 @@ class PlaybackService : MediaSessionService() {
             player.volume = normBase * fadeGain
         }
 
-        // Crossfade asli. Sekitar [durasi] sebelum lagu habis, pemutar bayangan (ghost) meneruskan ekor lagu yang
-        // sama sambil memudar keluar, sementara pemutar utama langsung pindah ke lagu berikutnya dan naik perlahan.
-        // Antrean, sesi media, dan tampilan tetap hanya mengikuti pemutar utama. Ghost memakai cache yang sama,
-        // disiapkan beberapa detik sebelumnya (diam), jadi saat dibutuhkan sudah siap.
-        var crossStart = 0L   // elapsedRealtime saat crossfade mulai; 0 = tidak sedang crossfade
+        // Crossfade asli dengan dua pemutar (cara kerja mirip aplikasi musik besar):
+        //  1. Beberapa detik sebelum lagu habis, lagu berikutnya disiapkan di pemutar kedua ("incoming"): diam, sudah
+        //     di-buffer dan siap bunyi.
+        //  2. Saat waktunya, pemutar utama TETAP memutar lagu lama sambil memudar, incoming memutar lagu baru sambil
+        //     naik. Keduanya sudah berjalan, jadi tidak ada seek / buffering di bagian yang terdengar (tidak ada jeda).
+        //  3. Setelah pudar selesai, pemutar utama pindah ke lagu baru pada posisi yang sama dengan incoming (diam-diam,
+        //     incoming terus bunyi), lalu serah-terima dengan pudar singkat. Antrean, sesi media, dan tampilan pindah
+        //     ke lagu baru pada saat serah-terima.
+        var cross = Cross.Idle
+        var crossStart = 0L
         var crossMs = 0L
-        var ghostBase = 1f
-        var selfCross = false // true tepat setelah service sendiri pindah lagu untuk crossfade
-        // Menunggu lagu baru siap bunyi. Selama ini ekor lagu lama (ghost) tetap berbunyi penuh dan jam pudar belum
-        // jalan, jadi tidak ada jeda sunyi kalau lagu berikutnya telat siap (buffering / render ulang setelah seek).
-        var crossWait = false
-        var crossWaitSince = 0L
+        var nextBase = 1f      // volume dasar (normalisasi) lagu baru
+        var nextIndex = -1     // indeks lagu baru di antrean
+        var nextId: String? = null
+        var selfSeek = false   // true selama service sendiri yang seek (bukan pengguna)
+        var stateSince = 0L
+        var handoffTries = 0
+        var handoffMix = 0L    // elapsedRealtime mulai pudar serah-terima; 0 = belum
+        var seekAt = 0L
+        var lastLatency = 250L // perkiraan lama seek sampai bunyi, dipakai menyamakan posisi
+        val half = Math.PI.toFloat() / 2f
 
-        val releaseGhost = {
-            ghost?.let { g -> runCatching { g.stop(); g.release() } }
-            ghost = null
+        fun normFor(id: String?): Float {
+            val db = if (id != null && container.playbackPrefs.normalize.value) container.playbackPrefs.loudness(id) else null
+            return if (db != null && db > 0f) Math.pow(10.0, -db / 20.0).toFloat().coerceIn(0.25f, 1f) else 1f
         }
-        val endCross = {
-            releaseGhost()
+        val releaseIncoming = {
+            incoming?.let { g -> runCatching { g.stop(); g.release() } }
+            incoming = null
+        }
+        // Kembali normal: pemutar utama memegang kendali penuh, incoming dilepas.
+        val abortCross = {
+            releaseIncoming()
+            cross = Cross.Idle
             crossStart = 0L
-            crossWait = false
+            handoffMix = 0L
             if (fadeGain != 1f) {
                 fadeGain = 1f
                 player.volume = normBase
             }
         }
-        fun buildGhost(): ExoPlayer {
+        // Dijeda saat pudar / serah-terima: selesaikan diam-diam, pemutar utama berhenti di lagu baru.
+        val finishPaused = {
+            val g = incoming
+            val pos = g?.currentPosition ?: 0L
+            val idx = nextIndex
+            releaseIncoming()
+            cross = Cross.Idle
+            crossStart = 0L
+            handoffMix = 0L
+            fadeGain = 1f
+            player.volume = normBase
+            if (g != null) mainHandler.post {
+                selfSeek = true
+                player.seekTo(idx, pos)
+                selfSeek = false
+            }
+        }
+        fun buildIncoming(): ExoPlayer {
             val g = ExoPlayer.Builder(this)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(this, cached)))
                 .setAudioAttributes(
@@ -180,86 +214,152 @@ class PlaybackService : MediaSessionService() {
                 .build()
             return g
         }
+        // Siapkan lagu berikutnya di incoming (diam). Mengembalikan false kalau tidak ada lagu berikutnya.
+        fun prepareIncoming(): Boolean {
+            val ni = player.nextMediaItemIndex
+            if (ni == C.INDEX_UNSET || ni == player.currentMediaItemIndex) return false
+            val item = player.getMediaItemAt(ni)
+            releaseIncoming()
+            val g = buildIncoming()
+            g.volume = 0f
+            g.playbackParameters = player.playbackParameters
+            g.setMediaItem(item, 0L)
+            g.addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    // Incoming gagal: pemutar utama lanjut seperti biasa (tanpa crossfade).
+                    if (incoming === g) abortCross()
+                }
+            })
+            g.prepare()
+            incoming = g
+            nextIndex = ni
+            nextId = item.mediaId
+            nextBase = normFor(item.mediaId)
+            return true
+        }
+        fun startFade(g: ExoPlayer, now: Long, full: Long, left: Long) {
+            g.volume = 0f
+            g.playWhenReady = true
+            cross = Cross.Fade
+            crossStart = now
+            // Selesai sedikit sebelum lagu lama habis supaya serah-terima tidak berbenturan dengan pindah lagu alami.
+            crossMs = minOf(full, maxOf(left - 500L, 800L))
+        }
+        fun beginHandoff(now: Long) {
+            val g = incoming ?: return
+            cross = Cross.Handoff
+            stateSince = now
+            handoffTries = 0
+            handoffMix = 0L
+            fadeGain = 0f
+            player.volume = 0f
+            g.volume = nextBase
+            selfSeek = true
+            seekAt = now
+            player.seekTo(nextIndex, g.currentPosition + lastLatency)
+            selfSeek = false
+        }
         val fadeTick = object : Runnable {
             override fun run() {
                 val prefs = container.playbackPrefs
                 if (!prefs.crossfade.value) {
-                    if (ghost != null || crossStart != 0L) endCross()
+                    if (cross != Cross.Idle) abortCross()
                     return
                 }
                 if (!player.playWhenReady) return // dilanjutkan oleh onPlayWhenReadyChanged
                 val now = android.os.SystemClock.elapsedRealtime()
-                if (crossWait) {
-                    // Pudar baru dimulai setelah lagu baru benar-benar siap (atau batas waktu, supaya tidak menggantung).
-                    val g = ghost
-                    val timedOut = now - crossWaitSince > 10_000L
-                    if (player.playbackState == Player.STATE_READY || timedOut) {
-                        val full = prefs.crossfadeSec.value * 1000L
-                        val gDone = g == null || g.playbackState == Player.STATE_ENDED
-                        // Pudar selama sisa ekor ghost saja (jangan lebih lama dari ghost bisa bunyi).
-                        val remain = if (gDone) 0L else g!!.duration.let { d ->
-                            if (d == C.TIME_UNSET) full else d - g.currentPosition
+                val full = prefs.crossfadeSec.value * 1000L
+                when (cross) {
+                    Cross.Idle, Cross.Prewarm -> {
+                        val dur = player.duration
+                        val ni = player.nextMediaItemIndex
+                        val eligible = dur != C.TIME_UNSET && dur > full * 2 + 4_000L &&
+                            player.currentMediaItem != null && ni != C.INDEX_UNSET && ni != player.currentMediaItemIndex &&
+                            player.repeatMode != Player.REPEAT_MODE_ONE &&
+                            !container.sleepTimer.state.value.untilTrackEnd
+                        val left = dur - player.currentPosition
+                        val stale = incoming != null && (ni != nextIndex || player.getMediaItemAt(ni).mediaId != nextId)
+                        if (!eligible || left > full + 10_000L || stale) {
+                            if (incoming != null) { releaseIncoming(); cross = Cross.Idle }
                         }
-                        crossMs = if (gDone) 1_200L else minOf(full, maxOf(remain, 600L))
-                        crossWait = false
-                        crossStart = now
-                    }
-                } else if (crossStart != 0L) {
-                    val k = ((now - crossStart).toFloat() / crossMs).coerceIn(0f, 1f)
-                    // Kurva daya-sama: volume gabungan dua lagu tetap rata di tengah transisi.
-                    val half = Math.PI.toFloat() / 2f
-                    fadeGain = kotlin.math.sin(k * half)
-                    player.volume = normBase * fadeGain
-                    ghost?.volume = ghostBase * kotlin.math.cos(k * half)
-                    if (k >= 1f) endCross()
-                    else if (ghost?.playbackState == Player.STATE_ENDED) {
-                        // Ghost habis lebih awal: naikkan lagu baru ke penuh dengan mulus, bukan menggantung.
-                        ghost?.let { g -> runCatching { g.stop(); g.release() } }
-                        ghost = null
-                    }
-                } else {
-                    val ms = prefs.crossfadeSec.value * 1000L
-                    val dur = player.duration
-                    val eligible = dur != C.TIME_UNSET && dur > ms * 2 + 4_000L &&
-                        player.currentMediaItem != null && player.hasNextMediaItem() &&
-                        player.repeatMode != Player.REPEAT_MODE_ONE &&
-                        !container.sleepTimer.state.value.untilTrackEnd
-                    val left = dur - player.currentPosition
-                    if (!eligible || left > ms + 8_000L) {
-                        if (ghost != null) releaseGhost()
-                    } else {
-                        // Ghost disiapkan lebih awal (6 dtk) supaya sudah siap dan posisinya pas saat dibutuhkan.
-                        if (ghost == null && left <= ms + 6_000L) {
-                            val g = buildGhost()
-                            g.volume = 0f
-                            g.playbackParameters = player.playbackParameters
-                            g.setMediaItem(player.currentMediaItem!!, (dur - ms).coerceAtLeast(0L))
-                            g.addListener(object : Player.Listener {
-                                override fun onPlayerError(error: PlaybackException) {
-                                    // Ghost gagal: lagu berikutnya tetap jalan di pemutar utama.
-                                    if (ghost === g) endCross()
-                                }
-                            })
-                            g.prepare()
-                            ghost = g
+                        if (eligible && left <= full + 8_000L) {
+                            // Disiapkan 8 detik lebih awal supaya sudah siap bunyi saat dibutuhkan.
+                            if (incoming == null && prepareIncoming()) cross = Cross.Prewarm
+                            val g = incoming
+                            if (g != null && left <= full && g.playbackState == Player.STATE_READY) {
+                                startFade(g, now, full, left)
+                            }
                         }
-                        val g = ghost
-                        if (g != null && left <= ms && g.playbackState == Player.STATE_READY) {
-                            ghostBase = normBase
-                            // Ghost siap lebih awal dari posisi sekarang? Samakan posisinya dulu.
-                            if (player.currentPosition - (dur - ms) > 300L) g.seekTo(player.currentPosition)
-                            g.volume = ghostBase
-                            g.playWhenReady = true
-                            fadeGain = 0f
-                            player.volume = 0f
-                            crossWait = true
-                            crossWaitSince = now
-                            selfCross = true
+                    }
+                    Cross.SkipWait -> {
+                        val g = incoming
+                        if (g == null) {
+                            cross = Cross.Idle
+                            player.seekToNextMediaItem()
+                        } else if (g.playbackState == Player.STATE_READY) {
+                            val dur = player.duration
+                            val remain = if (dur == C.TIME_UNSET) Long.MAX_VALUE / 4 else dur - player.currentPosition
+                            startFade(g, now, full, remain)
+                        } else if (now - stateSince > 3_000L) {
+                            // Lagu berikutnya terlalu lama siap: skip biasa saja.
+                            abortCross()
                             player.seekToNextMediaItem()
                         }
                     }
+                    Cross.Fade -> {
+                        val g = incoming
+                        if (g == null) {
+                            abortCross()
+                        } else {
+                            val k = ((now - crossStart).toFloat() / crossMs).coerceIn(0f, 1f)
+                            // Kurva daya-sama: volume gabungan dua lagu tetap rata di tengah transisi.
+                            fadeGain = kotlin.math.cos(k * half)
+                            player.volume = normBase * fadeGain
+                            g.volume = nextBase * kotlin.math.sin(k * half)
+                            // Pemutar utama sudah pindah sendiri (lagu lama habis lebih dulu): langsung serah-terima.
+                            if (k >= 1f || player.currentMediaItemIndex == nextIndex) beginHandoff(now)
+                        }
+                    }
+                    Cross.Handoff -> {
+                        val g = incoming
+                        if (g == null || g.playbackState == Player.STATE_ENDED) {
+                            abortCross()
+                        } else if (handoffMix != 0L) {
+                            val k = ((now - handoffMix) / 250f).coerceIn(0f, 1f)
+                            fadeGain = kotlin.math.sin(k * half)
+                            player.volume = normBase * fadeGain
+                            g.volume = nextBase * kotlin.math.cos(k * half)
+                            if (k >= 1f) {
+                                releaseIncoming()
+                                cross = Cross.Idle
+                                crossStart = 0L
+                                handoffMix = 0L
+                                fadeGain = 1f
+                                player.volume = normBase
+                            }
+                        } else {
+                            g.volume = nextBase // incoming tetap satu-satunya yang terdengar sampai pemutar utama siap
+                            if (player.currentMediaItemIndex == nextIndex && player.playbackState == Player.STATE_READY) {
+                                lastLatency = (now - seekAt).coerceIn(60L, 1_500L)
+                                val drift = player.currentPosition - g.currentPosition
+                                if (kotlin.math.abs(drift) > 100L && handoffTries < 4) {
+                                    // Posisi belum sama: seek lagi dengan perkiraan lama seek yang sudah terukur.
+                                    handoffTries++
+                                    selfSeek = true
+                                    seekAt = now
+                                    player.seekTo(nextIndex, g.currentPosition + lastLatency)
+                                    selfSeek = false
+                                } else {
+                                    handoffMix = now
+                                }
+                            } else if (now - stateSince > 15_000L) {
+                                abortCross()
+                            }
+                        }
+                    }
                 }
-                mainHandler.postDelayed(this, if (crossStart != 0L || crossWait) 33L else 100L)
+                val busy = cross == Cross.Fade || cross == Cross.Handoff || cross == Cross.SkipWait
+                mainHandler.postDelayed(this, if (busy) 33L else 100L)
             }
         }
         player.addListener(object : Player.Listener {
@@ -267,9 +367,11 @@ class PlaybackService : MediaSessionService() {
                 mainHandler.removeCallbacks(fadeTick)
                 if (playWhenReady) {
                     if (container.playbackPrefs.crossfade.value) mainHandler.post(fadeTick)
-                } else if (ghost != null || crossStart != 0L) {
-                    // Dijeda saat/menjelang crossfade: hentikan ekor lagu lama, lagu baru lanjut normal.
-                    endCross()
+                } else when (cross) {
+                    Cross.Idle -> {}
+                    Cross.Prewarm -> { releaseIncoming(); cross = Cross.Idle }
+                    Cross.SkipWait -> { abortCross(); mainHandler.post { player.seekToNextMediaItem() } }
+                    Cross.Fade, Cross.Handoff -> finishPaused()
                 }
             }
         })
@@ -280,7 +382,7 @@ class PlaybackService : MediaSessionService() {
             ) { on, sec -> on to sec }.collect { (on, _) ->
                 mainHandler.removeCallbacks(fadeTick)
                 if (!on) {
-                    if (ghost != null || crossStart != 0L) endCross()
+                    if (cross != Cross.Idle) abortCross()
                 } else if (player.playWhenReady) {
                     mainHandler.post(fadeTick)
                 }
@@ -311,9 +413,13 @@ class PlaybackService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                // Pindah lagu oleh crossfade sendiri: biarkan ghost memudar. Pindah lain (skip, seek antrean): hentikan ghost.
-                if (selfCross) selfCross = false
-                else if (ghost != null || crossStart != 0L) endCross()
+                // Pindah lagu oleh service sendiri (serah-terima crossfade) diabaikan. Pindah lain (skip, seek antrean)
+                // membatalkan crossfade; pindah alami saat pudar ditangani oleh tick (langsung serah-terima).
+                if (!selfSeek) {
+                    if (cross == Cross.Fade && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                        // tick yang menangani
+                    } else if (cross != Cross.Idle) abortCross()
+                }
                 // Streak: waktu dengar lagu dihitung dari nol untuk lagu baru / putar ulang.
                 container.streak.onSongChanged()
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && !selfEdit) {
@@ -407,49 +513,32 @@ class PlaybackService : MediaSessionService() {
                 .putExtra(MainActivity.EXTRA_OPEN_PLAYER, true),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        // Skip manual (tombol next dari notifikasi/layar pemutar): kalau "Crossfade saat skip" nyala, ekor lagu
-        // yang sedang diputar diteruskan ghost sambil memudar, lagu berikutnya naik. Panggilan internal service
-        // memakai [player] langsung, jadi tidak lewat sini.
+        // Skip manual (tombol next dari notifikasi/layar pemutar): kalau "Crossfade saat skip" nyala, lagu berikutnya
+        // disiapkan dulu di pemutar kedua sementara lagu sekarang tetap bunyi; begitu siap, keduanya dipudarkan silang.
+        // true = skip diambil alih (jangan seek biasa). Panggilan internal service memakai [player] langsung.
         val skipFade = {
             val prefs = container.playbackPrefs
-            if (prefs.crossfade.value && prefs.crossfadeSkip.value && crossStart == 0L && !crossWait &&
+            if (prefs.crossfade.value && prefs.crossfadeSkip.value && (cross == Cross.Idle || cross == Cross.Prewarm) &&
                 player.playWhenReady && player.playbackState == Player.STATE_READY &&
-                player.hasNextMediaItem() && player.currentMediaItem != null &&
-                player.currentPosition > 1_500L
+                player.currentMediaItem != null && player.currentPosition > 1_500L
             ) {
-                releaseGhost()
-                val g = buildGhost()
-                g.playbackParameters = player.playbackParameters
-                g.setMediaItem(player.currentMediaItem!!, player.currentPosition)
-                g.volume = normBase
-                g.addListener(object : Player.Listener {
-                    override fun onPlayerError(error: PlaybackException) {
-                        if (ghost === g) endCross()
-                    }
-                })
-                g.prepare()
-                g.playWhenReady = true
-                ghost = g
-                ghostBase = normBase
-                fadeGain = 0f
-                player.volume = 0f
-                crossWait = true
-                crossWaitSince = android.os.SystemClock.elapsedRealtime()
-                selfCross = true
-                // Tick pudar harus jalan walau crossfade otomatis belum waktunya.
-                mainHandler.removeCallbacks(fadeTick)
-                mainHandler.post(fadeTick)
-            }
+                val reuse = cross == Cross.Prewarm && incoming != null && player.nextMediaItemIndex == nextIndex
+                if (reuse || prepareIncoming()) {
+                    cross = Cross.SkipWait
+                    stateSince = android.os.SystemClock.elapsedRealtime()
+                    mainHandler.removeCallbacks(fadeTick)
+                    mainHandler.post(fadeTick)
+                    true
+                } else false
+            } else false
         }
         val sessionPlayer = object : androidx.media3.common.ForwardingPlayer(player) {
             override fun seekToNext() {
-                skipFade()
-                super.seekToNext()
+                if (!skipFade()) super.seekToNext()
             }
 
             override fun seekToNextMediaItem() {
-                skipFade()
-                super.seekToNextMediaItem()
+                if (!skipFade()) super.seekToNextMediaItem()
             }
         }
         session = MediaSession.Builder(this, sessionPlayer).setSessionActivity(openApp).build()
@@ -503,6 +592,7 @@ class PlaybackService : MediaSessionService() {
             container.islandPrefs.onlyWhenPlaying,
             container.islandPrefs.collapseSec,
             container.islandPrefs.pauseHideSec,
+            container.islandPrefs.swipeToSkip,
             audioLevels = container.audioLevels,
             isDark = {
                 val sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -976,8 +1066,8 @@ class PlaybackService : MediaSessionService() {
         }
         netCallback = null
         mainHandler.removeCallbacksAndMessages(null)
-        ghost?.let { runCatching { it.release() } }
-        ghost = null
+        incoming?.let { runCatching { it.release() } }
+        incoming = null
         island?.release()
         island = null
         session?.player?.let { saveResume(it, (application as OlyunoApp).container, true) }

@@ -147,6 +147,7 @@ fun MiniPlayerScaffold(
                         onToggle = vm::togglePlay,
                         onNext = vm::next,
                         onPrevious = vm::previousItem,
+                        onSeek = vm::seekTo,
                         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
                     )
                 }

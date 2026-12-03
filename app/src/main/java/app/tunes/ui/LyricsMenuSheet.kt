@@ -80,10 +80,6 @@ fun LyricsMenuSheet(
     offsetMs: Int,
     onNudgeOffset: (Int) -> Unit,
     onResetOffset: () -> Unit,
-    downloaded: Boolean,
-    downloadProgress: Float?,
-    downloadFailed: Boolean,
-    onDownload: () -> Unit,
     onRefresh: () -> Unit,
     onCopy: () -> Unit,
     onSearch: () -> Unit,
@@ -127,7 +123,6 @@ fun LyricsMenuSheet(
             SourceButton(t(sourceLabel), onOpenSource)
             OffsetRow(offsetMs, onNudgeOffset, onResetOffset)
             ToggleRow(t("Jaga layar tetap hidup"), keepAwake, onKeepAwakeChange)
-            DownloadButton(downloaded, downloadProgress, downloadFailed, onDownload)
             val shareSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Row(
                 Modifier

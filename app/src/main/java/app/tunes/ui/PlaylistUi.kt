@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -359,6 +360,8 @@ fun LocalPlaylistDetailPage(
     val songs: List<SongItem> = playlist?.songs.orEmpty()
     val sortState = rememberSortState(vm, "playlist", t("Urutan playlist"))
     sortState.Sheet()
+    val listState = rememberLazyListState()
+    KeepScrollOnSort(sortState, listState)
     // Urutan pilihan hanya tampilan; urutan playlist yang sebenarnya (Naikkan / Turunkan) tidak berubah.
     val ordered = remember(songs, sortState.cacheKey) { sortState.sorted(songs) }
     val shown = remember(ordered, search.query) { ordered.filterBySearch(search.query) }
@@ -390,6 +393,7 @@ fun LocalPlaylistDetailPage(
             } else {
                 LazyColumn(
                     Modifier.fillMaxSize(),
+                    state = listState,
                     contentPadding = PaddingValues(top = LocalTopInset.current, bottom = LocalBottomInset.current),
                 ) {
                     item(key = "actions") {

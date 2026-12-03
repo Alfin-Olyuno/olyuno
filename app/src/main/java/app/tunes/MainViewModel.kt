@@ -1028,6 +1028,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repo.smartForgotten.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val smartUnplayed: StateFlow<List<SongItem>> =
         repo.smartUnplayed.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val smartRecentLiked: StateFlow<List<SongItem>> =
+        repo.smartRecentLiked.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val smartMorning: StateFlow<List<SongItem>> =
+        repo.smartMorning.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val smartNight: StateFlow<List<SongItem>> =
+        repo.smartNight.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Lagu yang sudah selesai diunduh sendiri (bukan bagian paket) tapi belum pernah diputar; yang terbaru diunduh dulu. */
+    val smartDownloadedUnplayed: StateFlow<List<SongItem>> =
+        kotlinx.coroutines.flow.combine(container.downloads.entries, repo.playCounts) { entries, counts ->
+            entries
+                .filter { it.done && it.standalone && (counts[it.song.videoId] ?: 0) == 0 }
+                .sortedByDescending { it.addedAt }
+                .map { it.song }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** "Dengarkan lagi": lagu yang dulu sering diputar tapi sudah lama tidak diputar. */
     val replay: StateFlow<List<SongItem>> =
@@ -1966,6 +1981,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setIslandShowTitle(on: Boolean) = container.islandPrefs.setShowTitle(on)
     val islandOnlyWhenPlaying: StateFlow<Boolean> = container.islandPrefs.onlyWhenPlaying
     fun setIslandOnlyWhenPlaying(on: Boolean) = container.islandPrefs.setOnlyWhenPlaying(on)
+    val islandSwipeToSkip: StateFlow<Boolean> = container.islandPrefs.swipeToSkip
+    fun setIslandSwipeToSkip(on: Boolean) = container.islandPrefs.setSwipeToSkip(on)
     val islandPauseHideSec: StateFlow<Float> = container.islandPrefs.pauseHideSec
     fun setIslandPauseHideSec(v: Float, persist: Boolean) = container.islandPrefs.setPauseHideSec(v, persist)
     val islandCollapseSec: StateFlow<Float> = container.islandPrefs.collapseSec

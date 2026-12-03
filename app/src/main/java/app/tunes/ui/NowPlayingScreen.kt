@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.IconButton
@@ -681,9 +682,8 @@ private fun PlayerPage(
             isLocal = song.isLocal,
             onStartRadio = {
                 showPlayerMenu = false
+                // Kabar "Memulai radio ..." sudah dikirim ViewModel (bilah pesan Olyuno); jangan dobel dengan Toast.
                 vm.startRadio(song)
-                // Pesan dari ViewModel tertutup layar pemutar, jadi kabarnya lewat Toast di sini.
-                if (!song.isLocal) Toast.makeText(playerContext, t("Memulai radio dari \"%s\"", song.title), Toast.LENGTH_SHORT).show()
             },
             onAddToPlaylist = {
                 showPlayerMenu = false
@@ -695,9 +695,8 @@ private fun PlayerPage(
             },
             onDownload = {
                 showPlayerMenu = false
+                // Kabar "Mengunduh ..." sudah dikirim ViewModel (bilah pesan Olyuno di atas); jangan dobel dengan Toast.
                 vm.download(song)
-                // Pesan dari ViewModel tertutup layar pemutar, jadi kabarnya lewat Toast di sini.
-                Toast.makeText(playerContext, t("Mengunduh \"%s\"", song.title), Toast.LENGTH_SHORT).show()
             },
             normalizeVolume = normalizeVolume,
             onNormalizeVolumeChange = vm::setNormalizeVolume,
@@ -825,15 +824,6 @@ private fun LyricsPage(
             offsetMs = lyricsOffset,
             onNudgeOffset = vm::nudgeLyricsOffset,
             onResetOffset = vm::resetLyricsOffset,
-            downloaded = songDownloaded,
-            downloadProgress = allDownloadProgress[song.videoId],
-            downloadFailed = song.videoId in allDownloadFailed,
-            onDownload = {
-                showMenuSheet = false
-                vm.download(song)
-                // Pesan dari ViewModel tertutup layar pemutar, jadi kabarnya lewat Toast di sini.
-                Toast.makeText(lyricsContext, t("Mengunduh \"%s\"", song.title), Toast.LENGTH_SHORT).show()
-            },
             onRefresh = {
                 showMenuSheet = false
                 vm.refreshLyrics()
@@ -1033,26 +1023,48 @@ private fun LyricsPage(
                 offsetMs = lyricsOffset.toLong(),
             )
             // Status terjemahan: kecil di bawah area lirik, tidak menggeser baris lirik.
-            val status = when (translation) {
-                is app.tunes.lyrics.TranslationState.Loading -> t("Menerjemahkan…")
-                is app.tunes.lyrics.TranslationState.Error -> t("Gagal menerjemahkan · ketuk untuk coba lagi")
+            // Pil gagal bisa ditutup dengan X (hanya untuk lagu ini); coba lagi mengembalikannya kalau masih gagal.
+            var errorDismissedFor by remember { mutableStateOf<String?>(null) }
+            val isError = translation is app.tunes.lyrics.TranslationState.Error
+            val status = when {
+                translation is app.tunes.lyrics.TranslationState.Loading -> t("Menerjemahkan…")
+                isError && errorDismissedFor != song.videoId -> t("Gagal menerjemahkan · ketuk untuk coba lagi")
                 else -> null
             }
             if (status != null) {
-                Text(
-                    status,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 12.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(Color.Black.copy(alpha = 0.4f))
-                        .clickable(enabled = translation is app.tunes.lyrics.TranslationState.Error) {
-                            vm.retryTranslation()
-                        }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                )
+                        .background(Color.Black.copy(alpha = 0.4f)),
+                ) {
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White,
+                        modifier = Modifier
+                            .clickable(enabled = isError) {
+                                errorDismissedFor = null
+                                vm.retryTranslation()
+                            }
+                            .padding(start = 14.dp, end = if (isError) 6.dp else 14.dp, top = 7.dp, bottom = 7.dp),
+                    )
+                    if (isError) {
+                        Icon(
+                            androidx.compose.material.icons.Icons.Rounded.Close,
+                            contentDescription = t("Tutup"),
+                            tint = Color.White,
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .clickable { errorDismissedFor = song.videoId }
+                                .padding(4.dp),
+                        )
+                    }
+                }
             }
         }
 

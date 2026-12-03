@@ -26,6 +26,8 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 - Menu baru **Koleksi > Playlist pintar**: Paling sering 30 hari terakhir (dari log putaran), Disukai yang lama tidak diputar (lebih dari 30 hari), dan Disukai yang belum pernah diputar.
 - Dihitung dari riwayat putar dan Disukai di perangkat, tanpa jaringan. Batas waktu dihitung ulang tiap jam.
+- Daftar tambahan: **Disukai 30 hari terakhir**, **Favorit pagi** (05.00–11.59), **Favorit malam** (18.00–04.59), dan **Diunduh, belum pernah diputar**.
+- Favorit pagi / malam dihitung dari log putaran 90 hari terakhir menurut jam perangkat; lagu masuk setelah diputar minimal 2 kali di waktu itu (maks. 50 lagu).
 
 ## Fitur: Ikuti artis
 

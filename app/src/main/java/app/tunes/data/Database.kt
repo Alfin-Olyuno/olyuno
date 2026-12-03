@@ -13,10 +13,12 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.tunes.innertube.CollectionRef
 import app.tunes.innertube.SongItem
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
@@ -140,6 +142,12 @@ const val SMART_TOP_DAYS = 30L
 const val SMART_FORGOTTEN_DAYS = 30L
 const val SMART_LIMIT = 200
 const val SMART_TOP_LIMIT = 50
+
+/** Playlist pintar tambahan: jendela "disukai baru-baru ini" (hari), serta jendela, batas minimal putaran, dan panjang daftar "favorit pagi / malam". */
+const val SMART_NEW_LIKED_DAYS = 30L
+const val SMART_DAYPART_DAYS = 90L
+const val SMART_DAYPART_MIN_PLAYS = 2
+const val SMART_DAYPART_LIMIT = 50
 private const val DAY_MS = 24L * 60L * 60L * 1000L
 
 @Dao
@@ -173,6 +181,10 @@ interface SongDao {
     /** Disukai tapi belum pernah diputar di Olyuno (mis. suka dari akun YouTube Music), yang terbaru disukai dulu. */
     @Query("SELECT * FROM songs WHERE liked = 1 AND lastPlayedAt = 0 ORDER BY likedAt DESC LIMIT $SMART_LIMIT")
     fun unplayedLiked(): Flow<List<SongEntity>>
+
+    /** Disukai sejak [since], yang terbaru disukai dulu. */
+    @Query("SELECT * FROM songs WHERE liked = 1 AND likedAt >= :since ORDER BY likedAt DESC LIMIT $SMART_LIMIT")
+    fun likedSince(since: Long): Flow<List<SongEntity>>
 
     /** Lagu yang paling sering diputar sejak [since], dihitung dari log putaran (bukan hitungan seumur hidup). */
     @Query(
@@ -315,6 +327,41 @@ class SongRepository(private val dao: SongDao) {
     @OptIn(ExperimentalCoroutinesApi::class)
     val smartForgotten: Flow<List<SongItem>> =
         hourly.flatMapLatest { now -> dao.forgottenLiked(now - SMART_FORGOTTEN_DAYS * DAY_MS) }.map { l -> l.map { it.toSong() } }
+
+    /** Disukai dalam [SMART_NEW_LIKED_DAYS] hari terakhir, yang terbaru dulu. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val smartRecentLiked: Flow<List<SongItem>> =
+        hourly.flatMapLatest { now -> dao.likedSince(now - SMART_NEW_LIKED_DAYS * DAY_MS) }.map { l -> l.map { it.toSong() } }
+
+    /** Favorit pagi (05.00-11.59), dari log putaran [SMART_DAYPART_DAYS] hari terakhir, jam menurut zona waktu perangkat. */
+    val smartMorning: Flow<List<SongItem>> = daypartFavorites { hour -> hour in 5..11 }
+
+    /** Favorit malam (18.00-04.59), dengan dasar yang sama seperti [smartMorning]. */
+    val smartNight: Flow<List<SongItem>> = daypartFavorites { hour -> hour >= 18 || hour < 5 }
+
+    /** Lagu paling sering diputar pada jam-jam yang lolos [inPart]; minimal [SMART_DAYPART_MIN_PLAYS] putaran di jam itu. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun daypartFavorites(inPart: (Int) -> Boolean): Flow<List<SongItem>> =
+        hourly.flatMapLatest { now -> dao.plays(now - SMART_DAYPART_DAYS * DAY_MS) }
+            .map { rows ->
+                val cal = java.util.Calendar.getInstance() // zona waktu default perangkat
+                val counts = HashMap<String, Int>()
+                val latest = HashMap<String, Long>()
+                val songs = HashMap<String, SongItem>()
+                for (r in rows) {
+                    cal.timeInMillis = r.playedAt
+                    if (!inPart(cal.get(java.util.Calendar.HOUR_OF_DAY))) continue
+                    counts[r.videoId] = (counts[r.videoId] ?: 0) + 1
+                    if (r.playedAt > (latest[r.videoId] ?: 0L)) latest[r.videoId] = r.playedAt
+                    songs.getOrPut(r.videoId) { SongItem(r.videoId, r.title, r.artist, r.durationSec, r.thumbnail) }
+                }
+                counts.entries
+                    .filter { it.value >= SMART_DAYPART_MIN_PLAYS }
+                    .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenByDescending { latest[it.key] ?: 0L })
+                    .take(SMART_DAYPART_LIMIT)
+                    .mapNotNull { songs[it.key] }
+            }
+            .flowOn(Dispatchers.Default)
 
     /** Disukai tapi belum pernah diputar. */
     val smartUnplayed: Flow<List<SongItem>> = dao.unplayedLiked().map { l -> l.map { it.toSong() } }

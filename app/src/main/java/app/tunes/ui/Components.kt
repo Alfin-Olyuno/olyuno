@@ -72,6 +72,18 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import app.tunes.MainViewModel
 import app.tunes.innertube.SongItem
 import app.tunes.innertube.isLocal
@@ -266,12 +278,13 @@ internal fun MiniPlayerBody(
     onToggle: () -> Unit,
     onNext: () -> Unit,
     showProgress: Boolean = true,
+    onSeek: ((Long) -> Unit)? = null,
 ) {
     Box(Modifier.fillMaxWidth().height(60.dp)) {
     if (showProgress) {
         // Dibuat ulang tiap ganti lagu supaya garis langsung mulai dari kosong (tidak menyapu mundur).
         key(song.videoId) {
-            MiniProgressLine(state, Modifier.align(Alignment.TopCenter).padding(horizontal = 26.dp))
+            MiniProgressLine(state, onSeek, Modifier.align(Alignment.TopCenter).padding(horizontal = 26.dp))
         }
     }
     Row(
@@ -303,21 +316,108 @@ internal fun MiniPlayerBody(
     }
 }
 
-/** Garis tipis (2dp) penanda posisi lagu: latar redup, isi warna utama; bergerak halus di antara pembaruan posisi. */
+/**
+ * Garis tipis penanda posisi lagu. Kalau [onSeek] ada, garis ini bisa digeser untuk pindah posisi, dengan
+ * penjaga supaya tidak bentrok dengan gestur lain di pil pemutar mini (ketuk = buka pemutar, geser mendatar di
+ * pil = ganti lagu, tarik ke atas = buka pemutar penuh):
+ *  - sentuhan harus dimulai di strip sempit di sekitar garis (bukan di seluruh pil);
+ *  - baru aktif kalau gerakannya jelas mendatar (melewati ambang sentuh dan lebih mendatar daripada menegak);
+ *  - gerakan menegak lebih dulu, sentuhan dua jari, atau gestur yang sudah diambil induk = batal, tidak mengubah posisi;
+ *  - setelah aktif, semua gerakan dan lepasan dikonsumsi, jadi geser-ganti-lagu dan ketuk-buka-pemutar tidak ikut jalan;
+ *  - ketukan biasa tidak mengubah apa pun (tetap membuka pemutar);
+ *  - posisi hanya dikirim sekali, saat jari dilepas (bukan tiap frame), dan geseran bersifat relatif sehingga tidak melompat.
+ */
 @Composable
-private fun MiniProgressLine(state: PlayerState, modifier: Modifier = Modifier) {
-    val target = if (state.durationMs > 0L) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
-    val fraction by animateFloatAsState(
+private fun MiniProgressLine(state: PlayerState, onSeek: ((Long) -> Unit)?, modifier: Modifier = Modifier) {
+    val duration = state.durationMs
+    val target = if (duration > 0L) (state.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    var dragFrac by remember { mutableStateOf<Float?>(null) }
+    // Setelah dilepas, tahan posisi hasil geseran sebentar sampai pemutar benar-benar pindah (hindari kedip mundur).
+    var held by remember { mutableStateOf<Float?>(null) }
+    val animated by animateFloatAsState(
         targetValue = target,
         animationSpec = tween(if (state.isPlaying) 500 else 150, easing = LinearEasing),
         label = "miniProgress",
     )
-    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    val dragging = dragFrac != null
+    val fraction = dragFrac ?: held ?: animated
+    val thick by animateFloatAsState(if (dragging) 6f else 2f, tween(120), label = "miniProgressThick")
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dragging) 0.2f else 0.12f)
     val fill = MaterialTheme.colorScheme.primary
-    Canvas(modifier.fillMaxWidth().height(2.dp)) {
-        val r = CornerRadius(size.height / 2f)
-        drawRoundRect(track, size = size, cornerRadius = r)
-        if (fraction > 0f) drawRoundRect(fill, size = Size(size.width * fraction, size.height), cornerRadius = r)
+
+    val slop = LocalViewConfiguration.current.touchSlop
+    val scope = rememberCoroutineScope()
+    val currentDuration = rememberUpdatedState(duration)
+    val currentTarget = rememberUpdatedState(target)
+    val seek = rememberUpdatedState(onSeek)
+
+    val gate = if (onSeek == null) Modifier else Modifier.pointerInput(slop) {
+        val zone = 16.dp.toPx() // tinggi strip sentuh di tepi atas pil
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = true, pass = PointerEventPass.Main)
+            // Sentuhan jauh dari garis, atau lagu belum punya durasi: abaikan seluruh gestur ini (biarkan gestur lain jalan).
+            if (down.position.y > zone || currentDuration.value <= 0L) return@awaitEachGesture
+            val width = size.width.toFloat().coerceAtLeast(1f)
+            var total = Offset.Zero
+            var armed = false
+            var aborted = false
+            var baseFrac = 0f
+            var lastX = down.position.x
+            var armX = 0f
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Main)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (change.changedToUpIgnoreConsumed()) {
+                    if (armed) {
+                        change.consume()
+                        val f = (baseFrac + (lastX - armX) / width).coerceIn(0f, 1f)
+                        dragFrac = null
+                        held = f
+                        seek.value?.invoke((f * currentDuration.value).toLong())
+                        scope.launch { delay(900); held = null }
+                    }
+                    break
+                }
+                if (!armed) {
+                    // Jari kedua, atau induk sudah mengambil gestur: batalkan, jangan ubah posisi.
+                    if (event.changes.size > 1 || change.isConsumed) aborted = true
+                    if (aborted) break
+                    total += change.positionChange()
+                    val ax = kotlin.math.abs(total.x)
+                    val ay = kotlin.math.abs(total.y)
+                    if (ay > slop && ay >= ax) break // menegak = tarik buka pemutar, bukan seek
+                    if (ax > slop && ax > ay * 1.5f) {
+                        armed = true
+                        baseFrac = currentTarget.value
+                        armX = change.position.x
+                        dragFrac = baseFrac
+                    }
+                    lastX = change.position.x
+                    if (armed) change.consume()
+                } else {
+                    if (event.changes.size > 1) { // jari kedua saat menggeser: batalkan tanpa seek
+                        dragFrac = null
+                        break
+                    }
+                    lastX = change.position.x
+                    dragFrac = (baseFrac + (lastX - armX) / width).coerceIn(0f, 1f)
+                    change.consume()
+                }
+            }
+            // Gestur batal / selesai tanpa seek: pastikan keadaan geser bersih.
+            if (dragFrac != null && !armed) dragFrac = null
+        }
+    }
+
+    // Area sentuh lebih tinggi daripada garis (16dp), garisnya sendiri tetap tipis dan di tengah atas.
+    Box(modifier.fillMaxWidth().height(16.dp).then(gate)) {
+        Canvas(Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter)) {
+            val h = thick.dp.toPx()
+            val r = CornerRadius(h / 2f)
+            drawRoundRect(track, size = Size(size.width, h), cornerRadius = r)
+            if (fraction > 0f) drawRoundRect(fill, size = Size(size.width * fraction, h), cornerRadius = r)
+            if (dragging) drawCircle(fill, radius = 4.dp.toPx(), center = Offset(size.width * fraction, h / 2f))
+        }
     }
 }
 

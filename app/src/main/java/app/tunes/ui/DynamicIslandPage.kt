@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -188,6 +189,7 @@ fun DynamicIslandPage(
     val islandCollapseSec by vm.islandCollapseSec.collectAsStateWithLifecycle()
     val islandOnlyWhenPlaying by vm.islandOnlyWhenPlaying.collectAsStateWithLifecycle()
     val islandShowButtons by vm.islandShowButtons.collectAsStateWithLifecycle()
+    val islandSwipeToSkip by vm.islandSwipeToSkip.collectAsStateWithLifecycle()
     val islandShowArtist by vm.islandShowArtist.collectAsStateWithLifecycle()
     val islandShowTitle by vm.islandShowTitle.collectAsStateWithLifecycle()
     val islandShape by vm.islandShape.collectAsStateWithLifecycle()
@@ -411,6 +413,15 @@ fun DynamicIslandPage(
                     description = t("Kartu langsung disembunyikan ketika pemutaran dijeda"),
                     checked = islandOnlyWhenPlaying,
                     onChange = vm::setIslandOnlyWhenPlaying,
+                )
+                MenuDivider()
+                // Geser kartu untuk ganti lagu: mati = sapuan mendatar tidak melakukan apa-apa.
+                SwitchMenuRow(
+                    leading = { Icon(Icons.Rounded.Swipe, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    label = t("Geser kartu untuk ganti lagu"),
+                    description = t("Geser ke kanan untuk lagu sebelumnya, ke kiri untuk lagu berikutnya"),
+                    checked = islandSwipeToSkip,
+                    onChange = vm::setIslandSwipeToSkip,
                 )
                 MenuDivider()
                 // Sembunyikan setelah dijeda N detik (0..300, bawaan 30). Abu-abu bila "hanya saat diputar" mati.
