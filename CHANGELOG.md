@@ -42,6 +42,7 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ## Perbaikan: Error kompilasi build
 
+- `NowPlayingScreen.kt` kurang import `collectIsDraggedAsState` (dipakai di `SeekSection`).
 - `PlaylistMenuSheet.kt` kurang import `Modifier`.
 - `ToggleRow`: parameter `ios` dipindah sebelum `onChange` supaya lambda di akhir tetap masuk ke `onChange` (sebelumnya masuk ke `ios` dan memecah `ShareVideoPage` dan `WidgetConfigActivity`). Pemanggil yang memakai `ios = true` kini menulis `onChange =` bernama.
 
