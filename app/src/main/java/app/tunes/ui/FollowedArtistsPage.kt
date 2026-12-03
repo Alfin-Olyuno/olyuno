@@ -65,8 +65,8 @@ fun FollowedArtistsPage(
                 items(list, key = { it.key }) { ref ->
                     EntityRow(
                         ref,
-                        onClick = { vm.openCollection(ref) },
                         trailing = { ArtistMenu(vm, ref) },
+                        onClick = { vm.openCollection(ref) },
                     )
                 }
             }

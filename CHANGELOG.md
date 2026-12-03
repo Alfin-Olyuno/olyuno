@@ -17,7 +17,7 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
   - **Tambah ke antrean**: semua lagu artis masuk ke antrean, dengan pesan konfirmasi.
   - **Bagikan artis**: nama dan tautan YouTube Music lewat menu berbagi Android.
   - **Berhenti ikuti**: langsung unfollow (saat login ikut unsubscribe di akun YouTube Music).
-- `EntityRow` punya slot `trailing` opsional untuk tombol di kanan baris.
+- `EntityRow` punya slot `trailing` opsional (sebelum `onClick`, supaya pemanggil dengan lambda akhir tetap valid).
 
 ## Perbaikan: Grid Genre tidak bolong
 
