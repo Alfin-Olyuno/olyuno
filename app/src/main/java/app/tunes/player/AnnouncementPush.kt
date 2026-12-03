@@ -55,11 +55,10 @@ object PushRegistrar {
         val lang = context.resources.configuration.locales.get(0)?.language.orEmpty()
         io.execute {
             runCatching {
-                val body = JSONObject().put("token", token).put("lang", lang).put("updated_at", java.time.Instant.now().toString())
+                val body = JSONObject().put("p_token", token).put("p_lang", lang)
                 val req = Request.Builder()
-                    .url("$SUPABASE_URL/rest/v1/device_tokens?on_conflict=token")
+                    .url("$SUPABASE_URL/rest/v1/rpc/register_device_token")
                     .header("apikey", SUPABASE_ANON)
-                    .header("Prefer", "resolution=merge-duplicates,return=minimal")
                     .post(body.toString().toRequestBody("application/json".toMediaType()))
                     .build()
                 http.newCall(req).execute().close()

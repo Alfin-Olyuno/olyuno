@@ -1,18 +1,15 @@
 # Setup push pengumuman (FCM)
 
-Sekali saja. Tanpa langkah ini app tetap jalan (pengumuman dicek tiap ~15 menit).
+Status di project Supabase `olyuno-backend`:
+- [x] Tabel `device_tokens`, `push_config`, trigger `announcements_push`, ekstensi `pg_net` (migration `push_announcements_fcm`).
+- [x] Edge Function `push-announcement` ter-deploy (Verify JWT mati; dijaga header x-webhook-secret dari tabel `push_config`).
+- [x] `app/google-services.json` terpasang (project Firebase `olyuno-music`, klien `com.oyluno.app`).
+- [x] Secret `FIREBASE_SERVICE_ACCOUNT` (isi file JSON service account Firebase) di Supabase > Edge Functions > Secrets.
+- [x] Fungsi `register_device_token` (RPC) untuk pendaftaran token dari app (migration `device_token_register_rpc`).
 
-1. **Firebase**: buat project di console.firebase.google.com (gratis, Analytics boleh dimatikan) > Add app > Android,
-   package name `com.oyluno.app`. Unduh `google-services.json`, taruh di folder `app/` (sejajar `app/build.gradle.kts`),
-   lalu commit. Build berikutnya otomatis memakai FCM.
-2. **Service account**: Firebase > Project settings > Service accounts > Generate new private key (file JSON).
-3. **Tabel token**: Supabase > SQL Editor, jalankan isi `supabase/push_announcements.sql`.
-4. **Edge Function**: deploy `supabase/functions/push-announcement` (`supabase functions deploy push-announcement --no-verify-jwt`),
-   lalu set secret:
-   - `supabase secrets set FIREBASE_SERVICE_ACCOUNT="$(cat service-account.json)"`
-   - `supabase secrets set PUSH_WEBHOOK_SECRET=<string-acak-panjang>`
-5. **Database Webhook**: Supabase > Database > Webhooks > Create: tabel `announcements`, event Insert dan Update,
-   tipe Supabase Edge Functions > `push-announcement`, tambahkan HTTP header `x-webhook-secret` = nilai secret tadi.
+Service account: Firebase > Project settings > Service accounts > Generate new private key. Jangan di-commit.
 
-Catatan: HP yang aplikasinya "Paksa berhenti" dari pengaturan Android tidak menerima push sampai app dibuka lagi
-(aturan Android); pemeriksaan berkala tetap jadi cadangan.
+Tes: buka app sekali (token masuk `device_tokens`), tutup app, terbitkan pengumuman (published = true).
+Kalau tidak muncul: Supabase > Edge Functions > push-announcement > Logs.
+
+HP yang app-nya "Paksa berhenti" tidak menerima push sampai app dibuka lagi (aturan Android); cek berkala ~15 menit jadi cadangan.

@@ -2,14 +2,13 @@
 // Dipicu Database Webhook pada tabel `announcements` (Insert dan Update). App yang menerima "bangun" ini
 // mengambil isi pengumuman dari tabel sendiri, jadi pesan push tidak membawa teks pengumuman.
 //
-// Secret yang dibutuhkan (supabase secrets set ...):
-//   FIREBASE_SERVICE_ACCOUNT  isi file JSON service account Firebase (Project settings > Service accounts)
-//   PUSH_WEBHOOK_SECRET       string acak; sama dengan header x-webhook-secret di Database Webhook
+// Dipicu trigger `announcements_push` (pg_net) yang mengirim header x-webhook-secret; nilainya disimpan di tabel privat
+// `push_config` (key = webhook_secret), jadi tidak perlu secret tambahan.
+// Secret yang dibutuhkan: FIREBASE_SERVICE_ACCOUNT = isi file JSON service account Firebase.
 // SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY disediakan otomatis oleh Supabase.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const sa = JSON.parse(Deno.env.get("FIREBASE_SERVICE_ACCOUNT") ?? "{}");
-const webhookSecret = Deno.env.get("PUSH_WEBHOOK_SECRET") ?? "";
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
 const b64url = (b: ArrayBuffer | string) => {
@@ -52,6 +51,8 @@ async function accessToken(): Promise<string> {
 }
 
 Deno.serve(async (req) => {
+  const { data: cfg } = await db.from("push_config").select("value").eq("key", "webhook_secret").maybeSingle();
+  const webhookSecret = cfg?.value ?? "";
   if (!webhookSecret || req.headers.get("x-webhook-secret") !== webhookSecret) {
     return new Response("unauthorized", { status: 401 });
   }
@@ -86,7 +87,7 @@ Deno.serve(async (req) => {
           }),
         });
         if (r.ok) sent++;
-        else if (r.status === 404 || r.status === 400) dead.push(t); // token tidak berlaku lagi (app dihapus)
+        else if (r.status === 404) dead.push(t); // token tidak berlaku lagi (app dihapus); 400 sengaja tidak dihapus: bisa jadi payload salah
         else await r.body?.cancel();
       }));
     }

@@ -14,9 +14,10 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 - Saat pengumuman diterbitkan di Supabase, server mengirim push FCM prioritas tinggi ke semua perangkat. Pesan push hanya "bangun" tanpa isi; app langsung mengambil pengumuman dan memunculkan notifikasi lewat jalur yang sama dengan pekerja berkala (`checkAnnouncementsNow`), jadi aturan "tidak menampilkan yang lama" dan saklar Pengumuman tetap berlaku.
 - App mendaftarkan token FCM ke tabel `device_tokens` (`AnnouncementPush.kt`, `PushRegistrar`) saat dibuka dan saat token berganti. Pemeriksaan tiap ~15 menit tetap ada sebagai cadangan.
-- Server: `supabase/push_announcements.sql` (tabel + RLS), Edge Function `supabase/functions/push-announcement`, panduan di `supabase/SETUP_PUSH.md`.
+- Server: tabel `device_tokens` + trigger `announcements_push` (pg_net) dan Edge Function `push-announcement` sudah terpasang di Supabase `olyuno-backend`; salinan di `supabase/push_announcements.sql` dan `supabase/functions/push-announcement`, status dan sisa langkah di `supabase/SETUP_PUSH.md`.
 - Build: Firebase BoM 33.7.0 + `firebase-messaging`; plugin Google Services hanya dipasang kalau `app/google-services.json` ada, jadi build tanpa file itu tetap jalan (push belum aktif).
-- `app/google-services.json` (project olyuno-music, klien `com.oyluno.app`) sudah dipasang, jadi FCM aktif di build ini. Server (Supabase) masih perlu disetup lewat `supabase/SETUP_PUSH.md`.
+- `app/google-services.json` (project olyuno-music, klien `com.oyluno.app`) sudah dipasang, jadi FCM aktif di build ini. Tinggal secret `FIREBASE_SERVICE_ACCOUNT` di Supabase.
+- Pendaftaran token lewat fungsi database `register_device_token` (RPC), bukan upsert langsung ke tabel: upsert dari anon butuh hak baca tabel sehingga token tidak pernah masuk. Anon tidak punya akses langsung ke `device_tokens`.
 - Perlu diperhatikan: push belum jalan sebelum langkah server selesai dan langkah di `SETUP_PUSH.md` dikerjakan. HP yang app-nya "Paksa berhenti" tidak menerima push sampai app dibuka lagi.
 
 ## Perbaikan: Kartu Dynamic Island kecil lebih mudah ditutup
