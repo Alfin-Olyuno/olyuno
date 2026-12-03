@@ -108,7 +108,7 @@ fun LyricsSettingsPage(
             SectionTitle(t("Lirik"))
             MenuGroup {
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.FormatColorText, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.FormatColorText) },
                     label = t("Warna teks lirik"),
                     onClick = { showSheet = true },
                 ) {
@@ -136,7 +136,7 @@ fun LyricsSettingsPage(
                 }
                 MenuDivider()
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.VerticalAlignCenter, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.VerticalAlignCenter) },
                     label = t("Mengikuti per lirik"),
                     checked = followLine,
                     onChange = vm::setLyricsFollowLine,
@@ -145,7 +145,7 @@ fun LyricsSettingsPage(
                 // Sama dengan "Terjemahkan lirik" + "Pilih bahasa" di menu titik tiga layar lirik:
                 // nyala = baris "Pilih bahasa" muncul di bawahnya, mati = tersembunyi.
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Translate, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Translate) },
                     label = t("Terjemahkan lirik"),
                     checked = translate,
                     onChange = vm::setLyricsTranslate,
@@ -155,7 +155,7 @@ fun LyricsSettingsPage(
                         MenuDivider()
                         Box(Modifier.fillMaxWidth()) {
                             SwitchMenuRow(
-                                leading = { Icon(Icons.Rounded.Language, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                                leading = { MenuBadge(Icons.Rounded.Language) },
                                 label = t("Pilih bahasa"),
                                 onClick = { langMenu = true },
                             ) {
@@ -202,7 +202,7 @@ fun LyricsSettingsPage(
                 }
                 MenuDivider()
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.LibraryMusic, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.LibraryMusic) },
                     label = t("Sumber lirik"),
                     onClick = { showSourceSheet = true },
                 ) {
@@ -223,7 +223,7 @@ fun LyricsSettingsPage(
                     MenuDivider()
                     val offsetMs by vm.lyricsOffsetMs.collectAsStateWithLifecycle()
                     MenuRow(
-                        leading = { Icon(Icons.Rounded.Timer, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                        leading = { MenuBadge(Icons.Rounded.Timer) },
                         label = t("Geser waktu lirik"),
                     ) {
                         OffsetControls(offsetMs, MaterialTheme.colorScheme.onSurface, vm::nudgeLyricsOffset)
@@ -232,7 +232,7 @@ fun LyricsSettingsPage(
                 }
                 MenuDivider()
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.LightMode, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.LightMode) },
                                 label = t("Jaga layar tetap hidup"),
                                 checked = keepAwake,
                                 onChange = vm::setKeepScreenAwake,
@@ -285,32 +285,24 @@ private fun LyricsTextColorDialog(
     onCustom: (Int, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = { Text(t("Warna teks lirik")) },
-        text = {
-            DialogDim()
-            Column(
-                Modifier
-                    .smoothContentSize()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                DialogChoiceRow(t("Ikuti sistem"), mode == ColorMode.System) { onMode(ColorMode.System) }
-                DialogChoiceRow(t("Putih"), mode == ColorMode.Light) { onMode(ColorMode.Light) }
-                DialogChoiceRow(t("Hitam"), mode == ColorMode.Dark) { onMode(ColorMode.Dark) }
-                DialogChoiceRow(t("Kustom"), mode == ColorMode.Custom) { onMode(ColorMode.Custom) }
-                if (mode == ColorMode.Custom) {
-                    CustomColorPicker(
-                        argb = custom,
-                        onChange = onCustom,
-                        presets = LyricsTextPresets,
-                        swatchSize = 32.dp,
-                        horizontalPadding = 0.dp,
-                    )
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Tutup")) } },
-    )
+    IosDialog(
+        onDismiss = onDismiss,
+        title = t("Warna teks lirik"),
+        actions = listOf(IosAction(t("Tutup"), onDismiss, tone = IosTone.Plain, bold = true)),
+    ) {
+        IosChoiceRow(t("Ikuti sistem"), mode == ColorMode.System) { onMode(ColorMode.System) }
+        IosChoiceRow(t("Putih"), mode == ColorMode.Light) { onMode(ColorMode.Light) }
+        IosChoiceRow(t("Hitam"), mode == ColorMode.Dark) { onMode(ColorMode.Dark) }
+        IosChoiceRow(t("Kustom"), mode == ColorMode.Custom) { onMode(ColorMode.Custom) }
+        if (mode == ColorMode.Custom) {
+            IosHairline()
+            CustomColorPicker(
+                argb = custom,
+                onChange = onCustom,
+                presets = LyricsTextPresets,
+                swatchSize = 32.dp,
+                horizontalPadding = 22.dp,
+            )
+        }
+    }
 }

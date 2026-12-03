@@ -211,7 +211,7 @@ fun NowPlayingScreen(
         try {
             context.startActivity(Intent.createChooser(send, t("Bagikan lagu")))
         } catch (e: Exception) {
-            Toast.makeText(context, t("Tidak ada aplikasi untuk berbagi"), Toast.LENGTH_SHORT).show()
+            TopMessages.show(t("Tidak ada aplikasi untuk berbagi"))
         }
     }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -832,7 +832,7 @@ private fun LyricsPage(
                 showMenuSheet = false
                 val text = readyText()
                 if (text == null) {
-                    Toast.makeText(lyricsContext, t("Lirik belum tersedia"), Toast.LENGTH_SHORT).show()
+                    TopMessages.show(t("Lirik belum tersedia"))
                 } else {
                     copyLyrics(lyricsContext, text)
                 }
@@ -842,7 +842,7 @@ private fun LyricsPage(
                 if (lyrics is app.tunes.lyrics.LyricsState.Ready) {
                     showSearchSheet = true
                 } else {
-                    Toast.makeText(lyricsContext, t("Lirik belum tersedia"), Toast.LENGTH_SHORT).show()
+                    TopMessages.show(t("Lirik belum tersedia"))
                 }
             },
             onShare = {
@@ -862,7 +862,7 @@ private fun LyricsPage(
                 showShareSheet = false
                 val text = readyText()
                 if (text == null) {
-                    Toast.makeText(lyricsContext, t("Lirik belum tersedia"), Toast.LENGTH_SHORT).show()
+                    TopMessages.show(t("Lirik belum tersedia"))
                 } else {
                     shareLyrics(lyricsContext, song.title, song.artist, text)
                 }
@@ -993,6 +993,15 @@ private fun LyricsPage(
         }
 
     }
+    // Status terjemahan: kapsul di atas layar (di bawah bilah status), tidak menggeser isi layar.
+    // Pil gagal bisa ditutup dengan X (hanya untuk lagu ini); coba lagi mengembalikannya kalau masih gagal.
+    var errorDismissedFor by remember { mutableStateOf<String?>(null) }
+    val translationFailed = translation is app.tunes.lyrics.TranslationState.Error
+    val pillKind = when {
+        translation is app.tunes.lyrics.TranslationState.Loading -> TranslationPillKind.Loading
+        translationFailed && errorDismissedFor != song.videoId -> TranslationPillKind.Error
+        else -> null
+    }
     val lyricsBox: @Composable (Modifier) -> Unit = { mod ->
         Box(
             mod
@@ -1022,50 +1031,6 @@ private fun LyricsPage(
                 onJumpHandled = { lyricsJump = null },
                 offsetMs = lyricsOffset.toLong(),
             )
-            // Status terjemahan: kecil di bawah area lirik, tidak menggeser baris lirik.
-            // Pil gagal bisa ditutup dengan X (hanya untuk lagu ini); coba lagi mengembalikannya kalau masih gagal.
-            var errorDismissedFor by remember { mutableStateOf<String?>(null) }
-            val isError = translation is app.tunes.lyrics.TranslationState.Error
-            val status = when {
-                translation is app.tunes.lyrics.TranslationState.Loading -> t("Menerjemahkan…")
-                isError && errorDismissedFor != song.videoId -> t("Gagal menerjemahkan · ketuk untuk coba lagi")
-                else -> null
-            }
-            if (status != null) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 12.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.Black.copy(alpha = 0.4f)),
-                ) {
-                    Text(
-                        status,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White,
-                        modifier = Modifier
-                            .clickable(enabled = isError) {
-                                errorDismissedFor = null
-                                vm.retryTranslation()
-                            }
-                            .padding(start = 14.dp, end = if (isError) 6.dp else 14.dp, top = 7.dp, bottom = 7.dp),
-                    )
-                    if (isError) {
-                        Icon(
-                            androidx.compose.material.icons.Icons.Rounded.Close,
-                            contentDescription = t("Tutup"),
-                            tint = Color.White,
-                            modifier = Modifier
-                                .padding(end = 6.dp)
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .clickable { errorDismissedFor = song.videoId }
-                                .padding(4.dp),
-                        )
-                    }
-                }
-            }
         }
 
     }
@@ -1085,36 +1050,50 @@ private fun LyricsPage(
             }
         }
     }
-    if (isLandscape()) {
-        Row(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
-        ) {
-            Column(Modifier.weight(LEFT_PANE).fillMaxHeight()) {
+    Box(Modifier.fillMaxSize()) {
+        if (isLandscape()) {
+            Row(
+                Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding(),
+            ) {
+                Column(Modifier.weight(LEFT_PANE).fillMaxHeight()) {
+                    headerBox()
+                    Spacer(Modifier.weight(1f))
+                    controlsBlock()
+                    Spacer(Modifier.height(bottomGap))
+                }
+                Column(Modifier.weight(1f - LEFT_PANE).fillMaxHeight()) {
+                    topRow()
+                    lyricsBox(Modifier.weight(1f))
+                    Spacer(Modifier.height(navBottom + 8.dp))
+                }
+            }
+        } else {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding(),
+            ) {
+                topRow()
                 headerBox()
-                Spacer(Modifier.weight(1f))
+                lyricsBox(Modifier.weight(1f))
                 controlsBlock()
                 Spacer(Modifier.height(bottomGap))
             }
-            Column(Modifier.weight(1f - LEFT_PANE).fillMaxHeight()) {
-                topRow()
-                lyricsBox(Modifier.weight(1f))
-                Spacer(Modifier.height(navBottom + 8.dp))
-            }
         }
-    } else {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
-        ) {
-            topRow()
-            headerBox()
-            lyricsBox(Modifier.weight(1f))
-            controlsBlock()
-            Spacer(Modifier.height(bottomGap))
-        }
+        TranslationStatusPill(
+            kind = pillKind,
+            onRetry = {
+                errorDismissedFor = null
+                vm.retryTranslation()
+            },
+            onDismiss = { errorDismissedFor = song.videoId },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 8.dp),
+        )
     }
 }
 

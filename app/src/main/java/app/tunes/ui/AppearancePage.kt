@@ -102,20 +102,20 @@ fun AppearancePage(
             SectionTitle(t("Tampilan aplikasi"))
             MenuGroup {
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Palette) },
                     label = t("Warna tampilan"),
                     onClick = { showSheet = true },
                 ) { ValueText(t(mode.label)) }
                 MenuDivider()
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.Brush, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Brush) },
                     label = t("Gaya tampilan"),
                     onClick = { showStyleSheet = true },
                 ) { ValueText(t(style.label)) }
                 MenuDivider()
                 // Animasi smooth [toggle]: mati = bilah navigasi & pemutar mini tidak beranimasi / mengecil.
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.GraphicEq, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.GraphicEq) },
                     label = t("Animasi smooth"),
                     checked = smoothAnim,
                     onChange = vm::setSmoothAnim,
@@ -125,7 +125,7 @@ fun AppearancePage(
                 MenuDivider()
                 // Refresh rate tinggi [toggle]: nyala = layar dikunci di refresh rate maksimum HP.
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Speed) },
                     label = t("Refresh rate tinggi"),
                     checked = highRefresh,
                     onChange = vm::setHighRefresh,
@@ -144,7 +144,7 @@ fun AppearancePage(
             SectionTitle(t("Tampilan player"))
             MenuGroup {
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Image) },
                     label = t("Background thumbnail"),
                     checked = bgThumbnail,
                     onChange = vm::setBgThumbnail,
@@ -152,12 +152,12 @@ fun AppearancePage(
                 MenuDivider()
                 // Kustom warna background: hanya bisa dipakai saat Background thumbnail mati (abu-abu + toast kalau nyala).
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.FormatColorFill, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.FormatColorFill) },
                     label = t("Kustom warna background"),
                     dimmed = bgThumbnail,
                     onClick = {
                         if (bgThumbnail) {
-                            android.widget.Toast.makeText(context, t("Matikan Background thumbnail"), android.widget.Toast.LENGTH_SHORT).show()
+                            TopMessages.show(t("Matikan Background thumbnail"))
                         } else {
                             showPlayerBgDialog = true
                         }
@@ -190,7 +190,7 @@ fun AppearancePage(
             MenuGroup {
                 // Background tampilan lirik [toggle]: nyala = latar thumbnail; mati = panel warna di sekitar teks lirik.
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.Lyrics, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Lyrics) },
                     label = t("Background tampilan lirik"),
                     checked = lyricsBg,
                     onChange = vm::setLyricsBg,
@@ -198,12 +198,12 @@ fun AppearancePage(
                 MenuDivider()
                 // Kustom warna tampilan lirik >: hanya bisa dipakai saat toggle di atas mati (abu-abu + toast kalau nyala).
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.FormatColorFill, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.FormatColorFill) },
                     label = t("Kustom warna tampilan lirik"),
                     dimmed = lyricsBg,
                     onClick = {
                         if (lyricsBg) {
-                            android.widget.Toast.makeText(context, t("Matikan Background tampilan lirik"), android.widget.Toast.LENGTH_SHORT).show()
+                            TopMessages.show(t("Matikan Background tampilan lirik"))
                         } else {
                             showLyricsPanelSheet = true
                         }
@@ -235,7 +235,7 @@ fun AppearancePage(
             MenuGroup {
                 // Penghemat baterai [toggle]: nyala harus lewat modal peringatan; mati langsung mengembalikan ke bawaan.
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.BatterySaver, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.BatterySaver) },
                     label = t("Penghemat baterai"),
                     description = t("Kurangi efek visual dan animasi untuk menghemat daya."),
                     checked = batterySaver,
@@ -305,33 +305,25 @@ private fun ColorModeDialog(
     onCustom: (Int, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = { Text(t("Warna tampilan")) },
-        text = {
-            DialogDim()
-            Column(
-                Modifier
-                    .smoothContentSize()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                DialogChoiceRow(t("Ikuti sistem"), mode == ColorMode.System) { onMode(ColorMode.System) }
-                DialogChoiceRow(t("Putih"), mode == ColorMode.Light) { onMode(ColorMode.Light) }
-                DialogChoiceRow(t("Hitam"), mode == ColorMode.Dark) { onMode(ColorMode.Dark) }
-                DialogChoiceRow(t("Kustom"), mode == ColorMode.Custom) { onMode(ColorMode.Custom) }
-                if (mode == ColorMode.Custom) {
-                    CustomColorPicker(
-                        argb = custom,
-                        onChange = onCustom,
-                        swatchSize = 32.dp,
-                        horizontalPadding = 0.dp,
-                    )
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Tutup")) } },
-    )
+    IosDialog(
+        onDismiss = onDismiss,
+        title = t("Warna tampilan"),
+        actions = listOf(IosAction(t("Tutup"), onDismiss, tone = IosTone.Plain, bold = true)),
+    ) {
+        IosChoiceRow(t("Ikuti sistem"), mode == ColorMode.System) { onMode(ColorMode.System) }
+        IosChoiceRow(t("Putih"), mode == ColorMode.Light) { onMode(ColorMode.Light) }
+        IosChoiceRow(t("Hitam"), mode == ColorMode.Dark) { onMode(ColorMode.Dark) }
+        IosChoiceRow(t("Kustom"), mode == ColorMode.Custom) { onMode(ColorMode.Custom) }
+        if (mode == ColorMode.Custom) {
+            IosHairline()
+            CustomColorPicker(
+                argb = custom,
+                onChange = onCustom,
+                swatchSize = 32.dp,
+                horizontalPadding = 22.dp,
+            )
+        }
+    }
 }
 
 /** Satu pilihan di dalam modal: label, deskripsi kecil di bawahnya (kalau ada), dan tombol radio di kanan. */
@@ -473,17 +465,16 @@ private fun ColorCustomDialog(
     onDismiss: () -> Unit,
 ) {
     val shape = RoundedCornerShape(16.dp)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = { Text(title) },
-        text = {
-            DialogDim()
-            Column(
-                Modifier
-                    .smoothContentSize()
-                    .verticalScroll(rememberScrollState()),
-            ) {
+    IosDialog(
+        onDismiss = onDismiss,
+        title = title,
+        actions = buildList {
+            if (onReset != null) add(IosAction(t("Atur ulang"), onReset, tone = IosTone.Plain))
+            add(IosAction(t("Selesai"), onDismiss, bold = true))
+        },
+    ) {
+        Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 16.dp)) {
+            run {
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -538,12 +529,8 @@ private fun ColorCustomDialog(
                     SmoothSwitch(auto)
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Selesai")) } },
-        dismissButton = if (onReset != null) {
-            { TextButton(onClick = onReset) { Text(t("Atur ulang")) } }
-        } else null,
-    )
+        }
+    }
 }
 
 /** Modal "Kustom warna background" (warna latar layar pemutar). */
@@ -573,24 +560,19 @@ private fun StyleDialog(
     onSelect: (UiStyle) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = { Text(t("Gaya tampilan")) },
-        text = {
-            DialogDim()
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                UiStyle.entries.forEach { option ->
-                    DialogChoiceRow(
-                        label = t(option.label),
-                        selected = option == current,
-                        description = t(option.description),
-                    ) { onSelect(option) }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Tutup")) } },
-    )
+    IosDialog(
+        onDismiss = onDismiss,
+        title = t("Gaya tampilan"),
+        actions = listOf(IosAction(t("Tutup"), onDismiss, tone = IosTone.Plain, bold = true)),
+    ) {
+        UiStyle.entries.forEach { option ->
+            IosChoiceRow(
+                label = t(option.label),
+                selected = option == current,
+                description = t(option.description),
+            ) { onSelect(option) }
+        }
+    }
 }
 
 /** Dua warna dianggap sama kalau tiap kanal RGB selisih paling banyak 2 (hasil bolak-balik HSV bisa bergeser 1). */
@@ -662,32 +644,22 @@ private fun BatterySaverDialog(
         t("Background thumbnail") to t("Latar layar pemutar berupa gradien warna, bukan gambar kabur."),
         t("Kilau skeleton") to t("Dimatikan: kerangka saat memuat tampil diam."),
     )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = { Text(t("Aktifkan Penghemat baterai?")) },
-        text = {
-            DialogDim()
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(t("Fitur yang dimatikan:"), style = MaterialTheme.typography.bodyMedium)
-                items.forEach { (name, effect) ->
-                    Spacer(Modifier.height(10.dp))
-                    Text(name, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        effect,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    t("Saat dimatikan, semua pengaturan di atas kembali ke bawaan."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Batal")) } },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(t("Oke")) } },
-    )
+    IosDialog(
+        onDismiss = onDismiss,
+        title = t("Aktifkan Penghemat baterai?"),
+        message = t("Fitur yang dimatikan:"),
+        actions = listOf(
+            IosAction(t("Batal"), onDismiss, tone = IosTone.Plain),
+            IosAction(t("Oke"), onConfirm, bold = true),
+        ),
+    ) {
+        items.forEachIndexed { i, (name, effect) -> IosInfoRow(name, effect, first = i == 0) }
+        Text(
+            t("Saat dimatikan, semua pengaturan di atas kembali ke bawaan."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 16.dp),
+        )
+    }
 }

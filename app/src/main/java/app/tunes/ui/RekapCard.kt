@@ -164,7 +164,7 @@ fun RekapCard(data: RekapData, modifier: Modifier = Modifier) {
                     scope.launch {
                         val ok = shareRekapImage(context, data)
                         busy = false
-                        if (!ok) Toast.makeText(context, t("Tidak ada aplikasi untuk berbagi"), Toast.LENGTH_SHORT).show()
+                        if (!ok) TopMessages.show(t("Tidak ada aplikasi untuk berbagi"))
                     }
                 }
                 .padding(vertical = 12.dp),

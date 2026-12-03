@@ -114,7 +114,7 @@ fun StoragePage(
             delay(400)
             busy = null
             tick++
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            TopMessages.show(message)
         }
     }
 
@@ -167,7 +167,7 @@ fun StoragePage(
                 MenuDivider()
                 val cacheBytes = u?.cache ?: 0L
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.CleaningServices, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.CleaningServices) },
                     label = t("Hapus semua cache"),
                     description = t("Unduhan, riwayat, dan pengaturan tidak ikut terhapus."),
                     bold = true,
@@ -185,7 +185,7 @@ fun StoragePage(
             SectionTitle(t("Batas cache audio"))
             MenuGroup {
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Tune) },
                     label = t("Ukuran maksimum cache audio"),
                     description = t("Kalau melebihi batas, lagu yang paling lama tidak diputar dihapus otomatis."),
                     onClick = { showLimit = true },
@@ -206,7 +206,7 @@ fun StoragePage(
             SectionTitle(t("Unduhan"))
             MenuGroup {
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Download) },
                     label = t("Lagu diunduh"),
                     description = when {
                         songCount == 0 && packCount == 0 -> t("Belum ada unduhan")
@@ -224,12 +224,7 @@ fun StoragePage(
                 MenuDivider()
                 MenuRow(
                     leading = {
-                        Icon(
-                            Icons.Rounded.DeleteForever,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = MaterialTheme.colorScheme.error,
-                        )
+                        MenuBadge(Icons.Rounded.DeleteForever, destructive = true)
                     },
                     label = t("Hapus semua unduhan"),
                     description = t("Menghapus lagu dan paket yang diunduh dari perangkat."),
@@ -243,7 +238,7 @@ fun StoragePage(
             SectionTitle(t("Riwayat"))
             MenuGroup {
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Search) },
                     label = t("Hapus riwayat pencarian"),
                     description = if (searches.isEmpty()) t("Belum ada riwayat pencarian") else t("%d pencarian tersimpan", searches.size),
                     dimmed = searches.isEmpty(),
@@ -255,7 +250,7 @@ fun StoragePage(
                 }
                 MenuDivider()
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.History) },
                     label = t("Hapus riwayat putar"),
                     description = t("Daftar Terakhir dilihat, jumlah putar, dan statistik."),
                     onClick = if (busy == null) ({ showDeleteHistory = true }) else null,
@@ -275,7 +270,7 @@ fun StoragePage(
                     scope.launch {
                         runCatching { storage.setAudioCacheLimit(mb) }
                         tick++
-                        Toast.makeText(context, t("Batas cache audio: %s", limitLabel(mb)), Toast.LENGTH_SHORT).show()
+                        TopMessages.show(t("Batas cache audio: %s", limitLabel(mb)))
                     }
                 }
             },
@@ -321,7 +316,7 @@ private fun CacheRow(
 ) {
     val context = LocalContext.current
     MenuRow(
-        leading = { Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp)) },
+        leading = { MenuBadge(icon) },
         label = label,
         description = description,
         dimmed = bytes <= 0L && !loading,
@@ -424,27 +419,15 @@ private fun UsageSummary(usage: StorageUsage?) {
     }
 }
 
-/** Modal pilihan batas cache audio (gaya sama dengan modal pilihan lain di Pengaturan). */
+/** Sheet pilihan batas cache audio (gaya sama dengan sheet pilihan lain). */
 @Composable
 private fun CacheLimitDialog(selected: Int, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = { Text(t("Batas cache audio")) },
-        text = {
-            DialogDim()
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    t("Kalau melebihi batas, lagu yang paling lama tidak diputar dihapus otomatis."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-                StoragePrefsStore.LIMIT_OPTIONS_MB.forEach { mb ->
-                    DialogChoiceRow(limitLabel(mb), mb == selected) { onSelect(mb) }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Tutup")) } },
+    ChoiceActionSheet(
+        title = t("Batas cache audio"),
+        message = t("Kalau melebihi batas, lagu yang paling lama tidak diputar dihapus otomatis."),
+        options = StoragePrefsStore.LIMIT_OPTIONS_MB.map { ChoiceOption(it, limitLabel(it)) },
+        selected = selected,
+        onPick = onSelect,
+        onDismiss = onDismiss,
     )
 }

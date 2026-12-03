@@ -242,7 +242,7 @@ fun DynamicIslandPage(
             SectionTitle(t("Dynamic Island"))
             MenuGroup {
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Layers, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Layers) },
                     label = t("Aktifkan Dynamic Island"),
                     checked = checked,
                     onChange = ::onToggle,
@@ -260,7 +260,7 @@ fun DynamicIslandPage(
                 MenuItem(Icons.Rounded.Visibility, t("Preview Dynamic Island"), { showPreview = true })
                 MenuDivider()
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.RestartAlt) },
                     label = t("Atur ulang tampilan"),
                     description = t("Gaya, warna, ukuran, dan perilaku kartu kembali ke bawaan."),
                     onClick = { showReset = true },
@@ -272,7 +272,7 @@ fun DynamicIslandPage(
             SectionTitle(t("Tampilan Dynamic Island"))
             MenuGroup {
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Palette) },
                     label = t("Warna kartu"),
                     onClick = { showColor = true },
                 ) {
@@ -286,7 +286,7 @@ fun DynamicIslandPage(
                 MenuDivider()
                 // Bentuk Dynamic Island >: modal pilihan Persegi membulat / Bulat (kartu kecil).
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.Category, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Category) },
                     label = t("Bentuk kartu"),
                     onClick = { showShape = true },
                 ) {
@@ -366,7 +366,7 @@ fun DynamicIslandPage(
                 MenuDivider()
                 // Gaya tombol >: modal pilihan Terisi / Garis tepi (hanya untuk Dynamic Island).
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.PlayCircle, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.PlayCircle) },
                     label = t("Gaya tombol"),
                     onClick = { showButtons = true },
                 ) {
@@ -380,7 +380,7 @@ fun DynamicIslandPage(
                 MenuDivider()
                 // Tampilkan tombol: mati = kartu besar tanpa tombol sebelumnya/putar/berikutnya.
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.TouchApp, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.TouchApp) },
                     label = t("Tampilkan tombol"),
                     checked = islandShowButtons,
                     onChange = vm::setIslandShowButtons,
@@ -388,7 +388,7 @@ fun DynamicIslandPage(
                 MenuDivider()
                 // Tampilkan nama artis: mati = nama artis tidak tampil di kartu besar.
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Person) },
                     label = t("Tampilkan nama artis"),
                     checked = islandShowArtist,
                     onChange = vm::setIslandShowArtist,
@@ -396,7 +396,7 @@ fun DynamicIslandPage(
                 MenuDivider()
                 // Tampilkan nama lagu: mati = judul tidak tampil di kartu kecil maupun besar.
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.MusicNote, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.MusicNote) },
                     label = t("Tampilkan nama lagu"),
                     checked = islandShowTitle,
                     onChange = vm::setIslandShowTitle,
@@ -408,7 +408,7 @@ fun DynamicIslandPage(
             SectionTitle(t("Perilaku kartu"))
             MenuGroup {
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.PlayCircle, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.PlayCircle) },
                     label = t("Tampilkan kartu hanya saat diputar"),
                     description = t("Kartu langsung disembunyikan ketika pemutaran dijeda"),
                     checked = islandOnlyWhenPlaying,
@@ -417,7 +417,7 @@ fun DynamicIslandPage(
                 MenuDivider()
                 // Geser kartu untuk ganti lagu: mati = sapuan mendatar tidak melakukan apa-apa.
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Swipe, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Swipe) },
                     label = t("Geser kartu untuk ganti lagu"),
                     description = t("Geser ke kanan untuk lagu sebelumnya, ke kiri untuk lagu berikutnya"),
                     checked = islandSwipeToSkip,
@@ -439,7 +439,7 @@ fun DynamicIslandPage(
                     onReset = { vm.setIslandPauseHideSec(IslandPrefsStore.DEFAULT_PAUSE_HIDE_SEC, true) },
                     enabled = islandOnlyWhenPlaying,
                     onDisabledClick = {
-                        Toast.makeText(context, t("Aktifkan dulu \"Tampilkan kartu hanya saat diputar\""), Toast.LENGTH_SHORT).show()
+                        TopMessages.show(t("Aktifkan dulu \"Tampilkan kartu hanya saat diputar\""))
                     },
                 )
                 MenuDivider()
@@ -526,24 +526,19 @@ private fun IslandButtonStyleDialog(
     onSelect: (IslandButtonStyle) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = { Text(t("Gaya tombol")) },
-        text = {
-            DialogDim()
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                for (style in IslandButtonStyle.entries) {
-                    DialogChoiceRow(
-                        label = t(style.label),
-                        selected = style == current,
-                        description = t(style.description),
-                    ) { onSelect(style) }
-                }
-            }
-        },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(t("Tutup")) } },
-    )
+    IosDialog(
+        onDismiss = onDismiss,
+        title = t("Gaya tombol"),
+        actions = listOf(IosAction(t("Tutup"), onDismiss, tone = IosTone.Plain, bold = true)),
+    ) {
+        for (style in IslandButtonStyle.entries) {
+            IosChoiceRow(
+                label = t(style.label),
+                selected = style == current,
+                description = t(style.description),
+            ) { onSelect(style) }
+        }
+    }
 }
 
 /** Modal "Bentuk Dynamic Island": Persegi membulat (bawaan) dan Bulat, masing-masing dengan deskripsi dan radio. */
@@ -553,24 +548,19 @@ private fun IslandShapeDialog(
     onSelect: (IslandShape) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = { Text(t("Bentuk kartu")) },
-        text = {
-            DialogDim()
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                for (shape in IslandShape.entries) {
-                    DialogChoiceRow(
-                        label = t(shape.label),
-                        selected = shape == current,
-                        description = t(shape.description),
-                    ) { onSelect(shape) }
-                }
-            }
-        },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(t("Tutup")) } },
-    )
+    IosDialog(
+        onDismiss = onDismiss,
+        title = t("Bentuk kartu"),
+        actions = listOf(IosAction(t("Tutup"), onDismiss, tone = IosTone.Plain, bold = true)),
+    ) {
+        for (shape in IslandShape.entries) {
+            IosChoiceRow(
+                label = t(shape.label),
+                selected = shape == current,
+                description = t(shape.description),
+            ) { onSelect(shape) }
+        }
+    }
 }
 
 /**
@@ -585,37 +575,28 @@ private fun IslandColorDialog(
     onCustom: (Int, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = { Text(t("Warna kartu")) },
-        text = {
-            DialogDim()
-            Column(
-                Modifier
-                    .smoothContentSize()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                for (c in IslandColor.entries) {
-                    IslandColorRow(
-                        label = t(c.label),
-                        description = if (c == IslandColor.Custom) null else t(c.description),
-                        selected = c == color,
-                        onClick = { onColor(c) },
-                    )
-                }
-                if (color == IslandColor.Custom) {
-                    CustomColorPicker(
-                        argb = custom,
-                        onChange = onCustom,
-                        swatchSize = 32.dp,
-                        horizontalPadding = 0.dp,
-                    )
-                }
-            }
-        },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(t("Tutup")) } },
-    )
+    IosDialog(
+        onDismiss = onDismiss,
+        title = t("Warna kartu"),
+        actions = listOf(IosAction(t("Tutup"), onDismiss, tone = IosTone.Plain, bold = true)),
+    ) {
+        for (c in IslandColor.entries) {
+            IosChoiceRow(
+                label = t(c.label),
+                selected = c == color,
+                description = if (c == IslandColor.Custom) null else t(c.description),
+            ) { onColor(c) }
+        }
+        if (color == IslandColor.Custom) {
+            IosHairline()
+            CustomColorPicker(
+                argb = custom,
+                onChange = onCustom,
+                swatchSize = 32.dp,
+                horizontalPadding = 22.dp,
+            )
+        }
+    }
 }
 
 /**
@@ -807,12 +788,12 @@ internal fun MenuItemWithDescription(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .heightIn(min = 60.dp)
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .heightIn(min = 54.dp)
+            .padding(horizontal = 20.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
-        Column(Modifier.weight(1f).padding(start = 18.dp)) {
+        MenuBadge(icon)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(label, style = MaterialTheme.typography.titleMedium)
             Text(
                 description,

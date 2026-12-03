@@ -429,6 +429,7 @@ private fun StatChip(
     val inverted = playCircleColors()
     val container = if (selected) (inverted?.circle ?: colors.primaryContainer) else colors.surfaceContainerHigh
     val content = if (selected) (inverted?.icon ?: colors.onPrimaryContainer) else colors.onSurface
+    val lightFill = selected && isLightFill(container)
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
@@ -440,10 +441,11 @@ private fun StatChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = content,
+            color = if (lightFill) Color.Black else content,
+            fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else null,
             maxLines = 1,
         )
-        trailing?.invoke(content)
+        trailing?.invoke(if (lightFill) Color.Black else content)
     }
 }
 

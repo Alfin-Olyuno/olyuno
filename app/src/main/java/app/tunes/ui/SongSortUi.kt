@@ -149,7 +149,6 @@ fun SortCircleButton(changed: Boolean, onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SortSheet(
     current: SongSort,
@@ -158,67 +157,13 @@ private fun SortSheet(
     onPick: (SongSort) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        scrimColor = ModalScrim,
-        shape = ModalSheetShape,
-        dragHandle = { ModalDragHandle() },
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = sheetContainerColor(),
-        contentColor = sheetContentColor(),
-    ) {
-        SheetThemed {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    // Landscape: layar pendek, isi sheet harus bisa digulir.
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding(),
-            ) {
-                Text(
-                    t("Urutkan"),
-                    color = sheetInk,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-                )
-                Spacer(Modifier.height(4.dp))
-                options.forEach { option ->
-                    SortOption(option.label(defaultLabel), selected = option == current) { onPick(option) }
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun SortOption(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 1.dp)
-            .modalOption(selected, onClick)
-            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            label,
-            color = sheetInk,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            modifier = Modifier.weight(1f),
-        )
-        RadioButton(
-            selected = selected,
-            onClick = onClick,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = MaterialTheme.colorScheme.primary,
-                unselectedColor = sheetInk.copy(alpha = 0.72f),
-            ),
-        )
-    }
+    ChoiceActionSheet(
+        title = t("Urutkan"),
+        options = options.map { ChoiceOption(it, it.label(defaultLabel)) },
+        selected = current,
+        onPick = onPick,
+        onDismiss = onDismiss,
+    )
 }
 
 /**

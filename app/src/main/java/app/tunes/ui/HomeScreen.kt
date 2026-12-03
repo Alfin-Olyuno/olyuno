@@ -243,9 +243,7 @@ fun HomeScreen(
             }
             item(key = "mix_row") {
                 if (refreshing) {
-                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        repeat(3) { MixSkeletonCard() }
-                    }
+                    MixSkeletonRow()
                 } else LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -558,17 +556,35 @@ private fun MixLikedCard(likedCount: Int, onClick: () -> Unit) {
     }
 }
 
-/** Kerangka kartu Mix saat daftar dari YouTube Music masih dimuat. */
+/** Kerangka kartu Mix saat daftar dari YouTube Music masih dimuat: tingginya sama dengan [MixPlaylistCard] (sampul + judul + keterangan). */
 @Composable
 private fun MixSkeletonCard() {
     ProvideShimmer {
         Column(Modifier.width(MIX_CARD_SIZE)) {
             ShimmerBox(Modifier.size(MIX_CARD_SIZE), RoundedCornerShape(16.dp))
-            Spacer(Modifier.height(10.dp))
-            ShimmerBox(Modifier.fillMaxWidth(0.7f).height(14.dp), RoundedCornerShape(7.dp))
-            Spacer(Modifier.height(8.dp))
-            ShimmerBox(Modifier.fillMaxWidth(0.5f).height(12.dp), RoundedCornerShape(6.dp))
+            SkeletonText(
+                style = MaterialTheme.typography.titleSmall.copy(lineHeight = 26.sp),
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp),
+                widths = listOf(0.7f),
+            )
+            SkeletonText(
+                style = MaterialTheme.typography.labelMedium.copy(lineHeight = 24.sp),
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 10.dp),
+                widths = listOf(0.5f),
+            )
         }
+    }
+}
+
+/** Deretan kerangka kartu Mix saat Beranda dimuat ulang; kartu di ujung layar terpotong seperti aslinya. */
+@Composable
+private fun MixSkeletonRow() {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        userScrollEnabled = false,
+    ) {
+        items(4) { MixSkeletonCard() }
     }
 }
 
@@ -848,58 +864,38 @@ private fun AiHomeCard(now: Long, lastSong: SongItem?, seed: Int, onOpenAi: (Str
     }
 }
 
+/** Dua kolom isi 4 baris, lebar dan tepinya sama dengan "Pilihan cepat" asli (kolom kedua mengintip). */
 @Composable
 private fun QuickPicksSkeleton() {
+    val colWidth = minOf(LocalConfiguration.current.screenWidthDp * 0.88f, 420f).dp
     ProvideShimmer {
-        Column { repeat(QUICK_PICKS_PER_COLUMN) { SongRowSkeleton(it) } }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 4.dp),
+            userScrollEnabled = false,
+        ) {
+            items(2) { c ->
+                Column(Modifier.width(colWidth)) {
+                    repeat(QUICK_PICKS_PER_COLUMN) { SongRowSkeleton(c * QUICK_PICKS_PER_COLUMN + it) }
+                }
+            }
+        }
     }
 }
 
+/** Kerangka baris kartu lagu (Trending, Lanjutkan, dst.): tinggi tiap baris dan jarak antarbaris sama dengan grid aslinya. */
 @Composable
 private fun TrendingSkeleton(rows: Int = 2) {
     ProvideShimmer {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat(rows) {
-                Row(
-                    Modifier.padding(horizontal = 20.dp).height(TRENDING_CARD_HEIGHT),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    repeat(3) {
-                        Column(Modifier.width(124.dp).padding(top = 6.dp)) {
-                            ShimmerBox(Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(12.dp))
-                            Spacer(Modifier.height(8.dp))
-                            ShimmerBox(Modifier.fillMaxWidth(0.8f).height(13.dp), RoundedCornerShape(7.dp))
-                            Spacer(Modifier.height(6.dp))
-                            ShimmerBox(Modifier.fillMaxWidth(0.5f).height(11.dp), RoundedCornerShape(6.dp))
-                        }
-                    }
-                }
-            }
+            repeat(rows) { r -> SongCardRowSkeleton(Modifier.height(TRENDING_CARD_HEIGHT), row = r) }
         }
     }
 }
 
-/** Kerangka "Rilis baru" saat memuat: satu baris kartu persegi + judul dua baris + artis, sama ukurannya dengan [NewReleaseCard]. */
+/** Kerangka "Rilis baru" saat memuat: satu baris kartu yang sama bentuknya dengan [NewReleaseCard]. */
 @Composable
 private fun NewReleasesSkeleton() {
-    ProvideShimmer {
-        Row(
-            modifier = Modifier.padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            repeat(3) {
-                Column(Modifier.width(124.dp).padding(top = 6.dp)) {
-                    ShimmerBox(Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(12.dp))
-                    Spacer(Modifier.height(8.dp))
-                    ShimmerBox(Modifier.fillMaxWidth(0.85f).height(13.dp), RoundedCornerShape(7.dp))
-                    Spacer(Modifier.height(6.dp))
-                    ShimmerBox(Modifier.fillMaxWidth(0.6f).height(13.dp), RoundedCornerShape(7.dp))
-                    Spacer(Modifier.height(6.dp))
-                    ShimmerBox(Modifier.fillMaxWidth(0.5f).height(11.dp), RoundedCornerShape(6.dp))
-                }
-            }
-        }
-    }
+    ProvideShimmer { SongCardRowSkeleton() }
 }
 
 /** Satu rilisan di "Rilis baru": sampul persegi, judul, lalu "Jenis • Artis". Ketuk membuka halaman albumnya. */
@@ -935,7 +931,41 @@ private fun NewReleaseCard(release: NewRelease, onClick: () -> Unit) {
     }
 }
 
-/** Kerangka "Mirip dengan [artis]" saat memuat: header (avatar + dua baris) dan deretan avatar bulat, sama ukurannya dengan aslinya. */
+private val ArtistNameWidths = listOf(0.8f, 0.62f, 0.9f, 0.7f, 0.76f)
+
+/** Kerangka satu artis bulat: avatar, nama, dan satu baris keterangan (sama dengan [AnchorArtistCard] / [SimilarArtistCard]). */
+@Composable
+private fun ArtistCardSkeleton(index: Int) {
+    Column(
+        modifier = Modifier
+            .width(112.dp)
+            .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ShimmerBox(Modifier.fillMaxWidth().aspectRatio(1f), CircleShape)
+        Spacer(Modifier.height(8.dp))
+        SkeletonText(
+            MaterialTheme.typography.labelLarge,
+            widths = listOf(ArtistNameWidths[index % ArtistNameWidths.size]),
+            centered = true,
+        )
+        SkeletonText(MaterialTheme.typography.labelSmall, widths = listOf(0.55f), centered = true)
+    }
+}
+
+/** Satu baris avatar artis yang tidak bisa digeser; avatar di ujung layar terpotong seperti aslinya. */
+@Composable
+private fun ArtistRowSkeletonLine() {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        userScrollEnabled = false,
+    ) {
+        items(8) { ArtistCardSkeleton(it) }
+    }
+}
+
+/** Kerangka "Mirip dengan [artis]" saat memuat: header (avatar + label + nama, tinggi sama dengan [MixHeader]) dan deretan avatar bulat. */
 @Composable
 private fun SimilarSkeleton() {
     ProvideShimmer {
@@ -947,54 +977,54 @@ private fun SimilarSkeleton() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ShimmerBox(Modifier.size(44.dp), CircleShape)
-                Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ShimmerBox(Modifier.width(72.dp).height(11.dp), RoundedCornerShape(6.dp))
-                    ShimmerBox(Modifier.width(140.dp).height(18.dp), RoundedCornerShape(9.dp))
+                Column(Modifier.padding(start = 12.dp)) {
+                    SkeletonText(
+                        style = MaterialTheme.typography.labelMedium.copy(lineHeight = 24.sp),
+                        modifier = Modifier.width(84.dp),
+                    )
+                    SkeletonText(
+                        style = MaterialTheme.typography.titleLarge.copy(lineHeight = 34.sp),
+                        modifier = Modifier.width(150.dp),
+                    )
                 }
             }
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                repeat(4) {
-                    Column(
-                        modifier = Modifier
-                            .width(112.dp)
-                            .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        ShimmerBox(Modifier.fillMaxWidth().aspectRatio(1f), CircleShape)
-                        Spacer(Modifier.height(8.dp))
-                        ShimmerBox(Modifier.fillMaxWidth(0.75f).height(13.dp), RoundedCornerShape(7.dp))
-                        Spacer(Modifier.height(6.dp))
-                        ShimmerBox(Modifier.fillMaxWidth(0.5f).height(11.dp), RoundedCornerShape(6.dp))
-                    }
-                }
-            }
+            ArtistRowSkeletonLine()
         }
     }
 }
 
-/** Kerangka kartu streak di bawah sapaan. */
+/** Kerangka kartu streak di bawah sapaan: tinggi dan sudutnya sama dengan [StreakHomeCard]. */
 @Composable
 private fun StreakSkeleton() {
+    val textBlock = skeletonLineHeight(MaterialTheme.typography.titleMedium) +
+        skeletonLineHeight(MaterialTheme.typography.bodySmall)
     ProvideShimmer {
         ShimmerBox(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(60.dp),
-            RoundedCornerShape(18.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .height(maxOf(textBlock, 36.dp) + 24.dp),
+            RoundedCornerShape(24.dp),
         )
     }
 }
 
-/** Kerangka deretan chip genre cepat di bawah streak. */
+private val MoodChipWidths = listOf(92.dp, 76.dp, 104.dp, 88.dp, 96.dp, 80.dp, 100.dp, 84.dp)
+
+/** Kerangka deretan chip genre cepat di bawah streak: tinggi chip = satu baris teks + padding 10dp atas-bawah, seperti [MoodChip]. */
 @Composable
 private fun MoodChipsSkeleton() {
+    val chipHeight = skeletonLineHeight(MaterialTheme.typography.labelLarge) + 20.dp
     ProvideShimmer {
-        Row(
-            Modifier.padding(start = 16.dp, top = 8.dp),
+        LazyRow(
+            modifier = Modifier.padding(top = 8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            userScrollEnabled = false,
         ) {
-            repeat(4) { ShimmerBox(Modifier.size(width = 88.dp, height = 40.dp), RoundedCornerShape(12.dp)) }
+            items(MoodChipWidths.size) {
+                ShimmerBox(Modifier.size(width = MoodChipWidths[it], height = chipHeight), RoundedCornerShape(12.dp))
+            }
         }
     }
 }
@@ -1002,35 +1032,24 @@ private fun MoodChipsSkeleton() {
 /** Kerangka deretan avatar artis bulat ("Andalanmu"). */
 @Composable
 private fun ArtistRowSkeleton() {
-    ProvideShimmer {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            repeat(4) {
-                Column(
-                    modifier = Modifier
-                        .width(112.dp)
-                        .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    ShimmerBox(Modifier.fillMaxWidth().aspectRatio(1f), CircleShape)
-                    Spacer(Modifier.height(8.dp))
-                    ShimmerBox(Modifier.fillMaxWidth(0.75f).height(13.dp), RoundedCornerShape(7.dp))
-                }
-            }
-        }
-    }
+    ProvideShimmer { ArtistRowSkeletonLine() }
 }
 
+/** Kerangka grid genre: 3 baris seperti grid aslinya, jadi tinggi bagian ini tidak melonjak saat genre tampil. */
 @Composable
 private fun GenreSkeleton() {
     ProvideShimmer {
-        Row(
-            Modifier.padding(horizontal = 16.dp),
+        LazyHorizontalGrid(
+            rows = GridCells.Fixed(3),
+            modifier = Modifier.fillMaxWidth().height(gridHeight(3, GENRE_CHIP_HEIGHT)),
+            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            userScrollEnabled = false,
         ) {
-            repeat(4) { ShimmerBox(Modifier.size(width = GENRE_CHIP_WIDTH, height = GENRE_CHIP_HEIGHT), RoundedCornerShape(14.dp)) }
+            items(12) {
+                ShimmerBox(Modifier.size(width = GENRE_CHIP_WIDTH, height = GENRE_CHIP_HEIGHT), RoundedCornerShape(14.dp))
+            }
         }
     }
 }
@@ -1071,7 +1090,8 @@ private fun HomeSongCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = songTitleColor(if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface),
+                fontWeight = songTitleWeight(),
             )
             Text(
                 text = song.artist,

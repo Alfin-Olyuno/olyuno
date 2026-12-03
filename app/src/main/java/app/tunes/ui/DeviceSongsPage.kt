@@ -173,7 +173,11 @@ fun DeviceSongsPage(
                         },
                         shape = RoundedCornerShape(16.dp),
                     ) {
-                        Text("Izinkan")
+                        Text(
+                            "Izinkan",
+                            color = lightFillInk(MaterialTheme.colorScheme.primary),
+                            fontWeight = lightFillWeight(MaterialTheme.colorScheme.primary),
+                        )
                     }
                 }
             } else {

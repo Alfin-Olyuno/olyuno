@@ -29,6 +29,11 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PlaylistPlay
+import androidx.compose.ui.draw.alpha
+import app.tunes.i18n.AppLanguage
+import app.tunes.i18n.I18n
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.sp
@@ -110,11 +115,31 @@ fun InfoPage(
                         Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = LocalTopInset.current, bottom = 16.dp + LocalBottomInset.current),
                     ) {
-                        item {
-                            MenuGroup {
-                                messages.forEachIndexed { i, msg ->
-                                    if (i > 0) MenuDivider()
-                                    InfoRow(msg, unread = msg.id !in readIds, onClick = { openId = msg.id })
+                        val fresh = messages.filter { it.id !in readIds }
+                        val older = messages.filter { it.id in readIds }
+                        if (fresh.isNotEmpty()) {
+                            item {
+                                Column {
+                                    SectionTitle(t("Baru"))
+                                    MenuGroup(top = 0.dp) {
+                                        fresh.forEachIndexed { i, msg ->
+                                            if (i > 0) MenuDivider()
+                                            InfoRow(msg, unread = true, onClick = { openId = msg.id })
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (older.isNotEmpty()) {
+                            item {
+                                Column {
+                                    SectionTitle(t("Sebelumnya"))
+                                    MenuGroup(top = 0.dp) {
+                                        older.forEachIndexed { i, msg ->
+                                            if (i > 0) MenuDivider()
+                                            InfoRow(msg, unread = false, onClick = { openId = msg.id })
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -146,11 +171,31 @@ private fun InfoTile(icon: ImageVector, accent: Boolean, size: androidx.compose.
     }
 }
 
+/** Tanggal singkat untuk daftar (mis. "3 Des" / "Dec 3"); null kalau waktunya tidak diketahui (pesan bawaan). */
+private fun infoDateShort(ms: Long): String? = infoDate(ms, short = true)
+
+/** Tanggal lengkap untuk isi pesan (mis. "3 Desember 2026" / "December 3, 2026"). */
+private fun infoDateFull(ms: Long): String? = infoDate(ms, short = false)
+
+private fun infoDate(ms: Long, short: Boolean): String? {
+    if (ms <= 0L) return null
+    val english = I18n.effective == AppLanguage.English
+    val locale = if (english) java.util.Locale.ENGLISH else java.util.Locale("id", "ID")
+    val pattern = when {
+        english && short -> "MMM d"
+        english -> "MMMM d, yyyy"
+        short -> "d MMM"
+        else -> "d MMMM yyyy"
+    }
+    return java.text.SimpleDateFormat(pattern, locale).format(java.util.Date(ms))
+}
+
 @Composable
 private fun InfoRow(msg: InfoMessage, unread: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .then(if (unread) Modifier else Modifier.alpha(0.62f))
             .clickable(onClick = onClick)
             .heightIn(min = 72.dp)
             .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -173,14 +218,21 @@ private fun InfoRow(msg: InfoMessage, unread: Boolean, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (unread) {
-            Box(
-                Modifier
-                    .padding(start = 12.dp)
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-            )
+        val date = infoDateShort(msg.createdAtMs)
+        if (date != null || unread) {
+            Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (date != null) {
+                    Text(date, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (unread) {
+                    Box(
+                        Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
+            }
         }
     }
 }
@@ -192,6 +244,8 @@ private fun bulletIcon(label: String): ImageVector = when (label.trim().lowercas
     "koleksi" -> Icons.Rounded.LibraryMusic
     "disukai" -> Icons.Rounded.Favorite
     "riwayat" -> Icons.Rounded.History
+    "playlist", "playlist pintar" -> Icons.Rounded.PlaylistPlay
+    "notifikasi", "pengumuman" -> Icons.Rounded.Notifications
     else -> Icons.Rounded.Check
 }
 
@@ -205,9 +259,12 @@ private fun InfoDetail(msg: InfoMessage) {
             .padding(top = LocalTopInset.current, bottom = 24.dp + LocalBottomInset.current),
     ) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 4.dp)) {
-            InfoTile(Icons.Rounded.Mail, accent = true, size = 52.dp)
-            Spacer(Modifier.height(16.dp))
+            infoDateFull(msg.createdAtMs)?.let { date ->
+                Text(date, style = MaterialTheme.typography.labelLarge, color = muted)
+                Spacer(Modifier.height(8.dp))
+            }
             Text(t(msg.shownTitle()), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
         }
         val blocks = msg.shownBlocks()
         var i = 0
@@ -248,11 +305,21 @@ private fun InfoDetail(msg: InfoMessage) {
                 }
             }
         }
-        Text(
-            t("Dari Olyuno"),
-            style = MaterialTheme.typography.bodyMedium,
-            color = muted,
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp),
-        )
+        MenuDivider()
+        Row(
+            Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("O", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.padding(start = 12.dp)) {
+                Text("Olyuno", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(t("Dibuat di Indonesia"), style = MaterialTheme.typography.bodySmall, color = muted)
+            }
+        }
     }
 }

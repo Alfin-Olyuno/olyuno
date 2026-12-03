@@ -94,9 +94,7 @@ fun PlaybackSettingsPage(
             SectionTitle(t("Pemutaran"))
             MenuGroup {
                 SwitchMenuRow(
-                    leading = {
-                        Icon(Icons.Rounded.QueueMusic, contentDescription = null, modifier = Modifier.size(24.dp))
-                    },
+                    leading = { MenuBadge(Icons.Rounded.QueueMusic) },
                     label = t("Antrean cerdas"),
                     description = t("Saat antrean hampir habis, otomatis menambah lagu serupa agar musik tidak berhenti."),
                     checked = autoplay,
@@ -104,7 +102,7 @@ fun PlaybackSettingsPage(
                 )
                 MenuDivider()
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.History) },
                     label = t("Lanjutkan terakhir diputar"),
                     description = t("Antrean dan posisi lagu kembali seperti terakhir kamu buka."),
                     checked = resumeLast,
@@ -113,7 +111,7 @@ fun PlaybackSettingsPage(
                 MenuDivider()
                 // Timer tidur: diketuk membuka sheet pengatur timer.
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Bedtime, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Bedtime) },
                     label = t("Timer tidur"),
                     onClick = { showSleep = true },
                 ) {
@@ -131,7 +129,7 @@ fun PlaybackSettingsPage(
                 }
                 MenuDivider()
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.VolumeDown, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.VolumeDown) },
                     label = t("Pudarkan volume saat timer habis"),
                     description = t("Volume turun perlahan beberapa detik sebelum musik berhenti."),
                     checked = sleepFade,
@@ -194,7 +192,7 @@ fun PlaybackSettingsPage(
                     Column {
                         MenuDivider()
                         SwitchMenuRow(
-                            leading = { Icon(Icons.Rounded.SkipNext, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                            leading = { MenuBadge(Icons.Rounded.SkipNext) },
                             label = t("Crossfade saat skip"),
                             description = t("Tombol next juga memudarkan lagu, bukan memotongnya langsung."),
                             checked = crossfadeSkip,
@@ -206,7 +204,7 @@ fun PlaybackSettingsPage(
             SectionTitle(t("Privasi"))
             MenuGroup {
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.VisibilityOff, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.VisibilityOff) },
                     label = t("Mode privat"),
                     description = t("Lagu yang diputar tidak masuk Riwayat, statistik, dan streak."),
                     checked = privateMode,
@@ -214,7 +212,7 @@ fun PlaybackSettingsPage(
                 )
                 MenuDivider()
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Search) },
                     label = t("Simpan riwayat pencarian"),
                     description = t("Kata kunci yang kamu cari muncul sebagai saran di kolom pencarian."),
                     checked = recordSearch,
@@ -239,7 +237,7 @@ fun PlaybackSettingsPage(
                 MenuDivider()
                 // Hemat data: menyalakan menampilkan modal berisi apa saja yang dimatikan; mematikan langsung.
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.DataSaverOn, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.DataSaverOn) },
                     label = t("Hemat data"),
                     description = t("Kualitas audio rendah dan fitur boros data dimatikan."),
                     checked = dataSaver,
@@ -248,7 +246,7 @@ fun PlaybackSettingsPage(
                 MenuDivider()
                 // Unduh hanya Wi-Fi: terkunci nyala selama Hemat data aktif (Hemat data sudah mewajibkannya).
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Wifi) },
                     label = t("Unduh hanya lewat Wi-Fi"),
                     description = if (dataSaver) t("Dikunci nyala oleh Hemat data") else t("Unduhan tidak memakai data seluler atau jaringan berkuota."),
                     checked = wifiOnly || dataSaver,
@@ -259,7 +257,7 @@ fun PlaybackSettingsPage(
                 // Kualitas audio di Wi-Fi dan di Data berdiri sendiri: yang dipakai tergantung jaringan aktif.
                 // Saat Hemat data nyala, keduanya dikunci Rendah.
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Wifi) },
                     label = t("Kualitas audio di Wi-Fi"),
                     description = if (dataSaver) t("Dikunci Rendah oleh Hemat data") else wifiQualityLabel(wifiQuality),
                     dimmed = dataSaver,
@@ -273,7 +271,7 @@ fun PlaybackSettingsPage(
                 }
                 MenuDivider()
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.HighQuality, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.HighQuality) },
                     label = t("Kualitas audio di Data"),
                     description = if (dataSaver) t("Dikunci Rendah oleh Hemat data") else wifiQualityLabel(dataQuality),
                     dimmed = dataSaver,
@@ -287,7 +285,7 @@ fun PlaybackSettingsPage(
                 }
                 MenuDivider()
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Speed) },
                     label = t("Kecepatan pemutaran"),
                     description = if (keepPitch) t("Nada tetap saat kecepatan berubah") else t("Nada ikut berubah"),
                     onClick = { showSpeed = true },
@@ -305,7 +303,7 @@ fun PlaybackSettingsPage(
                 }
                 MenuDivider()
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Headphones, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Headphones) },
                     label = t("Lanjut saat headset tersambung"),
                     description = t("Lanjut putar otomatis jika headset tersambung lagi dalam 10 menit."),
                     checked = resumeOnHeadset,
@@ -313,7 +311,7 @@ fun PlaybackSettingsPage(
                 )
                 MenuDivider()
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.FastForward, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.FastForward) },
                     label = t("Lewati bagian hening"),
                     description = t("Otomatis melompati bagian lagu yang sunyi."),
                     checked = skipSilence,
@@ -321,7 +319,7 @@ fun PlaybackSettingsPage(
                 )
                 MenuDivider()
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.GraphicEq, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.GraphicEq) },
                     label = t("Normalisasi volume"),
                     description = t("Menyamakan kerasnya tiap lagu agar tidak ada yang terlalu keras."),
                     checked = normalizeVolume,
@@ -401,7 +399,7 @@ private fun wifiQualityDescription(q: WifiQuality): String = when (q) {
     WifiQuality.Saver -> t("Bitrate terendah yang tersedia. Hemat data, kualitas suara berkurang.")
 }
 
-/** Modal pilihan kualitas audio (Wi-Fi atau Data): Tinggi, Standar, Hemat. */
+/** Sheet pilihan kualitas audio (Wi-Fi atau Data): Tinggi, Standar, Hemat, tiap pilihan dengan penjelasan singkat. */
 @Composable
 private fun QualityDialog(
     title: String,
@@ -409,42 +407,12 @@ private fun QualityDialog(
     onSelect: (WifiQuality) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = glassContainer(scheme.surfaceContainerHigh),
-        title = {
-            DialogDim()
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        },
-        text = {
-            Column {
-                WifiQuality.values().forEach { q ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(q) }
-                            .heightIn(min = 56.dp)
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = q == selected, onClick = { onSelect(q) })
-                        Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                            Text(wifiQualityLabel(q), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                wifiQualityDescription(q),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(t("Batal")) }
-        },
+    ChoiceActionSheet(
+        title = title,
+        options = WifiQuality.values().map { ChoiceOption(it, wifiQualityLabel(it), wifiQualityDescription(it)) },
+        selected = selected,
+        onPick = onSelect,
+        onDismiss = onDismiss,
     )
 }
 
@@ -453,42 +421,22 @@ private fun QualityDialog(
 @Composable
 private fun DataSaverDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = glassContainer(scheme.surfaceContainerHigh),
-        title = {
-            DialogDim()
-            Text(t("Aktifkan Hemat data?"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        },
-        text = {
-            Column {
-                Text(
-                    t("Yang dimatikan atau dibatasi:"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 10.dp),
-                )
-                listOf(
-                    t("Kualitas audio dikunci Rendah"),
-                    t("Antrean cerdas dimatikan"),
-                    t("Terjemahan lirik dimatikan"),
-                    t("Unduhan hanya lewat Wi-Fi, bukan data seluler"),
-                ).forEach { line ->
-                    Row(Modifier.padding(vertical = 4.dp)) {
-                        Text("•", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 10.dp))
-                        Text(line, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(t("Batal")) }
-        },
-        confirmButton = {
-            Button(onClick = onConfirm, shape = RoundedCornerShape(50)) { Text(t("Aktifkan")) }
-        },
-    )
+    IosDialog(
+        onDismiss = onDismiss,
+        title = t("Aktifkan Hemat data?"),
+        message = t("Yang dimatikan atau dibatasi:"),
+        actions = listOf(
+            IosAction(t("Batal"), onDismiss, tone = IosTone.Plain),
+            IosAction(t("Aktifkan"), onConfirm, bold = true),
+        ),
+    ) {
+        listOf(
+            t("Kualitas audio dikunci Rendah"),
+            t("Antrean cerdas dimatikan"),
+            t("Terjemahan lirik dimatikan"),
+            t("Unduhan hanya lewat Wi-Fi, bukan data seluler"),
+        ).forEachIndexed { i, line -> IosInfoRow(line, first = i == 0) }
+    }
 }
 
 
@@ -510,54 +458,35 @@ private fun SpeedDialog(
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = glassContainer(scheme.surfaceContainerHigh),
-        title = {
-            DialogDim()
-            Text(t("Kecepatan pemutaran"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                SPEED_OPTIONS.forEach { v ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { onSpeed(v) }
-                            .heightIn(min = 48.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = Math.abs(v - speed) < 0.01f, onClick = { onSpeed(v) })
-                        Text(
-                            if (v == 1f) t("Normal") + " (1x)" else speedLabel(v),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                        .clickable { onKeepPitch(!keepPitch) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(t("Jaga nada"), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            t("Nada tidak berubah saat kecepatan diubah."),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(checked = keepPitch, onCheckedChange = onKeepPitch)
-                }
+    IosDialog(
+        onDismiss = onDismiss,
+        title = t("Kecepatan pemutaran"),
+        actions = listOf(IosAction(t("Tutup"), onDismiss, tone = IosTone.Plain, bold = true)),
+    ) {
+        SPEED_OPTIONS.forEach { v ->
+            IosChoiceRow(
+                label = if (v == 1f) t("Normal") + " (1x)" else speedLabel(v),
+                selected = Math.abs(v - speed) < 0.01f,
+            ) { onSpeed(v) }
+        }
+        IosHairline()
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { onKeepPitch(!keepPitch) }
+                .padding(horizontal = 22.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(t("Jaga nada"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(
+                    t("Nada tidak berubah saat kecepatan diubah."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(t("Tutup")) }
-        },
-    )
+            Spacer(Modifier.width(12.dp))
+            IosSwitch(checked = keepPitch, onCheckedChange = onKeepPitch)
+        }
+    }
 }

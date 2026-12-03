@@ -11,6 +11,12 @@ Catatan build harus pendek. Sebut hanya apa yang diperbaiki atau fitur barunya, 
 Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal karena sebab apa pun) lalu kodenya diperbaiki dan di-push ulang, itu BUKAN perbaikan baru. Perbaikan itu hanya usaha ulang untuk fitur atau perbaikan yang sama. Jadi catatan build tidak diubah sama sekali: tidak ada entri baru, tanggal tidak diganti, tidak ada baris `perbaikan:` tambahan, dan pesan commit sama persis dengan sebelumnya. Entri baru hanya dibuat kalau ada fitur atau perbaikan baru yang benar-benar terlihat oleh pengguna aplikasi.
 
 ### 2026-12-03
+perbaikan: Sheet pilihan (kualitas audio, Urutkan, Timer tidur, sumber lirik, batas cache) kini tampil sebagai kartu melayang dengan tombol Batal terpisah.
+perbaikan: Tampilan skeleton loading kini sama dengan bentuk aslinya, jadi layar tidak melonjak saat isi muncul.
+perbaikan: Halaman Informasi lebih rapi: ada tanggal, bagian Baru dan Sebelumnya, dan isi pesan tanpa ikon amplop besar.
+penambahan: Tombol love di mini player untuk menyukai lagu.
+perbaikan: Judul lagu kini tebal: hitam di tampilan Putih dan Ikuti sistem terang, putih di tampilan gelap.
+perbaikan: Teks di tombol dan pilihan kini tebal: hitam di latar terang, putih di latar gelap.
 penambahan: Notifikasi Pengumuman instan lewat push.
 perbaikan: Kartu Dynamic Island kecil lebih mudah ditutup dengan sapuan cepat ke atas.
 perbaikan: Notifikasi pengingat streak dan rilis baru artis kini muncul tepat waktu, tidak telat.

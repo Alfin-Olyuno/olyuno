@@ -49,6 +49,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -133,20 +136,17 @@ fun LyricsView(
             is LyricsState.Error -> LyricsMessage(
                 Icons.Rounded.CloudOff, t("Gagal memuat lirik"), s.message,
             ) {
-                FilledTonalButton(
+                // Tombol kapsul putih bergaya iOS; teks gelap tetap terbaca di latar lirik apa pun.
+                androidx.compose.material3.Button(
                     onClick = onRetry,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = Color.White.copy(alpha = 0.18f),
-                        contentColor = Color.White,
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color(0xFF111114),
                     ),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 26.dp, vertical = 11.dp),
                 ) {
-                    androidx.compose.material3.Icon(
-                        androidx.compose.material.icons.Icons.Rounded.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
-                    Text(t("Coba lagi"))
+                    Text(t("Coba lagi"), fontWeight = FontWeight.SemiBold)
                 }
             }
             is LyricsState.Ready ->
@@ -640,13 +640,22 @@ private fun LyricsMessage(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(40.dp), tint = LocalLyricsTextColor.current.copy(alpha = 0.7f))
+            // Ikon di dalam lingkaran lembut, gaya iOS.
+            Box(
+                Modifier
+                    .size(64.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(LocalLyricsTextColor.current.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp), tint = LocalLyricsTextColor.current.copy(alpha = 0.85f))
+            }
         }
         Spacer(Modifier.height(16.dp))
         Text(
             title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp),
+            fontWeight = FontWeight.SemiBold,
             color = LocalLyricsTextColor.current,
             textAlign = TextAlign.Center,
         )

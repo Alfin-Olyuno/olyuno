@@ -16,8 +16,6 @@ import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,32 +81,11 @@ private fun ArtistMenu(vm: MainViewModel, ref: CollectionRef) {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Rounded.MoreVert, contentDescription = t("Menu"))
         }
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            containerColor = glassMenuColor(),
-            border = glassEdge(),
-        ) {
-            DropdownMenuItem(
-                text = { Text(t("Putar acak")) },
-                leadingIcon = { Icon(Icons.Rounded.Shuffle, null) },
-                onClick = { open = false; vm.shuffleArtist(ref) },
-            )
-            DropdownMenuItem(
-                text = { Text(t("Tambah ke antrean")) },
-                leadingIcon = { Icon(Icons.Rounded.QueueMusic, null) },
-                onClick = { open = false; vm.queueArtist(ref) },
-            )
-            DropdownMenuItem(
-                text = { Text(t("Bagikan artis")) },
-                leadingIcon = { Icon(Icons.Rounded.Share, null) },
-                onClick = { open = false; shareArtist(context, ref) },
-            )
-            DropdownMenuItem(
-                text = { Text(t("Berhenti ikuti"), color = MaterialTheme.colorScheme.error) },
-                leadingIcon = { Icon(Icons.Rounded.PersonRemove, null, tint = MaterialTheme.colorScheme.error) },
-                onClick = { open = false; vm.toggleFollow(ref) },
-            )
+        IosDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            IosMenuItem(t("Putar acak"), Icons.Rounded.Shuffle, divider = false) { open = false; vm.shuffleArtist(ref) }
+            IosMenuItem(t("Tambah ke antrean"), Icons.Rounded.QueueMusic) { open = false; vm.queueArtist(ref) }
+            IosMenuItem(t("Bagikan artis"), Icons.Rounded.Share) { open = false; shareArtist(context, ref) }
+            IosMenuItem(t("Berhenti ikuti"), Icons.Rounded.PersonRemove, destructive = true) { open = false; vm.toggleFollow(ref) }
         }
     }
 }
@@ -126,6 +103,6 @@ private fun shareArtist(context: Context, ref: CollectionRef) {
     try {
         context.startActivity(Intent.createChooser(send, t("Bagikan artis")))
     } catch (e: Exception) {
-        Toast.makeText(context, t("Tidak ada aplikasi untuk berbagi"), Toast.LENGTH_SHORT).show()
+        TopMessages.show(t("Tidak ada aplikasi untuk berbagi"))
     }
 }

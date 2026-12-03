@@ -1,6 +1,5 @@
 package app.tunes.ui
 
-import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
@@ -16,6 +15,23 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
@@ -87,13 +103,61 @@ fun rememberSmoothToggle(checked: Boolean, onChange: (Boolean) -> Unit): SmoothT
     return toggle
 }
 
+/**
+ * Toggle gaya iOS: trek 51x31dp, jempol putih bulat 27dp berbayangan, tanpa garis tepi. Menyala = warna aksen
+ * tema; mati = warna teks sekitar yang sangat tipis (jadi terbaca di sheet gelap maupun putih).
+ * Parameter warna lama (SwitchColors) tidak dipakai lagi; semua toggle seragam.
+ */
+@Composable
+fun IosSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    onColor: Color = MaterialTheme.colorScheme.primary,
+    offColor: Color = LocalContentColor.current.copy(alpha = 0.16f),
+) {
+    val smooth = LocalSmoothAnim.current
+    val track by animateColorAsState(
+        if (checked) onColor else offColor,
+        animationSpec = if (smooth) tween(200) else snap(),
+        label = "iosSwitchTrack",
+    )
+    val x by animateDpAsState(
+        if (checked) 22.dp else 2.dp,
+        animationSpec = if (smooth) tween(200) else snap(),
+        label = "iosSwitchThumb",
+    )
+    Box(
+        modifier
+            .size(width = 51.dp, height = 31.dp)
+            .clip(CircleShape)
+            .background(track)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                indication = null,
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                onValueChange = onCheckedChange,
+            ),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            Modifier
+                .offset(x = x)
+                .size(27.dp)
+                .shadow(2.dp, CircleShape)
+                .background(Color.White, CircleShape),
+        )
+    }
+}
+
 @Composable
 fun SmoothSwitch(
     toggle: SmoothToggle,
     modifier: Modifier = Modifier,
-    colors: SwitchColors = SwitchDefaults.colors(),
+    @Suppress("UNUSED_PARAMETER") colors: SwitchColors = SwitchDefaults.colors(),
 ) {
-    Switch(checked = toggle.shown, onCheckedChange = toggle::set, modifier = modifier, colors = colors)
+    IosSwitch(checked = toggle.shown, onCheckedChange = toggle::set, modifier = modifier)
 }
 
 @Composable

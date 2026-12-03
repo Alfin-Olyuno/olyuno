@@ -10,6 +10,59 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Perbaikan: Error kompilasi build
+
+- `PlaylistMenuSheet.kt` kurang import `Modifier`.
+- `ToggleRow`: parameter `ios` dipindah sebelum `onChange` supaya lambda di akhir tetap masuk ke `onChange` (sebelumnya masuk ke `ios` dan memecah `ShareVideoPage` dan `WidgetConfigActivity`). Pemanggil yang memakai `ios = true` kini menulis `onChange =` bernama.
+
+## Perubahan: Sheet pilihan bergaya action sheet
+
+Sheet/modal yang isinya memilih satu dari beberapa kini tampil sebagai dua kartu melayang, terinspirasi gaya action sheet iOS tapi dibedakan sedikit.
+
+- **Komponen baru** `ChoiceActionSheet` (+ `ChoiceOption`, `ActionSheetFooterRow`) di `ActionSheet.kt`. Kartu atas: judul di tengah, keterangan kecil opsional, lalu pilihan dengan nama di tengah dan keterangan di bawahnya. Kartu bawah terpisah: tombol **Batal** tebal (menutup dengan animasi; ketuk di luar atau tarik ke bawah juga menutup). Latar sheet transparan, jarak 12 dp ke tepi layar dan 8 dp antarkartu, sudut 26 dp.
+- **Bedanya dengan acuan**: pilihan aktif diberi latar abu-abu muda netral (arang 8% di sheet putih, putih 8% di sheet gelap; bukan warna aksen), nama tebal, dan lencana centang bulat abu-abu di kanan (acuan hanya centang polos). Hanya "Matikan timer" yang tetap berwarna utama karena itu aksi, bukan pilihan. Garis pemisah antarbaris sangat tipis.
+- Warna kartu dan teks memakai `sheetContainerColor` / `sheetInk`, jadi ikut Warna tampilan seperti sheet lain.
+- **Dipasang di**: Kualitas audio di Wi-Fi dan di Data (sebelumnya dialog; penjelasan tiap kualitas tetap), Urutkan, Timer tidur ("Matikan timer" jadi baris tebal berwarna di dasar kartu, status sisa waktu di bawah judul), Sumber lirik (baris "Lainnya" dengan panah di dasar kartu, melebar seperti sebelumnya), dan Batas cache audio di Penyimpanan (sebelumnya dialog).
+- Tidak diubah: sheet menu titik tiga (lagu, playlist, antrean, pemutar, lirik) karena isinya aksi dengan ikon, bukan pilihan; dialog dengan kontrol tambahan (Kecepatan pemutaran dengan toggle Jaga nada, Warna tampilan dengan pemilih warna, dan dialog Dynamic Island).
+- Perlu diperhatikan: belum diuji build di sini (tidak ada Android SDK); cek tampilan di mode Ikuti sistem (putih), Hitam, dan Kustom, serta di landscape.
+
+## Perbaikan: Skeleton shimmer loading lebih tepat
+
+Kerangka loading kini memakai ukuran, jumlah baris teks, dan jarak yang sama dengan komponen aslinya, jadi layar tidak melonjak atau bergeser saat isi muncul.
+
+- **Teks**: `SkeletonText` (baru, `Shimmer.kt`) membuat tiap baris setinggi baris teks aslinya dengan gaya yang sama (`labelLarge`, `bodyLarge`, dst.), jadi tinggi kerangka ikut skala font pengguna. `skeletonLineHeight` dipakai untuk menghitung tinggi chip dan kartu streak.
+- **Kartu lagu** (`SongCardSkeleton` / `SongCardRowSkeleton`, dipakai Beranda dan halaman Genre): lebar 140 dp, judul 2 baris + 1 baris keterangan (sebelumnya hanya 1 baris judul), jarak antarkartu 8 dp (sebelumnya 16/24 dp), tepi 12 dp. Baris kini `LazyRow` tanpa geser, jadi kartu di ujung layar terpotong seperti aslinya, tidak lagi menyempit.
+- **Pilihan cepat**: dua kolom selebar kolom asli (88% layar, maks. 420 dp) dengan tepi 4 dp, jadi sampul sejajar dengan aslinya dan kolom kedua mengintip.
+- **Mix untukmu**: kartu kini setinggi aslinya (judul + keterangan + padding bawah; sebelumnya kurang ±22 dp), dan baris tidak lagi menyempitkan kartu ketiga.
+- **Mirip dengan / Andalanmu**: tiap avatar kini punya baris nama + baris keterangan (Andalanmu sebelumnya hanya satu baris), header setinggi `MixHeader`, deretan avatar tidak menyempit.
+- **Streak**: tinggi mengikuti kartu asli dan sudut diubah dari 18 dp ke 24 dp.
+- **Chip genre cepat**: tinggi chip = satu baris teks + 20 dp, lebar bervariasi, deretannya memenuhi lebar layar.
+- **Grid Genre**: kerangka kini 3 baris seperti aslinya (sebelumnya 1 baris, sehingga bagian ini melonjak ±120 dp saat genre tampil).
+- **Halaman Genre cepat (Mood)**: judul bagian dan kartu memakai ukuran asli; isi yang melebihi layar dipotong.
+- **Daftar lagu**: judul dan artis memakai tinggi baris `bodyLarge` / `bodySmall`; jumlah baris bawaan 10 jadi 20 supaya layar tinggi terisi penuh (hanya baris yang terlihat yang digambar).
+- **Lirik**: huruf 30sp, jarak 11 dp, tepi 24 dp seperti baris lirik asli, dengan beberapa baris yang turun ke baris kedua.
+- Animasi kilau dan pengaturan Kilau memuat (Mati / Lembut / Kuat) tidak diubah.
+- Perlu diperhatikan: belum diuji build di sini (tidak ada Android SDK); cek tampilan skeleton di Beranda, Genre, Pencarian, dan Lirik setelah build.
+
+## Perbaikan: Halaman Informasi lebih rapi
+
+- **Daftar**: pesan dipisah jadi bagian **Baru** (belum dibuka) dan **Sebelumnya**; tiap baris punya tanggal singkat di kanan (mis. "3 Des", English "Dec 3"), pesan yang sudah dibuka dipudarkan. Pesan bawaan (tanpa waktu dari server) tampil tanpa tanggal.
+- **Isi pesan**: kotak ikon amplop besar dihapus, diganti tanggal lengkap kecil di atas judul. Ikon butir fitur lebih sesuai isi (ditambah Playlist dan Notifikasi/Pengumuman, label lain tetap ikon centang). Penutup "Dari Olyuno" diganti logo bulat "O" + "Olyuno" + "Dibuat di Indonesia".
+- Latar halaman tidak diubah (tetap mengikuti Warna tampilan seperti halaman lain).
+- `MenuGroup` punya parameter `top` (bawaan 16 dp, tidak mengubah halaman lain). Teks baru ditambahkan ke `EnglishStrings.kt`: "Baru", "Dibuat di Indonesia".
+
+## Fitur: Tombol love di mini player
+
+- Mini player punya tombol love (hati) di sebelah kiri tombol putar/jeda untuk menyukai atau batal menyukai lagu yang sedang diputar, tanpa membuka layar pemutar. Memakai `toggleLike` yang sama dengan layar pemutar, jadi lagu masuk ke Disukai dan ikut tersimpan di akun YouTube Music kalau sedang login.
+- Ikon dan animasinya sama dengan di layar pemutar (`LikedIcon`). Kartu lagu tetangga saat mini player digeser hanya menyisakan ruang kosong di tempat tombol, supaya judul tidak melompat.
+- Mini player yang mengecil menjadi satu titik tetap hanya punya tombol putar/jeda (tanpa love).
+
+## Perbaikan: Judul lagu dan teks tombol/chip tebal
+
+- **Judul lagu** kini tebal di semua tampilan: hitam di Putih dan Ikuti sistem terang, putih (warna bawaan) di Hitam, Kustom, dan Ikuti sistem gelap. Berlaku di baris lagu, kartu lagu di Beranda, Mood dan Pencarian, daftar Unduhan, dan mini player. Layar pemutar dan lirik tidak diubah karena warnanya mengikuti sampul lagu. Aturan di `Components.kt`: `isWhiteAppearance`, `songTitleColor`, `songTitleWeight`.
+- **Teks tombol dan chip berisian** kini selalu tebal: hitam di isian putih/terang, putih di isian gelap (mis. tampilan Putih). Berlaku di chip terpilih Statistik, chip preset Equalizer terpilih, tombol Putar (Koleksi dan Playlist), Ekspor data & keluar, konfirmasi dialog playlist, Aktifkan di Pemutaran, dan Izinkan di Lagu di perangkat. Aturan di `Components.kt`: `isLightFill`, `lightFillInk`, `lightFillWeight`.
+- Teks di luar tombol/chip dan judul lagu tidak diubah.
+
 ## Fitur: Notifikasi Pengumuman instan (push FCM)
 
 - Saat pengumuman diterbitkan di Supabase, server mengirim push FCM prioritas tinggi ke semua perangkat. Pesan push hanya "bangun" tanpa isi; app langsung mengambil pengumuman dan memunculkan notifikasi lewat jalur yang sama dengan pekerja berkala (`checkAnnouncementsNow`), jadi aturan "tidak menampilkan yang lama" dan saklar Pengumuman tetap berlaku.

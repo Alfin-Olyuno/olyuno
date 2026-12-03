@@ -92,11 +92,16 @@ fun EqualizerPage(
                         selected = state.preset == p.id,
                         onClick = { vm.applyEqPreset(p) },
                         enabled = state.enabled,
-                        label = { Text(t(p.label)) },
+                        label = {
+                            Text(
+                                t(p.label),
+                                fontWeight = if (state.preset == p.id) androidx.compose.ui.text.font.FontWeight.Bold else null,
+                            )
+                        },
                         colors = if (chipInverted != null) {
                             FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = chipInverted.circle,
-                                selectedLabelColor = chipInverted.icon,
+                                selectedLabelColor = if (isLightFill(chipInverted.circle)) androidx.compose.ui.graphics.Color.Black else chipInverted.icon,
                             )
                         } else {
                             FilterChipDefaults.filterChipColors()

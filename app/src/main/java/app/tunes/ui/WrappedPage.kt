@@ -230,7 +230,7 @@ fun WrappedDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                                                         topArtists = s.artists.take(3).map { RekapEntry(it.name, null, it.thumbnail) },
                                                     ),
                                                 )
-                                                if (!ok) Toast.makeText(context, t("Tidak ada aplikasi untuk berbagi"), Toast.LENGTH_SHORT).show()
+                                                if (!ok) TopMessages.show(t("Tidak ada aplikasi untuk berbagi"))
                                             }
                                         }
                                         .padding(horizontal = 28.dp, vertical = 14.dp),

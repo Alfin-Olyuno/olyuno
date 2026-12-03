@@ -33,9 +33,9 @@ import androidx.compose.ui.unit.dp
 import app.tunes.i18n.t
 
 /**
- * Sheet "Bagikan" di menu lirik: pilih mau membagikan musik (tautan), lirik (teks), atau video lirik.
+ * Sheet "Bagikan" di menu lirik, gaya action sheet iOS: pilih mau membagikan musik (tautan), lirik (teks),
+ * atau video lirik. Satu kartu berjudul + kartu Batal terpisah.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShareChoiceSheet(
     onShareMusic: () -> Unit,
@@ -43,62 +43,12 @@ fun ShareChoiceSheet(
     onShareVideo: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        scrimColor = ModalScrim,
-        shape = ModalSheetShape,
-        dragHandle = { ModalDragHandle() },
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = sheetContainerColor(),
-        contentColor = sheetContentColor(),
-    ) {
-        SheetThemed {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp),
-            ) {
-                Text(
-                    t("Bagikan"),
-                    color = sheetInk,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                )
-                Spacer(Modifier.height(8.dp))
-                ShareChoiceRow(Icons.Rounded.MusicNote, t("Bagikan lagu"), onShareMusic)
-                ShareChoiceRow(Icons.Rounded.Lyrics, t("Bagikan lirik"), onShareLyrics)
-                ShareChoiceRow(Icons.Rounded.PlayCircle, t("Bagikan video"), onShareVideo)
-                Spacer(Modifier.height(12.dp))
-            }
+    IosSheet(onDismiss = onDismiss) {
+        IosCard {
+            IosCardTitle(t("Bagikan"))
+            IosActionRow(t("Bagikan lagu"), Icons.Rounded.MusicNote, onClick = onShareMusic)
+            IosActionRow(t("Bagikan lirik"), Icons.Rounded.Lyrics, onClick = onShareLyrics)
+            IosActionRow(t("Bagikan video"), Icons.Rounded.PlayCircle, onClick = onShareVideo)
         }
-    }
-}
-
-@Composable
-private fun ShareChoiceRow(icon: ImageVector, label: String, onClick: () -> Unit) {
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .pressScale(source, 0.97f)
-            .clip(RoundedCornerShape(16.dp))
-            .pressClickable(source, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        androidx.compose.foundation.layout.Box(
-            Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(sheetInk.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = sheetInk, modifier = Modifier.size(24.dp))
-        }
-        Spacer(Modifier.width(16.dp))
-        Text(label, color = sheetInk, style = MaterialTheme.typography.bodyLarge)
     }
 }

@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -50,6 +55,23 @@ class TopMessageState {
 
     fun dismiss() {
         message = null
+    }
+}
+
+/**
+ * Pintu pesan untuk kode di luar ViewModel (halaman, dialog, efek): pengganti Toast sistem Android.
+ * [show] aman dipanggil dari thread mana pun; [OlyunoRoot] meneruskannya ke banner di atas layar.
+ * Kalau tidak ada layar yang tampil (aplikasi di latar belakang), pesan dibuang.
+ */
+object TopMessages {
+    private val _flow = kotlinx.coroutines.flow.MutableSharedFlow<String>(
+        extraBufferCapacity = 8,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+    )
+    val flow: kotlinx.coroutines.flow.SharedFlow<String> = _flow
+
+    fun show(text: String) {
+        _flow.tryEmit(text)
     }
 }
 
@@ -81,12 +103,17 @@ fun TopMessageHost(state: TopMessageState, modifier: Modifier = Modifier) {
             exit = slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { -it - 48 } +
                 fadeOut(tween(200)),
         ) {
+            // Banner kaca ala notifikasi iOS: latar tembus mengikuti tema, sudut 14dp (kotak, tidak terlalu bulat), bayangan halus.
+            val shape = RoundedCornerShape(14.dp)
+            val scheme = MaterialTheme.colorScheme
             Box(
                 Modifier
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.inverseSurface)
+                    .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.3f))
+                    .clip(shape)
+                    .background(glassBase(scheme.surfaceContainerHigh).copy(alpha = 0.9f))
+                    .border(0.5.dp, scheme.onSurface.copy(alpha = 0.08f), shape)
                     .pointerInput(Unit) {
                         // Geser ke atas untuk menutup lebih cepat.
                         var dragged = 0f
@@ -101,13 +128,16 @@ fun TopMessageHost(state: TopMessageState, modifier: Modifier = Modifier) {
                             },
                         )
                     }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 18.dp, vertical = 13.dp),
             ) {
                 Text(
                     held,
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                    color = scheme.onSurface,
                     style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
                     maxLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

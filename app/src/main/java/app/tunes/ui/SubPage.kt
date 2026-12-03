@@ -177,7 +177,7 @@ fun SubPage(
             topBar = {
                 TopAppBar(
                     colors = translucentBarColors(),
-                    title = { Text(title) },
+                    title = { Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Kembali"))

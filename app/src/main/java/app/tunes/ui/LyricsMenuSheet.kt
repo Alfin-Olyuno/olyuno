@@ -45,12 +45,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -86,63 +87,25 @@ fun LyricsMenuSheet(
     onShare: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        scrimColor = ModalScrim,
-        shape = ModalSheetShape,
-        dragHandle = { ModalDragHandle() },
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        // Sama dengan sheet pilihan layanan: lebih terang dari latar lagu, teks putih.
-        containerColor = sheetContainerColor(),
-        contentColor = sheetContentColor(),
-    ) {
-        SheetThemed {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                // Landscape: layar pendek, isi sheet harus bisa digulir.
-                .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    IosSheet(onDismiss = onDismiss, closeLabel = t("Tutup")) {
+        IosCard {
+            Row(
+                Modifier.fillMaxWidth().padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 ActionTile(Icons.Rounded.Refresh, t("Muat ulang"), onRefresh, Modifier.weight(1f))
                 ActionTile(Icons.Rounded.ContentCopy, t("Salin lirik"), onCopy, Modifier.weight(1f))
             }
-            Spacer(Modifier.height(16.dp))
-            HorizontalDivider(thickness = 1.dp, color = sheetInk.copy(alpha = 0.14f))
-            Spacer(Modifier.height(4.dp))
-
-            SearchLyricsButton(onSearch)
-            ToggleRow(t("Mengikuti per lirik"), followLine, onFollowLineChange)
-            ToggleRow(t("Terjemahkan lirik"), translate, onTranslateChange)
+            SearchLyricsButton(onSearch, ios = true)
+            ToggleRow(t("Mengikuti per lirik"), followLine, ios = true, onChange = onFollowLineChange)
+            ToggleRow(t("Terjemahkan lirik"), translate, ios = true, onChange = onTranslateChange)
             SmoothVisibility(visible = translate) {
-                LanguagePicker(targetLang, onTargetLangChange)
+                LanguagePicker(targetLang, onTargetLangChange, ios = true)
             }
-            SourceButton(t(sourceLabel), onOpenSource)
-            OffsetRow(offsetMs, onNudgeOffset, onResetOffset)
-            ToggleRow(t("Jaga layar tetap hidup"), keepAwake, onKeepAwakeChange)
-            val shareSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .pressScale(shareSource, 0.97f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .pressClickable(shareSource, onClick = onShare)
-                    .padding(horizontal = 4.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    t("Bagikan"),
-                    color = sheetInk,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(Icons.Rounded.Share, contentDescription = null, tint = sheetInk, modifier = Modifier.size(24.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-        }
+            SourceButton(t(sourceLabel), onOpenSource, ios = true)
+            OffsetRow(offsetMs, onNudgeOffset, onResetOffset, ios = true)
+            ToggleRow(t("Jaga layar tetap hidup"), keepAwake, ios = true, onChange = onKeepAwakeChange)
+            IosActionRow(t("Bagikan"), Icons.Rounded.Share, onClick = onShare)
         }
     }
 }
@@ -153,24 +116,23 @@ fun LyricsMenuSheet(
  * "Sudah diunduh" (tidak bisa diketuk lagi).
  */
 @Composable
-internal fun DownloadButton(downloaded: Boolean, progress: Float?, failed: Boolean, onClick: () -> Unit) {
+internal fun DownloadButton(
+    downloaded: Boolean,
+    progress: Float?,
+    failed: Boolean,
+    onClick: () -> Unit,
+    /** true = baris gaya iOS (garis tipis di atas, tanpa sudut) untuk sheet Pemutaran. */
+    ios: Boolean = false,
+) {
     val busy = progress != null
     val enabled = !downloaded && !busy
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .pressScale(source, 0.97f)
-            .clip(RoundedCornerShape(16.dp))
-            .pressClickable(source, enabled = enabled, onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val body: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         Text(
             t("Unduh"),
             color = sheetInk,
             style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (ios) FontWeight.Medium else null,
             modifier = Modifier.weight(1f),
         )
         when {
@@ -200,50 +162,73 @@ internal fun DownloadButton(downloaded: Boolean, progress: Float?, failed: Boole
             else -> Icon(Icons.Rounded.Download, contentDescription = null, tint = sheetInk.copy(alpha = 0.72f))
         }
     }
+    if (ios) {
+        IosRow(onClick = onClick, enabled = enabled, content = body)
+    } else {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .pressScale(source, 0.97f)
+                .clip(RoundedCornerShape(16.dp))
+                .pressClickable(source, enabled = enabled, onClick = onClick)
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = body,
+        )
+    }
 }
 
 /** Baris "Sumber lirik" (tanpa kotak dan tanpa panah, seperti baris toggle) dengan nama layanan saat ini; diketuk membuka sheet pilihan layanan lirik. */
 @Composable
-private fun SourceButton(label: String, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun SourceButton(label: String, onClick: () -> Unit, ios: Boolean = false) {
+    val body: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         Text(
             t("Sumber lirik"),
             color = sheetInk,
             style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (ios) FontWeight.Medium else null,
             modifier = Modifier.weight(1f),
         )
         Text(
             label,
             color = sheetInk.copy(alpha = 0.72f),
             style = MaterialTheme.typography.bodyMedium,
+        )
+        if (ios) {
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = sheetInk.copy(alpha = 0.5f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+    if (ios) {
+        IosRow(onClick = onClick, content = body)
+    } else {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick)
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = body,
         )
     }
 }
 
 /** Tombol "Timer tidur" dengan status saat ini (Mati / sisa waktu / Akhir lagu); diketuk membuka sheet timer tidur. */
 @Composable
-internal fun SleepTimerButton(label: String, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+internal fun SleepTimerButton(label: String, onClick: () -> Unit, ios: Boolean = false) {
+    val body: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         Text(
             t("Timer tidur"),
             color = sheetInk,
             style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (ios) FontWeight.Medium else null,
             modifier = Modifier.weight(1f),
         )
         Text(
@@ -252,32 +237,61 @@ internal fun SleepTimerButton(label: String, onClick: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
         )
     }
-}
-
-/** Tombol "Pilih bahasa" yang membuka dropdown bahasa tujuan terjemahan. */
-@Composable
-private fun LanguagePicker(selected: String, onSelect: (String) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth()) {
+    if (ios) {
+        IosRow(onClick = onClick, content = body)
+    } else {
         Row(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .clickable { expanded = true }
+                .clickable(onClick = onClick)
                 .heightIn(min = 56.dp)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-        ) {
+            content = body,
+        )
+    }
+}
+
+/** Tombol "Pilih bahasa" yang membuka dropdown bahasa tujuan terjemahan. */
+@Composable
+private fun LanguagePicker(selected: String, onSelect: (String) -> Unit, ios: Boolean = false) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        val body: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
             Text(
                 t("Pilih bahasa"),
                 color = sheetInk,
                 style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (ios) FontWeight.Medium else null,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 Languages.nameOf(selected),
                 color = sheetInk.copy(alpha = 0.72f),
                 style = MaterialTheme.typography.bodyMedium,
+            )
+            if (ios) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = sheetInk.copy(alpha = 0.5f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        if (ios) {
+            IosRow(onClick = { expanded = true }, content = body)
+        } else {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { expanded = true }
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = body,
             )
         }
         DropdownMenu(
@@ -321,31 +335,30 @@ private fun ActionTile(icon: ImageVector, label: String, onClick: () -> Unit, mo
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier
-            .pressScale(source, 0.95f)
-            .clip(RoundedCornerShape(22.dp))
-            .background(sheetInk.copy(alpha = 0.12f))
+            .pressScale(source, 0.96f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(sheetInk.copy(alpha = 0.1f))
             .pressClickable(source, onClick = onClick)
-            .padding(vertical = 18.dp),
+            .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = sheetInk, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.height(8.dp))
-        Text(label, color = sheetInk, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+        Icon(icon, contentDescription = null, tint = sheetInk, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(5.dp))
+        Text(label, color = sheetInk, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-internal fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ToggleRow(label: String, checked: Boolean, ios: Boolean = false, onChange: (Boolean) -> Unit) {
     val toggle = rememberSmoothToggle(checked, onChange)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = toggle::flip)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, color = sheetInk, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    val body: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+        Text(
+            label,
+            color = sheetInk,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (ios) FontWeight.Medium else null,
+            modifier = Modifier.weight(1f),
+        )
         SmoothSwitch(
             toggle = toggle,
             colors = SwitchDefaults.colors(
@@ -356,6 +369,19 @@ internal fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> U
                 uncheckedTrackColor = sheetInk.copy(alpha = 0.12f),
                 uncheckedBorderColor = sheetInk.copy(alpha = 0.4f),
             ),
+        )
+    }
+    if (ios) {
+        IosRow(onClick = toggle::flip, content = body)
+    } else {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = toggle::flip)
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = body,
         )
     }
 }
@@ -378,38 +404,41 @@ internal fun DisabledToggleRow(label: String, hint: String? = null) {
                 Text(hint, color = sheetInk.copy(alpha = 0.38f), style = MaterialTheme.typography.bodySmall)
             }
         }
-        Switch(
-            checked = false,
-            onCheckedChange = null,
-            enabled = false,
-            colors = SwitchDefaults.colors(
-                disabledUncheckedThumbColor = sheetInk.copy(alpha = 0.3f),
-                disabledUncheckedTrackColor = sheetInk.copy(alpha = 0.08f),
-                disabledUncheckedBorderColor = sheetInk.copy(alpha = 0.2f),
-            ),
-        )
+        androidx.compose.foundation.layout.Box(Modifier.alpha(0.38f)) { IosSwitch(checked = false, onCheckedChange = {}) }
     }
 }
 
 /** Baris "Cari lirik": membuka sheet pencarian di dalam lirik lagu yang sedang diputar. */
 @Composable
-internal fun SearchLyricsButton(onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+internal fun SearchLyricsButton(onClick: () -> Unit, ios: Boolean = false) {
+    val body: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         Text(
             t("Cari lirik"),
             color = sheetInk,
             style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (ios) FontWeight.Medium else null,
             modifier = Modifier.weight(1f),
         )
-        Icon(Icons.Rounded.Search, contentDescription = null, tint = sheetInk, modifier = Modifier.size(24.dp))
+        Icon(
+            Icons.Rounded.Search,
+            contentDescription = null,
+            tint = if (ios) sheetInk.copy(alpha = 0.72f) else sheetInk,
+            modifier = Modifier.size(if (ios) 22.dp else 24.dp),
+        )
+    }
+    if (ios) {
+        IosRow(onClick = onClick, content = body)
+    } else {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick)
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = body,
+        )
     }
 }
 
@@ -418,18 +447,26 @@ internal fun SearchLyricsButton(onClick: () -> Unit) {
  * "−" lebih lambat. Tahan tombol untuk menggeser terus. Nilai disimpan per lagu.
  */
 @Composable
-private fun OffsetRow(offsetMs: Int, onNudge: (Int) -> Unit, onReset: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
+private fun OffsetRow(offsetMs: Int, onNudge: (Int) -> Unit, onReset: () -> Unit, ios: Boolean = false) {
+    val inner: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 t("Geser waktu lirik"),
                 color = sheetInk,
                 style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (ios) FontWeight.Medium else null,
                 modifier = Modifier.weight(1f),
             )
             OffsetControls(offsetMs, sheetInk, onNudge)
         }
         OffsetResetLink(offsetMs, onReset)
+    }
+    if (ios) {
+        IosRow(onClick = null) {
+            Column(Modifier.weight(1f).padding(vertical = 6.dp)) { inner() }
+        }
+    } else {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) { inner() }
     }
 }
 

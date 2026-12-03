@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -255,7 +256,8 @@ private fun MoodSongCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = songTitleColor(if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface),
+                fontWeight = songTitleWeight(),
             )
             Text(
                 text = if (song.artist.isBlank()) t("Lagu") else t("Lagu • %s", song.artist),
@@ -306,7 +308,10 @@ private fun MoodPlaylistCard(ref: CollectionRef, onClick: () -> Unit) {
     }
 }
 
-/** Kerangka saat memuat: dua judul bagian, masing-masing 2 baris kartu, bentuknya sama dengan aslinya. */
+/**
+ * Kerangka saat memuat: dua judul bagian, masing-masing 2 baris kartu. Ukuran judul, kartu, dan jarak antarbaris
+ * sama dengan aslinya ([MoodSectionTitle], [MoodSongCard], [MoodRows]); isi yang melebihi layar dipotong.
+ */
 @Composable
 private fun MoodSkeleton() {
     ProvideShimmer {
@@ -314,24 +319,17 @@ private fun MoodSkeleton() {
             Modifier
                 .fillMaxSize()
                 .padding(top = LocalTopInset.current)
+                .clipToBounds()
                 .semantics { contentDescription = t("Memuat") },
         ) {
-            repeat(2) {
-                ShimmerBox(
-                    Modifier.padding(start = 16.dp, top = 20.dp, bottom = 12.dp).width(64.dp).height(16.dp),
-                    RoundedCornerShape(8.dp),
+            repeat(2) { section ->
+                SkeletonText(
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp).width(72.dp),
                 )
-                repeat(2) {
-                    Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        repeat(3) {
-                            Column(Modifier.width(124.dp).padding(bottom = 12.dp)) {
-                                ShimmerBox(Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(12.dp))
-                                Spacer(Modifier.height(8.dp))
-                                ShimmerBox(Modifier.fillMaxWidth(0.8f).height(13.dp), RoundedCornerShape(7.dp))
-                                Spacer(Modifier.height(6.dp))
-                                ShimmerBox(Modifier.fillMaxWidth(0.5f).height(11.dp), RoundedCornerShape(6.dp))
-                            }
-                        }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(2) { row ->
+                        SongCardRowSkeleton(Modifier.height(MOOD_CARD_HEIGHT), row = section * 2 + row)
                     }
                 }
             }

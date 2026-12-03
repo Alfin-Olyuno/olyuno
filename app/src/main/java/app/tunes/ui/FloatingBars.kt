@@ -298,7 +298,7 @@ private fun MiniPillContent(
                         .requiredHeight(MINI_H.dp)
                         .align(Alignment.Center)
                         .graphicsLayer { alpha = (1f - progress.value * 2.4f).coerceIn(0f, 1f) },
-                ) { MiniPlayerBody(player, song, onToggle, onNext, onSeek = onSeek) }
+                ) { MiniPlayerBody(player, song, onToggle, onNext, onSeek = onSeek, showLike = true) }
             }
             if (showDot) {
                 Box(
@@ -320,7 +320,7 @@ private fun MiniPillContent(
                         translationX = offsetX.value + if (swipeDir < 0) w else -w
                         alpha = (0.55f + 0.45f * abs(offsetX.value) / w).coerceIn(0f, 1f)
                     },
-            ) { MiniPlayerBody(player, neighbor, {}, {}, showProgress = false) }
+            ) { MiniPlayerBody(player, neighbor, {}, {}, showProgress = false, reserveLike = true) }
         }
     }
 }

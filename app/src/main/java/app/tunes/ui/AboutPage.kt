@@ -85,7 +85,7 @@ private fun copyText(context: Context, text: String, message: String) {
     val cm = context.getSystemService(ClipboardManager::class.java) ?: return
     cm.setPrimaryClip(ClipData.newPlainText("Olyuno", text))
     // Android 13+ sudah menampilkan konfirmasi salin sendiri.
-    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    if (Build.VERSION.SDK_INT < 33) TopMessages.show(message)
 }
 
 /**
@@ -142,7 +142,7 @@ fun AboutPage(
                 InfoRow(Icons.Rounded.Update, t("Terakhir diperbarui"), info.updated, copied)
                 MenuDivider()
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.ContentCopy) },
                     label = t("Salin semua info"),
                     description = t("Berguna saat melaporkan masalah."),
                     bold = true,
@@ -223,7 +223,7 @@ private fun DeveloperCard() {
 private fun InfoRow(icon: ImageVector, label: String, value: String, copiedMessage: String) {
     val context = LocalContext.current
     MenuRow(
-        leading = { Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp)) },
+        leading = { MenuBadge(icon) },
         label = label,
         description = value,
         onClick = { copyText(context, value, copiedMessage) },

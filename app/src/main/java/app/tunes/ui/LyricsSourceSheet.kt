@@ -44,7 +44,6 @@ import app.tunes.i18n.t
  * Sheet pendek untuk memilih layanan lirik. Awalnya hanya "Otomatis" + "Lainnya ›"; setelah "Lainnya"
  * diketuk, sheet melebar secukupnya dan menampilkan LRCLIB, Better Lyrics, Lyrics Plus, dan BiniLyrics.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LyricsSourceSheet(
     current: LyricsSource,
@@ -53,112 +52,36 @@ fun LyricsSourceSheet(
     onDismiss: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(current != LyricsSource.Auto) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        scrimColor = ModalScrim,
-        shape = ModalSheetShape,
-        dragHandle = { ModalDragHandle() },
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        // Layar pemutar memakai skema warna gelap dengan teks putih; sheet harus ikut, kalau tidak
-        // teks putih jatuh di atas latar terang bawaan dan tidak terbaca.
-        containerColor = sheetContainerColor(),
-        contentColor = sheetContentColor(),
-    ) {
-        SheetThemed {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                // Landscape: layar pendek, isi sheet harus bisa digulir.
-                .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .navigationBarsPadding()
-                .smoothContentSize(),
-        ) {
-            Text(
-                t("Lirik"),
-                color = sheetInk,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-            )
-            Spacer(Modifier.height(4.dp))
-            SourceRow(LyricsSource.Auto, current, availability, onSelect)
-            if (!expanded) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { expanded = true }
-                        .padding(horizontal = 24.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        t("Lainnya"),
-                        color = sheetInk,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                SourceRow(LyricsSource.Lrclib, current, availability, onSelect)
-                SourceRow(LyricsSource.BetterLyrics, current, availability, onSelect)
-                SourceRow(LyricsSource.LyricsPlus, current, availability, onSelect)
-                SourceRow(LyricsSource.BiniLyrics, current, availability, onSelect)
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-        }
+    val sources = if (expanded) {
+        listOf(LyricsSource.Auto, LyricsSource.Lrclib, LyricsSource.BetterLyrics, LyricsSource.LyricsPlus, LyricsSource.BiniLyrics)
+    } else {
+        listOf(LyricsSource.Auto)
     }
+    ChoiceActionSheet(
+        title = t("Lirik"),
+        options = sources.map { ChoiceOption(it, t(it.label), sourceDescription(it, availability)) },
+        selected = current,
+        onPick = onSelect,
+        onDismiss = onDismiss,
+        footer = { ActionSheetFooterRow(t("Lainnya"), chevron = true, onClick = { expanded = true }) },
+        showFooter = !expanded,
+    )
 }
 
-@Composable
-private fun SourceRow(
-    source: LyricsSource,
-    current: LyricsSource,
-    availability: Map<LyricsSource, LyricsKind>,
-    onSelect: (LyricsSource) -> Unit,
-) {
-    val selected = source == current
-    // Deskripsi per layanan untuk lagu ini; Otomatis tetap "Pemilihan lirik yang cocok".
-    // Belum / gagal dicek (mis. tanpa jaringan) = "Lirik tersedia".
-    val description = if (source == LyricsSource.Auto) source.description else when (availability[source]) {
-        LyricsKind.None -> "Lirik tidak tersedia"
-        LyricsKind.Word -> "Menampilkan lirik per kata"
-        LyricsKind.Line -> "Menampilkan lirik per baris"
-        LyricsKind.Plain -> "Lirik tidak sinkron"
-        null -> "Lirik tersedia"
-    }
-    val accent = MaterialTheme.colorScheme.primary
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable { onSelect(source) }
-            .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(t(source.label), color = sheetInk, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                t(description),
-                style = MaterialTheme.typography.bodySmall,
-                color = sheetInk.copy(alpha = 0.72f),
-            )
-        }
-        RadioButton(
-            selected = selected,
-            onClick = { onSelect(source) },
-            colors = RadioButtonDefaults.colors(
-                selectedColor = accent,
-                unselectedColor = sheetInk.copy(alpha = 0.72f),
-            ),
-        )
-    }
-}
+/**
+ * Deskripsi per layanan untuk lagu ini; Otomatis tetap "Pemilihan lirik yang cocok".
+ * Belum / gagal dicek (mis. tanpa jaringan) = "Lirik tersedia".
+ */
+private fun sourceDescription(source: LyricsSource, availability: Map<LyricsSource, LyricsKind>): String =
+    t(
+        if (source == LyricsSource.Auto) source.description else when (availability[source]) {
+            LyricsKind.None -> "Lirik tidak tersedia"
+            LyricsKind.Word -> "Menampilkan lirik per kata"
+            LyricsKind.Line -> "Menampilkan lirik per baris"
+            LyricsKind.Plain -> "Lirik tidak sinkron"
+            null -> "Lirik tersedia"
+        },
+    )
 
 /** Handle sheet yang dipakai semua sheet di layar lirik (putih transparan di atas latar gelap). */
 @Composable

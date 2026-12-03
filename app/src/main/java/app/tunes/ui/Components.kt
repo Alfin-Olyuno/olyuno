@@ -67,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -170,7 +171,8 @@ fun SongRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = songTitleColor(if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface),
+                fontWeight = songTitleWeight(),
             )
             val sub = buildString {
                 append(song.artist)
@@ -229,6 +231,7 @@ fun SongMenu(vm: MainViewModel, song: SongItem, dismiss: () -> Unit) {
         SheetMenuItem(
             if (downloaded) t("Hapus unduhan") else t("Unduh"),
             if (downloaded) Icons.Rounded.Delete else Icons.Rounded.Download,
+            destructive = downloaded,
         ) {
             if (downloaded) vm.removeDownload(song) else vm.download(song)
             dismiss()
@@ -262,7 +265,7 @@ fun MiniPlayer(
                 glass,
             ),
     ) {
-        MiniPlayerBody(state, song, onToggle, onNext)
+        MiniPlayerBody(state, song, onToggle, onNext, showLike = true)
     }
 }
 
@@ -279,6 +282,9 @@ internal fun MiniPlayerBody(
     onNext: () -> Unit,
     showProgress: Boolean = true,
     onSeek: ((Long) -> Unit)? = null,
+    /** Tombol love (suka) di sebelah tombol putar. Kartu tetangga saat digeser hanya menyisakan ruangnya ([reserveLike]). */
+    showLike: Boolean = false,
+    reserveLike: Boolean = false,
 ) {
     Box(Modifier.fillMaxWidth().height(60.dp)) {
     if (showProgress) {
@@ -299,6 +305,8 @@ internal fun MiniPlayerBody(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium,
+                color = songTitleColor(Color.Unspecified),
+                fontWeight = songTitleWeight(),
             )
             Text(
                 song.artist,
@@ -308,12 +316,25 @@ internal fun MiniPlayerBody(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (showLike) {
+            MiniLikeButton(song)
+        } else if (reserveLike) {
+            Spacer(Modifier.size(48.dp))
+        }
         PlayPauseButton(state, onToggle)
         SmoothIconButton(onClick = onNext, enabled = state.hasNext) {
             Icon(Icons.Rounded.SkipNext, contentDescription = t("Berikutnya"))
         }
     }
     }
+}
+
+/** Tombol love di pemutar mini: sama seperti di layar pemutar, ikut tersimpan ke Disukai (dan akun YouTube Music bila login). */
+@Composable
+private fun MiniLikeButton(song: SongItem) {
+    val vm: app.tunes.MainViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val liked by remember(song.videoId) { vm.isLiked(song.videoId) }.collectAsState(initial = false)
+    SmoothIconButton(onClick = { vm.toggleLike(song) }) { LikedIcon(liked) }
 }
 
 /**
@@ -436,6 +457,8 @@ internal fun MiniPlayerCompact(state: PlayerState, song: SongItem, onToggle: () 
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium,
+                color = songTitleColor(Color.Unspecified),
+                fontWeight = songTitleWeight(),
             )
             Text(
                 song.artist,
@@ -479,6 +502,34 @@ fun playCircleColors(): PlayCircleColors? {
  */
 @Composable
 fun invertedIconColor(): Color? = playCircleColors()?.circle
+
+/** Tampilan terang: Putih, atau Ikuti sistem saat sistem terang (Kustom dan gelap tidak termasuk). */
+@Composable
+fun isWhiteAppearance(): Boolean {
+    val context = LocalContext.current
+    val appearance = remember(context) { (context.applicationContext as OlyunoApp).container.appearance }
+    val mode by appearance.mode.collectAsState()
+    return mode != app.tunes.data.ColorMode.Custom && MaterialTheme.colorScheme.background.luminance() > 0.5f
+}
+
+/** Judul lagu: tebal di semua tampilan; hitam di tampilan Putih / Ikuti sistem terang, selain itu warna bawaan (putih di tampilan gelap). */
+@Composable
+fun songTitleColor(default: Color): Color = if (isWhiteAppearance()) Color.Black else default
+
+@Composable
+fun songTitleWeight(): androidx.compose.ui.text.font.FontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+
+/** Isian dianggap putih/terang bila cukup cerah; teks di atasnya dibuat hitam tebal. */
+fun isLightFill(container: Color): Boolean =
+    container.luminance() > 0.6f
+
+/** Teks di tombol/chip berisian: selalu tebal (hitam di isian terang, putih di isian gelap). */
+@Suppress("UNUSED_PARAMETER")
+fun lightFillWeight(container: Color): androidx.compose.ui.text.font.FontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+
+/** Warna teks di atas isian putih/terang: hitam; di isian gelap tidak diubah (Unspecified). */
+fun lightFillInk(container: Color): Color =
+    if (isLightFill(container)) Color.Black else Color.Unspecified
 
 @Composable
 private fun PlayPauseButton(state: PlayerState, onToggle: () -> Unit) {

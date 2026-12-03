@@ -77,9 +77,7 @@ fun SettingsPage(
                     AccountNameRow(account, hasCustomName, onRenameAccount)
                     MenuDivider()
                     SwitchMenuRow(
-                        leading = {
-                            Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(24.dp))
-                        },
+                        leading = { MenuBadge(Icons.Rounded.Sync) },
                         label = t("Otomatis sinkronisasi dengan akun"),
                         checked = autoSync,
                         onChange = onAutoSyncChange,

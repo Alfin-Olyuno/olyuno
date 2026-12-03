@@ -74,32 +74,18 @@ private fun PlaylistNameDialog(
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = {
-            DialogDim()
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(60) },
-                singleLine = true,
-                label = { Text(t("Nama playlist")) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Batal")) } },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(name.trim()) },
-                enabled = name.isNotBlank(),
-                shape = RoundedCornerShape(50),
-            ) { Text(confirmText) }
-        },
-    )
+    IosDialog(
+        onDismiss = onDismiss,
+        title = title,
+        actions = listOf(
+            IosAction(t("Batal"), onDismiss, tone = IosTone.Plain),
+            IosAction(confirmText, { onConfirm(name.trim()) }, bold = true, enabled = name.isNotBlank()),
+        ),
+    ) {
+        Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 16.dp)) {
+            IosTextField(value = name, onValueChange = { name = it.take(60) }, placeholder = t("Nama playlist"))
+        }
+    }
 }
 
 // ------------------------------------------------------------ pemilih playlist
@@ -128,31 +114,25 @@ fun PlaylistPickerHost(vm: MainViewModel) {
         )
         return
     }
-    AlertDialog(
-        onDismissRequest = vm::closePlaylistPicker,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = {
-            DialogDim()
-            Text(t("Tambah ke playlist"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        },
-        text = {
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                PickerRow(icon = Icons.Rounded.Add, label = t("Playlist baru"), sub = null) { creating = true }
-                playlists.forEach { pl ->
-                    PickerRow(
-                        icon = Icons.Rounded.QueueMusic,
-                        label = pl.name,
-                        sub = t("%d lagu", pl.songs.size),
-                    ) {
-                        vm.addToPlaylist(pl, picked)
-                        vm.closePlaylistPicker()
-                    }
+    IosDialog(
+        onDismiss = vm::closePlaylistPicker,
+        title = t("Tambah ke playlist"),
+        actions = listOf(IosAction(t("Batal"), vm::closePlaylistPicker, tone = IosTone.Plain)),
+    ) {
+        Column(Modifier.padding(horizontal = 22.dp)) {
+            PickerRow(icon = Icons.Rounded.Add, label = t("Playlist baru"), sub = null) { creating = true }
+            playlists.forEach { pl ->
+                PickerRow(
+                    icon = Icons.Rounded.QueueMusic,
+                    label = pl.name,
+                    sub = t("%d lagu", pl.songs.size),
+                ) {
+                    vm.addToPlaylist(pl, picked)
+                    vm.closePlaylistPicker()
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = vm::closePlaylistPicker) { Text(t("Batal")) } },
-    )
+        }
+    }
 }
 
 @Composable
@@ -408,7 +388,11 @@ fun LocalPlaylistDetailPage(
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text(t("Putar"))
+                                Text(
+                                    t("Putar"),
+                                    color = lightFillInk(MaterialTheme.colorScheme.primary),
+                                    fontWeight = lightFillWeight(MaterialTheme.colorScheme.primary),
+                                )
                             }
                             FilledTonalButton(
                                 onClick = { vm.playList(ordered.shuffled(), 0) },
@@ -439,7 +423,7 @@ fun LocalPlaylistDetailPage(
                                         vm.moveInPlaylist(playlist.id, song.videoId, 1); dismiss()
                                     }
                                 }
-                                SheetMenuItem(t("Hapus dari playlist"), Icons.Rounded.Delete) {
+                                SheetMenuItem(t("Hapus dari playlist"), Icons.Rounded.Delete, destructive = true) {
                                     vm.removeFromPlaylist(playlist.id, song.videoId); dismiss()
                                 }
                             },

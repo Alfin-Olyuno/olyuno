@@ -23,8 +23,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -184,6 +182,8 @@ private fun PendingDownloadRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyLarge,
+                color = songTitleColor(androidx.compose.ui.graphics.Color.Unspecified),
+                fontWeight = songTitleWeight(),
             )
             Text(
                 text = status,
@@ -265,24 +265,13 @@ private fun DownloadedCollectionRow(
             IconButton(onClick = { menuOpen = true }) {
                 Icon(Icons.Rounded.MoreVert, contentDescription = t("Menu"))
             }
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false },
-                containerColor = glassMenuColor(),
-                border = glassEdge(),
-            ) {
+            IosDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 if (!complete) {
-                    DropdownMenuItem(
-                        text = { Text("Ulangi unduhan") },
-                        leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
-                        onClick = { onRetry(); menuOpen = false },
-                    )
+                    IosMenuItem(t("Ulangi unduhan"), Icons.Rounded.Refresh, divider = false) { onRetry(); menuOpen = false }
                 }
-                DropdownMenuItem(
-                    text = { Text("Hapus unduhan") },
-                    leadingIcon = { Icon(Icons.Rounded.Delete, null) },
-                    onClick = { onRemove(); menuOpen = false },
-                )
+                IosMenuItem(t("Hapus unduhan"), Icons.Rounded.Delete, destructive = true, divider = !complete) {
+                    onRemove(); menuOpen = false
+                }
             }
         }
     }

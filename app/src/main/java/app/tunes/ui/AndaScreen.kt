@@ -144,11 +144,11 @@ internal fun SectionTitle(text: String) {
 
 /** Kartu pembungkus satu kelompok menu. */
 @Composable
-internal fun MenuGroup(content: @Composable ColumnScope.() -> Unit) {
+internal fun MenuGroup(top: androidx.compose.ui.unit.Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+            .padding(start = 16.dp, end = 16.dp, top = top)
             .clip(RoundedCornerShape(20.dp))
             // Gaya Kaca: kartu agak tembus dengan garis tipis di tepinya; gaya Biasa: solid seperti semula.
             .background(glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh)),
@@ -159,7 +159,8 @@ internal fun MenuGroup(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 internal fun MenuDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp),
+        // Garis mulai dari awal label (20 + 30 + 14dp) sampai tepi kartu, seperti daftar Pengaturan iOS.
+        modifier = Modifier.padding(start = 64.dp),
         thickness = 1.dp,
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
     )
@@ -197,12 +198,13 @@ internal fun MenuRow(
                 .fillMaxWidth()
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .then(if (dimmed) Modifier.alpha(0.38f) else Modifier)
-                .heightIn(min = 60.dp)
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .heightIn(min = 54.dp)
+                .padding(horizontal = 20.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            leading()
-            Column(Modifier.weight(1f).padding(start = 18.dp)) {
+            // Slot ikon tetap 30dp supaya label semua baris sejajar (ikon polos, foto, atau lencana).
+            Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { leading() }
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 Text(
                     label,
                     style = MaterialTheme.typography.titleMedium,
@@ -221,13 +223,30 @@ internal fun MenuRow(
     }
 }
 
-/** Menu biasa: ikon polos di kiri, label, (badge angka), panah di kanan. */
+/** Ikon di dalam kotak kecil berwarna aksen (gaya Pengaturan iOS); dipakai sebagai `leading` baris menu. */
+@Composable
+internal fun MenuBadge(icon: ImageVector, destructive: Boolean = false) {
+    Box(
+        Modifier
+            .size(30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = if (destructive) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
+        )
+    }
+}
+
+/** Menu biasa: ikon dalam lencana berwarna di kiri, label, (badge angka), panah di kanan. */
 @Composable
 internal fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit, badge: Int = 0, description: String? = null) {
     MenuRow(
-        leading = {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
-        },
+        leading = { MenuBadge(icon) },
         label = label,
         onClick = onClick,
         description = description,
@@ -296,43 +315,37 @@ internal fun AccountNameRow(account: AccountInfo, hasCustomName: Boolean, onRena
 private fun RenameAccountDialog(current: String, canReset: Boolean, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(current) }
     val clean = text.trim()
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = {
-            DialogDim()
-            Text(t("Ganti nama"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        },
-        text = {
-            Column {
-                androidx.compose.material3.OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it.take(30) },
-                    singleLine = true,
-                    label = { Text(t("Nama")) },
-                    supportingText = { Text("${text.length}/30") },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+    IosDialog(
+        onDismiss = onDismiss,
+        title = t("Ganti nama"),
+        actions = listOf(
+            IosAction(t("Batal"), onDismiss, tone = IosTone.Plain),
+            IosAction(t("Simpan"), { onSave(clean) }, bold = true, enabled = clean.isNotEmpty() && clean != current),
+        ),
+    ) {
+        Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 16.dp)) {
+            IosTextField(value = text, onValueChange = { text = it.take(30) }, placeholder = t("Nama"))
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp, start = 4.dp, end = 4.dp)) {
                 Text(
                     t("Nama akun Olyuno"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.weight(1f),
                 )
-                if (canReset) {
-                    androidx.compose.material3.TextButton(onClick = { onSave("") }, modifier = Modifier.padding(top = 4.dp)) {
-                        Text(t("Pakai nama asli"))
-                    }
-                }
+                Text(
+                    "${text.length}/30",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = { onSave(clean) }, enabled = clean.isNotEmpty() && clean != current) {
-                Text(t("Simpan"))
+            if (canReset) {
+                Text(
+                    t("Pakai nama asli"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 12.dp).clickable { onSave("") },
+                )
             }
-        },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(t("Batal")) } },
-    )
+        }
+    }
 }

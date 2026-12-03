@@ -35,6 +35,6 @@ fun QueueMenu(vm: MainViewModel, song: SongItem, index: Int, current: Int, size:
         SheetMenuItem(t("Mulai radio"), Icons.Rounded.Radio) { vm.startRadio(song); dismiss() }
     }
     if (index != current) {
-        SheetMenuItem(t("Hapus dari antrean"), Icons.Rounded.Delete) { vm.removeQueueItem(index); dismiss() }
+        SheetMenuItem(t("Hapus dari antrean"), Icons.Rounded.Delete, destructive = true) { vm.removeQueueItem(index); dismiss() }
     }
 }

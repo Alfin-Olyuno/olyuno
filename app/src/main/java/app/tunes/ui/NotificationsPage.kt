@@ -207,7 +207,7 @@ fun NotificationsPage(
             SectionTitle(t("Pengumuman & rilis"))
             MenuGroup {
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Mail, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Mail) },
                     label = t("Pengumuman baru"),
                     description = t("Diberi tahu saat ada pengumuman baru dari Olyuno."),
                     checked = announceOn,
@@ -216,7 +216,7 @@ fun NotificationsPage(
                 )
                 MenuDivider()
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.LibraryMusic, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.LibraryMusic) },
                     label = t("Rilis baru artis yang diikuti"),
                     description = t("Diberi tahu saat artis yang kamu ikuti merilis album, single, atau EP baru. Dicek beberapa kali sehari."),
                     checked = releasesOn,
@@ -229,7 +229,7 @@ fun NotificationsPage(
             SectionTitle(t("Bagikan video"))
             MenuGroup {
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Movie, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Movie) },
                     label = t("Render video di latar belakang"),
                     description = t("Render tetap jalan saat aplikasi ditutup, dengan notifikasi progres dan hasil. Kalau dimatikan, render berhenti saat halaman Bagikan video ditutup."),
                     checked = renderOn,
@@ -242,7 +242,7 @@ fun NotificationsPage(
             SectionTitle(t("Streak"))
             MenuGroup {
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.LocalFireDepartment) },
                     label = t("Pengingat streak"),
                     description = t("Diingatkan kalau streak hari ini belum terhitung."),
                     checked = streakOn,
@@ -251,7 +251,7 @@ fun NotificationsPage(
                 )
                 MenuDivider()
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Schedule) },
                     label = t("Waktu pengingat"),
                     onClick = if (streakOn) {
                         {
@@ -274,7 +274,7 @@ fun NotificationsPage(
                 }
                 MenuDivider()
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.NightsStay, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.NightsStay) },
                     label = t("Pengingat terakhir"),
                     description = t("Sekali lagi menjelang pergantian hari kalau streak masih belum terhitung."),
                     checked = lastOn,
@@ -283,7 +283,7 @@ fun NotificationsPage(
                 )
                 MenuDivider()
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Schedule) },
                     label = t("Waktu pengingat terakhir"),
                     onClick = if (lastOn) {
                         {
@@ -310,7 +310,7 @@ fun NotificationsPage(
             SectionTitle(t("Unduhan"))
             MenuGroup {
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.ErrorOutline, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.ErrorOutline) },
                     label = t("Unduhan gagal"),
                     description = t("Saat ada lagu yang gagal diunduh, lengkap dengan tombol ulangi."),
                     checked = failedOn,
@@ -319,7 +319,7 @@ fun NotificationsPage(
                 )
                 MenuDivider()
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.TaskAlt, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.TaskAlt) },
                     label = t("Unduhan selesai"),
                     description = t("Saat playlist atau lagu selesai diunduh."),
                     checked = doneOn,
@@ -328,7 +328,7 @@ fun NotificationsPage(
                 )
                 MenuDivider()
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.Downloading, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.Downloading) },
                     label = t("Progres unduhan"),
                     description = t("Selalu tampil selama mengunduh."),
                     dimmed = !granted,

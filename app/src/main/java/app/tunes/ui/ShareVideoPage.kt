@@ -299,15 +299,15 @@ fun ShareVideoPage(
     fun startExport(save: Boolean) {
         if (exporting) return
         if (exportState.running) {
-            Toast.makeText(context, t("Video lain masih dibuat"), Toast.LENGTH_SHORT).show()
+            TopMessages.show(t("Video lain masih dibuat"))
             return
         }
         if (lines.isEmpty()) {
-            Toast.makeText(context, t("Lirik tersinkron belum tersedia untuk lagu ini"), Toast.LENGTH_SHORT).show()
+            TopMessages.show(t("Lirik tersinkron belum tersedia untuk lagu ini"))
             return
         }
         if (save && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            Toast.makeText(context, t("Simpan butuh Android 10 ke atas, gunakan Bagikan"), Toast.LENGTH_LONG).show()
+            TopMessages.show(t("Simpan butuh Android 10 ke atas, gunakan Bagikan"))
             return
         }
         val (rw, rh) = VideoExporter.resolveSize(ratio, res)

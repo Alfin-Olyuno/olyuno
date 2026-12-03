@@ -68,7 +68,7 @@ fun AiSettingsPage(
             SectionTitle(t("Riwayat"))
             MenuGroup {
                 SwitchMenuRow(
-                    leading = { Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.History) },
                     label = t("Simpan riwayat chat"),
                     description = t("Obrolan baru disimpan di perangkat dan muncul di Riwayat chat."),
                     checked = saveHistory,
@@ -76,7 +76,7 @@ fun AiSettingsPage(
                 )
                 MenuDivider()
                 MenuRow(
-                    leading = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    leading = { MenuBadge(Icons.Rounded.DeleteOutline) },
                     label = t("Hapus riwayat Olyuno AI"),
                     description = if (history.isEmpty()) t("Belum ada obrolan tersimpan") else t("%d obrolan tersimpan", history.size),
                     dimmed = history.isEmpty(),

@@ -37,7 +37,7 @@ fun OfflineToastEffect() {
             if (isOffline()) {
                 if (!shown) {
                     shown = true
-                    Toast.makeText(app, t("Kamu sedang offline."), Toast.LENGTH_SHORT).show()
+                    TopMessages.show(t("Kamu sedang offline."))
                 }
             } else {
                 shown = false
@@ -54,7 +54,7 @@ fun OfflineToastEffect() {
                 // Hanya kalau tadi sudah diberi tahu offline (pindah Wi-Fi <-> seluler tidak memicunya).
                 if (shown) {
                     shown = false
-                    Toast.makeText(app, t("Kamu kembali online."), Toast.LENGTH_SHORT).show()
+                    TopMessages.show(t("Kamu kembali online."))
                 }
             }
         }

@@ -216,6 +216,10 @@ fun OlyunoRoot(
     LaunchedEffect(Unit) {
         vm.messages.collect { topMessage.show(it) }
     }
+    // Pesan dari halaman dan dialog (dulu Toast sistem).
+    LaunchedEffect(Unit) {
+        TopMessages.flow.collect { topMessage.show(it) }
+    }
 
     // Buka "Terakhir dilihat": muat ulang riwayat dari akun (kalau sudah masuk).
     LaunchedEffect(libraryPage) {
@@ -739,41 +743,32 @@ fun OlyunoRoot(
         PlaylistPickerHost(vm)
 
         if (showLogoutConfirm) {
-            AlertDialog(
-                onDismissRequest = { showLogoutConfirm = false },
-                title = { Text(t("Keluar dari akun?")) },
-                text = {
-                    Text(
-                        t("Data yang belum tersinkron bisa hilang setelah keluar. Ekspor dulu supaya aman."),
-                        modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                    )
-                },
-                confirmButton = {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Button(
-                            onClick = {
-                                showLogoutConfirm = false
-                                logoutAfterExport = true
-                                val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-                                exportLauncher.launch("olyuno-cadangan-$day.json")
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(t("Ekspor data & keluar")) }
-                        TextButton(
-                            onClick = {
-                                showLogoutConfirm = false
-                                vm.logout()
-                                andaPage = -1
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        ) { Text(t("Keluar tanpa ekspor")) }
-                        TextButton(
-                            onClick = { showLogoutConfirm = false },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(t("Batal")) }
-                    }
-                },
+            IosDialog(
+                onDismiss = { showLogoutConfirm = false },
+                title = t("Keluar dari akun?"),
+                message = t("Data yang belum tersinkron bisa hilang setelah keluar. Ekspor dulu supaya aman."),
+                actions = listOf(
+                    IosAction(
+                        t("Ekspor data & keluar"),
+                        {
+                            showLogoutConfirm = false
+                            logoutAfterExport = true
+                            val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                            exportLauncher.launch("olyuno-cadangan-$day.json")
+                        },
+                        bold = true,
+                    ),
+                    IosAction(
+                        t("Keluar tanpa ekspor"),
+                        {
+                            showLogoutConfirm = false
+                            vm.logout()
+                            andaPage = -1
+                        },
+                        tone = IosTone.Destructive,
+                    ),
+                    IosAction(t("Batal"), { showLogoutConfirm = false }, tone = IosTone.Plain),
+                ),
             )
         }
 
@@ -782,11 +777,7 @@ fun OlyunoRoot(
                 onCookie = { cookie ->
                     vm.completeLogin(cookie) { ok ->
                         showLogin = false
-                        android.widget.Toast.makeText(
-                            context,
-                            if (ok) t("Berhasil masuk") else t("Gagal masuk, coba lagi"),
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
+                        topMessage.show(if (ok) t("Berhasil masuk") else t("Gagal masuk, coba lagi"))
                     }
                 },
                 onBack = { showLogin = false },

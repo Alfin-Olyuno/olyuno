@@ -32,7 +32,7 @@ fun copyLyrics(context: Context, text: String) {
     cm.setPrimaryClip(ClipData.newPlainText("Lirik", text))
     // Android 13+ sudah menampilkan konfirmasi salin sendiri.
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        Toast.makeText(context, t("Lirik disalin"), Toast.LENGTH_SHORT).show()
+        TopMessages.show(t("Lirik disalin"))
     }
 }
 
@@ -46,7 +46,7 @@ fun shareLyrics(context: Context, title: String, artist: String, text: String) {
     try {
         context.startActivity(Intent.createChooser(send, t("Bagikan lirik")))
     } catch (e: Exception) {
-        Toast.makeText(context, t("Tidak ada aplikasi untuk berbagi"), Toast.LENGTH_SHORT).show()
+        TopMessages.show(t("Tidak ada aplikasi untuk berbagi"))
     }
 }
 
@@ -65,6 +65,6 @@ fun shareSongLink(context: Context, title: String, artist: String, videoId: Stri
     try {
         context.startActivity(Intent.createChooser(send, t("Bagikan lagu")))
     } catch (e: Exception) {
-        Toast.makeText(context, t("Tidak ada aplikasi untuk berbagi"), Toast.LENGTH_SHORT).show()
+        TopMessages.show(t("Tidak ada aplikasi untuk berbagi"))
     }
 }

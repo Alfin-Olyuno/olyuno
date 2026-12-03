@@ -28,40 +28,13 @@ fun ConfirmDeleteDialog(
     dismissText: String = t("Batal"),
 ) {
     val scheme = MaterialTheme.colorScheme
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.width(280.dp),
-        shape = RoundedCornerShape(28.dp),
-        containerColor = glassContainer(scheme.surfaceContainerHigh),
-        title = {
-            DialogDim()
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-            )
-        },
-        text = {
-            Text(
-                message,
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(dismissText) }
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = scheme.error,
-                    contentColor = scheme.onError,
-                ),
-            ) { Text(confirmText) }
-        },
+    IosDialog(
+        onDismiss = onDismiss,
+        title = title,
+        message = message,
+        actions = listOf(
+            IosAction(dismissText, onDismiss, tone = IosTone.Plain),
+            IosAction(confirmText, onConfirm, tone = IosTone.Destructive, bold = true),
+        ),
     )
 }

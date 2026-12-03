@@ -86,7 +86,9 @@ fun SleepTimerSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Nilai pilihan "Akhir lagu" di antara pilihan menit (menit selalu positif). */
+private const val SLEEP_TRACK_END = -1
+
 @Composable
 private fun SleepTimerSheetContent(
     state: SleepTimerState,
@@ -96,96 +98,28 @@ private fun SleepTimerSheetContent(
     onDismiss: () -> Unit,
 ) {
     val label = sleepTimerLabel(state)
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        scrimColor = ModalScrim,
-        shape = ModalSheetShape,
-        dragHandle = { ModalDragHandle() },
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = sheetContainerColor(),
-        contentColor = sheetContentColor(),
-    ) {
-        SheetThemed {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                // Landscape: layar pendek, isi sheet harus bisa digulir.
-                .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .navigationBarsPadding(),
-        ) {
-            Text(
-                t("Timer tidur"),
-                color = sheetInk,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-            )
-            if (state.active) {
-                Text(
-                    if (state.untilTrackEnd) t("Berhenti di akhir lagu") else t("Berhenti dalam %s", label),
-                    color = sheetInk.copy(alpha = 0.72f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                )
-            }
-            Spacer(Modifier.height(4.dp))
-            SleepMinutes.forEach { m ->
-                SleepOption(
-                    label = t("%d menit", m),
-                    selected = !state.untilTrackEnd && state.endAtMs > 0L && state.minutes == m,
-                ) { onMinutes(m); onDismiss() }
-            }
-            SleepOption(label = t("Akhir lagu"), selected = state.untilTrackEnd) {
-                onTrackEnd()
-                onDismiss()
-            }
-            if (state.active) {
-                Text(
-                    t("Matikan timer"),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 8.dp)
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-                        .clickable { onCancel(); onDismiss() }
-                        .padding(vertical = 14.dp),
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-        }
+    val options = SleepMinutes.map { ChoiceOption(it, t("%d menit", it)) } +
+        ChoiceOption(SLEEP_TRACK_END, t("Akhir lagu"))
+    val selected: Int? = when {
+        state.untilTrackEnd -> SLEEP_TRACK_END
+        state.endAtMs > 0L -> state.minutes
+        else -> null
     }
-}
-
-@Composable
-private fun SleepOption(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 1.dp)
-            .modalOption(selected, onClick)
-            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            label,
-            color = sheetInk,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            modifier = Modifier.weight(1f),
-        )
-        RadioButton(
-            selected = selected,
-            onClick = onClick,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = MaterialTheme.colorScheme.primary,
-                unselectedColor = sheetInk.copy(alpha = 0.72f),
-            ),
-        )
-    }
+    ChoiceActionSheet(
+        title = t("Timer tidur"),
+        message = if (state.active) {
+            if (state.untilTrackEnd) t("Berhenti di akhir lagu") else t("Berhenti dalam %s", label)
+        } else null,
+        options = options,
+        selected = selected,
+        onPick = { value ->
+            if (value == SLEEP_TRACK_END) onTrackEnd() else onMinutes(value)
+            onDismiss()
+        },
+        onDismiss = onDismiss,
+        footer = {
+            ActionSheetFooterRow(t("Matikan timer"), emphasized = true, onClick = { onCancel(); onDismiss() })
+        },
+        showFooter = state.active,
+    )
 }

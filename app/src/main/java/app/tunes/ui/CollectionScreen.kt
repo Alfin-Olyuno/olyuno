@@ -33,8 +33,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -438,7 +436,12 @@ private fun CollectionHeader(
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Putar", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Putar",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = lightFillInk(MaterialTheme.colorScheme.onBackground),
+                        fontWeight = lightFillWeight(MaterialTheme.colorScheme.onBackground),
+                    )
                 }
 
                 if (ref.kind == app.tunes.innertube.CollectionKind.ARTIST && onToggleFollow != null) {
@@ -476,34 +479,15 @@ private fun CollectionHeader(
                     ) {
                         Icon(Icons.Rounded.MoreVert, contentDescription = t("Menu"))
                     }
-                    DropdownMenu(
-    expanded = menuOpen,
-    onDismissRequest = { menuOpen = false },
-    containerColor = glassMenuColor(),
-    border = glassEdge(),
-) {
-                        DropdownMenuItem(
-                            text = { Text("Putar acak") },
-                            leadingIcon = { Icon(Icons.Rounded.Shuffle, null) },
-                            onClick = { onShuffle(); menuOpen = false },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Tambah semua ke antrean") },
-                            leadingIcon = { Icon(Icons.Rounded.QueueMusic, null) },
-                            onClick = { onAddAll(); menuOpen = false },
-                        )
+                    IosDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        IosMenuItem(t("Putar acak"), Icons.Rounded.Shuffle, divider = false) { onShuffle(); menuOpen = false }
+                        IosMenuItem(t("Tambah semua ke antrean"), Icons.Rounded.QueueMusic) { onAddAll(); menuOpen = false }
                         if (downloaded) {
-                            DropdownMenuItem(
-                                text = { Text("Hapus unduhan") },
-                                leadingIcon = { Icon(Icons.Rounded.Delete, null) },
-                                onClick = { onRemoveDownload(); menuOpen = false },
-                            )
+                            IosMenuItem(t("Hapus unduhan"), Icons.Rounded.Delete, destructive = true) {
+                                onRemoveDownload(); menuOpen = false
+                            }
                         } else {
-                            DropdownMenuItem(
-                                text = { Text("Unduh") },
-                                leadingIcon = { Icon(Icons.Rounded.Download, null) },
-                                onClick = { onDownload(); menuOpen = false },
-                            )
+                            IosMenuItem(t("Unduh"), Icons.Rounded.Download) { onDownload(); menuOpen = false }
                         }
                     }
                 }
