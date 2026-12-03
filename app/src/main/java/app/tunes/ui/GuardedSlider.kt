@@ -36,7 +36,9 @@ fun GuardedSlider(
     onValueChangeFinished: (() -> Unit)? = null,
     thumb: (@Composable (SliderState) -> Unit)? = null,
     track: (@Composable (SliderState) -> Unit)? = null,
+    interactionSource: androidx.compose.foundation.interaction.MutableInteractionSource? = null,
 ) {
+    val source = interactionSource ?: remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val slop = LocalViewConfiguration.current.touchSlop
     val currentValue = rememberUpdatedState(value)
     val currentRange = rememberUpdatedState(valueRange)
@@ -84,6 +86,7 @@ fun GuardedSlider(
             valueRange = valueRange,
             steps = steps,
             onValueChangeFinished = finished,
+            interactionSource = source,
             thumb = thumb,
             track = track,
         )
@@ -96,6 +99,7 @@ fun GuardedSlider(
             valueRange = valueRange,
             steps = steps,
             onValueChangeFinished = finished,
+            interactionSource = source,
         )
     }
 }

@@ -1107,6 +1107,16 @@ private fun SeekSection(vm: MainViewModel, state: PlayerState) {
     val inv = invertedIconColor()
     val accent = inv ?: MaterialTheme.colorScheme.primary
     val trackBase = inv ?: Color.White
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val dragged by source.collectIsDraggedAsState()
+    val active = pressed || dragged || dragging != null
+    // Garis tipis saat diam, membesar saat ditekan atau digeser. Tanpa bulatan penanda.
+    val barHeight by androidx.compose.animation.core.animateDpAsState(
+        if (active) 12.dp else 4.dp,
+        androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 700f),
+        label = "seekBarHeight",
+    )
     Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
         GuardedSlider(
             value = (dragging ?: state.positionMs.toFloat()).coerceIn(0f, duration),
@@ -1116,15 +1126,8 @@ private fun SeekSection(vm: MainViewModel, state: PlayerState) {
                 dragging = null
             },
             valueRange = 0f..duration,
-            // Garis tipis (4dp) dan penanda bulat kecil, bukan bentuk bawaan yang tebal dan tinggi.
-            thumb = {
-                Box(
-                    Modifier
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(accent),
-                )
-            },
+            interactionSource = source,
+            thumb = { androidx.compose.foundation.layout.Spacer(Modifier.size(0.dp)) },
             track = { sliderState ->
                 val range = sliderState.valueRange
                 val fraction = if (range.endInclusive > range.start) {
@@ -1135,9 +1138,9 @@ private fun SeekSection(vm: MainViewModel, state: PlayerState) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(4.dp)
+                        .height(barHeight)
                         .clip(CircleShape)
-                        .background(trackBase.copy(alpha = if (inv != null) 0.35f else 0.24f)),
+                        .background(trackBase.copy(alpha = (if (inv != null) 0.35f else 0.24f) + if (active) 0.06f else 0f)),
                 ) {
                     Box(
                         Modifier

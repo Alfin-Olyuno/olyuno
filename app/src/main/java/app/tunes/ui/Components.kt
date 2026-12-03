@@ -286,15 +286,31 @@ internal fun MiniPlayerBody(
     showLike: Boolean = false,
     reserveLike: Boolean = false,
 ) {
+    // Saat garis durasi ditekan/digeser, garis membesar ke bawah; isi pil (sampul, judul, tombol) ikut turun sedikit
+    // supaya garis tidak menempel ke sampul dan teks.
+    var scrubbing by remember { mutableStateOf(false) }
+    val contentShift by animateFloatAsState(
+        if (scrubbing) 5f else 0f,
+        spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+        label = "miniContentShift",
+    )
     Box(Modifier.fillMaxWidth().height(60.dp)) {
     if (showProgress) {
         // Dibuat ulang tiap ganti lagu supaya garis langsung mulai dari kosong (tidak menyapu mundur).
         key(song.videoId) {
-            MiniProgressLine(state, onSeek, Modifier.align(Alignment.TopCenter).padding(horizontal = 26.dp))
+            MiniProgressLine(
+                state, onSeek,
+                Modifier.align(Alignment.TopCenter).padding(horizontal = 26.dp),
+                onActiveChange = { scrubbing = it },
+            )
         }
     }
     Row(
-        modifier = Modifier.fillMaxWidth().height(60.dp).padding(start = 10.dp, end = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(60.dp)
+            .graphicsLayer { translationY = contentShift.dp.toPx() }
+            .padding(start = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -329,12 +345,18 @@ internal fun MiniPlayerBody(
     }
 }
 
+/** Status suka terakhir per lagu, supaya mini player yang dibuat ulang di halaman baru langsung tahu statusnya (tanpa berkedip). */
+private val likedMemo = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
 /** Tombol love di pemutar mini: sama seperti di layar pemutar, ikut tersimpan ke Disukai (dan akun YouTube Music bila login). */
 @Composable
 private fun MiniLikeButton(song: SongItem) {
     val vm: app.tunes.MainViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-    val liked by remember(song.videoId) { vm.isLiked(song.videoId) }.collectAsState(initial = false)
-    SmoothIconButton(onClick = { vm.toggleLike(song) }) { LikedIcon(liked) }
+    // Nilai awal dari memo, bukan false: kalau tidak, tiap halaman baru status berubah false -> true dan terbaca sebagai "baru disukai".
+    val liked: Boolean? by remember(song.videoId) { vm.isLiked(song.videoId) }
+        .collectAsState(initial = likedMemo[song.videoId])
+    LaunchedEffect(liked) { liked?.let { likedMemo[song.videoId] = it } }
+    SmoothIconButton(onClick = { vm.toggleLike(song) }) { LikedIcon(liked ?: false, settled = liked != null) }
 }
 
 /**
@@ -349,7 +371,12 @@ private fun MiniLikeButton(song: SongItem) {
  *  - posisi hanya dikirim sekali, saat jari dilepas (bukan tiap frame), dan geseran bersifat relatif sehingga tidak melompat.
  */
 @Composable
-private fun MiniProgressLine(state: PlayerState, onSeek: ((Long) -> Unit)?, modifier: Modifier = Modifier) {
+private fun MiniProgressLine(
+    state: PlayerState,
+    onSeek: ((Long) -> Unit)?,
+    modifier: Modifier = Modifier,
+    onActiveChange: (Boolean) -> Unit = {},
+) {
     val duration = state.durationMs
     val target = if (duration > 0L) (state.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
     var dragFrac by remember { mutableStateOf<Float?>(null) }
@@ -360,10 +387,20 @@ private fun MiniProgressLine(state: PlayerState, onSeek: ((Long) -> Unit)?, modi
         animationSpec = tween(if (state.isPlaying) 500 else 150, easing = LinearEasing),
         label = "miniProgress",
     )
+    var pressed by remember { mutableStateOf(false) }
     val dragging = dragFrac != null
+    val active = dragging || pressed
+    LaunchedEffect(active) { onActiveChange(active) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onActiveChange(false) } }
     val fraction = dragFrac ?: held ?: animated
-    val thick by animateFloatAsState(if (dragging) 6f else 2f, tween(120), label = "miniProgressThick")
-    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dragging) 0.2f else 0.12f)
+    // Garis tipis saat diam, membesar jelas saat ditekan atau digeser. Tanpa bulatan penanda.
+    val thick by animateFloatAsState(
+        if (active) 10f else 2f,
+        spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+        label = "miniProgressThick",
+    )
+    // Warna mengikuti lagu/tema (warna utama), bukan hitam/putih tetap.
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = if (active) 0.24f else 0.12f)
     val fill = MaterialTheme.colorScheme.primary
 
     val slop = LocalViewConfiguration.current.touchSlop
@@ -378,6 +415,7 @@ private fun MiniProgressLine(state: PlayerState, onSeek: ((Long) -> Unit)?, modi
             val down = awaitFirstDown(requireUnconsumed = true, pass = PointerEventPass.Main)
             // Sentuhan jauh dari garis, atau lagu belum punya durasi: abaikan seluruh gestur ini (biarkan gestur lain jalan).
             if (down.position.y > zone || currentDuration.value <= 0L) return@awaitEachGesture
+            pressed = true
             val width = size.width.toFloat().coerceAtLeast(1f)
             var total = Offset.Zero
             var armed = false
@@ -426,6 +464,7 @@ private fun MiniProgressLine(state: PlayerState, onSeek: ((Long) -> Unit)?, modi
                 }
             }
             // Gestur batal / selesai tanpa seek: pastikan keadaan geser bersih.
+            pressed = false
             if (dragFrac != null && !armed) dragFrac = null
         }
     }
@@ -437,7 +476,6 @@ private fun MiniProgressLine(state: PlayerState, onSeek: ((Long) -> Unit)?, modi
             val r = CornerRadius(h / 2f)
             drawRoundRect(track, size = Size(size.width, h), cornerRadius = r)
             if (fraction > 0f) drawRoundRect(fill, size = Size(size.width * fraction, h), cornerRadius = r)
-            if (dragging) drawCircle(fill, radius = 4.dp.toPx(), center = Offset(size.width * fraction, h / 2f))
         }
     }
 }
@@ -571,33 +609,51 @@ fun PlayPauseIcon(playing: Boolean, modifier: Modifier = Modifier, tint: Color =
 fun LazyItemScope.smoothItem(): Modifier =
     if (LocalSmoothAnim.current) Modifier.animateItem() else Modifier
 
+/**
+ * Ikon love. Animasi hanya jalan saat status benar-benar berubah karena pengguna (bukan saat ikon baru tampil
+ * atau saat status baru selesai dimuat, lihat [settled]). Suka: ikon mengecil sedikit lalu memantul halus ke ukuran
+ * normal sambil bertukar isi; batal suka: menekan ringan lalu kembali tanpa pantulan.
+ */
 @Composable
-fun LikedIcon(liked: Boolean) {
-    // Animasi smooth nyala: ikon sedikit membesar lalu kembali saat baru disukai. Tidak bergerak saat pertama tampil.
+fun LikedIcon(liked: Boolean, settled: Boolean = true) {
     val smooth = LocalSmoothAnim.current
     val scale = remember { Animatable(1f) }
-    var first by remember { mutableStateOf(true) }
-    LaunchedEffect(liked) {
-        if (first) {
-            first = false
+    // Status pertama yang sudah pasti jadi acuan; hanya perubahan sesudahnya yang dianimasikan.
+    var baseline by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(liked, settled) {
+        if (!settled) return@LaunchedEffect
+        val prev = baseline
+        baseline = liked
+        if (prev == null || prev == liked || !smooth) {
+            scale.snapTo(1f)
             return@LaunchedEffect
         }
-        if (smooth && liked) {
-            scale.animateTo(1.3f, tween(90))
-            scale.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium))
+        if (liked) {
+            scale.snapTo(0.72f)
+            scale.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 260f))
         } else {
-            scale.snapTo(1f)
+            scale.snapTo(0.86f)
+            scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
         }
     }
-    Icon(
-        if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-        contentDescription = t("Suka"),
-        tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.graphicsLayer {
+    Box(
+        Modifier.graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value
         },
-    )
+    ) {
+        Crossfade(
+            targetState = liked,
+            animationSpec = if (smooth) tween(180) else snap(),
+            label = "likedIcon",
+        ) { isLiked ->
+            Icon(
+                if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                contentDescription = t("Suka"),
+                tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 

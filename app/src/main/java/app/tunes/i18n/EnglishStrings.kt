@@ -104,7 +104,7 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "Isi cadangan tidak lengkap" to "The backup is incomplete",
     "Selamat Datang di Olyuno!" to "Welcome to Olyuno!",
     "Terima kasih sudah memakai Olyuno." to "Thanks for using Olyuno.",
-    "Halo, Olyners!" to "Hello, Olyners!",
+    "Halo, Olyuners!" to "Hello, Olyuners!",
     "Dari Olyuno" to "From Olyuno",
     "Baru" to "New",
     "Dibuat di Indonesia" to "Made in Indonesia",

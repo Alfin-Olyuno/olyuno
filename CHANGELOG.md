@@ -10,6 +10,36 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Perbaikan: Salah ketik "Olyners" di pesan Selamat Datang
+
+- Salam di pesan bawaan halaman Informasi tertulis "Halo, Olyners!"; kini "Halo, Olyuners!" (`InfoStore.kt`). Kunci terjemahan Inggris di `EnglishStrings.kt` ikut disamakan ("Hello, Olyuners!") supaya terjemahannya tetap muncul.
+- Pesan yang dikirim dari server (Supabase) tidak ikut berubah; kalau ada yang masih salah ketik di sana, perbaiki di tabel pengumuman.
+
+## Perbaikan: Dialog, sheet, dan bilah tidak lagi menyatu atau tembus teks
+
+- **Penyebab teks hitam di dialog gelap** (mis. dialog Warna tampilan di tampilan Hitam): `IosDialog` tampil di jendela sendiri dan teks tanpa warna jatuh ke hitam bawaan, jadi menyatu dengan kartu gelap. Kini `IosDialog` menetapkan `LocalContentColor` ke `onSurface` tema, jadi semua judul, pilihan, dan baris info di semua dialog yang memakainya terbaca di Putih, Hitam, Ikuti sistem, dan Kustom.
+- **Isi di belakang tidak lagi tembus**: dialog, bottom sheet, kartu sheet, dan menu titik tiga kini solid (`windowContainer()` di `GlassSurfaces.kt`; `glassMenuColor()` dan `sheetContainerColor()` memakainya). Menu bahasa di menu lirik dan dialog Preview Dynamic Island juga.
+- **Bilah dan banner**: pemutar mini dan bilah tab dari 94% jadi 99% pekat (`BAR_GLASS_ALPHA`), banner pesan di atas layar dari 90% jadi 98%, dan pil status terjemahan dari 88% jadi 97%, supaya teks halaman di belakangnya tidak terlihat menembus.
+- Kartu di dalam halaman (Beranda, Anda, Streak, Analisis lirik) tidak diubah.
+- Perlu diperhatikan: belum diuji build di sini; cek dialog Warna tampilan di keempat warna tampilan, sheet pilihan, dan pemutar mini di atas daftar yang berteks.
+
+## Perbaikan: Slider durasi tanpa bulatan dan membesar saat disentuh
+
+- **Berlaku di semua slider durasi**: garis posisi di mini player, penggeser durasi di layar pemutar (portrait dan landscape), dan penggeser posisi di Bagikan video. Slider volume dan slider pengaturan lain tidak diubah.
+- **Tanpa bulatan penanda**: gagang bulat dihapus (di mini player bulatan yang muncul saat digeser juga dihapus). Di layar pemutar dan Bagikan video gagangnya diganti elemen kosong berukuran 0, jadi area sentuh dan penjaga geser (`GuardedSlider`) tidak berubah.
+- **Warna tetap mengikuti lagu/tema seperti sebelumnya**: mini player memakai warna utama, layar pemutar memakai warna tombol putar yang mengikuti sampul (`invertedIconColor()`) atau warna utama, Bagikan video memakai warna utama. Tidak ada warna hitam/putih tetap.
+- **Membesar saat ditekan atau digeser**: garis mini player 2 dp menjadi 10 dp (sebelumnya 6 dp, hanya saat digeser, kini juga saat ditekan di garis); garis di layar pemutar dan Bagikan video 4 dp menjadi 12 dp. Perubahan tebal memakai spring halus.
+- **Garis mini player tidak menempel ke sampul**: saat garis membesar (10 dp dari tepi atas), isi pil (sampul, judul, tombol) turun 5 dp dengan spring yang sama, lalu kembali saat dilepas. Sebelumnya garis menyentuh sampul yang mulai 10 dp dari atas. Status ditekan/digeser dikirim dari `MiniProgressLine` lewat `onActiveChange` ke `MiniPlayerBody`.
+- `GuardedSlider` punya parameter baru `interactionSource` (opsional) supaya status ditekan/digeser bisa dibaca pemanggil.
+- Perlu diperhatikan: belum diuji build di sini; cek di semua warna tampilan dan landscape.
+
+## Perbaikan: Animasi love di mini player
+
+- Penyebab pop saat buka halaman: `MiniLikeButton` memakai `collectAsState(initial = false)`, jadi status berubah false lalu true di tiap halaman baru dan terbaca sebagai "baru disukai". Kini nilai awal diambil dari memo status suka terakhir per lagu.
+- `LikedIcon` punya parameter `settled`: perubahan status yang hanya karena data selesai dimuat tidak dianimasikan.
+- Animasi: suka = mengecil lalu memantul halus, batal suka = tekan ringan tanpa pantulan, isi ikon bertukar dengan Crossfade 180 ms. Mati kalau animasi smooth dimatikan.
+- Perlu diperhatikan: belum diuji build di sini; cek di mini player dan layar pemutar.
+
 ## Perbaikan: Error kompilasi build
 
 - `PlaylistMenuSheet.kt` kurang import `Modifier`.

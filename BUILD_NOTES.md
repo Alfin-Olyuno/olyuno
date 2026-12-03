@@ -11,6 +11,10 @@ Catatan build harus pendek. Sebut hanya apa yang diperbaiki atau fitur barunya, 
 Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal karena sebab apa pun) lalu kodenya diperbaiki dan di-push ulang, itu BUKAN perbaikan baru. Perbaikan itu hanya usaha ulang untuk fitur atau perbaikan yang sama. Jadi catatan build tidak diubah sama sekali: tidak ada entri baru, tanggal tidak diganti, tidak ada baris `perbaikan:` tambahan, dan pesan commit sama persis dengan sebelumnya. Entri baru hanya dibuat kalau ada fitur atau perbaikan baru yang benar-benar terlihat oleh pengguna aplikasi.
 
 ### 2026-12-03
+perbaikan: Salah ketik di pesan Selamat Datang dibetulkan menjadi "Halo, Olyuners!".
+perbaikan: Dialog, sheet, dan menu kini terbaca jelas di semua warna tampilan, tidak lagi menyatu dengan teks atau tembus ke isi di belakangnya.
+perbaikan: Slider durasi kini tanpa bulatan dan membesar saat ditekan atau digeser.
+perbaikan: Tombol love di mini player tidak lagi muncul dengan animasi pop saat membuka halaman baru, dan animasinya lebih halus.
 perbaikan: Sheet pilihan (kualitas audio, Urutkan, Timer tidur, sumber lirik, batas cache) kini tampil sebagai kartu melayang dengan tombol Batal terpisah.
 perbaikan: Tampilan skeleton loading kini sama dengan bentuk aslinya, jadi layar tidak melonjak saat isi muncul.
 perbaikan: Halaman Informasi lebih rapi: ada tanggal, bagian Baru dan Sebelumnya, dan isi pesan tanpa ikon amplop besar.

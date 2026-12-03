@@ -21,11 +21,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +66,9 @@ fun IosDialog(
     val scheme = MaterialTheme.colorScheme
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         DialogDim()
+        // Dialog tampil di jendela sendiri: warna teks harus ditetapkan di sini, kalau tidak teks tanpa warna
+        // jatuh ke hitam dan menyatu dengan kartu gelap (tampilan Hitam / Kustom gelap).
+        CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp), contentAlignment = Alignment.Center) {
             Column(
                 Modifier
@@ -72,7 +77,7 @@ fun IosDialog(
                     .heightIn(max = 640.dp)
                     .smoothContentSize()
                     .clip(RoundedCornerShape(22.dp))
-                    .background(glassContainer(scheme.surfaceContainerHigh)),
+                    .background(windowContainer(scheme.surfaceContainerHigh)),
             ) {
                 Column(
                     Modifier
@@ -116,6 +121,7 @@ fun IosDialog(
                     }
                 }
             }
+        }
         }
     }
 }

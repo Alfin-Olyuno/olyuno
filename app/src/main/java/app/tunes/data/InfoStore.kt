@@ -50,7 +50,7 @@ val INFO_MESSAGES: List<InfoMessage> = listOf(
         title = "Selamat Datang di Olyuno!",
         preview = "Terima kasih sudah memakai Olyuno.",
         blocks = listOf(
-            InfoBlock.Paragraph("Halo, Olyners!"),
+            InfoBlock.Paragraph("Halo, Olyuners!"),
             InfoBlock.Paragraph("Olyuno dibuat supaya mendengarkan musik terasa simpel dan nyaman."),
             InfoBlock.Heading("Fitur Olyuno"),
             InfoBlock.Bullet("Temukan", "Jelajahi musik baru."),

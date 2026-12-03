@@ -131,7 +131,7 @@ internal fun IslandPreviewDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.padding(horizontal = 12.dp),
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        containerColor = glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
+        containerColor = windowContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
         title = { Text(t("Preview Dynamic Island"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
         text = {
             DialogDim()

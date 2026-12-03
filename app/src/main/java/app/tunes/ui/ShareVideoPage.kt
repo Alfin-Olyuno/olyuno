@@ -1,5 +1,7 @@
 package app.tunes.ui
 
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -434,6 +436,14 @@ fun ShareVideoPage(
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(start = 8.dp),
                     )
+                    val seekSource = remember { MutableInteractionSource() }
+                    val seekPressed by seekSource.collectIsPressedAsState()
+                    val seekDragged by seekSource.collectIsDraggedAsState()
+                    val seekBarH by androidx.compose.animation.core.animateDpAsState(
+                        if (seekPressed || seekDragged) 12.dp else 4.dp,
+                        androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 700f),
+                        label = "shareSeekBarHeight",
+                    )
                     Slider(
                         value = ((pos - clipStartMs).toFloat() / clipLen).coerceIn(0f, 1f),
                         onValueChange = { v ->
@@ -442,18 +452,13 @@ fun ShareVideoPage(
                             vm.seekTo(p)
                         },
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                        thumb = {
-                            Box(
-                                Modifier
-                                    .size(14.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary),
-                            )
-                        },
+                        interactionSource = seekSource,
+                        // Tanpa bulatan penanda; garis membesar saat ditekan atau digeser.
+                        thumb = { androidx.compose.foundation.layout.Spacer(Modifier.size(0.dp)) },
                         track = { sliderState ->
                             SliderDefaults.Track(
                                 sliderState = sliderState,
-                                modifier = Modifier.height(4.dp),
+                                modifier = Modifier.height(seekBarH),
                                 colors = SliderDefaults.colors(
                                     activeTrackColor = MaterialTheme.colorScheme.primary,
                                     inactiveTrackColor = Color.White.copy(alpha = 0.25f),

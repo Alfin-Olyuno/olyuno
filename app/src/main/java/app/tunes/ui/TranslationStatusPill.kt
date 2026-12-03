@@ -156,4 +156,4 @@ private fun LoadingContent() {
     }
 }
 
-private val PillSurface = Color(0xFF1C1C1E).copy(alpha = 0.88f)
+private val PillSurface = Color(0xFF1C1C1E).copy(alpha = 0.97f)

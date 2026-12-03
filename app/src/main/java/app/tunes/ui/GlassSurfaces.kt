@@ -76,7 +76,7 @@ private const val DIALOG_DIM = 0.5f
 const val GLASS_ALPHA = 0.86f
 
 /** Kepekatan kaca khusus bilah tab & pemutar mini: sedikit lebih tembus dari [GLASS_ALPHA]; cukup pekat supaya warna isi di belakang tidak menempel. */
-const val BAR_GLASS_ALPHA = 0.94f
+const val BAR_GLASS_ALPHA = 0.99f
 
 /** true kalau tema sedang terang (latar terang): kaca dibuat putih. Di tema gelap kaca tetap gelap. */
 @Composable
@@ -101,9 +101,19 @@ fun glassContainer(solid: Color, blurAlpha: Float = 0.80f, plainAlpha: Float = 0
     return base.copy(alpha = maxOf(plainAlpha, 0.95f))
 }
 
-/** Warna menu titik tiga: sama dengan bawaan Material, atau agak tembus di gaya Kaca. */
+/**
+ * Warna wadah untuk jendela sendiri (dialog, bottom sheet, menu titik tiga): selalu SOLID (tidak tembus), supaya teks
+ * dan isi halaman di belakangnya tidak terlihat menembus kartu. Warna dasarnya sama seperti [glassContainer].
+ */
 @Composable
-fun glassMenuColor(): Color = glassContainer(MaterialTheme.colorScheme.surfaceContainer, 0.86f, 0.97f)
+fun windowContainer(solid: Color): Color {
+    val base = if (LocalGlass.current.enabled && glassIsLight()) lerp(solid, Color.White, 0.75f) else solid
+    return base.copy(alpha = 1f)
+}
+
+/** Warna menu titik tiga: solid, sama dengan bawaan Material (gaya Kaca hanya memutihkan di tema terang). */
+@Composable
+fun glassMenuColor(): Color = windowContainer(MaterialTheme.colorScheme.surfaceContainer)
 
 /** Tanpa garis tepi pada menu / kartu hanya di gaya Kaca (menegaskan tepi kaca); null di gaya Biasa. */
 @Composable

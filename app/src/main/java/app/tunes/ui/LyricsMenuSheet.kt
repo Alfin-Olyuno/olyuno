@@ -299,10 +299,9 @@ private fun LanguagePicker(selected: String, onSelect: (String) -> Unit, ios: Bo
             onDismissRequest = { expanded = false },
             modifier = Modifier.heightIn(max = 320.dp),
             shape = RoundedCornerShape(20.dp),
-            containerColor = glassContainer(
+            containerColor = windowContainer(
                 if (sheetIsLight()) lerp(Color.White, MaterialTheme.colorScheme.primary, 0.07f)
                 else lerp(MaterialTheme.colorScheme.surfaceContainerHigh, Color.White, 0.12f),
-                0.86f, 0.96f,
             ),
             border = glassEdge(),
         ) {
