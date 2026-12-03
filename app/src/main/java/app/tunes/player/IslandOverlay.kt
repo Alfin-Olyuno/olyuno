@@ -1267,6 +1267,12 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
     private var velocity: VelocityTracker? = null
     private val density = ctx.resources.displayMetrics.density
 
+    private companion object {
+        /** Syarat kartu kecil ditutup dengan sapuan ke atas: jarak (dp) dan kecepatan (dp/detik) minimal. */
+        const val MINI_UP_MIN_DP = 14f
+        const val MINI_UP_MIN_VEL = 500f
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             velocity?.recycle()
@@ -1282,12 +1288,14 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
                 vt?.computeCurrentVelocity(1000)
                 val vy = (vt?.yVelocity ?: 0f) / density // dp/detik
                 val dy = (ev.y - downY) / density // dp
-                // "Lumayan kasar": jarak minimal ~20dp dan kecepatan minimal ~900dp/detik.
-                if (abs(dy) >= 20f && abs(vy) >= 900f) {
-                    if (bigSwiped) {
-                        if (dy < 0f && vy < 0f) onBigFlingUp?.invoke()
-                    } else if (dy < 0f && vy < 0f) onMiniFlingUp?.invoke()
-                    else if (dy > 0f && vy > 0f) onMiniFlingDown?.invoke()
+                if (bigSwiped) {
+                    // Kartu besar: "lumayan kasar" = jarak minimal ~20dp dan kecepatan minimal ~900dp/detik.
+                    if (abs(dy) >= 20f && abs(vy) >= 900f && dy < 0f && vy < 0f) onBigFlingUp?.invoke()
+                } else if (dy < 0f && vy < 0f && abs(dy) >= MINI_UP_MIN_DP && abs(vy) >= MINI_UP_MIN_VEL) {
+                    // Kartu kecil ke atas: lebih mudah (cukup sapuan cepat pendek), tapi tetap bukan sentuhan sambil lalu.
+                    onMiniFlingUp?.invoke()
+                } else if (dy > 0f && vy > 0f && abs(dy) >= 20f && abs(vy) >= 900f) {
+                    onMiniFlingDown?.invoke()
                 }
             }
             miniSwiping = false

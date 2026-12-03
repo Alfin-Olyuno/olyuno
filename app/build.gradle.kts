@@ -5,6 +5,12 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Push pengumuman (FCM): plugin Google Services hanya dipasang kalau google-services.json ada di folder app.
+// Tanpa file itu app tetap ter-build seperti biasa (push mati, pengumuman tetap dicek berkala).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "app.tunes"
     compileSdk = 35
@@ -91,4 +97,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.coil.compose)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 }

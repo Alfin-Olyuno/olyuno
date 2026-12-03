@@ -29,7 +29,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Notifikasi rilis baru dari artis yang diikuti (album, single, EP). Tanpa server tambahan: pekerja latar belakang
- * (WorkManager) tiap ~12 jam membuka halaman tiap artis yang diikuti lewat [newReleases] (yang sama dengan bagian
+ * (WorkManager) tiap ~1 jam membuka halaman tiap artis yang diikuti lewat [newReleases] (yang sama dengan bagian
  * "Rilis baru" di Beranda) dan memberi notifikasi untuk rilisan yang belum pernah dilihat.
  *
  * Supaya tidak membanjiri notifikasi: rilisan yang sudah ada saat sebuah artis pertama kali dicek (atau saat saklarnya
@@ -48,19 +48,14 @@ object ReleaseNotifier {
     private const val MAX_SHOWN = 3
     private const val MAX_SEEN = 400
 
-    /** Jadwalkan pemeriksaan berkala (aman dipanggil berulang: yang sudah terjadwal dipertahankan). */
+    /** Jadwalkan pemeriksaan berkala (aman dipanggil berulang; jadwal lama 12 jam di HP yang sudah terpasang diganti jadi 1 jam). */
     fun schedule(context: Context) {
         ensureChannel(context)
-        val req = PeriodicWorkRequestBuilder<ReleaseWorker>(12, TimeUnit.HOURS)
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .setRequiresBatteryNotLow(true)
-                    .build(),
-            )
+        val req = PeriodicWorkRequestBuilder<ReleaseWorker>(1, TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(context)
-            .enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, req)
+            .enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, req)
     }
 
     private fun ensureChannel(context: Context) {
@@ -174,7 +169,7 @@ class ReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val shown = if (fresh.isEmpty()) emptyList() else ReleaseNotifier.post(ctx, fresh.sortedByDescending { it.year })
         seen += shown
         ReleaseNotifier.save(ctx, seen, seeded)
-        // Semua artis gagal (biasanya jaringan putus): coba lagi sebentar lagi, jangan menunggu 12 jam.
+        // Semua artis gagal (biasanya jaringan putus): coba lagi sebentar lagi, jangan menunggu 1 jam.
         return if (failed == artists.size && runAttemptCount < 3) Result.retry() else Result.success()
     }
 }

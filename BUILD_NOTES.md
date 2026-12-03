@@ -11,6 +11,9 @@ Catatan build harus pendek. Sebut hanya apa yang diperbaiki atau fitur barunya, 
 Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal karena sebab apa pun) lalu kodenya diperbaiki dan di-push ulang, itu BUKAN perbaikan baru. Perbaikan itu hanya usaha ulang untuk fitur atau perbaikan yang sama. Jadi catatan build tidak diubah sama sekali: tidak ada entri baru, tanggal tidak diganti, tidak ada baris `perbaikan:` tambahan, dan pesan commit sama persis dengan sebelumnya. Entri baru hanya dibuat kalau ada fitur atau perbaikan baru yang benar-benar terlihat oleh pengguna aplikasi.
 
 ### 2026-12-03
+penambahan: Notifikasi Pengumuman instan lewat push.
+perbaikan: Kartu Dynamic Island kecil lebih mudah ditutup dengan sapuan cepat ke atas.
+perbaikan: Notifikasi pengingat streak dan rilis baru artis kini muncul tepat waktu, tidak telat.
 penambahan: Geser waktu lirik per lagu.
 penambahan: Tombol Urutkan di daftar lagu.
 penambahan: Playlist pintar di Koleksi.
@@ -20,6 +23,8 @@ penambahan: Menu titik tiga di tiap artis pada Artis diikuti: putar acak, tambah
 perbaikan: Status gagal terjemahan lirik kini punya tombol tutup (X).
 perbaikan: Daftar Artis diikuti tidak lagi tertimpa judul, urutan daftar tidak lagi auto scroll, dan titik di tombol Urutkan dihapus.
 perbaikan: Pesan singkat (mis. "Sudah ada di playlist") kini muncul di atas layar dengan animasi halus dan tampil di halaman mana pun.
+perbaikan: Deskripsi di daftar Playlist pintar dihapus supaya tampilan lebih ringkas.
+perbaikan: Ikon Favorit malam diganti jadi bulan dan awan.
 perbaikan: Halaman Genre (Gaming, Focus, dll.) tidak lagi menyisakan kotak kosong di daftar Lagu dan Playlist.
 
 ### 2026-12-02

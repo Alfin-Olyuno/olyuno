@@ -126,6 +126,7 @@ class OlyunoApp : Application() {
         app.tunes.player.StreakReminder.schedule(this, container.notificationPrefs)
         app.tunes.player.AnnouncementNotifier.schedule(this)
         app.tunes.player.ReleaseNotifier.schedule(this)
+        app.tunes.player.PushRegistrar.init(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
                 startedActivities++

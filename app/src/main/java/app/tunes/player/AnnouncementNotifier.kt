@@ -23,9 +23,9 @@ import app.tunes.i18n.t
 import java.util.concurrent.TimeUnit
 
 /**
- * Notifikasi pengumuman baru. Tanpa Firebase: pekerja latar belakang (WorkManager) memeriksa server tiap ~15 menit
- * (batas terkecil Android) dan memberi notifikasi untuk pengumuman yang belum pernah dilihat. Jadi notifikasi bisa
- * terlambat beberapa menit, dan lebih lama lagi kalau HP sedang hemat daya.
+ * Notifikasi pengumuman baru. Jalur utama (instan): push FCM dari server saat pengumuman diterbitkan, lihat
+ * [AnnouncementPushService]. Jalur cadangan: pekerja latar belakang (WorkManager) memeriksa server tiap ~15 menit
+ * (batas terkecil Android), dipakai kalau push belum disiapkan, token belum terdaftar, atau push tidak sampai.
  */
 object AnnouncementNotifier {
     private const val WORK_NAME = "announcement_check"
@@ -87,18 +87,27 @@ object AnnouncementNotifier {
     }
 }
 
+/**
+ * Ambil pengumuman terbaru lalu tampilkan notifikasi untuk yang baru. Dipakai pekerja berkala dan push FCM.
+ * Mengembalikan false kalau pengambilan dari server gagal.
+ */
+internal suspend fun checkAnnouncementsNow(app: OlyunoApp): Boolean {
+    val container = app.container
+    val refreshed = container.info.refresh()
+    val on = container.notificationPrefs.announcements.value
+    // Saklar mati: semua ditandai sudah ditangani, supaya menyalakannya nanti tidak memunculkan pengumuman lama.
+    // Saklar nyala: yang baru ditandai hanya setelah notifikasinya benar-benar tampil.
+    val fresh = container.info.takeUnnotified(markFresh = !on)
+    if (on && fresh.isNotEmpty()) {
+        container.info.markNotified(AnnouncementNotifier.post(app, fresh))
+    }
+    return refreshed
+}
+
 class AnnouncementWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as? OlyunoApp ?: return Result.success()
-        val container = app.container
-        val refreshed = container.info.refresh()
-        val on = container.notificationPrefs.announcements.value
-        // Saklar mati: semua ditandai sudah ditangani, supaya menyalakannya nanti tidak memunculkan pengumuman lama.
-        // Saklar nyala: yang baru ditandai hanya setelah notifikasinya benar-benar tampil.
-        val fresh = container.info.takeUnnotified(markFresh = !on)
-        if (on && fresh.isNotEmpty()) {
-            container.info.markNotified(AnnouncementNotifier.post(applicationContext, fresh))
-        }
+        val refreshed = checkAnnouncementsNow(app)
         // Jaringan gagal sesaat: coba lagi sebentar lagi, jangan menunggu 15 menit berikutnya.
         return if (!refreshed && runAttemptCount < 3) Result.retry() else Result.success()
     }

@@ -10,6 +10,26 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Fitur: Notifikasi Pengumuman instan (push FCM)
+
+- Saat pengumuman diterbitkan di Supabase, server mengirim push FCM prioritas tinggi ke semua perangkat. Pesan push hanya "bangun" tanpa isi; app langsung mengambil pengumuman dan memunculkan notifikasi lewat jalur yang sama dengan pekerja berkala (`checkAnnouncementsNow`), jadi aturan "tidak menampilkan yang lama" dan saklar Pengumuman tetap berlaku.
+- App mendaftarkan token FCM ke tabel `device_tokens` (`AnnouncementPush.kt`, `PushRegistrar`) saat dibuka dan saat token berganti. Pemeriksaan tiap ~15 menit tetap ada sebagai cadangan.
+- Server: `supabase/push_announcements.sql` (tabel + RLS), Edge Function `supabase/functions/push-announcement`, panduan di `supabase/SETUP_PUSH.md`.
+- Build: Firebase BoM 33.7.0 + `firebase-messaging`; plugin Google Services hanya dipasang kalau `app/google-services.json` ada, jadi build tanpa file itu tetap jalan (push belum aktif).
+- `app/google-services.json` (project olyuno-music, klien `com.oyluno.app`) sudah dipasang, jadi FCM aktif di build ini. Server (Supabase) masih perlu disetup lewat `supabase/SETUP_PUSH.md`.
+- Perlu diperhatikan: push belum jalan sebelum langkah server selesai dan langkah di `SETUP_PUSH.md` dikerjakan. HP yang app-nya "Paksa berhenti" tidak menerima push sampai app dibuka lagi.
+
+## Perbaikan: Kartu Dynamic Island kecil lebih mudah ditutup
+
+- Kartu kecil ditutup dengan sapuan cepat ke atas: syaratnya dilonggarkan dari jarak 20 dp dan kecepatan 900 dp/detik jadi 14 dp dan 500 dp/detik. Tidak sampai terlalu sensitif: sentuhan pelan atau sambil lalu tetap tidak menutup.
+- Kartu besar tidak diubah (tetap 20 dp dan 900 dp/detik, sapuan pelan hanya mengecilkan), dan sapuan ke bawah di kartu kecil untuk membuka kartu besar juga tetap.
+
+## Perbaikan: Notifikasi tidak telat
+
+- **Pengingat streak** sekarang memakai alarm tepat waktu (`setExactAndAllowWhileIdle`), jadi berbunyi pas jam pilihan dan pas "Tunda 1 jam" habis, tidak lagi molor saat HP Doze. Izin `USE_EXACT_ALARM` (dan `SCHEDULE_EXACT_ALARM` untuk Android 12L ke bawah) ditambahkan; kalau izin tidak ada, jatuh ke alarm biasa. Alarm dipasang ulang saat izin alarm tepat berubah.
+- **Rilis baru artis diikuti** dicek tiap ~1 jam (sebelumnya ~12 jam), dan tidak lagi menunggu baterai tidak lemah. Jadwal lama di HP yang sudah terpasang diganti (`ExistingPeriodicWorkPolicy.UPDATE`).
+- Pengumuman tetap dicek tiap ~15 menit (batas terkecil WorkManager) dan langsung saat aplikasi dibuka. Yang benar-benar instan butuh push server (FCM), belum ada.
+
 ## Fitur: Menu titik tiga di tiap artis (Artis diikuti)
 
 - Tiap baris di **Koleksi > Artis diikuti** punya tombol titik tiga di kanan. Isinya:
@@ -18,6 +38,11 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
   - **Bagikan artis**: nama dan tautan YouTube Music lewat menu berbagi Android.
   - **Berhenti ikuti**: langsung unfollow (saat login ikut unsubscribe di akun YouTube Music).
 - `EntityRow` punya slot `trailing` opsional (sebelum `onClick`, supaya pemanggil dengan lambda akhir tetap valid).
+
+## Perbaikan: Daftar Playlist pintar lebih ringkas
+
+- Baris di **Koleksi > Playlist pintar** sekarang hanya menampilkan ikon dan judul. Deskripsi dan jumlah lagu di bawah judul dihapus.
+- Ikon **Favorit malam** diganti dari bulan-bintang bawaan jadi ikon sendiri: bulan sabit kecil dengan awan (vektor 24 × 24, `NightCloudIcon`).
 
 ## Perbaikan: Grid Genre tidak bolong
 

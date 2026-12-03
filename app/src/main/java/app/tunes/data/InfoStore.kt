@@ -66,8 +66,8 @@ val INFO_MESSAGES: List<InfoMessage> = listOf(
     ),
 )
 
-private const val SUPABASE_URL = "https://wiglnpjlzawejqohqqlk.supabase.co"
-private const val SUPABASE_ANON = "sb_publishable_0rPGQANJuinJJbHk73vNvw_0a-iM8wJ"
+internal const val SUPABASE_URL = "https://wiglnpjlzawejqohqqlk.supabase.co"
+internal const val SUPABASE_ANON = "sb_publishable_0rPGQANJuinJJbHk73vNvw_0a-iM8wJ"
 
 private fun parseBlocks(arr: JSONArray?): List<InfoBlock>? {
     if (arr == null) return null

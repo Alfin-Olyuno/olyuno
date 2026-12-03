@@ -7,14 +7,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tunes.MainViewModel
@@ -25,6 +27,32 @@ import app.tunes.data.SongSort
 import app.tunes.i18n.t
 import app.tunes.innertube.SongItem
 import app.tunes.player.PlayerState
+
+/** Ikon Favorit malam: bulan sabit kecil di kiri atas, awan di kanan bawah (gaya Material, 24 x 24). */
+private val NightCloudIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "NightCloud",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        addGroup(scaleX = 0.55f, scaleY = 0.55f, translationX = 0f, translationY = -1.2f)
+        addPath(
+            pathData = addPathNodes(
+                "M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z",
+            ),
+            fill = SolidColor(Color.Black),
+        )
+        clearGroup()
+        addGroup(scaleX = 0.85f, scaleY = 0.85f, translationX = 3.2f, translationY = 3.8f)
+        addPath(
+            pathData = addPathNodes("M7.5 20.5a4 4 0 0 1-.4-7.98 5.6 5.6 0 0 1 10.7-1A4.5 4.5 0 0 1 17.5 20.5z"),
+            fill = SolidColor(Color.Black),
+        )
+        clearGroup()
+    }.build()
+}
 
 /**
  * Playlist pintar: daftar lagu yang disusun otomatis dari riwayat putar dan Disukai, tanpa jaringan.
@@ -47,7 +75,7 @@ enum class SmartList(val id: String, val icon: ImageVector) {
     Morning("morning", Icons.Rounded.WbSunny),
 
     /** Paling sering diputar di malam hari (18.00-04.59), dari log putaran 90 hari terakhir. */
-    Night("night", Icons.Rounded.NightsStay),
+    Night("night", NightCloudIcon),
 
     /** Sudah diunduh tapi belum pernah diputar. */
     DownloadedUnplayed("downloaded_unplayed", Icons.Rounded.DownloadDone),
@@ -62,17 +90,6 @@ enum class SmartList(val id: String, val icon: ImageVector) {
             Morning -> t("Favorit pagi")
             Night -> t("Favorit malam")
             DownloadedUnplayed -> t("Diunduh, belum pernah diputar")
-        }
-
-    val description: String
-        get() = when (this) {
-            Top -> t("Yang paling banyak kamu putar belakangan ini")
-            Forgotten -> t("Lagu yang kamu sukai tapi belum diputar lebih dari %d hari", SMART_FORGOTTEN_DAYS.toInt())
-            Unplayed -> t("Lagu yang kamu sukai tapi belum pernah diputar di sini")
-            RecentLiked -> t("Lagu yang baru kamu sukai belakangan ini")
-            Morning -> t("Yang paling sering kamu putar di pagi hari (05.00–11.59)")
-            Night -> t("Yang paling sering kamu putar di malam hari (18.00–04.59)")
-            DownloadedUnplayed -> t("Lagu yang sudah kamu unduh tapi belum pernah diputar")
         }
 
     val emptyText: String
@@ -113,7 +130,7 @@ enum class SmartList(val id: String, val icon: ImageVector) {
     }
 }
 
-/** Daftar playlist pintar beserta jumlah lagunya. Mengetuk salah satunya memanggil [onOpen]. */
+/** Daftar playlist pintar (judul saja, tanpa deskripsi). Mengetuk salah satunya memanggil [onOpen]. */
 @Composable
 fun SmartListsPage(
     vm: MainViewModel,
@@ -122,30 +139,13 @@ fun SmartListsPage(
     onOpen: (SmartList) -> Unit,
     onOpenPlayer: () -> Unit,
 ) {
-    val top by vm.smartTop.collectAsStateWithLifecycle()
-    val forgotten by vm.smartForgotten.collectAsStateWithLifecycle()
-    val unplayed by vm.smartUnplayed.collectAsStateWithLifecycle()
-    val recentLiked by vm.smartRecentLiked.collectAsStateWithLifecycle()
-    val morning by vm.smartMorning.collectAsStateWithLifecycle()
-    val night by vm.smartNight.collectAsStateWithLifecycle()
-    val dlUnplayed by vm.smartDownloadedUnplayed.collectAsStateWithLifecycle()
     SubPage(title = t("Playlist pintar"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         Column(Modifier.fillMaxSize().padding(top = LocalTopInset.current + 8.dp)) {
             SmartList.entries.forEach { list ->
-                val count = when (list) {
-                    SmartList.Top -> top.size
-                    SmartList.Forgotten -> forgotten.size
-                    SmartList.Unplayed -> unplayed.size
-                    SmartList.RecentLiked -> recentLiked.size
-                    SmartList.Morning -> morning.size
-                    SmartList.Night -> night.size
-                    SmartList.DownloadedUnplayed -> dlUnplayed.size
-                }
                 MenuItem(
                     icon = list.icon,
                     label = list.title,
                     onClick = { onOpen(list) },
-                    description = if (count > 0) t("%d lagu", count) + " · " + list.description else list.description,
                 )
             }
         }

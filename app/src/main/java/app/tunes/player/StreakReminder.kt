@@ -19,7 +19,8 @@ import app.tunes.i18n.t
 import java.util.Calendar
 
 /**
- * Pengingat streak: satu alarm harian (tidak presisi, jadi tidak butuh izin alarm tepat) pada jam pilihan user.
+ * Pengingat streak: satu alarm harian pada jam pilihan user. Memakai alarm tepat waktu (tetap berbunyi pas jamnya walau
+ * HP sedang Doze); kalau izin alarm tepat tidak ada, jatuh ke alarm biasa yang bisa terlambat beberapa menit.
  * Saat berbunyi, notifikasi hanya tampil kalau streak sedang berjalan dan hari ini belum terhitung.
  */
 object StreakReminder {
@@ -43,6 +44,20 @@ object StreakReminder {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    /** Alarm tepat waktu bila diizinkan; kalau tidak, alarm biasa (bisa terlambat) supaya pengingat tetap jalan. */
+    private fun setPrecise(am: AlarmManager, at: Long, pi: PendingIntent) {
+        val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || runCatching { am.canScheduleExactAlarms() }.getOrDefault(false)
+        if (exact) {
+            try {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                return
+            } catch (_: SecurityException) {
+                // izin dicabut: pakai alarm biasa di bawah
+            }
+        }
+        runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) }
+    }
+
     private fun nextTrigger(minuteOfDay: Int): Long = Calendar.getInstance().apply {
         set(Calendar.HOUR_OF_DAY, minuteOfDay / 60)
         set(Calendar.MINUTE, minuteOfDay % 60)
@@ -63,13 +78,13 @@ object StreakReminder {
         val lastMinute = prefs.lastReminderMinuteOfDay.value
         val evening = prefs.streakReminder.value
         if (evening) {
-            runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTrigger(minute), pi) }
+            setPrecise(am, nextTrigger(minute), pi)
         } else {
             am.cancel(pi)
         }
         val lastOk = prefs.lastReminder.value && !(evening && kotlin.math.abs(lastMinute - minute) < 60)
         if (lastOk) {
-            runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTrigger(lastMinute), piLast) }
+            setPrecise(am, nextTrigger(lastMinute), piLast)
         } else {
             am.cancel(piLast)
         }
@@ -94,13 +109,7 @@ object StreakReminder {
         NotificationManagerCompat.from(context).cancel(NOTIF_ID)
         if (!canSnooze()) return
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        runCatching {
-            am.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                System.currentTimeMillis() + SNOOZE_MS,
-                snoozePending(context, REQ_SNOOZED, ACTION_SNOOZED),
-            )
-        }
+        setPrecise(am, System.currentTimeMillis() + SNOOZE_MS, snoozePending(context, REQ_SNOOZED, ACTION_SNOOZED))
     }
 
     internal fun fire(context: Context, last: Boolean = false, snoozed: Boolean = false) {
@@ -175,6 +184,10 @@ object StreakReminder {
 class StreakReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
+        if (action == "android.intent.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED") {
+            StreakReminder.schedule(context, (context.applicationContext as OlyunoApp).container.notificationPrefs)
+            return
+        }
         if (action == StreakReminder.ACTION_FIRE || action == StreakReminder.ACTION_LAST) {
             StreakReminder.fire(context, last = action == StreakReminder.ACTION_LAST)
         } else if (action == StreakReminder.ACTION_SNOOZE) {
