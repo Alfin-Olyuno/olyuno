@@ -256,32 +256,26 @@ fun CollectionScreen(
                             }
                         }
                     } else if (searching) {
-                        TextField(
+                        OlyunoSearchField(
                             value = query,
                             onValueChange = { query = it },
-                            singleLine = true,
-                            placeholder = { Text("Cari di sini") },
-                            leadingIcon = {
-                                IconButton(onClick = { searching = false; query = "" }) {
-                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Tutup pencarian"))
+                            modifier = Modifier.weight(1f),
+                            fieldModifier = Modifier.focusRequester(focus),
+                            placeholder = {
+                                SearchPlaceholder(
+                                    lead = t("Cari"),
+                                    words = songSearchWords((state as? CollectionState.Loaded)?.songs?.size ?: 0),
+                                )
+                            },
+                            leading = {
+                                SearchFieldIconButton(Icons.AutoMirrored.Rounded.ArrowBack, t("Tutup pencarian")) {
+                                    searching = false
+                                    query = ""
                                 }
                             },
-                            trailingIcon = {
-                                if (query.isNotEmpty()) {
-                                    IconButton(onClick = { query = "" }) {
-                                        Icon(Icons.Rounded.Close, contentDescription = t("Hapus"))
-                                    }
-                                }
-                            },
-                            shape = CircleShape,
-                            colors = TextFieldDefaults.colors(
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                                disabledIndicatorColor = Color.Transparent,
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            ),
-                            modifier = Modifier.weight(1f).focusRequester(focus),
+                            trailing = if (query.isNotEmpty()) {
+                                { SearchFieldIconButton(Icons.Rounded.Close, t("Hapus")) { query = "" } }
+                            } else null,
                         )
                     } else {
                         HeroIconButton(Icons.AutoMirrored.Rounded.ArrowBack, t("Kembali"), vm::closeCollection)

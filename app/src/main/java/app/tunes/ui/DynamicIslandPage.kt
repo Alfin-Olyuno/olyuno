@@ -407,7 +407,7 @@ fun DynamicIslandPage(
                 SwitchMenuRow(
                     leading = { MenuBadge(LyricsBubbleIcon) },
                     label = t("Tampilkan lirik"),
-                    description = t("Baris lirik di bawah seek bar kartu besar, hanya untuk lagu dengan lirik tersinkron. Kartu jadi sedikit lebih tinggi."),
+                    description = t("Baris lirik di bawah seek bar kartu besar, hanya untuk lagu dengan lirik tersinkron. Baris panjang bergeser sendiri dan bisa digeser manual; layanan per kata ikut menyorot per kata. Kartu jadi sedikit lebih tinggi."),
                     checked = islandShowLyrics,
                     onChange = vm::setIslandShowLyrics,
                 )

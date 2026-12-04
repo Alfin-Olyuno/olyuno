@@ -95,6 +95,7 @@ fun DownloadsPage(
                     search = search,
                     canSearch = allPending.isNotEmpty() || allPacks.isNotEmpty() || allDone.isNotEmpty(),
                     sort = sortState.takeIf { allDone.size > 1 },
+                    hintWords = songSearchWords(allDone.size),
                 )
             },
             bars = bars,

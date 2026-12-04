@@ -125,6 +125,7 @@ fun DeviceSongsPage(
                     search = search,
                     canSearch = granted && state is DeviceSongsState.Loaded && state.songs.isNotEmpty(),
                     sort = sortState.takeIf { granted && state is DeviceSongsState.Loaded && state.songs.size > 1 },
+                    hintWords = songSearchWords((state as? DeviceSongsState.Loaded)?.songs?.size ?: 0),
                 )
             },
             bars = bars,

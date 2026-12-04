@@ -60,6 +60,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.tunes.MainViewModel
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import app.tunes.i18n.t
 
@@ -163,10 +164,19 @@ fun OlyunoRoot(
     val currentId = player.current?.videoId
 
     // Dari ketukan notifikasi: buka layar pemutar begitu lagu sudah terhubung.
+    // Dari kartu Dynamic Island / widget, aplikasi baru kembali dari latar: animasi buka harus dimulai setelah
+    // aplikasi benar-benar tampil (RESUMED) dan satu frame tergambar. Kalau dimulai lebih awal, animasinya habis
+    // selagi jendela belum tergambar dan layar tertinggal gelap tanpa pemutar sampai disentuh.
+    val openView = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(openPlayerRequest, currentId) {
         if (openPlayerRequest && currentId != null) {
+            infoLifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) }
+            androidx.compose.runtime.withFrameNanos { }
+            delay(80)
             showPlayer = true
             onOpenPlayerConsumed()
+            // Dorong gambar ulang supaya pemutar langsung terlihat tanpa menunggu sentuhan.
+            openView.postInvalidateOnAnimation()
         }
     }
     // Pintasan ikon "Cari": tutup halaman yang terbuka, lalu ke tab Cari.

@@ -414,12 +414,12 @@ class LyricsRepository(
         // Percobaan kedua tanpa durasi: durasi YouTube Music sering beda beberapa detik dari data sumber.
         val attempts = LinkedHashSet<Int>().apply { add(dur); if (loose) add(0) }
         for (d in attempts) {
-            fetchLyricsPlusOnce(title, first, d)?.let { return it }
+            fetchLyricsPlusOnce(title, first, d, dur)?.let { return it }
         }
         return null
     }
 
-    private fun fetchLyricsPlusOnce(title: String, artist: String, durationSec: Int): Stored? {
+    private fun fetchLyricsPlusOnce(title: String, artist: String, durationSec: Int, songDurationSec: Int): Stored? {
         var failure: IOException? = null
         for (base in LYRICS_PLUS_MIRRORS) {
             val url = "$base/v2/lyrics/get".toHttpUrl().newBuilder()
@@ -437,8 +437,14 @@ class LyricsRepository(
             // 4xx (mis. 404 "Lyrics not found") = layanan tidak punya lirik lagu ini; mirror lain berisi data yang sama.
             if (body.isNullOrBlank()) return null
             val lrc = runCatching { LyricsPlusParser.toLrc(body) }.getOrNull()?.takeIf { it.isNotBlank() } ?: return null
-            val ok = runCatching { LrcParser.parse(lrc).isNotEmpty() }.getOrDefault(false)
-            return if (ok) Stored(false, true, lrc) else null
+            // Server memilih versi sendiri (bisa "Live", "Remix", dst.): tolak yang jelas versi lain dari lagu ini.
+            val metaTitle = runCatching { LyricsPlusParser.metaTitle(body) }.getOrNull()
+            if (!metaTitle.isNullOrBlank() && isAltVersion(metaTitle, title)) return null
+            val lines = runCatching { LrcParser.parse(lrc) }.getOrDefault(emptyList())
+            if (lines.isEmpty()) return null
+            // Lirik yang waktunya berjalan jauh melewati akhir lagu = milik versi lain yang lebih panjang.
+            if (songDurationSec > 0 && lines.maxOf { it.timeMs } > songDurationSec * 1000L + 15_000L) return null
+            return Stored(false, true, lrc)
         }
         throw failure ?: return null
     }
@@ -460,7 +466,7 @@ class LyricsRepository(
         val attempts = LinkedHashSet<Int>().apply { add(dur); if (loose) add(0) }
         try {
             for (d in attempts) {
-                fetchBiniOnce(title, first, d, durationTolerance(loose))?.let { return it }
+                fetchBiniOnce(title, first, d, durationTolerance(loose), loose)?.let { return it }
             }
         } catch (e: ServiceRejected) {
             // 401/403: percobaan lain pasti ditolak juga. Anggap lirik tidak tersedia.
@@ -468,7 +474,7 @@ class LyricsRepository(
         return null
     }
 
-    private fun fetchBiniOnce(title: String, artist: String, durationSec: Int, maxDiff: Double): Stored? {
+    private fun fetchBiniOnce(title: String, artist: String, durationSec: Int, maxDiff: Double, loose: Boolean): Stored? {
         val index = "https://lyrics-api.binimum.org/".toHttpUrl()
         val url = index.newBuilder()
             .addQueryParameter("track", title)
@@ -491,30 +497,53 @@ class LyricsRepository(
         val wantTitle = norm(title)
         val wantArtist = norm(artist)
 
-        // Urutkan kandidat: judul cocok > artis cocok > durasi dekat > ada waktu per kata.
+        // Urutkan kandidat: judul persis > artis cocok > durasi dekat > waktu per kata.
+        // Versi lain (Live, Remix, Versión ..., cover) dibuang walau durasinya dekat; versi resmi dengan judul persis
+        // dan artis cocok boleh dipakai walau durasinya beda jauh (video klip / unggahan lain lebih panjang) saat [loose].
         val ranked = items.mapNotNull { o ->
             val link = o.str("lyricsUrl", "lyrics_url", "ttmlUrl", "url") ?: return@mapNotNull null
-            val t = norm(o.str("track", "trackName", "title", "name", "songName").orEmpty())
-            val a = norm(o.str("artist", "artistName").orEmpty())
+            val rawTitle = o.str("track", "trackName", "track_name", "title", "name", "songName").orEmpty()
+            val t = norm(rawTitle)
+            val a = norm(o.str("artist", "artistName", "artist_name").orEmpty())
+            var exact = false
             var score = 0.0
             if (t.isNotEmpty() && wantTitle.isNotEmpty()) {
                 score += when {
-                    t == wantTitle -> 10.0
-                    t.contains(wantTitle) || wantTitle.contains(t) -> 4.0
+                    t == wantTitle -> { exact = true; 10.0 }
+                    t.contains(wantTitle) || wantTitle.contains(t) -> {
+                        if (isAltVersion(rawTitle, title)) return@mapNotNull null // Live / Remix / dst. = versi lain
+                        4.0
+                    }
                     else -> return@mapNotNull null // judul beda = lagu lain
                 }
             }
-            if (wantArtist.isNotEmpty() && a.isNotEmpty()) {
-                score += if (a == wantArtist) 6.0 else if (a.contains(wantArtist) || wantArtist.contains(a)) 3.0 else 0.0
+            val artistMatch = when {
+                wantArtist.isEmpty() || a.isEmpty() -> -1 // tidak bisa dinilai
+                a == wantArtist -> 2
+                a.contains(wantArtist) || wantArtist.contains(a) -> 1
+                else -> 0
             }
+            if (artistMatch > 0) score += if (artistMatch == 2) 6.0 else 3.0
             val d = (o["duration"] as? JsonPrimitive)?.doubleOrNull
             if (durationSec > 0 && d != null) {
                 val sec = if (d > 1000) d / 1000.0 else d // milidetik atau detik
                 val diff = abs(sec - durationSec)
-                if (diff > maxDiff) return@mapNotNull null
-                score -= diff
+                if (diff > maxDiff) {
+                    val farOk = loose && exact && artistMatch != 0 && sec >= durationSec * 0.6 && sec <= durationSec * 1.7
+                    if (!farOk) return@mapNotNull null
+                    score -= 4.0
+                } else {
+                    score -= diff
+                }
             }
-            if (o.toString().contains("rich", ignoreCase = true) || o.toString().contains("word", ignoreCase = true)) score += 2
+            // Waktu per kata > per baris > tanpa waktu (berkas TTML-nya kosong).
+            val timing = o.str("timing_type", "timingType")?.lowercase()
+            score += when (timing) {
+                "word", "syllable", "rich" -> 3.0
+                "line" -> 1.0
+                "none" -> -6.0
+                else -> if (o.toString().contains("rich", ignoreCase = true) || o.toString().contains("word", ignoreCase = true)) 2.0 else 0.0
+            }
             score to link
         }.sortedByDescending { it.first }
 
@@ -563,7 +592,7 @@ class LyricsRepository(
         if (first.isNotEmpty()) searches.add(search("track_name" to title, "artist_name" to first))
         searches.add(search("q" to listOf(title, first).filter { it.isNotEmpty() }.joinToString(" ")))
         for (hits in searches) {
-            val best = pickBest(hits, durationSec, title, first, durationTolerance(loose))
+            val best = pickBest(hits, durationSec, title, first, durationTolerance(loose), loose)
             if (best != null) best.toStored()?.let { return it }
         }
         return null
@@ -621,7 +650,7 @@ class LyricsRepository(
         )
     }
 
-    private fun pickBest(hits: List<Hit>, durationSec: Int, title: String, artist: String, maxDiff: Double): Hit? {
+    private fun pickBest(hits: List<Hit>, durationSec: Int, title: String, artist: String, maxDiff: Double, allowFar: Boolean): Hit? {
         fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
         val wantTitle = norm(title)
         val wantArtist = norm(artist)
@@ -631,20 +660,31 @@ class LyricsRepository(
             val hasLyrics = h.instrumental || !h.synced.isNullOrBlank() || !h.plain.isNullOrBlank()
             if (!hasLyrics) continue
             var score = 0.0
-            if (durationSec > 0 && h.duration != null) {
-                val diff = abs(h.duration - durationSec)
-                // Beda durasi besar = versi lain; sinkronisasinya pasti meleset.
-                if (diff > maxDiff) continue
-                score -= diff * 2
-            }
             val t = norm(h.trackName)
             // Judul harus mirip, supaya tidak salah menampilkan lirik lagu lain milik artis yang sama.
-            if (t == wantTitle) score += 10
-            else if (t.isNotEmpty() && wantTitle.isNotEmpty() && (t.contains(wantTitle) || wantTitle.contains(t))) score += 4
-            else continue
+            val exact = t == wantTitle
+            if (exact) score += 10
+            else if (t.isNotEmpty() && wantTitle.isNotEmpty() && (t.contains(wantTitle) || wantTitle.contains(t))) {
+                if (isAltVersion(h.trackName, title)) continue // Live / Remix / dst. = versi lain
+                score += 4
+            } else continue
+            var artistMatch = -1
             if (wantArtist.isNotEmpty()) {
                 val a = norm(h.artistName)
-                if (a == wantArtist) score += 6 else if (a.contains(wantArtist) || wantArtist.contains(a)) score += 3
+                artistMatch = if (a == wantArtist) 2 else if (a.contains(wantArtist) || wantArtist.contains(a)) 1 else 0
+                if (artistMatch == 2) score += 6 else if (artistMatch == 1) score += 3
+            }
+            if (durationSec > 0 && h.duration != null) {
+                val diff = abs(h.duration - durationSec)
+                if (diff > maxDiff) {
+                    // Beda durasi besar = biasanya versi lain; sinkronisasinya bisa meleset. Hanya judul persis dengan artis
+                    // cocok yang boleh jadi cadangan saat longgar (video klip lebih panjang dari versi album), dan selalu
+                    // kalah dari kandidat yang durasinya pas.
+                    val farOk = allowFar && exact && artistMatch != 0 &&
+                        h.duration >= durationSec * 0.6 && h.duration <= durationSec * 1.7
+                    if (!farOk) continue
+                }
+                score -= diff * 2
             }
             if (!h.synced.isNullOrBlank()) score += 5
             if (score > bestScore) {
@@ -717,7 +757,28 @@ class LyricsRepository(
         private fun durationTolerance(loose: Boolean) = if (loose) MAX_DURATION_DIFF_SEC else MAX_DURATION_DIFF_STRICT_SEC
 
         /** Naik tiap format cache berubah (3 = ada waktu per kata). */
-        private const val CACHE_VERSION = 4
+        private const val CACHE_VERSION = 5
+
+        /** Kata di judul yang menandakan versi lain dari lagu yang sama (liriknya / susunannya / waktunya berbeda). */
+        private val ALT_VERSION_WORDS = setOf(
+            "live", "vivo", "directo", "concert", "session", "unplugged", "acoustic", "acustico", "acustica", "acustic",
+            "remix", "remixed", "mix", "mixed", "edit", "rework", "bootleg", "mashup", "medley", "flip",
+            "version", "versión", "versao", "versão", "versie", "cover", "karaoke", "instrumental", "tribute",
+            "sped", "slowed", "reverb", "nightcore", "demo", "dj",
+        )
+
+        /**
+         * true kalau [candidateTitle] = judul yang dicari ditambah penanda versi lain (mis. "Despacito (Live)",
+         * "Despacito (Versión Salsa)", "Despacito - Remix"). Penanda yang memang ada di judul yang dicari tidak dihitung.
+         */
+        internal fun isAltVersion(candidateTitle: String, wantedTitle: String): Boolean {
+            fun words(x: String) = x.lowercase().split(Regex("""[^\p{L}\p{N}]+""")).filter { it.isNotEmpty() }.toSet()
+            if ((words(candidateTitle) - words(wantedTitle)).any { it in ALT_VERSION_WORDS }) return true
+            // "Lagu A & Lagu B" di luar kurung = medley / gabungan dua lagu, bukan lagu ini saja.
+            val joiner = Regex("""\s(?:&|\+|/|x)\s""")
+            val outside = candidateTitle.replace(Regex("""[(\[][^)\]]*[)\]]"""), " ")
+            return joiner.containsMatchIn(outside) && !joiner.containsMatchIn(wantedTitle)
+        }
 
         /** "A, B", "A & B", "A x B", "A - Topic" -> ["A", "B"]. */
         private val LYRICS_PLUS_MIRRORS = listOf(
@@ -851,9 +912,11 @@ internal object TtmlParser {
         return (seconds * 1000).toLong()
     }
 
-    private fun decode(s: String) = s
-        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
-        .replace("&apos;", "'").replace("&#39;", "'").replace("&amp;", "&")
+    private fun decode(s: String) = java.text.Normalizer.normalize(
+        s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+            .replace("&apos;", "'").replace("&#39;", "'").replace("&amp;", "&"),
+        java.text.Normalizer.Form.NFC,
+    )
 }
 
 
@@ -879,6 +942,15 @@ internal object LyricsPlusParser {
     private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.num(k: String): Long? = (this[k] as? JsonPrimitive)?.doubleOrNull?.toLong()
 
+    /** Aksen dan huruf bertanda selalu satu bentuk (NFC), supaya potongan suku kata cocok dengan teks barisnya. */
+    private fun nfc(x: String) = java.text.Normalizer.normalize(x, java.text.Normalizer.Form.NFC)
+
+    /** Judul lagu yang dipilih server (metadata.title), kalau ada. */
+    fun metaTitle(body: String): String? {
+        val root = json.parseToJsonElement(body) as? JsonObject ?: return null
+        return (root["metadata"] as? JsonObject)?.str("title")
+    }
+
     fun toLrc(body: String): String? {
         val root = json.parseToJsonElement(body) as? JsonObject ?: return null
         if (root.str("type").equals("None", ignoreCase = true)) return null
@@ -887,13 +959,13 @@ internal object LyricsPlusParser {
         for (el in lines) {
             val line = el as? JsonObject ?: continue
             val start = line.num("time") ?: continue
-            val lineText = line.str("text").orEmpty().replace(Regex("""\s+"""), " ").trim()
+            val lineText = nfc(line.str("text").orEmpty()).replace(Regex("""\s+"""), " ").trim()
 
             val pieces = ((line["syllabus"] as? JsonArray) ?: emptyList<kotlinx.serialization.json.JsonElement>())
                 .mapNotNull { s ->
                     val o = s as? JsonObject ?: return@mapNotNull null
                     if ((o["isBackground"] as? JsonPrimitive)?.booleanOrNull == true) return@mapNotNull null
-                    val text = o.str("text") ?: return@mapNotNull null
+                    val text = nfc(o.str("text") ?: return@mapNotNull null)
                     val b = o.num("time") ?: return@mapNotNull null
                     Piece(b, o.num("duration")?.let { b + it }, text)
                 }
@@ -905,18 +977,31 @@ internal object LyricsPlusParser {
                 continue
             }
 
-            // Spasi antar kata diambil dari teks baris (potongan dari server belum tentu membawa spasi).
+            // Teks tiap potongan diambil dari teks baris (spasi dan tanda baca persis seperti di baris): potongan
+            // berakhir tepat di awal potongan berikutnya. Potongan dari server belum tentu membawa spasi / tanda baca,
+            // dan kalau ada potongan yang tidak ketemu di teks baris, waktu per kata baris itu dibuang (jadi per baris
+            // saja) daripada menampilkan kata yang rusak.
+            val starts = ArrayList<Int>()
+            val used = ArrayList<Piece>()
             var cursor = 0
-            val timed = ArrayList<Piece>()
+            var mismatch = false
             for (p in pieces) {
                 val core = p.text.trim()
                 if (core.isEmpty()) continue
-                val idx = lineText.indexOf(core, cursor)
-                val text = if (idx >= 0) {
-                    cursor = idx + core.length
-                    if (cursor < lineText.length && lineText[cursor] == ' ') core + " " else core
-                } else p.text
-                timed += Piece(p.begin, p.end, text)
+                var idx = lineText.indexOf(core, cursor)
+                if (idx < 0) idx = lineText.indexOf(core, cursor, ignoreCase = true)
+                if (idx < 0) { mismatch = true; break }
+                starts += idx
+                used += p
+                cursor = idx + core.length
+            }
+            val timed = ArrayList<Piece>()
+            if (!mismatch) {
+                for ((i, p) in used.withIndex()) {
+                    val from = if (i == 0) 0 else starts[i]
+                    val to = if (i + 1 < used.size) starts[i + 1] else lineText.length
+                    timed += Piece(p.begin, p.end, lineText.substring(from, to))
+                }
             }
             if (timed.isEmpty()) {
                 sb.append(lineText).append('\n')

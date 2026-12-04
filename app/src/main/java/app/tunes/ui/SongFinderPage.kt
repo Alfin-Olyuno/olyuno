@@ -262,17 +262,15 @@ fun SongFinderPage(
                 ) {
                     MicButton(listening = listening, level = level, size = 56.dp, onClick = onMicClick)
                     if (editing) {
-                        OutlinedTextField(
+                        OlyunoSearchField(
                             value = draft,
                             onValueChange = { draft = it },
                             modifier = Modifier.weight(1f).padding(start = 16.dp),
-                            singleLine = true,
+                            placeholder = { SearchPlaceholder(lead = "", words = listOf(t("Judul atau potongan lirik"))) },
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { submitEdit() }),
-                            trailingIcon = {
-                                IconButton(onClick = { submitEdit() }) {
-                                    Icon(Icons.Rounded.Search, contentDescription = t("Cari lagu"))
-                                }
+                            trailing = {
+                                SearchFieldIconButton(Icons.Rounded.Search, t("Cari lagu")) { submitEdit() }
                             },
                         )
                     } else {
@@ -305,6 +303,7 @@ fun SongFinderPage(
                     SearchState.Idle -> Unit
                     SearchState.Loading -> SongListSkeleton()
                     is SearchState.Error -> CenterMessage(s.message)
+                    is SearchState.Empty -> CenterMessage(t("Tidak ada hasil untuk \"%s\"", s.query))
                     is SearchState.Results -> {
                         val songs: List<SongItem> = (
                             s.results.top.filterIsInstance<SearchHit.Track>().map { it.song } + s.results.songs

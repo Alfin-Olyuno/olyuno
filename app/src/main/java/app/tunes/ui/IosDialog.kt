@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -135,8 +137,9 @@ fun IosHairline(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(iosHairlineColor()))
 }
 
+/** Tombol penuh lebar gaya iOS (dipakai [IosDialog] dan dialog khusus yang memakai bahasa desain yang sama). */
 @Composable
-private fun IosButton(action: IosAction, modifier: Modifier) {
+internal fun IosButton(action: IosAction, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val base = when (action.tone) {
         IosTone.Primary -> scheme.primary
@@ -228,13 +231,21 @@ fun IosTextField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    /** Bila diberi, menggantikan teks [placeholder] polos (mis. [SearchPlaceholder]); [placeholder] tetap jadi cadangan. */
+    placeholderContent: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     TextField(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
-        placeholder = { Text(placeholder) },
+        placeholder = placeholderContent ?: { Text(placeholder) },
+        trailingIcon = trailingIcon,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         shape = RoundedCornerShape(12.dp),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = fill,

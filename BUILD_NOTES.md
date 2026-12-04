@@ -10,7 +10,24 @@ Catatan build harus pendek. Sebut hanya apa yang diperbaiki atau fitur barunya, 
 
 Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal karena sebab apa pun) lalu kodenya diperbaiki dan di-push ulang, itu BUKAN perbaikan baru. Perbaikan itu hanya usaha ulang untuk fitur atau perbaikan yang sama. Jadi catatan build tidak diubah sama sekali: tidak ada entri baru, tanggal tidak diganti, tidak ada baris `perbaikan:` tambahan, dan pesan commit sama persis dengan sebelumnya. Entri baru hanya dibuat kalau ada fitur atau perbaikan baru yang benar-benar terlihat oleh pengguna aplikasi.
 
+## Repo GitHub
+
+- Akun GitHub: `Alfin-Olyuno`
+- Nama repo: `olyuno`
+- URL remote: `https://github.com/Alfin-Olyuno/olyuno.git`
+- Push ke branch `main`, build APK jalan lewat workflow `Build APK` di tab Actions.
+
 ### 2026-12-04
+perbaikan: Pemutar kini langsung muncul saat dibuka dari kartu Dynamic Island, tidak perlu diketuk dulu.
+penambahan: Placeholder semua kolom cari kini hidup dan berganti pelan (judul, artis, jumlah lagu, dan lainnya).
+perbaikan: Tampilan modal Cari lirik dirapikan, kini bergaya dialog Olyuno dengan tombol Tutup.
+perbaikan: Lirik BiniLyrics, Lyrics Plus, dan LRCLIB kini memilih versi lagu yang benar, tidak salah ke versi live atau medley.
+perbaikan: Lagu versi video klip yang lebih panjang kini tetap dapat lirik versi resminya, tidak kosong lagi.
+perbaikan: Teks lirik per kata di Lyrics Plus dirapikan supaya spasi dan tanda bacanya sesuai baris aslinya.
+perbaikan: Slider durasi di pemutar tidak lagi memberi getaran saat digeser atau diketuk.
+perbaikan: Judul lagu di kartu Dynamic Island tidak bergetar lagi saat kartu membesar atau mengecil.
+penambahan: Baris lirik di kartu besar Dynamic Island kini bergeser sendiri kalau kepanjangan dan bisa digeser manual.
+penambahan: Layanan lirik yang mendukung per kata kini ikut tersorot per kata di kartu besar Dynamic Island.
 perbaikan: Slider di Tema, pemilih warna, Ekualiser, Crossfade, dan lainnya tampil lebih bersih dan rapi.
 penambahan: Semua slider kini bisa diketuk atau disentuh lalu digeser dari bagian mana pun, langsung loncat ke jari.
 perbaikan: Slider durasi di pemutar lebih halus, tidak kedip mundur setelah digeser, dan tidak penuh saat durasi belum ada.

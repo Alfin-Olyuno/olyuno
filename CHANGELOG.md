@@ -10,6 +10,94 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Perbaikan: Pemutar langsung muncul saat dibuka dari kartu Dynamic Island (tidak perlu diketuk dulu)
+
+- **Sebelumnya:** mengetuk kartu besar Dynamic Island saat Olyuno ada di latar kadang hanya membuka halaman gelap (lapisan peredup tanpa layar pemutar, tab dan pemutar mini hilang) dan pemutar baru muncul setelah layar disentuh.
+- **Dugaan penyebab:** permintaan buka pemutar dari Dynamic Island langsung memulai animasi buka sementara aplikasi belum tampil. Animasi (320 ms) bisa selesai saat jendela belum tergambar, jadi layar tertinggal di keadaan akhir yang belum digambar sampai ada sentuhan yang memicu gambar ulang. Penyebabnya belum dikonfirmasi di perangkat.
+- **Sekarang:** buka pemutar menunggu aplikasi benar-benar tampil (RESUMED), satu frame tergambar, jeda singkat 80 ms, baru animasi buka dimulai, lalu gambar ulang didorong. Berlaku sama untuk buka dari widget dan notifikasi (jalurnya satu: `openPlayerRequest`).
+- **Tidak diubah:** `IslandOverlay.openApp`, animasi dan gestur sheet pemutar, ketukan di dalam aplikasi.
+- File: `OlyunoRoot.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek ketuk kartu besar Dynamic Island dari beranda, dari halaman lain, saat layar baru dinyalakan, dan saat app dimatikan dari recent lalu dibuka lewat Dynamic Island; juga widget dan notifikasi. Kalau masih gelap tanpa pemutar, kirim logcat saat kejadian (filter `app.tunes`).
+
+---
+
+## Perubahan: Placeholder kolom cari kini hidup dan khas Olyuno, kolom di tab Cari dan Daftar lagu jadi pil tipis
+
+- **Sebelumnya:** kolom cari memakai teks placeholder polos satu warna: "Cari lagu, artis…" di tab Cari, "Cari di sini" di Disukai / Terakhir dilihat / Playlist / Diunduh / Lagu perangkat / Koleksi, "Ketik bagian lirik…" di dialog Cari lirik, dan kolom ubah teks di Cari lagu (mikrofon) tanpa placeholder sama sekali.
+- **Sekarang:** satu komponen baru `SearchPlaceholder` dipakai di semua kolom cari. Kata depan ("Cari") diam berwarna redup, lalu satu kata contoh berganti pelan dari bawah ke atas (sekitar tiap 3,4 detik, kecuali dialog Cari lirik yang tetap) dengan warna sedikit lebih tegas. Hanya hitam-putih mengikuti tema, tanpa ikon tambahan, tanpa efek ketik, tanpa kursor palsu.
+  - **Tab Cari:** "Cari lagu" > "Cari artis" > "Cari album" > "Cari playlist" > "Cari potongan lirik".
+  - **Daftar lagu** (Disukai, Terakhir dilihat, Playlist, Diunduh, Lagu perangkat, Koleksi): "Cari judul" > "Cari artis" > "Cari di 128 lagu" (jumlah lagu sungguhan di halaman itu; tidak tampil kalau daftar kosong).
+  - **Playlist saya:** "Cari nama playlist" > "Cari di 12 playlist".
+  - **Dialog Cari lirik:** tidak bergantian, teks tetap "Cari bagian lirik…" (sebelumnya "Ketik bagian lirik…").
+  - **Bentuk dan ukuran kolom (tab Cari, daftar lagu, Playlist saya, Koleksi, Cari lagu mikrofon):** kolom tidak lagi `OutlinedTextField` / `TextField` Material setinggi 56dp. Kini kolom buatan sendiri `OlyunoSearchField` (`SearchField.kt`): pil berlatar tipis setinggi 44dp, teks dan ikon sedikit lebih kecil (15sp, ikon 20dp), garis tepi super tipis yang tidak menebal saat fokus. Lebar kiri-kanan tetap sama seperti sebelumnya. Dialog Cari lirik tidak berubah ukuran.
+  - **Cari lagu (mikrofon), saat teks diedit:** placeholder baru "Judul atau potongan lirik" (diam, tidak bergantian).
+- **Perilaku:** kalau "Animasi smooth" mati, kata berganti langsung tanpa gerak. Timer hanya jalan selama kolom kosong; begitu mengetik, placeholder lepas dan timer berhenti, jadi tidak membebani baterai. Ganti bahasa Indonesia / English ikut otomatis.
+- **Tidak diubah:** bentuk kolom dialog Cari lirik dan kolom ubah teks di Cari lagu, pencarian, saran, riwayat, "Tanya Olyuno" (itu kolom obrolan AI, bukan pencarian).
+- File: `SearchPlaceholder.kt` (baru: `SearchPlaceholder`, `songSearchWords`, `playlistSearchWords`), `SearchField.kt` (baru: `OlyunoSearchField`, `SearchFieldIcon`, `SearchFieldIconButton`), `SearchScreen.kt`, `ListSearch.kt` (`SearchableTopBar` dapat parameter opsional `hintWords`; pembantu warna dan garis tepi lama dihapus), `CollectionScreen.kt`, `LyricsSearchSheet.kt`, `SongFinderPage.kt`, `IosDialog.kt` (`IosTextField` dapat parameter opsional `placeholderContent`, bawaannya sama jadi pemakai lain tidak berubah), `PlaylistUi.kt`, `LibraryScreen.kt`, `DeviceSongsPage.kt`, `DownloadsScreen.kt`, `EnglishStrings.kt` (10 teks baru, "Ketik bagian lirik…" diganti "Cari bagian lirik…"). Teks lama "Cari lagu, artis…" dan "Cari di sini" di `EnglishStrings.kt` sekarang tidak terpakai (dibiarkan).
+- Catatan: belum dibuild dan diuji di perangkat. Cek di keempat warna tampilan (kata contoh terbaca, pil tidak menyatu dengan latar, terutama Putih dan Ikuti sistem), tinggi 44dp nyaman diketuk, kursor dan seleksi teks, teks panjang tidak menabrak tombol hapus, font iOS dan font sistem dengan ketebalan besar, dan kolom di bar atas daftar tidak terpotong, kata berganti mulus tanpa kolom melompat, kata panjang ("Cari di 1234 lagu", English) tidak terpotong di bar atas yang sempit dan landscape, font iOS dan font sistem, "Animasi smooth" mati, placeholder hilang saat mengetik dan muncul lagi saat dihapus, dan bahasa English.
+
+---
+
+## Perubahan: Modal "Cari lirik" kini memakai gaya dialog Olyuno yang bersih
+
+- **Sebelumnya:** modal "Cari lirik" berupa kartu putih dengan kolom isian bergaris tebal hitam (OutlinedTextField), ikon kaca pembesar, judul rata kiri, dan tanpa tombol tutup. Warnanya memakai gaya sheet (putih bersemburat aksen di mode Ikuti sistem), beda dengan dialog Olyuno lain.
+- **Sekarang:** bahasa desain yang sama dengan dialog Olyuno lain (`IosDialog`): kartu membulat 22dp berwarna permukaan tema, judul di tengah, kolom isian berlatar tipis tanpa garis tepi (`IosTextField`, dengan tombol hapus kecil di kanan saat ada tulisan), garis tipis pemisah, hasil dipisah garis tipis berinset, jumlah hasil sebagai keterangan kecil di atas daftar, keterangan kosong ("Ketik kata atau kalimat ..." / "Tidak ditemukan") di tengah area hasil, dan tombol "Tutup" penuh lebar di bawah. Kata yang cocok tetap ditebalkan berwarna aksen, waktu baris dan terjemahan tetap tampil.
+- **Ukuran kartu:** pendek secukupnya saat belum ada hasil (kosong atau tidak ditemukan), lalu tumbuh dengan halus sesuai jumlah hasil sampai maksimal 2/3 tinggi layar; sesudah itu hanya daftar hasil yang bergulir. Sebelumnya tinggi kartu selalu tetap.
+- **Tidak diubah:** pencarian (`searchLyricLines`), fokus otomatis ke kolom isian, tombol cari di keyboard menutup keyboard, memilih hasil membawa lirik ke baris itu, dan teks (semua sudah ada terjemahan Inggris-nya).
+- File: `LyricsSearchSheet.kt`, `IosDialog.kt` (`IosButton` jadi `internal`; `IosTextField` dapat parameter opsional `trailingIcon`, `keyboardOptions`, `keyboardActions` yang bawaannya sama seperti sebelumnya, jadi pemakai lain tidak berubah).
+- Catatan: belum dibuild dan diuji di perangkat. Cek di keempat warna tampilan (terutama Ikuti sistem yang sebelumnya putih), keyboard terbuka (kartu tidak tertutup), kartu memendek lagi saat tulisan dihapus, hasil banyak (tinggi berhenti di 2/3 layar, gulir mulus, garis pemisah rapi), hasil dengan terjemahan, lagu tanpa waktu per baris (tanpa kolom waktu), landscape, tombol hapus, dan tombol Tutup.
+
+---
+
+## Perbaikan: Lirik BiniLyrics, Lyrics Plus, dan LRCLIB memilih versi lagu yang benar (bukan versi live, remix, atau medley)
+
+- **Sebelumnya:** lagu yang durasinya di pemutar jauh beda dari versi album (mis. Despacito video klip 4:42 vs album 3:50) hanya bisa cocok dengan versi lain yang kebetulan durasinya dekat. BiniLyrics memakai "Despacito (Live)" atau medley dengan penyanyi lain (liriknya beda susunan dan tidak lengkap), sedangkan versi resminya dibuang karena selisih durasi lebih dari 8 detik. Lagu yang tidak punya kandidat sedekat itu jadi kosong ("Lirik tidak tersedia"). Lyrics Plus menerima balasan server apa adanya, termasuk versi lain.
+- **Sekarang:**
+  - **BiniLyrics:** judul yang persis sama diutamakan. Versi lain (Live, Remix, Versión ..., Acoustic, Cover, Karaoke, Instrumental, Medley, dst.) dan gabungan "Lagu A & Lagu B" dibuang walau durasinya dekat. Waktu per kata diutamakan di atas per baris, dan entri tanpa waktu (`timing_type` none) diturunkan. Kalau tidak ada yang durasinya pas, versi resmi dengan judul persis dan artis cocok tetap dipakai (hanya saat longgar: pilihan layanan manual atau tahap kedua Otomatis, selisih durasi maksimal sekitar 40% sampai 70%). Geseran waktu lirik per lagu bisa merapikan sisanya.
+  - **LRCLIB:** aturan versi lain dan cadangan durasi jauh yang sama. Kandidat yang durasinya pas tetap selalu menang.
+  - **Lyrics Plus:** balasan ditolak kalau judul pilihan server jelas versi lain, atau kalau waktu liriknya berjalan lebih dari 15 detik melewati akhir lagu. Teks tiap potongan kata kini diambil dari teks baris aslinya (spasi dan tanda baca persis), dan baris yang potongannya tidak cocok dengan teks barisnya jadi per baris saja, bukan menampilkan kata yang rusak. Aksen disatukan ke satu bentuk Unicode (NFC) di Lyrics Plus dan BiniLyrics supaya cocok.
+  - Cache lirik lama diabaikan (versi cache 4 ke 5), supaya lagu yang sebelumnya tersimpan dengan versi live dimuat ulang.
+- **Tidak diubah:** mode Otomatis tahap ketat (hanya durasi pas), Better Lyrics, pemilihan pemenang Otomatis (`pickBest`), geseran waktu per lagu.
+- File: `LyricsRepository.kt` (`fetchBiniOnce`, `pickBest` LRCLIB, `fetchLyricsPlusOnce`, `isAltVersion`, `TtmlParser.decode`, `LyricsPlusParser`).
+- Catatan: belum dibuild dan diuji di perangkat. Peringkat BiniLyrics sudah disimulasikan dengan daftar hasil asli untuk Despacito (durasi 282 detik: versi resmi 230 detik per kata terpilih; live dan medley tidak lagi). Cek Despacito di BiniLyrics, Lyrics Plus, dan Otomatis, lagu dengan versi live atau remix, lagu yang tadinya kosong di BiniLyrics, geseran waktu per lagu, dan apakah teks seperti "mirándote" sudah utuh. Penyebab spasi di tengah kata itu belum terkonfirmasi (bisa dari data sumber); kalau masih muncul, kirim balasan mentah layanannya.
+
+---
+
+## Perbaikan: Slider durasi di pemutar tidak lagi bergetar (getaran haptic dihapus)
+
+- **Sebelumnya:** garis durasi di halaman pemutar memberi getaran haptic saat mulai digeser, saat dilepas, dan saat diketuk.
+- **Sekarang:** tidak ada getaran sama sekali di garis durasi (mulai geser, lepas, ketuk). Perilaku seek-nya sama persis.
+- **Tidak diubah:** slider lain (CleanSlider, GuardedSlider, volume, slider Bagikan video) memang tidak pernah memberi getaran. Getaran tekan lama di Beranda dan Mood tidak disentuh.
+- File: `SeekBar.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek geser, lepas, dan ketuk di garis durasi, tidak boleh ada getaran.
+
+---
+
+## Perbaikan: Judul lagu di kartu Dynamic Island tidak bergetar saat kartu membesar atau mengecil
+
+- **Sebelumnya:** selama animasi kecil ke besar dan sebaliknya, ukuran font judul diganti tiap frame (12sp ke 16sp) bersama lebar teks, sehingga huruf bergetar dan titik "..." loncat.
+- **Sekarang:** font judul dipasang sekali di ukuran besar dan mengecil ke ukuran mini lewat skala (pivot di kiri tengah). Lebar tata letak dibagi skala, jadi lebar yang terlihat tetap sama seperti dulu (120dp saat mini sampai lebar kartu dikurangi 168dp saat besar), dan posisi atas judul dikoreksi supaya tidak bergeser. Ukuran font hanya diganti kalau pengaturan skala teks berubah.
+- **Tidak diubah:** posisi, lebar, warna, marquee judul saat kartu besar terbuka penuh, artis, cover, dan equalizer.
+- File: `IslandOverlay.kt` (`applyFraction`, `titleSizeSp`).
+- Catatan: belum dibuild dan diuji di perangkat. Cek buka dan tutup kartu berkali-kali dengan judul pendek dan panjang, skala teks Dynamic Island kecil dan besar, judul mini tetap tajam, dan marquee saat kartu besar terbuka penuh.
+
+---
+
+## Perubahan: Baris lirik kartu besar Dynamic Island bergeser otomatis, bisa digeser manual, dan menyorot per kata
+
+- **Sebelumnya:** baris lirik di kartu besar dipotong dengan "..." kalau kepanjangan, dan hanya mengganti baris per baris (tidak pernah per kata).
+- **Sekarang (`IslandLyricView`, baru):**
+  - **Tidak ada "...":** baris yang muat tampil di tengah; baris yang kepanjangan bergeser ke kanan sendiri mengikuti nyanyian, dengan pudar halus di tepi kiri dan kanan.
+  - **Geser otomatis:** kalau layanan lirik punya waktu per kata, geseran menjaga sorotan sekitar 40% dari kiri; kalau hanya per baris, geseran merata sepanjang durasi baris (mulai sedikit setelah baris tampil, selesai sebelum baris berikutnya).
+  - **Geser manual:** baris panjang bisa digeser dengan jari (ada luncuran sesudah dilepas). Geser otomatis lanjut lagi 3 detik setelah jari dilepas. Gerakan menegak tetap diserahkan ke kartu (tarik turun / sapu naik), ketukan tanpa geser tetap diteruskan ke kartu, dan baris pendek tidak menangkap sentuhan sama sekali.
+  - **Sinkron per kata:** kalau layanan lirik mendukung waktu per kata / suku kata (mis. Lyrics Plus, atau hasil Otomatis yang memilih per kata), sorotan menyapu huruf demi huruf di kartu besar, dengan rumus waktu huruf yang sama dengan layar lirik. Layanan per baris tetap tampil terang penuh seperti sebelumnya.
+- **Tidak diubah:** pemilihan dan pemuatan lirik, geseran waktu lirik per lagu, animasi ganti baris (naik 7dp sambil muncul), tinggi baris kartu, dan saklar "Tampilkan lirik".
+- Teks deskripsi saklar "Tampilkan lirik" di pengaturan Dynamic Island diperbarui (Indonesia dan English).
+- File: `IslandLyricView.kt` (baru), `IslandOverlay.kt` (TextView diganti `IslandLyricView`, `updateLyric` mengirim kata dan akhir baris, ticker memanggil `kick()`), `DynamicIslandPage.kt`, `EnglishStrings.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek baris pendek (tetap di tengah, tidak menangkap sentuhan), baris panjang per baris dan per kata, geser manual lalu lepas (lanjut otomatis setelah 3 detik), geser menegak dari baris (kartu tetap bisa ditarik / disapu), ketukan di baris, jeda dan lanjut putar, ganti lagu saat menggeser, baris sama berurutan, dan keempat gaya serta warna kartu (pudar tepi di gaya Kaca).
+
+---
+
 ## Perubahan: Slider bawaan Material diganti slider bersih (gaya garis durasi)
 
 - **Sebelumnya:** slider di Tema, pemilih warna, Ekualiser, Crossfade, widget, dan Dynamic Island memakai tampilan bawaan Material (bulatan 20dp dengan garis tipis polos).

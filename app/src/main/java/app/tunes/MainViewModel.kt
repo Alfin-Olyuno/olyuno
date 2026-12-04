@@ -103,6 +103,8 @@ sealed interface SearchState {
     data object Idle : SearchState
     data object Loading : SearchState
     data class Error(val message: String) : SearchState
+    /** Pencarian selesai tapi tidak ada yang cocok untuk [query]. */
+    data class Empty(val query: String) : SearchState
     data class Results(val results: SearchResults) : SearchState
 }
 
@@ -205,7 +207,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _search.value = SearchState.Loading
             _search.value = try {
                 val results = innerTube.searchAll(q)
-                if (results.isEmpty) SearchState.Error(t("Tidak ada hasil untuk \"%s\"", q))
+                if (results.isEmpty) SearchState.Empty(q)
                 else SearchState.Results(results)
             } catch (e: CancellationException) {
                 throw e

@@ -167,6 +167,7 @@ fun SongListPage(
                     search = search,
                     canSearch = songs.isNotEmpty(),
                     sort = sortState.takeIf { songs.size > 1 },
+                    hintWords = songSearchWords(songs.size),
                 )
             },
             bars = bars,

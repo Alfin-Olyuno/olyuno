@@ -32,12 +32,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -117,7 +115,6 @@ internal fun SeekBar(
 
     val slop = LocalViewConfiguration.current.touchSlop
     val tapTimeout = LocalViewConfiguration.current.longPressTimeoutMillis
-    val haptic = LocalHapticFeedback.current
     val currentDuration by rememberUpdatedState(duration)
     val seek by rememberUpdatedState(onSeek)
 
@@ -145,7 +142,6 @@ internal fun SeekBar(
                         val f = (lastX / width).coerceIn(0f, 1f)
                         dragFrac = null
                         held = f
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         seek((f * currentDuration).toLong())
                     } else if (!change.isConsumed &&
                         (change.position - down.position).getDistance() <= slop &&
@@ -156,7 +152,6 @@ internal fun SeekBar(
                         val f = (down.position.x / width).coerceIn(0f, 1f)
                         dragFrac = null
                         held = f
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         seek((f * currentDuration).toLong())
                     }
                     break
@@ -171,7 +166,6 @@ internal fun SeekBar(
                         armed = true
                         // Loncat ke jari lalu mengikutinya (bukan relatif).
                         dragFrac = (change.position.x / width).coerceIn(0f, 1f)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                     lastX = change.position.x
                     if (armed) change.consume()

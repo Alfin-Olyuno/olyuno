@@ -214,7 +214,9 @@ class IslandOverlay(
     private var holders: List<View> = emptyList()
     private var controls: LinearLayout? = null
     private var handle: View? = null
-    private var lyric: TextView? = null
+    private var lyric: IslandLyricView? = null
+    /** Ukuran font judul yang terakhir dipasang (sp); diganti hanya kalau pengaturan skala teks berubah. */
+    private var titleSizeSp = -1f
     private var look: Look = Look.IPhone(0f, 0f)
     private var miniR = 0f
     private var bigR = 0f
@@ -296,6 +298,7 @@ class IslandOverlay(
             safe {
                 updateProgress()
                 updateLyric()
+                lyric?.kick() // lanjutkan geser / sorotan lirik kalau lagu baru diputar lagi
                 handler.postDelayed(this, 250)
             }
         }
@@ -508,6 +511,7 @@ class IslandOverlay(
         ex = null
         art = null
         title = null
+        titleSizeSp = -1f
         artist = null
         eq = null
         heart = null
@@ -586,12 +590,15 @@ class IslandOverlay(
 
         // Baris lirik: satu baris di bawah waktu seek, di atas tombol. Tidak terlihat (alpha 0) dan tidak memakai tinggi
         // sampai lagu punya lirik tersinkron; lebarnya diatur di applySizes, tingginya ditambah ke kartu oleh pegas sL.
-        val ly = TextView(c).apply {
-            gravity = Gravity.CENTER
-            isSingleLine = true
-            ellipsize = TextUtils.TruncateAt.END
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        // Baris panjang tidak dipotong "...": bergeser sendiri mengikuti nyanyian dan bisa digeser manual; kalau
+        // layanan lirik membawa waktu per kata, sorotan menyapu per huruf (lihat IslandLyricView).
+        val ly = IslandLyricView(c).apply {
             alpha = 0f
+            positionMs = {
+                val id = lyricsId
+                player.currentPosition.coerceAtLeast(0L) + (if (id != null) lyricsOffsetMs(id) else 0) + LYRIC_LEAD_MS
+            }
+            isPlaying = { player.isPlaying }
         }
         exl.addView(
             ly,
@@ -795,7 +802,7 @@ class IslandOverlay(
         artist?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * s)
         elapsed?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * textScale.value)
         total?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * textScale.value)
-        lyric?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * textScale.value)
+        lyric?.setTextSizeSp(14f * textScale.value)
     }
 
     /** Ikon putar / jeda sesuai gaya tombol aktif. */
@@ -1044,13 +1051,28 @@ class IslandOverlay(
             }
         }
         // Judul: font 12 -> 16sp, x 40 -> 80, y 13 -> 23, lebar 120 -> (lebar kartu - 168).
+        // Ukuran font judul tetap di ukuran besar; mengecil ke ukuran mini lewat skala (bukan ganti font tiap frame),
+        // jadi huruf tidak bergetar saat kartu membesar / mengecil. Lebar tata letak dibagi skala supaya lebar yang
+        // terlihat tetap 120dp (mini) -> lebar kartu - 168dp (besar).
         title?.let { t ->
+            val bigSp = 16f * textScale.value * s
+            if (abs(bigSp - titleSizeSp) > 0.001f) {
+                titleSizeSp = bigSp
+                t.setTextSize(TypedValue.COMPLEX_UNIT_SP, bigSp)
+            }
+            val k = lerp(0.75f / s, 1f, f).coerceAtLeast(0.1f)
+            val hb = t.lineHeight.toFloat()
+            val visTop = lerp(dp(13).toFloat(), dp(23) * s, f)
+            val visW = lerp(dp(120).toFloat(), (baseW - dp(168)) * s, f)
             val tlp = t.layoutParams as FrameLayout.LayoutParams
             tlp.leftMargin = lerp(dp(40).toFloat(), dp(80) * s, f).toInt()
-            tlp.topMargin = lerp(dp(13).toFloat(), dp(23) * s, f).toInt()
-            tlp.width = lerp(dp(120).toFloat(), (baseW - dp(168)) * s, f).toInt().coerceAtLeast(dp(40))
+            tlp.topMargin = (visTop - hb * (1f - k) / 2f).toInt()
+            tlp.width = (visW / k).toInt().coerceAtLeast(dp(40))
             t.layoutParams = tlp
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, lerp(12f * textScale.value, 16f * textScale.value * s, f))
+            t.pivotX = 0f
+            t.pivotY = hb / 2f
+            t.scaleX = k
+            t.scaleY = k
         }
         // Equalizer: pindah ke kanan dan membesar sampai 1.25x (berpusat di sisi kanan).
         eq?.let { e ->
@@ -1358,7 +1380,7 @@ class IslandOverlay(
         lyricsId = null
         lyricIdx = -2
         lyricA = 1f
-        lyric?.text = ""
+        lyric?.clear()
         if (sL.t != 0f) {
             sL.go(0f)
             kick()
@@ -1379,15 +1401,24 @@ class IslandOverlay(
         val i = LrcParser.activeIndex(lines, pos)
         if (i == lyricIdx) return
         lyricIdx = i
-        showLyricLine(if (i < 0) "" else lines[i].text.trim())
+        if (i < 0) {
+            showLyricLine("", emptyList(), 0L, 0L)
+        } else {
+            val l = lines[i]
+            // Akhir baris = awal baris berikutnya (dipakai geser otomatis untuk baris tanpa waktu per kata).
+            val end = lines.getOrNull(i + 1)?.timeMs?.takeIf { it > l.timeMs } ?: (l.timeMs + 5000L)
+            showLyricLine(l.text, l.words, l.timeMs, end)
+        }
     }
 
     /** Ganti teks baris: baris baru naik 7dp sambil muncul (~320 ms). Baris jeda / instrumental tampil sebagai nada. */
-    private fun showLyricLine(text: String) {
+    private fun showLyricLine(text: String, words: List<app.tunes.lyrics.LyricWord>, startMs: Long, endMs: Long) {
         val tv = lyric ?: return
-        val shown = text.ifBlank { "♪" }
-        if (tv.text.toString() == shown) return
-        tv.text = shown
+        val shown = text.trim().ifBlank { "♪" }
+        val same = tv.currentText == shown
+        // Selalu dipasang ulang (baris sama berurutan punya waktu kata sendiri); animasi naik hanya kalau teksnya berubah.
+        tv.show(text, words, startMs, endMs)
+        if (same) return
         lyricAnim?.cancel()
         lyricAnim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 320

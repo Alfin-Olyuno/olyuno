@@ -1,6 +1,7 @@
 package app.tunes.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -95,6 +96,8 @@ fun SearchableTopBar(
     canSearch: Boolean = true,
     /** Bila diberi, tombol Urutkan muncul di kiri tombol Cari (hanya saat pencarian tertutup). */
     sort: SortState? = null,
+    /** Kata contoh di placeholder kolom cari (pasangan "Cari"); bawaannya "judul" lalu "artis". */
+    hintWords: List<String>? = null,
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(search.active) { if (search.active) focus.requestFocus() }
@@ -102,32 +105,18 @@ fun SearchableTopBar(
         colors = translucentBarColors(),
         title = {
             if (search.active) {
-                TextField(
+                OlyunoSearchField(
                     value = search.query,
                     onValueChange = { search.query = it },
-                    singleLine = true,
-                    placeholder = { Text(t("Cari di sini")) },
-                    leadingIcon = {
-                        IconButton(onClick = search::close) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Tutup pencarian"))
-                        }
+                    modifier = Modifier.fillMaxWidth(),
+                    fieldModifier = Modifier.focusRequester(focus),
+                    placeholder = { SearchPlaceholder(lead = t("Cari"), words = hintWords ?: songSearchWords(0)) },
+                    leading = {
+                        SearchFieldIconButton(Icons.AutoMirrored.Rounded.ArrowBack, t("Tutup pencarian"), search::close)
                     },
-                    trailingIcon = {
-                        if (search.query.isNotEmpty()) {
-                            IconButton(onClick = { search.query = "" }) {
-                                Icon(Icons.Rounded.Close, contentDescription = t("Hapus"))
-                            }
-                        }
-                    },
-                    shape = CircleShape,
-                    colors = TextFieldDefaults.colors(
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        disabledIndicatorColor = Color.Transparent,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    trailing = if (search.query.isNotEmpty()) {
+                        { SearchFieldIconButton(Icons.Rounded.Close, t("Hapus")) { search.query = "" } }
+                    } else null,
                 )
             } else {
                 Text(title)
