@@ -216,9 +216,10 @@ fun ProfilePage(
                         googleLabel,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp),
+                        // Email tampil penuh: tanpa bobot, jadi diukur lebih dulu dan mengambil lebar yang dibutuhkan;
+                        // kalau tetap terlalu panjang, turun ke baris berikutnya (rata kanan), tidak dipotong "…".
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.padding(start = 12.dp),
                     )
                 }
                 ProfileDivider()

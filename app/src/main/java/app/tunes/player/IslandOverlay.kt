@@ -353,6 +353,9 @@ class IslandOverlay(
         renderAll()
         val lp = r.layoutParams as? WindowManager.LayoutParams ?: return@safe
         lp.y = topOffset - dp(TOP_PAD_DP)
+        val big = windowBig ?: false
+        lp.width = windowW(big)
+        lp.height = windowH(big)
         runCatching { wm.updateViewLayout(r, lp) }
     }
 
@@ -399,9 +402,10 @@ class IslandOverlay(
 
         computeSizes()
         val r = buildViews()
+        windowBig = false
         val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            windowW(false),
+            windowH(false),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -872,6 +876,33 @@ class IslandOverlay(
         applyFraction(sF.x)
         applyMotion()
         updateLayer()
+        syncWindow()
+    }
+
+    // ---- ukuran jendela: eksplisit, bukan WRAP_CONTENT
+    // Jendela overlay WRAP_CONTENT kadang tidak ikut membesar saat kartu melebar lewat layoutParams (terlihat
+    // di beberapa launcher), sehingga kartu besar terpotong di kiri/kanan/atas. Jadi jendela diberi ukuran pasti:
+    // ukuran kartu besar selama kartu terbuka atau masih bergerak, ukuran kartu kecil kalau sudah diam dan tertutup.
+
+    /** null = belum dipasang; true = ukuran besar, false = ukuran kecil. */
+    private var windowBig: Boolean? = null
+
+    private fun windowW(big: Boolean): Int =
+        (if (big) maxOf(expW, miniW) else miniW) + dp(SWIPE_PAD_DP) * 2
+
+    private fun windowH(big: Boolean): Int =
+        dp(TOP_PAD_DP) + if (big) maxOf(expH, miniH) + dp(70) + dp(16) else miniH + dp(16)
+
+    private fun syncWindow() {
+        val r = root ?: return
+        if (!attached) return
+        val big = expanded || !sF.settled || !sP.settled || sF.x > 0.001f
+        if (big == windowBig) return
+        val lp = r.layoutParams as? WindowManager.LayoutParams ?: return
+        windowBig = big
+        lp.width = windowW(big)
+        lp.height = windowH(big)
+        runCatching { wm.updateViewLayout(r, lp) }
     }
 
     /** Hardware layer hanya saat kartu cuma bergeser / masuk / keluar (ukuran tetap); saat ukuran berubah layer tidak membantu. */

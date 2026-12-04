@@ -537,12 +537,41 @@ fun playCircleColors(): PlayCircleColors? {
     val appearance = remember(context) { (context.applicationContext as OlyunoApp).container.appearance }
     val mode by appearance.mode.collectAsState()
     val scheme = MaterialTheme.colorScheme
+    // Di dalam layar pemutar, warna tombol mengikuti warna latar pemutar (dari cover lagu), bukan Warna tampilan app,
+    // supaya tombol hitam tidak lenyap di latar gelap dan tombol putih tidak lenyap di latar terang.
+    val backdrop = LocalPlayerBackdrop.current
+    if (backdrop != null) {
+        val bgLum = backdrop.luminance()
+        val onBg = if (bgLum > 0.5f) Color.Black else Color.White
+        val onBgInv = if (bgLum > 0.5f) Color.White else Color.Black
+        return when (mode) {
+            app.tunes.data.ColorMode.System -> null
+            app.tunes.data.ColorMode.Dark, app.tunes.data.ColorMode.Light -> PlayCircleColors(onBg, onBgInv)
+            // Kustom: tetap warna aksen kalau kontrasnya cukup terhadap latar pemutar, kalau tidak hitam/putih.
+            app.tunes.data.ColorMode.Custom ->
+                if (contrastRatio(scheme.primary, backdrop) >= 3f) PlayCircleColors(scheme.primary, scheme.onPrimary)
+                else PlayCircleColors(onBg, onBgInv)
+        }
+    }
     return when (mode) {
         app.tunes.data.ColorMode.System -> null
         app.tunes.data.ColorMode.Dark -> PlayCircleColors(Color.White, Color.Black)
         app.tunes.data.ColorMode.Light -> PlayCircleColors(Color.Black, Color.White)
         app.tunes.data.ColorMode.Custom -> PlayCircleColors(scheme.primary, scheme.onPrimary)
     }
+}
+
+/**
+ * Warna latar layar pemutar (rata-rata gradien dari cover lagu atau warna kustom). Diisi NowPlayingScreen; null di
+ * luar layar pemutar, jadi bagian app lain tidak terpengaruh.
+ */
+val LocalPlayerBackdrop = androidx.compose.runtime.compositionLocalOf<Color?> { null }
+
+/** Rasio kontras WCAG antara dua warna (1 sampai 21). */
+fun contrastRatio(a: Color, b: Color): Float {
+    val la = a.luminance()
+    val lb = b.luminance()
+    return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
 }
 
 /**

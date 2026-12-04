@@ -219,6 +219,9 @@ fun NowPlayingScreen(
     val landscape = isLandscape()
     val queueIndex = if (landscape) QUEUE_HEADER_INDEX_LANDSCAPE else QUEUE_HEADER_INDEX
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalPlayerBackdrop provides lerp(palette.top, palette.bottom, 0.7f),
+    ) {
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
         Surface(Modifier.fillMaxSize(), color = palette.bottom, contentColor = Color.White) {
             Box(
@@ -341,6 +344,7 @@ fun NowPlayingScreen(
                 }
             }
         }
+    }
     }
     if (showShareVideo) {
         androidx.compose.ui.window.Dialog(

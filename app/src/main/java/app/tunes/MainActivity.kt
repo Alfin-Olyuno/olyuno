@@ -41,6 +41,20 @@ class MainActivity : ComponentActivity() {
     /** Animasi logo saat aplikasi baru dibuka; tidak diulang setelah layar diputar / aktivitas dipulihkan. */
     private var showSplash by mutableStateOf(true)
 
+    /**
+     * Ikon launcher baru hanya diterapkan saat sheet Ikon aplikasi ditutup. Kalau sheet masih terbuka lalu pengguna
+     * pindah ke layar utama atau app lain, sheet tidak ditutup dan ikon tidak berganti. Jadi pilihan yang belum
+     * diterapkan juga diterapkan di sini, saat app tidak lagi terlihat (launcher yang menutup app tidak masalah).
+     */
+    override fun onStop() {
+        super.onStop()
+        runCatching {
+            if (app.tunes.data.AppIcons.commit(applicationContext) == true) {
+                app.tunes.player.OlyunoWidget.refresh(applicationContext)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

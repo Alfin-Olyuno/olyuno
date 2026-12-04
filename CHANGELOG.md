@@ -10,6 +10,37 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Perbaikan: Tombol di layar pemutar mengikuti warna latar pemutar
+
+- **Gejala:** Warna tampilan Putih membuat ikon tombol hitam, tapi latar layar pemutar berwarna gelap dari cover lagu, jadi tombol (acak, sebelumnya, putar/jeda, berikutnya, ulang, slider volume, tombol Lirik/Antrean/Bagikan, panah tutup, titik tiga) menyatu dengan latar.
+- **Perbaikan:** `NowPlayingScreen.kt` mengisi `LocalPlayerBackdrop` (rata-rata gradien `palette.top` ke `palette.bottom`, dari cover lagu atau warna latar kustom). `playCircleColors()` di `Components.kt` memakainya hanya di dalam layar pemutar: latar gelap = ikon putih, latar terang = ikon hitam. Warna tampilan Hitam dan Putih sama-sama mengikuti latar di sini; Kustom tetap pakai warna aksen kalau kontrasnya terhadap latar minimal 3:1, kalau tidak hitam/putih; Ikuti sistem tidak berubah. Warna di luar layar pemutar (mini player, halaman lain) tidak berubah. Tombol di halaman lirik ikut karena memakai fungsi warna yang sama.
+- Catatan: warna latar dihitung dari rata-rata gradien, bukan dari piksel sampul yang terlihat, jadi cover yang sangat terang di sebagian area tetap bisa kurang kontras di titik tertentu.
+
+---
+
+## Perbaikan: Ganti ikon aplikasi kadang tidak berubah di launcher
+
+- **Penyebab:** ikon launcher baru hanya diterapkan saat sheet Ikon aplikasi ditutup (`DisposableEffect` di `AppIconSheet.kt`). Pesan "Ikon diganti ke …" muncul begitu ikon dipilih, tapi kalau sheet masih terbuka lalu pengguna langsung ke layar utama atau app lain, sheet tidak pernah ditutup, jadi launcher tidak pernah diberi tahu. Kalau sheet ditutup dulu, ikon berhasil; itu sebabnya hasilnya kadang berhasil kadang tidak.
+- **Perbaikan:** `MainActivity.onStop()` sekarang juga memanggil `AppIcons.commit()` (dan menyegarkan widget) saat app tidak lagi terlihat. Penerapan saat sheet ditutup tetap ada; `commit()` tidak melakukan apa-apa kalau tidak ada yang berubah.
+- Catatan: sebagian launcher (mis. MIUI) bisa butuh beberapa detik untuk memuat ulang ikon setelah alias berganti.
+
+---
+
+## Perbaikan: Kartu besar Dynamic Island terpotong di kiri, kanan, dan atas
+
+- **Gejala:** di layar utama (terlihat di MIUI), kartu besar Dynamic Island terpotong: sampul terpotong di kiri, equalizer terpotong di kanan, sudut kartu tampak kotak, dan teks waktu seek bar terpotong.
+- **Penyebab (dugaan kuat dari gejalanya, belum diuji di perangkat):** jendela overlay memakai `WRAP_CONTENT`, dan ukurannya tidak ikut membesar saat kartu melebar lewat `layoutParams` pada tiap frame animasi pegas, jadi kartu digambar lebih lebar dari jendelanya dan dipotong tepi jendela.
+- **Perbaikan (`IslandOverlay.kt`):** jendela sekarang berukuran pasti. `windowW`/`windowH` menghitung ukuran: besar (lebar kartu besar + ruang geser 44dp di tiap sisi, tinggi kartu besar + ruang tarik ke bawah) selama kartu terbuka atau masih bergerak, kecil (kartu mini) kalau sudah diam dan tertutup. `syncWindow()` dipanggil dari `renderAll()` dan hanya memanggil `updateViewLayout` saat mode berganti (bukan tiap frame). Ukuran juga dihitung ulang saat layar diputar. Animasi, pegas, dan geser tidak berubah.
+- Efek samping: selama kartu terbuka, area sentuh jendela setinggi kartu besar plus sekitar 86dp di bawahnya (ruang tarik ke bawah); begitu kartu menutup dan diam, area sentuh kembali kecil.
+
+---
+
+## Perbaikan: Email di Profil Anda tampil penuh
+
+- Baris **Akun Google** di `ProfilePage.kt` tidak lagi memotong email dengan "…". Teks email diukur lebih dulu (tanpa bobot, tanpa batas satu baris) dan rata kanan; email yang sangat panjang turun ke baris berikutnya, bukan terpotong.
+
+---
+
 ## Perbaikan: Bagikan video tanpa lirik, dan pesan (toast) selalu di atas semua layar
 
 - **Bagikan video (`ShareVideoPage.kt`):** teks "Lirik tersinkron belum tersedia untuk lagu ini" di pratinjau dan toast penolakan saat ketuk Bagikan/Simpan dihapus. Lagu tanpa lirik tersinkron tetap bisa dijadikan video (latar, sampul, judul, artis, watermark Olyuno); `LyricFrameRenderer` memang sudah mendukung nol baris. Kalau lirik masih dimuat, ketuk Bagikan hanya menampilkan "Memuat lirik…" supaya video tidak jadi tanpa lirik karena terlalu cepat. String lama dihapus dari `EnglishStrings.kt`.
