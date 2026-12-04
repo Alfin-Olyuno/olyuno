@@ -10,6 +10,169 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Perubahan: Slider bawaan Material diganti slider bersih (gaya garis durasi)
+
+- **Sebelumnya:** slider di Tema, pemilih warna, Ekualiser, Crossfade, widget, dan Dynamic Island memakai tampilan bawaan Material (bulatan 20dp dengan garis tipis polos).
+- **Sekarang (`CleanSlider`):** garis membulat 6dp yang membesar jadi 14dp saat ditekan, isian mengikuti warna tombol terpilih (hitam di tampilan terang, putih di gelap), tanpa bulatan, dan gelembung nilai muncul di atas jari saat digeser.
+  - **Ketebalan font dan Crossfade (bertahap):** titik di tiap langkah; titik di dalam isian membalik warna.
+  - **Ekualiser:** isian mulai dari 0 dB ke kiri atau kanan dengan penanda tengah. Ujung di titik tengah rata, hanya ujung yang mengikuti jari yang membulat (sesuai permintaan). Penguat bass memakai isian biasa.
+  - **Pemilih warna:** garis berupa gradasi warna asli (Rona pelangi; Kejenuhan dan Kecerahan mengikuti rona dan warna saat ini) dengan gagang cincin putih berisi warna terpilih.
+  - **Dynamic Island:** garis bersih tanpa gelembung (nilai sudah tampil di kapsul atas).
+- **Perilaku sentuh sama:** ketuk dan geser dari mana saja dengan guard yang sama; gestur dipisah jadi `sliderGuard` (dipakai `GuardedSlider` dan `CleanSlider`). Slider yang dinonaktifkan tampil redup dan tidak bisa disentuh. Pembaca layar mendapat nilai dan bisa menggeser.
+- **Tidak diubah:** garis durasi pemutar, volume perangkat, garis progres mini player, dan slider klip di Bagikan video.
+- File: `CleanSlider.kt` (baru), `GuardedSlider.kt` (gestur dipisah ke `sliderGuard`), `ThemePage.kt`, `AppearancePage.kt`, `EqualizerScreen.kt`, `PlaybackSettingsPage.kt`, `DynamicIslandPage.kt`, `WidgetConfigActivity.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek di keempat warna tampilan, terutama gelembung nilai di dekat tepi layar, titik langkah (font, Crossfade), isian Ekualiser ke kiri dan kanan (ujung tengah rata), gradasi pemilih warna, Ekualiser mati (redup), dan widget (Activity terpisah, tema sendiri).
+
+---
+
+## Perubahan: Slider bisa disentuh lalu digeser dari mana saja (loncat ke jari, tetap ada guard)
+
+- **Sebelumnya:** ketuk sudah melompat, tapi geser hanya bisa dimulai dari dekat gagang; sentuh di tempat lain lalu geser tidak melakukan apa-apa, dan ketukan yang jarinya sedikit bergeser ditolak.
+- **Sekarang:** sentuh bagian mana pun pada slider lalu geser mendatar: begitu geseran jelas (melewati ambang sentuh dan lebih mendatar daripada menegak), slider langsung loncat ke jari dan mengikutinya sampai dilepas. Ketuk tetap melompat.
+- **Cara kerja:** nilai sekarang dihitung dari posisi jari oleh gestur `GuardedSlider` sendiri (callback slider Material tidak dipakai lagi), jadi ketuk dan geser memakai guard yang sama dan bisa menempel ke langkah pada slider bertahap. Kalau sentuhan dibatalkan di tengah geseran, nilai terakhir tetap disimpan.
+- **Guard tetap ada:** gerakan menegak lebih dulu (scroll) tidak menggeser slider, sentuhan dua jari, tekan lama, dan sentuhan yang diambil scroll induk (termasuk menyentuh untuk menghentikan scroll yang meluncur) tidak mengubah nilai. Loncat ke jari baru terjadi setelah geseran mendatar terbukti disengaja, bukan saat jari baru menyentuh.
+- **Garis durasi pemutar:** geseran kini juga loncat ke jari (dulu relatif); lagu pindah saat jari dilepas.
+- **Tidak berubah:** `Slider` Material biasa (Crossfade, Bagikan video, Widget) dan garis progres mini player.
+- File: `GuardedSlider.kt`, `SeekBar.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek sentuh di ujung lalu geser ke tengah (harus loncat dan mengikuti), geser vertikal dari atas slider di halaman yang bisa di-scroll (tidak boleh mengubah nilai), geser mendatar sedikit miring, slider bertahap (font), dan Ekualiser mati.
+
+---
+
+## Perubahan: Slider bisa diketuk di mana saja untuk langsung loncat ke titik itu (tetap ada guard)
+
+- **Sebelumnya:** slider yang memakai `GuardedSlider` dan garis durasi pemutar tidak bereaksi pada ketukan; nilai hanya berubah lewat geseran dari dekat gagang.
+- **Sekarang:** ketuk bagian mana pun pada slider = nilai langsung loncat ke titik itu (garis durasi: lagu langsung pindah ke titik itu, dengan getar halus). Slider bertahap (mis. ketebalan font) menempel ke langkah terdekat.
+- **Guard tetap ada.** Ketukan hanya dihitung kalau: satu jari, jari tidak bergeser lebih dari ambang sentuh, dilepas sebelum batas tekan lama, dan sentuhan tidak diambil scroll induk (menyentuh untuk menghentikan scroll yang masih meluncur tidak dihitung). Gerakan menegak, sentuhan dua jari, dan tekan lama tetap tidak mengubah nilai. Geser tetap hanya boleh dimulai di dekat gagang (garis durasi: geseran relatif dari mana saja, seperti sebelumnya).
+- **Dipakai di:** garis durasi pemutar, volume perangkat, ketebalan font (Tema), Rona/Kejenuhan/Kecerahan (pemilih warna), band Ekualiser dan Penguat bass, serta slider Dynamic Island.
+- **Perbaikan kecil:** titik gagang di `GuardedSlider` sekarang memperhitungkan lebar gagang (volume memakai gagang 14dp), jadi area pegang gagang lebih pas. Slider yang dinonaktifkan (mis. Ekualiser mati) tidak bisa diketuk.
+- **Tidak berubah:** `Slider` Material biasa (Crossfade, Bagikan video, Widget) memang sudah bisa diketuk dan tidak punya guard, jadi tidak disentuh. Garis progres mini player tidak diberi ketuk-loncat karena ketukan di sana membuka pemutar.
+- File: `GuardedSlider.kt` (parameter baru `thumbWidth`), `SeekBar.kt`, `DeviceVolume.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek ketuk di awal, tengah, dan ujung tiap slider; ketuk saat daftar masih meluncur (tidak boleh lompat); geser vertikal dari atas slider di halaman yang bisa di-scroll; slider bertahap (font) menempel ke langkah; Ekualiser mati.
+
+---
+
+## Perbaikan: Slider durasi di halaman pemutar lebih halus dan bebas bug
+
+- **Bug yang diperbaiki:**
+  - **Kedip mundur setelah digeser:** begitu jari dilepas, garis langsung kembali ke posisi lama lalu melompat maju (posisi pemutar baru terbaca setelah sampai 500 ms). Sekarang posisi hasil geseran ditahan sampai pemutar benar-benar pindah (maks. 1,5 detik).
+  - **Garis penuh saat lagu belum punya durasi:** posisi dipaksa ke angka 1 sehingga garis terisi penuh. Sekarang garis kosong, waktu tampil `-:--`, dan garis tidak bisa digeser.
+  - **Progres melompat tiap setengah detik:** pemutar hanya melapor tiap 500 ms dan garis langsung loncat. Sekarang progres bergeser linear mulus, dan tidak ada sapuan mundur saat ganti lagu.
+  - **Posisi geser terbawa ke lagu berikutnya:** kalau lagu berganti saat jari masih menggeser, nilai lama ikut. Sekarang keadaan geser di-reset per lagu.
+  - **Gagang tak terlihat sulit dipegang dan bisa melompat:** slider Material hanya bisa digeser kalau sentuhan jatuh dalam 24dp dari gagang yang tidak tampak, dan posisi bisa meloncat ke jari. Sekarang geseran relatif (seperti garis progres mini player): sentuh di mana saja pada strip, garis tidak melompat.
+  - **Tidak ada petunjuk aksesibilitas:** sekarang ada deskripsi "Durasi lagu" dan nilai progres untuk pembaca layar, yang juga bisa menggeser.
+- **Tampilan:** ujung isian membulat (di awal lagu tetap bulat), garis membesar 4dp ke 12dp saat ditekan atau digeser, waktu di bawahnya ikut posisi jari dan menebal saat aktif (angka lebar tetap, tidak bergoyang), getar halus saat mulai dan selesai menggeser.
+- **Tidak berubah:** ketukan biasa dulu tidak memindahkan posisi (sekarang melompat, lihat perubahan di atas), gerakan menegak (scroll dan tarik tutup pemutar) tetap tidak menggeser, warna mengikuti tampilan seperti sebelumnya, tinggi area sentuh tetap 48dp.
+- File: `SeekBar.kt` (baru), `NowPlayingScreen.kt` (`SeekSection` memakai `SeekBar`), `EnglishStrings.kt`. `GuardedSlider.kt` tidak diubah (masih dipakai Ekualiser, volume, dll).
+- Catatan: belum dibuild dan diuji di perangkat. Cek geser lalu lepas (tidak boleh kedip mundur), geser di tengah scroll daftar (halaman pemutar potret), tarik tutup pemutar dari dekat garis, ganti lagu saat menggeser, lagu tanpa durasi, mode lanskap, dan keempat warna tampilan.
+
+---
+
+## Perubahan: Ketuk tombol Lirik lagi untuk kembali ke halaman pemutar
+
+- **Sebelumnya:** di halaman lirik, tombol Lirik (paling kiri di bilah bawah pemutar) yang sedang aktif tidak melakukan apa-apa saat diketuk lagi; kembali ke pemutar hanya lewat tombol Kembali atau mengetuk Antrean.
+- **Sekarang:** ketuk Lirik saat halaman lirik terbuka = tutup lirik dan kembali ke halaman pemutar (sampul, kontrol, daftar), sorotan tombol hilang. Persis sama dengan tombol Kembali. Ketuk Lirik dari halaman pemutar tetap membuka lirik dan menyorot tombolnya, jadi tombolnya berfungsi sebagai saklar buka/tutup.
+- **Tidak berubah:** Antrean (dari lirik menutup lirik lalu menggulir ke antrean), Bagikan (aksi sekali ketuk), tombol Kembali, dan perilaku layar penuh lirik (bilah bawah tersembunyi saat tidak disentuh).
+- File: `NowPlayingScreen.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek ketuk Lirik berkali-kali (buka-tutup-buka) di mode potret dan lanskap, dan sorotan tombol setelah kembali.
+
+---
+
+## Perbaikan: Lirik Otomatis tidak lagi memakai waktu versi lagu lain
+
+- **Gejala:** lagu yang punya beberapa versi (contoh: "Love Me Not" Ravyn Lenae 3:39 dan unggahan lain 3:34 / 4:12 / slowed) kadang dapat lirik yang sinkronnya milik versi satunya, jadi baris lirik tidak pas dengan suara.
+- **Penyebab:** tiap layanan lirik punya percobaan kedua **tanpa durasi** (server memilih versi apa saja), dan pencarian cadangan menerima selisih durasi sampai 8 detik. Di mode Otomatis, hasil seperti itu bisa menang atas lirik yang durasinya pas.
+- **Perbaikan:** Otomatis sekarang dua tahap. Tahap 1 (ketat): semua layanan ditanya hanya dengan durasi lagu, tanpa percobaan ulang tanpa durasi, dan selisih durasi yang diterima maksimal 3 detik (LRCLIB dan BiniLyrics). Kalau ada hasil, pemenangnya dipilih dari situ. Tahap 2 (longgar, perilaku lama): hanya dipakai kalau tahap 1 kosong, supaya lagu yang durasinya agak beda di sumber tetap punya lirik (selisih sampai 8 detik, geser waktu per lagu masih bisa merapikan).
+- **Tidak berubah:** memilih satu layanan secara manual tetap memakai perilaku longgar seperti sebelumnya; aturan penilaian di `pickBest` (per kata, per baris, dibuang kalau menyimpang) tidak diubah.
+- **Cache:** kunci cache lirik Otomatis naik dari `auto2` ke `auto3`, jadi lirik Otomatis yang sudah tersimpan (termasuk yang salah versi) diunduh ulang sekali saat lagunya diputar. Cache layanan yang dipilih manual tidak terpengaruh.
+- File: `LyricsRepository.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Batasan: kalau tidak ada layanan yang punya lirik untuk durasi pas dan hanya versi lain yang ada, lirik versi lain tetap tampil (tahap 2); layanan seperti Better Lyrics dan Lyrics Plus tidak mengembalikan durasi, jadi cocoknya hanya bergantung parameter durasi yang dikirim. Cek terutama "Love Me Not" 3:39 dan 3:34, serta lagu yang durasi YouTube Music-nya beda 1-3 detik dari sumber lirik.
+
+---
+
+## Perbaikan: Recap putih modern, hitam tidak menyatu di tampilan gelap
+
+- **Sebelumnya:** Recap, tombol Recap di Statistik, dan gambar bagikan selalu navy gelap, tidak peduli Warna tampilan yang dipilih.
+- **Sekarang ikut Warna tampilan:**
+  - **Putih / Ikuti sistem terang:** Recap putih bersih (gradasi sangat tipis ke abu kebiruan), teks hitam, kartu abu sangat muda berbingkai garis tipis, aksen hitam (batang, progres, tombol terpilih), kilau latar biru langit sangat lembut.
+  - **Hitam / Ikuti sistem gelap:** tetap hitam, tapi berlapis: latar arang hampir hitam, kartu lebih terang (`#1C1D21`) dengan garis tepi putih tipis, jadi kartu, chip periode, tombol tutup, dan daftar tidak menyatu dengan latar. Aksen putih, tombol terpilih putih berteks hitam, kilau latar putih redup.
+  - **Kustom:** ikut skema warna aktif (latar, kartu, teks, aksen), terang atau gelap otomatis.
+- **Isi slide:** daftar Artis teratas dan 5 lagu teratas sekarang berupa kartu (bukan baris polos); tiga angka di slide waktu dan lencana "kali diputar" juga kartu; ikon pembuka dan tombol Bagikan Recap memakai warna kebalikan latar. Sampul lagu nomor 1 diberi garis tepi tipis.
+- **Ikon status bar dan bilah navigasi** di Recap ikut terang/gelap Recap (jendela dialog punya pengaturan sendiri), jadi jam dan baterai tidak hilang di latar putih.
+- **Tombol Recap di Statistik:** tidak lagi navy; kartu `surfaceContainerHigh` + garis tepi tipis, lingkaran ikon memakai `solidColors()`, kilau tipis tetap bergeser (diam bila Animasi smooth mati).
+- **Gambar bagikan (`olyuno-recap.png`):** ikut terang/gelap yang sedang dipakai saat Recap dibuka (`RekapData.dark`): putih bersih dengan kartu abu muda, atau arang berlapis dengan kartu lebih terang.
+- **Tidak berubah:** isi, animasi, urutan slide, perhitungan data, dan teks.
+- File: `RecapPage.kt`, `StatisticsScreen.kt`, `RekapCard.kt`.
+- Catatan: belum dibuild dan diuji di perangkat (Gradle tidak bisa jalan tanpa Android SDK). Cek di keempat mode (Ikuti sistem terang/gelap, Putih, Hitam, Kustom), terutama keterbacaan jam/baterai di status bar Recap putih, kontras kartu di mode Hitam, dan gambar bagikan di kedua tema.
+
+---
+
+## Perbaikan: Tombol dan chip terpilih hitam, menyesuaikan tampilan
+
+- **Gejala:** chip terpilih (mis. "Datar" di Ekualiser) dan beberapa tombol berwarna abu-abu terang di tampilan terang; di tampilan lain ada yang putih di atas latar hitam sehingga menyatu.
+- **Perbaikan:** helper baru `solidColors()` (`Components.kt`) memberi isian + warna isi dari skema warna aktif (`primary` / `onPrimary`): hitam di tampilan terang (Putih / Ikuti sistem terang), putih di tampilan gelap (Hitam / Ikuti sistem gelap), aksen turunan latar di Kustom. Selalu berlawanan dengan latar, jadi tidak pernah menyatu; teks di atas isian terang hitam tebal. Di layar pemutar mengikuti latar pemutar.
+- **Dipakai di:** chip preset Ekualiser (terpilih, termasuk preset buatan sendiri) dan tombol "Simpan sebagai preset"; chip periode di Statistik (terpilih); tombol "Ikuti" di halaman artis (setelah mengikuti: abu-abu "Mengikuti"); chip pilihan di Dynamic Island (bayangan putih diganti isian); chip font di Tampilan (bingkai tebal diganti isian).
+- **Sengaja tidak diubah:** kapsul tab navigasi (abu-abu transparan sesuai permintaan sebelumnya), tombol Acak (tetap abu-abu supaya Putar menonjol), dropdown bahasa Cari lagu, tombol "Atur ulang font" (garis tepi), avatar dan gelembung chat, serta kontrol di atas latar lirik/pemutar.
+- File: `Components.kt`, `EqualizerScreen.kt`, `StatisticsScreen.kt`, `CollectionScreen.kt`, `DynamicIslandPage.kt`, `ThemePage.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek di keempat mode (Ikuti sistem terang/gelap, Putih, Hitam, Kustom) terutama chip preset Ekualiser dan chip Dynamic Island.
+
+---
+
+## Fitur baru + perombakan: Statistik dan Recap dipisah, Recap baru, Statistik dan Streak lebih bersih
+
+- **Dipisah:** menu di tab Anda sekarang bernama "Statistik" (dulu "Statistik & Rekap") dan membuka halaman Statistik. Di paling atas halaman ada tombol "Recap" (kartu bergradasi dengan kilau pelan yang bergeser); diketuk membuka Recap layar penuh. Kartu Rekap dan kartu Wrapped lama dihapus dari halaman Statistik (`WrappedPage.kt` dihapus, `RekapCard.kt` tinggal data + gambar bagikan).
+- **Recap baru (`RecapPage.kt`, `RecapDialog`):** layar penuh ala story, enam slide: pembuka, waktu dengar (menit menghitung naik + batang equalizer bergerak + tiga angka), lagu nomor 1 (sampul "bernapas" dengan cahaya), tiga artis teratas (batang proporsi terisi), 5 lagu teratas, streak terpanjang + tombol Bagikan Recap. Latar satu lapis yang hidup: gradasi berganti halus tiap slide dan tiga cahaya melayang. Isi tiap slide muncul bertahap saat slide-nya dibuka, dan diputar ulang tiap kali dikunjungi. Ruas atas: segmen progres animasi, pilihan periode (Minggu ini / Bulan ini / Tahun ini / Semuanya, bawaan Tahun ini; ganti periode kembali ke slide pertama), dan tombol tutup. Ketuk kiri/kanan atau geser untuk pindah slide; ketuk kanan di slide terakhir menutup.
+- **Animasi smooth:** saat dimatikan, gerakan yang berulang terus (cahaya latar, napas sampul, batang equalizer, kilau tombol) diam; hanya muncul bertahap yang tetap ada.
+- **Statistik:** tombol Recap di atas, lalu kartu ringkasan periode (menit mendengarkan naik dari nol, Lagu, Hari aktif, kali diputar), baru daftar teratas. Kartu daftar muncul bertahap; tiga lagu teratas diberi lencana peringkat 1-3. Dropdown cakupan dan chip periode tidak berubah.
+- **Streak:** hero dengan cahaya api yang berdenyut saat hari ini terhitung, angka naik dari nol, dan pil status (mulai / sudah terhitung / dengarkan musik); strip 7 hari minggu ini (Senin-Minggu); tiga kartu angka (Rekor terpanjang, Freeze, Total hari); progres hari ini beranimasi dan lebih tebal. Kalender bulanan, legenda, dan aturan freeze tetap.
+- **Warna:** tanpa gradasi ungu-pink-oranye. Recap memakai keluarga navy (serumpun dengan logo) dengan satu aksen biru langit lembut untuk cahaya latar, batang equalizer, dan batang isi; tombol Recap di Statistik navy polos dengan kilau tipis; gambar bagikan ikut palet navy. Api Streak tetap oranye (warna api) dengan cahaya lebih redup.
+- **Gambar bagikan:** judul gambar jadi "Recap", tombol "Bagikan Recap", file `olyuno-recap.png`.
+- **Teks lain:** Olyuno AI (`LyricsAnalyzer.kt`) menyebut menu Statistik (berisi tombol Recap); kamus Inggris diperbarui.
+- **File:** `RecapPage.kt` (baru), `WrappedPage.kt` (dihapus), `StatisticsScreen.kt`, `StreakUi.kt`, `RekapCard.kt`, `OlyunoRoot.kt`, `AndaScreen.kt`, `LyricsAnalyzer.kt`, `EnglishStrings.kt`.
+- Catatan: belum dibuild dan diuji di perangkat (Gradle tidak bisa jalan tanpa Android SDK). Cek terutama: lancar tidaknya animasi latar Recap di HP lama, slide kosong saat periode tanpa data, dan tampilan hero Streak di mode Hitam/Kustom.
+
+---
+
+## Fitur baru: Simpan sebagai preset di Ekualiser
+
+- **Apa:** di halaman Ekualiser ada tombol hitam "Simpan sebagai preset" di bawah slider, dengan teks "Atur ulang" di sisi kirinya (satu baris; tombol mengisi sisa lebar). Diketuk membuka modal khas Olyuno (`IosDialog`) berjudul "Simpan preset" dengan kolom "Nama preset" (maks. 24 karakter), tombol Batal dan Simpan (nonaktif kalau nama kosong). Preset yang tersimpan muncul sebagai chip di baris Preset, sesudah preset bawaan, dan langsung terpilih.
+- **Isi preset:** level semua band + penguat bass (bass hanya kalau perangkat mendukung). Memilih chip menerapkan semuanya; kalau jumlah band perangkat beda, kurva diinterpolasi. Nama sama (tanpa membedakan huruf besar/kecil) menimpa preset lama, modal menampilkan keterangan "Preset dengan nama ini akan ditimpa.".
+- **Hapus:** chip preset sendiri punya ikon silang kecil; diketuk membuka konfirmasi "Hapus preset?". Menghapus preset yang sedang dipilih mengosongkan pilihan preset (band tidak berubah).
+- **Warna:** tombol hitam di tampilan terang; di tampilan gelap (Hitam/Kustom gelap) dibalik jadi putih dengan teks hitam supaya tidak lenyap di latar hitam. Chip terpilih memakai warna kebalikan yang sama dengan chip preset bawaan.
+- **Penyimpanan:** SharedPreferences `equalizer`, kunci `custom_presets` (JSON). Tidak mengubah kunci lama.
+- **File:** `EqualizerController.kt` (`CustomEqPreset`, `saveCustomPreset`, `applyCustomPreset`, `deleteCustomPreset`), `MainViewModel.kt`, `EqualizerScreen.kt`, `EnglishStrings.kt`.
+- Catatan: belum dibuild dan diuji di perangkat (Gradle tidak bisa jalan tanpa Android SDK). Cek terutama: lebar tombol di layar sempit, chip nama panjang di baris yang bisa digeser, dan tampilan di mode Hitam/Kustom.
+
+---
+
+## Fitur baru: Baris lirik di kartu besar Dynamic Island
+
+- **Apa:** kartu besar Dynamic Island menampilkan baris lirik yang sedang dinyanyikan, satu baris di bawah waktu seek bar dan di atas tombol kontrol (opsi B dari preview). Teks 14sp (ikut skala ukuran teks), warna teks utama kartu, satu baris dengan "…" kalau terlalu panjang. Ganti baris: baris baru naik 7dp sambil muncul (~320 ms). Baris jeda / instrumental tampil sebagai ♪.
+- **Tinggi kartu:** bertambah 24dp (diskalakan mengikuti lebar kartu) hanya saat lagu punya lirik tersinkron; isi dan tombol turun 24dp lewat pegas baru `sL` (muncul dan hilang halus). Tanpa lirik tersinkron (tidak ditemukan, tidak sinkron, gagal muat) kartu tetap setinggi semula dan tidak ada baris. Jendela overlay ditambah 24dp di `windowH` supaya kartu yang lebih tinggi tidak terpotong.
+- **Sumber dan waktu:** memakai `LyricsRepository.load` dengan layanan lirik yang dipilih pengguna, dan rumus baris aktif yang sama dengan layar lirik (`LrcParser.activeIndex`, lead 250 ms, ditambah geseran waktu per lagu dari `LyricsOffsetStore`). Pembaruan lewat ticker 250 ms yang sudah ada, jadi hanya jalan saat kartu besar terbuka.
+- **Hemat data:** lirik hanya dimuat saat kartu besar dibuka (kartu kecil tidak mengunduh apa pun). Lagu yang sama tidak dimuat dua kali; ganti lagu membatalkan muat lama dan menutup baris lama. Kalau muat gagal atau belum ada, dicoba lagi di pembukaan kartu berikutnya.
+- **Pengaturan:** saklar baru "Tampilkan lirik" di halaman Dynamic Island (setelah "Tampilkan nama lagu"), bawaan nyala, ikut "Reset tampilan". Mati = kartu besar seperti semula dan lirik tidak dimuat. Pratinjau kartu di halaman itu ikut menampilkan baris contoh dan tinggi tambahan.
+- **File:** `IslandPrefsStore.kt` (pref `show_lyrics`), `MainViewModel.kt`, `DynamicIslandPage.kt`, `IslandPreview.kt`, `EnglishStrings.kt`, `IslandOverlay.kt` (parameter `showLyrics`, `loadLyrics`, `lyricsOffsetMs`), `PlaybackService.kt`.
+- Catatan: belum dibuild dan diuji di perangkat (Gradle tidak bisa jalan tanpa Android SDK). Cek terutama: tinggi kartu saat lirik muncul/hilang, tombol tidak terpotong di lebar kartu kecil, dan baris panjang.
+
+---
+
+## Perbaikan: Toggle Sinkronisasi di Profil Anda tidak mepet kanan
+
+- **Gejala:** di halaman Profil Anda, toggle Sinkronisasi berhenti sekitar 49dp sebelum tepi kanan kartu, tidak sejajar dengan email Akun Google dan ikon pensil di atasnya.
+- **Penyebab:** `ProfileRow` (`ProfilePage.kt`) memakai label `weight(1f, fill = false)` ditambah `Spacer(weight(1f))`. Label pendek tidak memakai jatah ruangnya dan sisanya tidak dibagikan ke Spacer, jadi baris tidak terisi penuh dan toggle tidak terdorong ke tepi kanan.
+- **Perbaikan:** `ProfileRow` sekarang memakai `Arrangement.SpaceBetween`: ikon dan label dikelompokkan di kiri (`weight(1f, fill = false)`), isi kanan (`trailing`) dibungkus `Row` sendiri dan selalu mentok kanan. Spacer berbobot dihapus. Berlaku untuk semua baris kartu Profil (Nama Olyuno, Akun Google, Sinkronisasi, Keluar).
+- Catatan: belum dibuild dan diuji di perangkat; cek tampilan Nama Olyuno panjang dan email panjang setelah build.
+
+---
+
+## Perbaikan: Kartu kecil Dynamic Island bergeser ke kiri sesaat setelah kartu besar menutup
+
+- **Gejala:** saat kartu besar menutup jadi kecil, kartu kecil terlihat meluncur ke kiri beberapa saat lalu kembali ke tengah.
+- **Dugaan penyebab (belum diuji di perangkat):** di akhir penutupan, jendela overlay mengecil (lebar dan tinggi). Sebagian ROM (mis. MIUI) menganimasikan perubahan ukuran/posisi jendela overlay, jadi isi jendela tampak bergeser dulu baru menetap di tengah.
+- **Perbaikan (`IslandOverlay.kt`):** `noMoveAnimation()` memasang `PRIVATE_FLAG_NO_MOVE_ANIMATION` (lewat refleksi, diabaikan kalau ROM tidak mengizinkan) dan `windowAnimations = 0` pada jendela island, di `attach()` dan setiap `syncWindow()` sebelum `updateViewLayout`. Ukuran jendela tetap hanya diubah saat kartu berganti mode, tidak tiap frame. Kalau masih bergeser setelah ini, penyebabnya bukan animasi jendela dan perlu rekaman layar untuk diperiksa lebih lanjut.
+
+---
+
 ## Perbaikan: Tombol di layar pemutar mengikuti warna latar pemutar
 
 - **Gejala:** Warna tampilan Putih membuat ikon tombol hitam, tapi latar layar pemutar berwarna gelap dari cover lagu, jadi tombol (acak, sebelumnya, putar/jeda, berikutnya, ulang, slider volume, tombol Lirik/Antrean/Bagikan, panah tutup, titik tiga) menyatu dengan latar.

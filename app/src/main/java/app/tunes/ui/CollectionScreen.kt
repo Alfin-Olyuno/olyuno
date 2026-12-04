@@ -452,12 +452,14 @@ private fun CollectionHeader(
 
                 if (ref.kind == app.tunes.innertube.CollectionKind.ARTIST && onToggleFollow != null) {
                     val followSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    // Ikuti = isian hitam/putih sesuai tampilan; Mengikuti = abu-abu tenang.
+                    val solid = solidColors()
                     Button(
                         onClick = onToggleFollow,
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            containerColor = if (following) MaterialTheme.colorScheme.surfaceContainerHigh else solid.container,
+                            contentColor = if (following) MaterialTheme.colorScheme.onSurface else solid.content,
                         ),
                         contentPadding = PaddingValues(horizontal = 18.dp),
                         interactionSource = followSource,
@@ -466,6 +468,7 @@ private fun CollectionHeader(
                         Text(
                             if (following) t("Mengikuti") else t("Ikuti"),
                             style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                         )
                     }

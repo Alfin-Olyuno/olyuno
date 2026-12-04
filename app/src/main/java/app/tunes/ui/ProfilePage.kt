@@ -295,26 +295,30 @@ private fun ProfileRow(
     onClick: (() -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
+    // SpaceBetween: sisi kiri (ikon + label) mepet kiri, sisi kanan ([trailing]) selalu mentok kanan. Dulu pakai
+    // Spacer berbobot, tapi label berbobot fill=false meninggalkan sisa ruang yang hilang, jadi toggle berhenti
+    // di tengah-kanan dan tidak mepet tepi kartu.
     Row(
         Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .heightIn(min = 54.dp)
             .padding(horizontal = 20.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (leading != null) {
-            leading()
-            Spacer(Modifier.width(14.dp))
+        Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
+            if (leading != null) {
+                leading()
+                Spacer(Modifier.width(14.dp))
+            }
+            Text(
+                label,
+                style = MaterialTheme.typography.titleMedium,
+                color = labelColor,
+            )
         }
-        Text(
-            label,
-            style = MaterialTheme.typography.titleMedium,
-            color = labelColor,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Spacer(Modifier.weight(1f))
-        trailing()
+        Row(verticalAlignment = Alignment.CenterVertically) { trailing() }
     }
 }
 

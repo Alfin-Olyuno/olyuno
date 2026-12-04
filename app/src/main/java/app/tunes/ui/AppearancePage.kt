@@ -1,5 +1,6 @@
 package app.tunes.ui
 
+import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -435,9 +436,22 @@ internal fun CustomColorPicker(
             }
         }
         Spacer(Modifier.height(8.dp))
-        PickerSlider(t("Rona"), h, 0f..360f, { h = it; emit(false) }) { emit(true) }
-        PickerSlider(t("Kejenuhan"), s, 0f..1f, { s = it; emit(false) }) { emit(true) }
-        PickerSlider(t("Kecerahan"), v, 0f..maxValue, { v = it; emit(false) }) { emit(true) }
+        val thumbNow = Color.hsv(h, s, v)
+        PickerSlider(
+            t("Rona"), h, 0f..360f, { h = it; emit(false) },
+            gradient = List(7) { Color.hsv(it * 60f, 1f, 1f) }, thumbColor = thumbNow,
+            valueLabel = { "${it.roundToInt()}°" },
+        ) { emit(true) }
+        PickerSlider(
+            t("Kejenuhan"), s, 0f..1f, { s = it; emit(false) },
+            gradient = listOf(Color.hsv(h, 0f, v), Color.hsv(h, 1f, v)), thumbColor = thumbNow,
+            valueLabel = { "${(it * 100).roundToInt()}%" },
+        ) { emit(true) }
+        PickerSlider(
+            t("Kecerahan"), v, 0f..maxValue, { v = it; emit(false) },
+            gradient = listOf(Color.Black, Color.hsv(h, s, maxValue)), thumbColor = thumbNow,
+            valueLabel = { "${(it * 100).roundToInt()}%" },
+        ) { emit(true) }
     }
 }
 
@@ -447,15 +461,21 @@ private fun PickerSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit,
+    gradient: List<Color>,
+    thumbColor: Color,
+    valueLabel: (Float) -> String,
     onFinished: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(92.dp))
-        GuardedSlider(
+        CleanSlider(
             value = value,
             onValueChange = onChange,
             valueRange = range,
             onValueChangeFinished = onFinished,
+            gradient = gradient,
+            thumbColor = thumbColor,
+            valueLabel = valueLabel,
             modifier = Modifier.weight(1f),
         )
     }

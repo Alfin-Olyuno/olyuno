@@ -1,8 +1,24 @@
 package app.tunes.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,7 +67,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
 import app.tunes.MainViewModel
 import app.tunes.data.PlayRow
-import app.tunes.data.StreakStore
 import app.tunes.data.toStats
 import app.tunes.i18n.AppLanguage
 import app.tunes.i18n.I18n
@@ -132,28 +147,8 @@ private fun scopeLabel(scope: Int): String {
 }
 
 /**
- * Streak terpanjang dalam rentang hari [fromDay]..[toDay] (epoch day): hari terhitung menambah, hari yang
- * diselamatkan freeze menyambung tanpa menambah, hari kosong memutus.
- */
-private fun longestRunBetween(days: Set<Long>, saved: Set<Long>, fromDay: Long, toDay: Long): Int {
-    var best = 0
-    var run = 0
-    var d = fromDay
-    while (d <= toDay) {
-        if (d in days) {
-            run++
-            if (run > best) best = run
-        } else if (d !in saved) {
-            run = 0
-        }
-        d++
-    }
-    return best
-}
-
-/**
- * Statistik & Rekap: kartu Rekap di atas (bisa dibagikan sebagai gambar), lalu lagu, artis, album, dan playlist yang paling sering diputar. Dropdown di paling atas memilih
- * cakupan waktu; saat "Semuanya", baris periode di bawahnya (bisa digeser) mempersempitnya.
+ * Statistik: tombol Recap di paling atas (membuka halaman Recap), ringkasan periode, lalu lagu, playlist, artis, dan album yang
+ * paling sering diputar. Dropdown memilih cakupan waktu; saat "Semuanya", baris periode di bawahnya (bisa digeser) mempersempitnya.
  */
 @Composable
 fun StatisticsPage(
@@ -162,6 +157,7 @@ fun StatisticsPage(
     currentId: String?,
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
+    onOpenRecap: () -> Unit = {},
 ) {
     var scope by rememberSaveable { mutableIntStateOf(0) }
     // -1 = tidak ada periode dipilih (semua waktu).
@@ -169,26 +165,23 @@ fun StatisticsPage(
     // Jenis yang ditampilkan (indeks di KINDS), dipilih lewat dropdown chip periode.
     var kind by rememberSaveable { mutableIntStateOf(0) }
 
-    var showWrapped by remember { mutableStateOf(false) }
-    if (showWrapped) WrappedDialog(vm = vm, onDismiss = { showWrapped = false })
     val from = remember(scope, range) { fromMillis(scope, range) }
     val rows: List<PlayRow>? by remember(from) { vm.playRows(from).map<List<PlayRow>, List<PlayRow>?> { it } }
         .collectAsStateWithLifecycle(initialValue = null)
     val stats = remember(rows) { rows?.toStats(LIST_LIMIT) }
-    val streak by vm.streak.collectAsStateWithLifecycle()
-    val periodLabel = if (scope == 0) {
+    val periodText = if (scope == 0) {
         if (range < 0) t(SCOPES[0]) else t(RANGES[range])
     } else {
         scopeLabel(scope)
     }
 
-    SubPage(title = t("Statistik & Rekap"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
+    SubPage(title = t("Statistik"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = LocalTopInset.current, bottom = 16.dp + LocalBottomInset.current),
         ) {
             item(key = "wrapped") {
-                WrappedEntryCard(onClick = { showWrapped = true }, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                RecapEntryCard(onClick = onOpenRecap, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp))
             }
             item(key = "scope") {
                 ScopeDropdown(selected = scope, onSelect = { scope = it; range = -1; kind = 0 })
@@ -238,28 +231,15 @@ fun StatisticsPage(
                     )
                 }
                 else -> {
-                    item(key = "rekap") {
-                        val longest = if (from == 0L) streak.longest
-                        else longestRunBetween(streak.days, streak.saved, StreakStore.epochDay(from), streak.todayEpochDay)
-                        RekapCard(
-                            data = RekapData(
-                                periodLabel = periodLabel,
-                                minutes = if (s.totalSec > 0) maxOf(1L, (s.totalSec + 30) / 60) else 0L,
-                                songs = s.uniqueSongs,
-                                activeDays = s.activeDays,
-                                longestStreak = longest,
-                                topSongs = s.songs.take(3).map { RekapEntry(it.song.title, it.song.artist, it.song.thumbnail) },
-                                topArtists = s.artists.take(3).map { RekapEntry(it.name, null, it.thumbnail) },
-                            ),
+                    item(key = "summary") {
+                        val minutes = if (s.totalSec > 0) maxOf(1L, (s.totalSec + 30) / 60) else 0L
+                        SummaryCard(
+                            periodLabel = periodText,
+                            minutes = minutes,
+                            songs = s.uniqueSongs,
+                            activeDays = s.activeDays,
+                            plays = s.total,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                        )
-                    }
-                    item(key = "total") {
-                        Text(
-                            text = t("%d kali diputar", s.total),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp),
                         )
                     }
 
@@ -286,6 +266,8 @@ fun StatisticsPage(
                             StatRowList {
                                 itemsIndexed(s.songs, key = { _, it -> "s_" + it.song.videoId }) { i, row ->
                                     StatCard(
+                                        rank = i + 1,
+                                        index = i,
                                         thumbnail = row.song.thumbnail,
                                         title = row.song.title,
                                         subtitle = row.song.artist,
@@ -426,10 +408,9 @@ private fun StatChip(
     trailing: (@Composable (tint: Color) -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val inverted = playCircleColors()
-    val container = if (selected) (inverted?.circle ?: colors.primaryContainer) else colors.surfaceContainerHigh
-    val content = if (selected) (inverted?.icon ?: colors.onPrimaryContainer) else colors.onSurface
-    val lightFill = selected && isLightFill(container)
+    val solid = solidColors()
+    val container = if (selected) solid.container else colors.surfaceContainerHigh
+    val content = if (selected) solid.content else colors.onSurface
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
@@ -441,11 +422,11 @@ private fun StatChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (lightFill) Color.Black else content,
+            color = content,
             fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else null,
             maxLines = 1,
         )
-        trailing?.invoke(if (lightFill) Color.Black else content)
+        trailing?.invoke(content)
     }
 }
 
@@ -472,6 +453,8 @@ private fun StatRowList(content: LazyListScope.() -> Unit) {
 @Composable
 private fun StatCard(
     thumbnail: String?,
+    rank: Int = 0,
+    index: Int = 0,
     title: String,
     count: String,
     onClick: () -> Unit,
@@ -480,15 +463,25 @@ private fun StatCard(
     shape: Shape = RoundedCornerShape(12.dp),
     centered: Boolean = false,
 ) {
+    val shown = rememberAppear(delayMs = 60 * index.coerceAtMost(8))
     Column(
         modifier = Modifier
             .width(140.dp)
+            .graphicsLayer { alpha = shown; translationY = (1f - shown) * 14.dp.toPx() }
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 10.dp),
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        Artwork(url = thumbnail, modifier = Modifier.fillMaxWidth().aspectRatio(1f), shape = shape)
+        Box {
+            Artwork(url = thumbnail, modifier = Modifier.fillMaxWidth().aspectRatio(1f), shape = shape)
+            if (rank in 1..3) {
+                Box(
+                    Modifier.padding(6.dp).size(24.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.62f)),
+                    contentAlignment = Alignment.Center,
+                ) { Text(rank.toString(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
         Spacer(Modifier.height(6.dp))
         Text(
             text = title,
@@ -515,5 +508,123 @@ private fun StatCard(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** 0..1 yang naik halus sekali saat pertama tampil (kartu muncul bertahap). Animasi smooth mati = langsung penuh. */
+@Composable
+private fun rememberAppear(delayMs: Int = 0): Float {
+    val smooth = LocalSmoothAnim.current
+    val a = remember { Animatable(if (smooth) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (smooth) {
+            delay(delayMs.toLong())
+            a.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
+        }
+    }
+    return a.value
+}
+
+/** Tombol Recap di paling atas: kartu ikut tema (putih bersih di terang, arang berlapis di gelap) dengan kilau tipis yang bergeser; ketuk membuka halaman Recap. */
+@Composable
+private fun RecapEntryCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val smooth = LocalSmoothAnim.current
+    val shift = if (smooth) {
+        rememberInfiniteTransition(label = "recapEntry").animateFloat(
+            0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse), label = "shift",
+        ).value
+    } else 0.3f
+    val shown = rememberAppear()
+    val cs = MaterialTheme.colorScheme
+    val solid = solidColors()
+    val card = glassContainer(cs.surfaceContainerHigh)
+    val sheen = androidx.compose.ui.graphics.lerp(card, cs.onSurface, 0.06f)
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier
+            .graphicsLayer { alpha = shown; translationY = (1f - shown) * 12.dp.toPx() }
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(card, sheen, card),
+                    start = Offset(-400f + 700f * shift, 0f),
+                    end = Offset(500f + 700f * shift, 300f),
+                ),
+            )
+            .border(1.dp, cs.onSurface.copy(alpha = 0.10f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(42.dp).clip(CircleShape).background(solid.container),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Rounded.AutoAwesome, null, tint = solid.content, modifier = Modifier.size(22.dp)) }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text("Recap", color = cs.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(t("Ringkasan musikmu, dalam cerita"), color = cs.onSurfaceVariant, fontSize = 13.sp)
+        }
+        Icon(Icons.Rounded.ChevronRight, null, tint = cs.onSurfaceVariant)
+    }
+}
+
+/** Ringkasan periode terpilih: menit mendengarkan (angka naik) dan tiga angka pendukung. */
+@Composable
+private fun SummaryCard(
+    periodLabel: String,
+    minutes: Long,
+    songs: Int,
+    activeDays: Int,
+    plays: Int,
+    modifier: Modifier = Modifier,
+) {
+    val smooth = LocalSmoothAnim.current
+    val count = remember { Animatable(if (smooth) 0f else 1f) }
+    LaunchedEffect(minutes) {
+        if (smooth) {
+            count.snapTo(0f)
+            count.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+        } else count.snapTo(1f)
+    }
+    val shown = rememberAppear()
+    val fmt = java.text.NumberFormat.getIntegerInstance(Locale.getDefault())
+    Column(
+        modifier
+            .graphicsLayer { alpha = shown; translationY = (1f - shown) * 14.dp.toPx() }
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh))
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+    ) {
+        Text(periodLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 2.dp)) {
+            Text(
+                fmt.format((minutes * count.value).toLong()),
+                fontSize = 44.sp,
+                lineHeight = 48.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                t("menit mendengarkan"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Row {
+            SummaryMetric(fmt.format(songs.toLong()), t("Lagu"), Modifier.weight(1f))
+            SummaryMetric(fmt.format(activeDays.toLong()), t("Hari aktif"), Modifier.weight(1f))
+            SummaryMetric(fmt.format(plays.toLong()), t("kali diputar"), Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun SummaryMetric(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }

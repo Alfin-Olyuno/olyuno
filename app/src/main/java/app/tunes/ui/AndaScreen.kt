@@ -57,7 +57,7 @@ import app.tunes.i18n.t
 
 /**
  * Halaman tab Anda. Paling atas bagian "Akun Anda": "Masuk dengan Google" (belum login) atau nama akun (ketuk = Profil Anda) + "Keluar".
- * Di bawahnya: menu dalam tiga kartu (Riwayat+Statistik & Rekap+Streak+Ekualiser, Ekspor+Impor, Pengaturan+Informasi). Keluar juga ada di Pengaturan.
+ * Di bawahnya: menu dalam tiga kartu (Riwayat+Statistik+Streak+Ekualiser, Ekspor+Impor, Pengaturan+Informasi). Keluar juga ada di Pengaturan.
  */
 @Composable
 fun AndaScreen(
@@ -108,7 +108,7 @@ fun AndaScreen(
             MenuDivider()
             MenuItem(Icons.Rounded.History, t("Riwayat lagu"), onOpenHistory)
             MenuDivider()
-            MenuItem(Icons.Rounded.Insights, t("Statistik & Rekap"), onOpenStats)
+            MenuItem(Icons.Rounded.Insights, t("Statistik"), onOpenStats)
             MenuDivider()
             MenuItem(Icons.Rounded.LocalFireDepartment, t("Streak"), onOpenStreak)
             MenuDivider()

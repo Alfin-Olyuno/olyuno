@@ -1883,6 +1883,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun resetEq() = container.equalizer.reset()
     fun applyEqPreset(preset: app.tunes.player.EqPreset) = container.equalizer.applyPreset(preset)
     fun setEqBass(strength: Int) = container.equalizer.setBass(strength)
+    fun saveEqPreset(name: String) = container.equalizer.saveCustomPreset(name)
+    fun applyCustomEqPreset(id: String) = container.equalizer.applyCustomPreset(id)
+    fun deleteCustomEqPreset(id: String) = container.equalizer.deleteCustomPreset(id)
 
     // ------------------------------------------------------------ informasi
     /** Id pesan informasi yang sudah dibuka pengguna. */
@@ -2105,6 +2108,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setIslandShowArtist(on: Boolean) = container.islandPrefs.setShowArtist(on)
     val islandShowTitle: StateFlow<Boolean> = container.islandPrefs.showTitle
     fun setIslandShowTitle(on: Boolean) = container.islandPrefs.setShowTitle(on)
+    val islandShowLyrics: StateFlow<Boolean> = container.islandPrefs.showLyrics
+    fun setIslandShowLyrics(on: Boolean) = container.islandPrefs.setShowLyrics(on)
     val islandOnlyWhenPlaying: StateFlow<Boolean> = container.islandPrefs.onlyWhenPlaying
     fun setIslandOnlyWhenPlaying(on: Boolean) = container.islandPrefs.setOnlyWhenPlaying(on)
     val islandSwipeToSkip: StateFlow<Boolean> = container.islandPrefs.swipeToSkip

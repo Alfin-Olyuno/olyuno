@@ -1,5 +1,6 @@
 package app.tunes.ui
 
+import kotlin.math.roundToInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -154,10 +155,11 @@ fun PlaybackSettingsPage(
                             color = if (crossfadeValue == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                         )
                     }
-                    androidx.compose.material3.Slider(
+                    CleanSlider(
                         value = crossfadeValue.toFloat(),
+                        valueLabel = { if (it.roundToInt() == 0) t("Mati") else t("%d detik", it.roundToInt()) },
                         onValueChange = {
-                            val v = it.toInt()
+                            val v = it.roundToInt()
                             if (v == 0) {
                                 if (crossfade) vm.setCrossfade(false)
                             } else {

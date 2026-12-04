@@ -589,11 +589,14 @@ class PlaybackService : MediaSessionService() {
             container.islandPrefs.showButtons,
             container.islandPrefs.showArtist,
             container.islandPrefs.showTitle,
+            container.islandPrefs.showLyrics,
             container.islandPrefs.onlyWhenPlaying,
             container.islandPrefs.collapseSec,
             container.islandPrefs.pauseHideSec,
             container.islandPrefs.swipeToSkip,
             audioLevels = container.audioLevels,
+            loadLyrics = { item -> container.lyrics.load(item.toSongItem(), container.lyricsSource.source.value) },
+            lyricsOffsetMs = { id -> container.lyricsOffsets.all.value[id] ?: 0 },
             isLikedFlow = { id -> container.songs.isLiked(id) },
             // Sama dengan tombol love di mini player (MainViewModel.toggleLike) dan widget: balik status suka lalu sinkron ke akun.
             toggleLike = { item ->

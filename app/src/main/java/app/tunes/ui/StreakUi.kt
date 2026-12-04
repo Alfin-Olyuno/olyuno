@@ -1,10 +1,13 @@
 package app.tunes.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,11 +41,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -158,14 +164,43 @@ fun StreakPage(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item(key = "hero") {
+                val smooth = LocalSmoothAnim.current
+                val count = remember { Animatable(if (smooth) 0f else 1f) }
+                LaunchedEffect(s.current) {
+                    if (smooth) {
+                        count.snapTo(0f)
+                        count.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+                    } else count.snapTo(1f)
+                }
+                val glowPulse = if (smooth && s.countedToday) {
+                    rememberInfiniteTransition(label = "heroGlow").animateFloat(
+                        0.85f, 1.1f, infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "g",
+                    ).value
+                } else 1f
                 Column(
-                    Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
+                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Flame(on = s.countedToday, size = 112)
+                    Box(contentAlignment = Alignment.Center) {
+                        if (s.countedToday) {
+                            Canvas(Modifier.size(230.dp)) {
+                                val r = size.minDimension / 2f * glowPulse
+                                drawCircle(
+                                    Brush.radialGradient(
+                                        listOf(FlameOrange.copy(alpha = 0.18f), Color.Transparent),
+                                        center = Offset(size.width / 2f, size.height / 2f),
+                                        radius = r,
+                                    ),
+                                    radius = r,
+                                )
+                            }
+                        }
+                        Flame(on = s.countedToday, size = 120)
+                    }
                     Text(
-                        text = s.current.toString(),
-                        fontSize = 56.sp,
+                        text = (s.current * count.value).toInt().toString(),
+                        fontSize = 64.sp,
+                        lineHeight = 68.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (s.current > 0) FlameOrange else MaterialTheme.colorScheme.onSurface,
                     )
@@ -174,18 +209,42 @@ fun StreakPage(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(Modifier.height(12.dp))
+                    val done = s.countedToday
+                    Box(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(if (done) FlameOrange.copy(alpha = 0.16f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = when {
+                                s.current == 0 -> t("Mulai streak dengan mendengarkan musik")
+                                done -> t("Hari ini sudah terhitung")
+                                else -> t("Dengarkan musik hari ini untuk menjaga streak")
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (done) FlameOrange else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
+
+            item(key = "week") { WeekStrip(s) }
 
             item(key = "stats") {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    StatTile(t("Rekor terpanjang"), "${s.longest} ${t("hari")}", Modifier.weight(1f))
-                    StatTile(t("Freeze"), "${s.freezes} / ${StreakStore.MAX_FREEZES}", Modifier.weight(1f)) {
-                        FreezeLogo(size = 40.dp, animated = LocalSmoothAnim.current)
+                    StatTile(t("Rekor terpanjang"), "${s.longest}", t("hari"), Modifier.weight(1f)) {
+                        Flame(on = true, size = 28)
                     }
+                    StatTile(t("Freeze"), "${s.freezes}/${StreakStore.MAX_FREEZES}", null, Modifier.weight(1f)) {
+                        FreezeLogo(size = 28.dp, animated = LocalSmoothAnim.current)
+                    }
+                    StatTile(t("Total hari"), "${s.days.size}", t("hari"), Modifier.weight(1f))
                 }
             }
 
@@ -198,9 +257,11 @@ fun StreakPage(
                     if (s.countedToday) {
                         Text(t("Hari ini sudah terhitung."), style = MaterialTheme.typography.bodyMedium)
                     } else {
+                        val target = (s.todayMs.toFloat() / StreakStore.DAY_TOTAL_MS).coerceIn(0f, 1f)
+                        val prog by androidx.compose.animation.core.animateFloatAsState(target, tween(700, easing = FastOutSlowInEasing), label = "todayProg")
                         LinearProgressIndicator(
-                            progress = { (s.todayMs.toFloat() / StreakStore.DAY_TOTAL_MS).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                            progress = { prog },
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
                             color = FlameOrange,
                             trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
                         )
@@ -254,13 +315,71 @@ fun StreakPage(
 }
 
 @Composable
-private fun StatTile(label: String, value: String, modifier: Modifier = Modifier, icon: (@Composable () -> Unit)? = null) {
-    Row(modifier.streakCard().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+private fun StatTile(label: String, value: String, unit: String?, modifier: Modifier = Modifier, icon: (@Composable () -> Unit)? = null) {
+    Column(modifier.streakCard().padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Box(Modifier.height(28.dp)) { if (icon != null) icon() }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (unit != null) {
+                Text(
+                    unit,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 3.dp),
+                )
+            }
         }
-        if (icon != null) icon()
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+/** Strip 7 hari minggu ini (Senin sampai Minggu): hari terhitung = api oranye, diselamatkan freeze = biru, hari ini = cincin. */
+@Composable
+private fun WeekStrip(s: StreakState) {
+    val locale = if (I18n.effective == AppLanguage.English) Locale.ENGLISH else Locale("id", "ID")
+    val today = LocalDate.ofEpochDay(s.todayEpochDay)
+    val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).streakCard().padding(horizontal = 8.dp, vertical = 14.dp),
+    ) {
+        for (i in 0 until 7) {
+            val d = monday.plusDays(i.toLong())
+            val epoch = d.toEpochDay()
+            val counted = epoch in s.days
+            val saved = epoch in s.saved
+            val isToday = epoch == s.todayEpochDay
+            val future = epoch > s.todayEpochDay
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    d.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isToday) FlameOrange else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                )
+                Spacer(Modifier.height(8.dp))
+                val base = Modifier.size(32.dp).clip(CircleShape)
+                Box(
+                    when {
+                        counted -> base.background(FlameOrange)
+                        saved -> base.background(IceBlue.copy(alpha = 0.3f))
+                        isToday -> base.border(1.5.dp, FlameOrange, CircleShape)
+                        else -> base.background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (future) 0.05f else 0.1f))
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when {
+                        counted -> Icon(Icons.Rounded.LocalFireDepartment, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        saved -> FreezeLogo(size = 20.dp, animated = false)
+                        else -> Text(
+                            d.dayOfMonth.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (future) 0.35f else 0.8f),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

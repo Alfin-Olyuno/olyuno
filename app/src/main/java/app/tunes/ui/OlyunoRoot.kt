@@ -125,8 +125,10 @@ fun OlyunoRoot(
     // libraryPage 7 = daftar Playlist pintar, 8 = isi satu playlist pintar (id-nya di sini).
     var smartListId by rememberSaveable { mutableStateOf(SmartList.Top.id) }
     val localPlaylists by vm.localPlaylists.collectAsStateWithLifecycle()
-    // Halaman penuh dari tab Anda: -1 tidak ada, 0 Ekualiser, 1 Riwayat lagu, 2 Informasi, 3 Pengaturan, 4 Tampilan, 11 Statistik & Rekap (satu halaman), 14 Streak, 15 Cari lagu (suara), 16 Olyuno AI, 19 Profil Anda, 20 Ikon aplikasi.
+    // Halaman penuh dari tab Anda: -1 tidak ada, 0 Ekualiser, 1 Riwayat lagu, 2 Informasi, 3 Pengaturan, 4 Tampilan, 11 Statistik (tombol Recap di dalamnya membuka Recap layar penuh), 14 Streak, 15 Cari lagu (suara), 16 Olyuno AI, 19 Profil Anda, 20 Ikon aplikasi.
     var andaPage by rememberSaveable { mutableIntStateOf(-1) }
+    // Recap layar penuh, dibuka dari tombol Recap di halaman Statistik.
+    var showRecap by rememberSaveable { mutableStateOf(false) }
     // Halaman Tentang Olyuno (andaPage == 12) bisa dibuka dari tab Anda atau Pengaturan; ini halaman tujuan saat kembali (-1 atau 3).
     var aboutBackTo by rememberSaveable { mutableIntStateOf(-1) }
     // Halaman Profil Anda (andaPage == 19) bisa dibuka dari tab Anda atau Pengaturan; ini halaman tujuan saat kembali (-1 atau 3).
@@ -582,8 +584,10 @@ fun OlyunoRoot(
                 currentId = currentId,
                 onBack = { andaPage = -1 },
                 onOpenPlayer = { showPlayer = true },
+                onOpenRecap = { showRecap = true },
             )
         }
+        if (showRecap) RecapDialog(vm = vm, onDismiss = { showRecap = false })
 
         // Streak: dibuka dari kartu di Beranda atau menu di tab Anda.
         PageTransition(visible = andaPage == 14) {

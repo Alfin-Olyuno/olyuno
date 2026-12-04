@@ -307,8 +307,14 @@ fun NowPlayingScreen(
                                 t("Lirik"),
                                 selected = selectedTab == NavTab.Lyrics,
                                 onClick = {
-                                    selectedTab = NavTab.Lyrics
-                                    showLyrics = true
+                                    if (showLyrics) {
+                                        // Sudah di halaman lirik: ketuk lagi = kembali ke halaman pemutar (sama seperti tombol Kembali).
+                                        showLyrics = false
+                                        selectedTab = null
+                                    } else {
+                                        selectedTab = NavTab.Lyrics
+                                        showLyrics = true
+                                    }
                                 },
                             )
                             PillButton(
@@ -1104,66 +1110,23 @@ private fun LyricsPage(
 
 // ---------------------------------------------------------- bagian bersama
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun SeekSection(vm: MainViewModel, state: PlayerState) {
-    var dragging by remember { mutableStateOf<Float?>(null) }
     val position by vm.position.collectAsStateWithLifecycle()
-    val duration = state.durationMs.coerceAtLeast(1L).toFloat()
     val inv = invertedIconColor()
     val accent = inv ?: MaterialTheme.colorScheme.primary
     val trackBase = inv ?: Color.White
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val dragged by source.collectIsDraggedAsState()
-    val active = pressed || dragged || dragging != null
-    // Garis tipis saat diam, membesar saat ditekan atau digeser. Tanpa bulatan penanda.
-    val barHeight by androidx.compose.animation.core.animateDpAsState(
-        if (active) 12.dp else 4.dp,
-        androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 700f),
-        label = "seekBarHeight",
-    )
-    Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
-        GuardedSlider(
-            value = (dragging ?: position.toFloat()).coerceIn(0f, duration),
-            onValueChange = { dragging = it },
-            onValueChangeFinished = {
-                dragging?.let { vm.seekTo(it.toLong()) }
-                dragging = null
-            },
-            valueRange = 0f..duration,
-            interactionSource = source,
-            thumb = { androidx.compose.foundation.layout.Spacer(Modifier.size(0.dp)) },
-            track = { sliderState ->
-                val range = sliderState.valueRange
-                val fraction = if (range.endInclusive > range.start) {
-                    (sliderState.value - range.start) / (range.endInclusive - range.start)
-                } else {
-                    0f
-                }
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(barHeight)
-                        .clip(CircleShape)
-                        .background(trackBase.copy(alpha = (if (inv != null) 0.35f else 0.24f) + if (active) 0.06f else 0f)),
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                            .fillMaxHeight()
-                            .background(accent),
-                    )
-                }
-            },
+    // key(lagu): animasi dan posisi tertahan tidak terbawa ke lagu berikutnya.
+    androidx.compose.runtime.key(state.current?.videoId) {
+        SeekBar(
+            positionMs = position,
+            durationMs = state.durationMs,
+            isPlaying = state.isPlaying,
+            accent = accent,
+            trackBase = trackBase,
+            baseTrackAlpha = if (inv != null) 0.35f else 0.24f,
+            onSeek = { vm.seekTo(it) },
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                formatTime(dragging?.toLong() ?: position),
-                style = MaterialTheme.typography.labelSmall,
-            )
-            Text(formatTime(state.durationMs), style = MaterialTheme.typography.labelSmall)
-        }
     }
 }
 

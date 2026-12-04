@@ -582,6 +582,24 @@ fun contrastRatio(a: Color, b: Color): Float {
 @Composable
 fun invertedIconColor(): Color? = playCircleColors()?.circle
 
+/** Isian tombol/chip berisian ([container]) dan warna isi di atasnya ([content]). */
+class SolidColors(val container: Color, val content: Color)
+
+/**
+ * Warna tombol dan chip berisian yang dipilih: hitam di tampilan terang (Putih / Ikuti sistem terang), putih di
+ * tampilan gelap (Hitam / Ikuti sistem gelap), aksen turunan latar di Kustom. Semuanya diambil dari skema warna
+ * aktif (primary / onPrimary), jadi selalu berlawanan dengan latar dan tidak pernah menyatu. Di layar pemutar,
+ * warnanya mengikuti latar pemutar (lihat [playCircleColors]). Teks di atas isian terang dibuat hitam.
+ */
+@Composable
+fun solidColors(): SolidColors {
+    val scheme = MaterialTheme.colorScheme
+    val pc = if (LocalPlayerBackdrop.current != null) playCircleColors() else null
+    val container = pc?.circle ?: scheme.primary
+    val content = if (isLightFill(container)) Color.Black else (pc?.icon ?: scheme.onPrimary)
+    return SolidColors(container, content)
+}
+
 /** Tampilan terang: Putih, atau Ikuti sistem saat sistem terang (Kustom dan gelap tidak termasuk). */
 @Composable
 fun isWhiteAppearance(): Boolean {

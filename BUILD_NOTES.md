@@ -11,6 +11,19 @@ Catatan build harus pendek. Sebut hanya apa yang diperbaiki atau fitur barunya, 
 Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal karena sebab apa pun) lalu kodenya diperbaiki dan di-push ulang, itu BUKAN perbaikan baru. Perbaikan itu hanya usaha ulang untuk fitur atau perbaikan yang sama. Jadi catatan build tidak diubah sama sekali: tidak ada entri baru, tanggal tidak diganti, tidak ada baris `perbaikan:` tambahan, dan pesan commit sama persis dengan sebelumnya. Entri baru hanya dibuat kalau ada fitur atau perbaikan baru yang benar-benar terlihat oleh pengguna aplikasi.
 
 ### 2026-12-04
+perbaikan: Slider di Tema, pemilih warna, Ekualiser, Crossfade, dan lainnya tampil lebih bersih dan rapi.
+penambahan: Semua slider kini bisa diketuk atau disentuh lalu digeser dari bagian mana pun, langsung loncat ke jari.
+perbaikan: Slider durasi di pemutar lebih halus, tidak kedip mundur setelah digeser, dan tidak penuh saat durasi belum ada.
+penambahan: Ketuk tombol Lirik yang sedang aktif lagi untuk kembali ke halaman pemutar.
+perbaikan: Lirik Otomatis kini mengutamakan versi lagu dengan durasi yang pas, tidak sinkron ke versi lain lagi.
+perbaikan: Recap kini putih modern, dan di tampilan Hitam tetap hitam tapi tidak menyatu lagi.
+perbaikan: Tombol dan chip terpilih kini hitam (putih di tampilan gelap), tidak abu-abu atau menyatu lagi.
+penambahan: Halaman Recap baru yang hidup dan beranimasi, dibuka dari tombol Recap di Statistik.
+perbaikan: Statistik dan Streak tampil lebih bersih dan rapi.
+penambahan: Tombol Simpan sebagai preset di Ekualiser, simpan pengaturan sendiri dengan nama preset.
+penambahan: Kartu besar Dynamic Island menampilkan baris lirik yang sedang dinyanyikan, bisa dimatikan di pengaturan Dynamic Island.
+perbaikan: Toggle Sinkronisasi di Profil Anda kini mepet kanan.
+perbaikan: Kartu kecil Dynamic Island tidak bergeser ke kiri lagi setelah kartu besar menutup.
 perbaikan: Tombol di layar pemutar menyesuaikan warna latar pemutar supaya tidak menyatu.
 perbaikan: Ganti ikon aplikasi kini tetap berhasil walau langsung keluar ke layar utama sebelum menutup sheet.
 perbaikan: Kartu besar Dynamic Island tidak terpotong lagi di layar utama.
