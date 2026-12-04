@@ -230,13 +230,13 @@ private fun applyRefreshRate(window: Window, display: Display?, high: Boolean) {
             .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
             .maxByOrNull { it.refreshRate }
     } else null
-    if (best != null) {
-        attrs.preferredDisplayModeId = best.modeId
-        attrs.preferredRefreshRate = best.refreshRate
-    } else {
-        attrs.preferredDisplayModeId = 0
-        attrs.preferredRefreshRate = 0f
-    }
+    val modeId = best?.modeId ?: 0
+    val rate = best?.refreshRate ?: 0f
+    // Fungsi ini dipanggil dari SideEffect (tiap rekomposisi tema). Menetapkan window.attributes memanggil
+    // WindowManager.updateViewLayout (IPC ke sistem), jadi lewati kalau nilainya sudah sama.
+    if (attrs.preferredDisplayModeId == modeId && attrs.preferredRefreshRate == rate) return
+    attrs.preferredDisplayModeId = modeId
+    attrs.preferredRefreshRate = rate
     window.attributes = attrs
 }
 

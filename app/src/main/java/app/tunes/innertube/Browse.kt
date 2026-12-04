@@ -157,7 +157,14 @@ suspend fun InnerTube.searchAll(query: String): SearchResults {
     // Tanpa kartu: hasil pertama dianggap yang teratas.
     if (topList.isEmpty()) topList = all.values.take(1)
     val used = topList.map { it.key }.toSet()
-    val rest = all.values.filter { it.key !in used }
+    // Lagu yang sama bisa punya beberapa videoId (versi audio / video). Judul + artis yang sama dianggap satu:
+    // yang di Teratas atau yang muncul lebih dulu dipertahankan, sisanya disembunyikan dari "Lainnya".
+    fun songSig(s: SongItem) = "${s.title.trim().lowercase()}|${s.artist.trim().lowercase()}"
+    val seenSongs = HashSet<String>()
+    topList.filterIsInstance<SearchHit.Track>().forEach { seenSongs.add(songSig(it.song)) }
+    val rest = all.values.filter { it.key !in used }.filter { hit ->
+        hit !is SearchHit.Track || seenSongs.add(songSig(hit.song))
+    }
 
     val entities = rest.filterIsInstance<SearchHit.Entity>().map { it.ref }
     return SearchResults(

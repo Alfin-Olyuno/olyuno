@@ -1104,6 +1104,7 @@ private fun LyricsPage(
 @Composable
 private fun SeekSection(vm: MainViewModel, state: PlayerState) {
     var dragging by remember { mutableStateOf<Float?>(null) }
+    val position by vm.position.collectAsStateWithLifecycle()
     val duration = state.durationMs.coerceAtLeast(1L).toFloat()
     val inv = invertedIconColor()
     val accent = inv ?: MaterialTheme.colorScheme.primary
@@ -1120,7 +1121,7 @@ private fun SeekSection(vm: MainViewModel, state: PlayerState) {
     )
     Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
         GuardedSlider(
-            value = (dragging ?: state.positionMs.toFloat()).coerceIn(0f, duration),
+            value = (dragging ?: position.toFloat()).coerceIn(0f, duration),
             onValueChange = { dragging = it },
             onValueChangeFinished = {
                 dragging?.let { vm.seekTo(it.toLong()) }
@@ -1154,7 +1155,7 @@ private fun SeekSection(vm: MainViewModel, state: PlayerState) {
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                formatTime(dragging?.toLong() ?: state.positionMs),
+                formatTime(dragging?.toLong() ?: position),
                 style = MaterialTheme.typography.labelSmall,
             )
             Text(formatTime(state.durationMs), style = MaterialTheme.typography.labelSmall)

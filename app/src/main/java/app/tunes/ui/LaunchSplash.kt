@@ -57,7 +57,7 @@ private val WaveBars = listOf(
 
 /**
  * Animasi logo Olyuno saat aplikasi baru dibuka (hanya dari awal, bukan saat layar diputar):
- * 1) bunderan logo langsung muncul (memudar masuk cepat, tanpa animasi menggambar), tanpa cahaya maupun cakram biru tua di dalamnya (memakai gambar *_open yang transparan);
+ * 1) bunderan logo langsung muncul (memudar masuk cepat, tanpa animasi menggambar), tanpa cahaya (memakai gambar *_open; Bawaan transparan di tengah, ikon lain sudah membawa cakram gelapnya supaya tiga garis tetap terbaca di latar putih);
  * 2) tombol play muncul dengan lembut (memudar masuk sambil membesar sedikit);
  * 3) tiga garis gelombang suara digambar satu per satu dari atas ke bawah;
  * 4) teks "Olyuno" tersingkap dari kiri ke kanan dengan tepi lembut sambil meluncur masuk dan memudar, sampai terlihat penuh;
@@ -67,7 +67,7 @@ private val WaveBars = listOf(
  */
 @Composable
 fun LaunchSplash(onFinished: () -> Unit) {
-    // Gambar logo dan warna teks mengikuti warna ikon aplikasi yang dipilih (Pengaturan > Tampilan > Ikon aplikasi).
+    // Gambar logo dan warna teks mengikuti ikon aplikasi yang dipilih (Pengaturan > Tampilan > Ikon aplikasi).
     val icon = remember { app.tunes.data.AppIcons.selected }
     val splashText = Color(icon.dark)
     val ringAlpha = remember { Animatable(0f) }

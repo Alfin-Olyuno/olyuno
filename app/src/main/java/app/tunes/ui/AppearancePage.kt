@@ -113,12 +113,12 @@ fun AppearancePage(
                     onClick = onOpenStyle,
                 ) { ValueText(activePreset?.let { t(it.label) } ?: t("Kustom")) }
                 MenuDivider()
-                // Ikon aplikasi di launcher: state Compose, jadi nilai di kanan ikut berubah begitu ikon diganti.
+                // Ikon aplikasi: state Compose, jadi nilai di kanan ikut berubah begitu ikon dipilih di sheet (ikon launcher berganti saat sheet ditutup).
                 MenuRow(
                     leading = { MenuBadge(Icons.Rounded.Smartphone) },
                     label = t("Ikon aplikasi"),
                     onClick = { showIconSheet = true },
-                ) { ValueText(iconDisplayName(app.tunes.data.AppIcons.variant)) }
+                ) { ValueText(iconDisplayName(app.tunes.data.AppIcons.selected)) }
                 MenuDivider()
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.Palette) },
@@ -665,7 +665,7 @@ private fun BatterySaverDialog(
         t("Animasi smooth") to t("Bilah navigasi dan pemutar mini tidak lagi beranimasi."),
         t("Gaya tampilan Kaca") to t("Diganti Biasa: tanpa efek blur dan transparan."),
         t("Background thumbnail") to t("Latar layar pemutar berupa gradien warna, bukan gambar kabur."),
-        t("Kilau skeleton") to t("Dimatikan: kerangka saat memuat tampil diam."),
+        t("Loading skeleton") to t("Dimatikan: kerangka saat memuat tampil diam."),
     )
     IosDialog(
         onDismiss = onDismiss,

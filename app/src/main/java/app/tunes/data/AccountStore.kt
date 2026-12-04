@@ -126,6 +126,15 @@ class AccountStore(context: Context) {
         _account.value = info
     }
 
+    /** Simpan email yang baru terbaca (akun lama yang masuk sebelum email dibaca). */
+    @Synchronized
+    fun updateEmail(email: String) {
+        val cur = _account.value ?: return
+        if (cur.email == email) return
+        prefs.edit().putString("email", email).apply()
+        _account.value = cur.copy(email = email)
+    }
+
     /**
      * Cookie login. Cookie lama yang tersimpan polos (versi sebelumnya) dimigrasikan ke bentuk terenkripsi.
      * Kalau cookie terenkripsi tidak bisa dibuka (kunci Keystore hilang), sesi dianggap berakhir: akun dikeluarkan.

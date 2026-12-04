@@ -63,7 +63,7 @@ fun ThemePage(
         ) {
             // ---- Kilau memuat
             ThemeCard {
-                CardTitle(t("Kilau memuat"))
+                CardTitle(t("Loading skeleton"))
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ShimmerLevel.entries.forEach { level ->

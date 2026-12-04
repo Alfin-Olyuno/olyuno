@@ -24,7 +24,6 @@ data class PlayerState(
     /** true saat "ingin memutar" (termasuk sedang buffering). Dipakai untuk ikon play/pause. */
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
-    val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val hasNext: Boolean = false,
     val hasPrevious: Boolean = false,
@@ -46,8 +45,18 @@ class PlayerConnection(
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
 
+    // Posisi lagu dipisah dari PlayerState: berubah tiap 500 ms, jadi kalau ikut di PlayerState seluruh layar
+    // yang membaca state ini ikut direkomposisi terus selama lagu diputar (patah-patah di refresh rate tinggi).
+    // Sekarang hanya komponen yang benar-benar menampilkan posisi (garis progres, slider) yang membacanya.
+    private val _position = MutableStateFlow(0L)
+    val position: StateFlow<Long> = _position.asStateFlow()
+
+    // Antrean dibangun ulang hanya saat daftar / metadata berubah, bukan di setiap event pemutar.
+    private var queueCache: List<SongItem> = emptyList()
+    private var queueCacheCount = -1
+
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = sync()
+        override fun onEvents(player: Player, events: Player.Events) = sync(events)
     }
 
     init {
@@ -72,7 +81,7 @@ class PlayerConnection(
                 delay(500)
                 val c = controller
                 if (c != null && c.isPlaying) {
-                    _state.update { it.copy(positionMs = c.currentPosition) }
+                    _position.value = c.currentPosition.coerceAtLeast(0L)
                 }
             }
         }
@@ -84,9 +93,20 @@ class PlayerConnection(
         controller = null
     }
 
-    private fun sync() {
+    private fun sync(events: Player.Events? = null) {
         val c = controller ?: return
-        val queue = List(c.mediaItemCount) { c.getMediaItemAt(it).toSongItem() }
+        val count = c.mediaItemCount
+        val queueChanged = events == null || count != queueCacheCount || events.containsAny(
+            Player.EVENT_TIMELINE_CHANGED,
+            Player.EVENT_MEDIA_ITEM_TRANSITION,
+            Player.EVENT_MEDIA_METADATA_CHANGED,
+            Player.EVENT_PLAYLIST_METADATA_CHANGED,
+        )
+        if (queueChanged) {
+            queueCache = List(count) { c.getMediaItemAt(it).toSongItem() }
+            queueCacheCount = count
+        }
+        val queue = queueCache
         val index = c.currentMediaItemIndex
         val current = if (c.currentMediaItem != null) queue.getOrNull(index) else null
         val duration = c.duration.takeIf { it != C.TIME_UNSET && it > 0 }
@@ -96,7 +116,6 @@ class PlayerConnection(
             current = current,
             isPlaying = c.playWhenReady && state != Player.STATE_IDLE && state != Player.STATE_ENDED,
             isBuffering = c.playWhenReady && state == Player.STATE_BUFFERING,
-            positionMs = c.currentPosition.coerceAtLeast(0L),
             durationMs = duration,
             hasNext = c.hasNextMediaItem(),
             hasPrevious = c.hasPreviousMediaItem(),
@@ -106,6 +125,7 @@ class PlayerConnection(
             currentIndex = index,
             error = c.playerError?.let { describeError(it) },
         )
+        _position.value = c.currentPosition.coerceAtLeast(0L)
     }
 
     private fun withController(block: (MediaController) -> Unit) {

@@ -20,6 +20,7 @@ import app.tunes.innertube.SongItem
 import app.tunes.innertube.MixPlaylist
 import app.tunes.innertube.AccountTab
 import app.tunes.innertube.accountInfo
+import app.tunes.innertube.refreshEmail
 import app.tunes.innertube.isAuthError
 import app.tunes.innertube.fallbackGenres
 import app.tunes.innertube.genres
@@ -134,6 +135,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val connection = PlayerConnection(app, viewModelScope)
     val player: StateFlow<PlayerState> = connection.state
+
+    /** Posisi lagu (ms), dipisah dari [player] supaya tick 500 ms tidak merekomposisi seluruh layar. */
+    val position: StateFlow<Long> = connection.position
 
     // ---------------------------------------------------------------- search
     private val _query = MutableStateFlow("")
@@ -1378,6 +1382,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Akun yang masuk sebelum email dibaca: ambil emailnya sekali (diam-diam; gagal = dibiarkan kosong). */
+    private fun refreshAccountEmail() {
+        val acc = container.account.account.value ?: return
+        if (acc.email != null) return
+        val cookie = container.account.cookie() ?: return
+        viewModelScope.launch {
+            val email = try {
+                innerTube.refreshEmail(cookie)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (email != null) container.account.updateEmail(email)
+        }
+    }
+
     /** Pesan singkat untuk Snackbar (mis. sesi habis). */
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -2277,6 +2298,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadSimilar()
         loadNewReleases()
         autoSyncNow()
+        refreshAccountEmail()
         container.downloadNotifier
         container.downloads.resumePending()
         // Halaman paket unduhan yang sedang terbuka ikut diperbarui saat lagunya selesai diunduh / dihapus.

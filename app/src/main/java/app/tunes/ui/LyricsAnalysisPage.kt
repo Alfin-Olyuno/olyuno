@@ -406,7 +406,7 @@ private fun aiErrorVariants(kind: AiErrorKind): List<String> = when (kind) {
     AiErrorKind.NoKey, AiErrorKind.BadKey -> listOf(
         t("Olyuno AI belum tersedia saat ini"),
         t("Olyuno AI sedang istirahat sebentar, coba lagi nanti"),
-        t("Fitur ini belum bisa dipakai sekarang, coba beberapa saat lagi"),
+        t("Fitur belum bisa dipakai, coba lagi nanti"),
         t("AI-nya belum siap menjawab, coba lagi nanti"),
     )
     AiErrorKind.ModelNotFound -> listOf(
@@ -418,7 +418,7 @@ private fun aiErrorVariants(kind: AiErrorKind): List<String> = when (kind) {
         t("Batas pemakaian gratis habis, coba lagi nanti"),
         t("Sedang ramai yang bertanya, coba lagi sebentar lagi"),
         t("Jatah bertanya untuk saat ini sudah habis, coba lagi nanti"),
-        t("Terlalu banyak pertanyaan dalam waktu singkat, tunggu sebentar lalu coba lagi"),
+        t("Terlalu banyak pertanyaan, tunggu sebentar"),
     )
     AiErrorKind.Network -> listOf(
         t("Tidak ada koneksi internet"),
@@ -429,7 +429,7 @@ private fun aiErrorVariants(kind: AiErrorKind): List<String> = when (kind) {
     AiErrorKind.Blocked -> listOf(
         t("AI tidak bisa membahas lagu ini"),
         t("Yang satu ini tidak bisa dibahas AI, coba tanyakan hal lain"),
-        t("Pertanyaan ini belum bisa dijawab, coba dengan kata-kata lain"),
+        t("Pertanyaan tidak bisa dijawab, coba kata lain"),
     )
     AiErrorKind.Server -> listOf(
         t("Terjadi gangguan pada AI, coba lagi"),

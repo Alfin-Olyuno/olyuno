@@ -11,6 +11,14 @@ Catatan build harus pendek. Sebut hanya apa yang diperbaiki atau fitur barunya, 
 Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal karena sebab apa pun) lalu kodenya diperbaiki dan di-push ulang, itu BUKAN perbaikan baru. Perbaikan itu hanya usaha ulang untuk fitur atau perbaikan yang sama. Jadi catatan build tidak diubah sama sekali: tidak ada entri baru, tanggal tidak diganti, tidak ada baris `perbaikan:` tambahan, dan pesan commit sama persis dengan sebelumnya. Entri baru hanya dibuat kalau ada fitur atau perbaikan baru yang benar-benar terlihat oleh pengguna aplikasi.
 
 ### 2026-12-04
+penambahan: Pemilihan lirik Otomatis lebih pintar: per kata yang sehat diutamakan, lalu per baris, lalu polos.
+perbaikan: Sheet di mode Putih tidak kosong lagi, Akun Google di Profil Anda menampilkan email, dan lagu di pencarian tidak muncul dua kali.
+penambahan: Dynamic Island punya tombol Love di kartu besar dan equalizer lima batang yang baru.
+perbaikan: Animasi Dynamic Island (buka tutup, masuk keluar, geser ganti lagu) lebih halus dan tidak terlalu mantul.
+perbaikan: Teks pengaturan, notifikasi streak, dan pesan Olyuno AI diringkas.
+perbaikan: Aplikasi lebih lancar dan tidak mudah lag saat refresh rate tinggi aktif.
+perbaikan: Teks Kilau skeleton dan Kilau memuat diganti jadi Loading skeleton.
+penambahan: Ikon aplikasi kini berupa ikon bertema (Bawaan, Kaca, Aurora, Emas, dan lainnya) dan sheet tidak menutup sendiri saat ganti ikon.
 penambahan: Ikon aplikasi kini berupa sheet dengan 26 pilihan ikon (Warna, Terang, Solid, Garis).
 
 ### 2026-12-03

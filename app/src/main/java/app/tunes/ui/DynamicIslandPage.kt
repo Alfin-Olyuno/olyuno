@@ -482,7 +482,7 @@ fun DynamicIslandPage(
     if (showReset) {
         ConfirmDeleteDialog(
             title = t("Atur ulang tampilan?"),
-            message = t("Semua pengaturan tampilan dan perilaku Dynamic Island kembali ke bawaan. Dynamic Island tetap nyala atau mati seperti sekarang."),
+            message = t("Pengaturan Dynamic Island kembali ke bawaan. Nyala atau matinya tidak berubah."),
             confirmText = t("Atur ulang"),
             onConfirm = {
                 showReset = false

@@ -230,7 +230,15 @@ private fun SyncedLyrics(
         var vel = 0f
         var wasHold = false
         var returning = false
+        // Diam (tidak ada yang perlu digulir) dan lagu jeda / tidak mengikuti / pengguna sedang menggulir:
+        // tidak perlu bangun di setiap frame. Selama lagu jalan dan mengikuti, tetap per frame supaya
+        // gulir ke baris berikutnya mulai seketika.
+        var idle = false
         while (isActive) {
+            if (idle && (!playing || !followNow || userHold)) {
+                delay(60L)
+                last = 0L
+            }
             val now = withFrameNanos { it }
             val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
             last = now
@@ -240,14 +248,17 @@ private fun SyncedLyrics(
                 snapNext = false
                 wasHold = true
                 vel = 0f
+                idle = true
                 continue
             }
             if (userHold) {
                 snapNext = false
                 wasHold = true
                 vel = 0f
+                idle = true
                 continue
             }
+            idle = false
             if (wasHold) {
                 wasHold = false
                 returning = true
@@ -304,6 +315,7 @@ private fun SyncedLyrics(
             if (abs(delta) < 0.5f && abs(vel) < 8f) {
                 vel = 0f
                 returning = false
+                idle = true
                 continue
             }
             val omega = if (returning) RETURN_OMEGA else FOLLOW_OMEGA
@@ -421,7 +433,15 @@ private fun LyricRow(
     ) {
         if (!gap && !uniform && line.words.isNotEmpty()) {
             // Ada waktu per kata / suku kata: sorotan menyapu huruf demi huruf mengikuti nyanyian.
-            KaraokeText(line = line, isActive = isActive, positionMs = positionMs, color = LocalLyricsTextColor.current)
+            KaraokeText(
+                line = line,
+                isActive = isActive,
+                // Hanya baris di sekitar baris aktif yang mungkin sedang dinyanyikan; baris jauh tidak perlu
+                // menggambar ulang tiap frame.
+                near = isActive || distance <= 2,
+                positionMs = positionMs,
+                color = LocalLyricsTextColor.current,
+            )
         } else {
             Text(
                 text = if (gap) "• • •" else text,
@@ -493,12 +513,18 @@ private class CharTiming(line: LyricLine) {
 private fun KaraokeText(
     line: LyricLine,
     isActive: Boolean,
+    near: Boolean,
     positionMs: () -> Long,
     color: Color,
 ) {
     val timing = remember(line) { CharTiming(line) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val dim = color.copy(alpha = color.alpha * UNSUNG_ALPHA)
+    // Kotak tiap huruf dihitung sekali per tata letak teks, bukan ulang di setiap frame.
+    val boxes = remember(layout) {
+        layout?.let { l -> Array(line.text.length) { i -> l.getBoundingBox(i) } }
+    }
+    val path = remember { Path() }
     Text(
         text = line.text,
         // Teks asli tidak digambar (transparan): kedua lapisan, redup dan terang, digambar manual di bawah.
@@ -509,6 +535,11 @@ private fun KaraokeText(
         onTextLayout = { layout = it },
         modifier = Modifier.drawWithContent {
             val l = layout ?: return@drawWithContent
+            if (!near) {
+                // Tidak membaca posisi: baris jauh tidak ikut digambar ulang tiap frame.
+                drawText(l, color = color)
+                return@drawWithContent
+            }
             val pos = positionMs()
             val singing = pos in timing.firstStart until timing.lastEnd || (isActive && pos < timing.firstStart)
             if (!singing) {
@@ -516,7 +547,8 @@ private fun KaraokeText(
                 return@drawWithContent
             }
             drawText(l, color = dim)
-            val path = Path()
+            val bx = boxes ?: return@drawWithContent
+            path.rewind()
             val text = line.text
             for (i in text.indices) {
                 if (text[i].isWhitespace()) continue
@@ -524,7 +556,7 @@ private fun KaraokeText(
                 val e = timing.end[i]
                 val p = if (e > s) ((pos - s).toFloat() / (e - s)).coerceIn(0f, 1f) else if (pos >= s) 1f else 0f
                 if (p <= 0f) continue
-                val b = l.getBoundingBox(i)
+                val b = bx[i]
                 path.addRect(Rect(b.left, b.top, b.left + b.width * p, b.bottom))
             }
             if (!path.isEmpty) clipPath(path) { drawText(l, color = color) }

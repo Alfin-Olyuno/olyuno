@@ -269,14 +269,19 @@ fun OlyunoRoot(
     androidx.compose.runtime.SideEffect { prevCovered[0] = baseCovered }
 
     // Latar akar berwarna sama dengan latar halaman: celah di tepi saat halaman bergeser tidak menampakkan jendela.
+    val highRefresh by vm.highRefresh.collectAsStateWithLifecycle()
+    val highRefreshBoost = rememberHighRefreshBoost()
+    // Hanya State-nya yang dibagikan (tidak dibaca di sini), jadi tick posisi tidak merekomposisi akar.
+    val positionState = vm.position.collectAsStateWithLifecycle()
     androidx.compose.runtime.CompositionLocalProvider(
         LocalPlayerSheet provides playerSheet,
         LocalMiniFromTabs provides miniFromTabs,
+        LocalPlayerPosition provides positionState,
     ) {
-    Box(Modifier.fillMaxSize().pageBackdrop()) {
+    Box(Modifier.fillMaxSize().pageBackdrop().highRefreshTouch(highRefreshBoost, highRefresh)) {
         // Landscape: sisi kiri/kanan menjauhi lekuk kamera & bilah navigasi sisi; di portrait tidak ada efeknya.
         Box(Modifier.fillMaxSize().safeHorizontalPadding()) {
-        HighRefreshKeeper(enabled = vm.highRefresh.collectAsStateWithLifecycle().value)
+        HighRefreshKeeper(enabled = highRefresh, boost = highRefreshBoost)
         androidx.compose.runtime.CompositionLocalProvider(LocalGlass provides glass) {
         Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -638,7 +643,7 @@ fun OlyunoRoot(
                 ProfilePage(
                     account = shown,
                     hasCustomName = hasCustomName,
-                    googleLabel = shown.email ?: rawAccount?.name ?: shown.name,
+                    googleLabel = shown.email ?: rawAccount?.email ?: "–",
                     onRenameAccount = vm::setAccountName,
                     hasCustomPhoto = hasCustomPhoto,
                     onPickPhoto = vm::setAccountPhoto,

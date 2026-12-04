@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import app.tunes.OlyunoApp
 import app.tunes.data.ColorMode
@@ -29,41 +30,63 @@ private val SheetInkOnLight = Color(0xFF1B1B1F)
 /** Warna teks sheet saat ini; pakai ini (bukan Color.White) di dalam isi sheet. */
 val sheetInk: Color @Composable get() = LocalSheetInk.current
 
-/** true kalau sheet harus putih: Warna tampilan = Ikuti sistem. */
+/** true kalau Warna tampilan = Ikuti sistem: sheet selalu putih bersemburat aksen, skema terang dipasang di dalamnya. */
 @Composable
-fun sheetIsLight(): Boolean {
+private fun sheetIsSystemMode(): Boolean {
     val context = LocalContext.current
     val appearance = remember(context) { (context.applicationContext as OlyunoApp).container.appearance }
     val mode by appearance.mode.collectAsState()
     return mode == ColorMode.System
 }
 
-/** Warna latar sheet: putih bersemburat aksen (Ikuti sistem) atau permukaan gelap tema (lainnya). */
+/**
+ * true kalau sheet berlatar terang: Ikuti sistem, ATAU tema terang apa pun (Putih, Kustom terang / Minimal Putih).
+ * Dulu hanya Ikuti sistem yang dihitung, jadi di mode Putih latar sheet putih tapi teksnya tetap putih (tak terbaca).
+ * Penentu terang/gelap = warna teks tema (gelap = tema terang), sama seperti yang dipakai OlyunoTheme.
+ */
+@Composable
+fun sheetIsLight(): Boolean =
+    sheetIsSystemMode() || MaterialTheme.colorScheme.onSurface.luminance() < 0.5f
+
+/** Warna latar sheet: putih bersemburat aksen (Ikuti sistem) atau permukaan tema (lainnya; putih di mode Putih). */
 @Composable
 fun sheetContainerColor(): Color =
-    if (sheetIsLight()) windowContainer(Color.White)
+    if (sheetIsSystemMode()) windowContainer(Color.White)
     else windowContainer(MaterialTheme.colorScheme.surfaceContainerHigh)
+
+/** Warna teks sheet: arang (Ikuti sistem), warna teks tema (tema terang lain), atau putih (tema gelap). */
+@Composable
+fun sheetInkColor(): Color = when {
+    sheetIsSystemMode() -> SheetInkOnLight
+    sheetIsLight() -> MaterialTheme.colorScheme.onSurface
+    else -> Color.White
+}
 
 /** Nilai contentColor untuk ModalBottomSheet. */
 @Composable
-fun sheetContentColor(): Color = if (sheetIsLight()) SheetInkOnLight else Color.White
+fun sheetContentColor(): Color = sheetInkColor()
 
-/** Bungkus isi sheet: pada sheet putih, pakai skema terang + teks gelap untuk semua yang ada di dalamnya. */
+/** Bungkus isi sheet: Ikuti sistem = skema terang; tema terang lain / gelap = skema tema dengan teks yang terbaca. */
 @Composable
 fun SheetThemed(content: @Composable () -> Unit) {
-    if (sheetIsLight()) {
+    val ink = sheetInkColor()
+    if (sheetIsSystemMode()) {
         MaterialTheme(
             colorScheme = systemLightScheme(),
             typography = MaterialTheme.typography,
             shapes = MaterialTheme.shapes,
         ) {
             CompositionLocalProvider(
-                LocalSheetInk provides SheetInkOnLight,
-                LocalContentColor provides SheetInkOnLight,
+                LocalSheetInk provides ink,
+                LocalContentColor provides ink,
                 content = content,
             )
         }
     } else {
-        content()
+        CompositionLocalProvider(
+            LocalSheetInk provides ink,
+            LocalContentColor provides ink,
+            content = content,
+        )
     }
 }

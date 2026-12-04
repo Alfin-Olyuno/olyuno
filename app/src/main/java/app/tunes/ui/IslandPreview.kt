@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.SkipNext
@@ -49,6 +50,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -248,7 +250,7 @@ private fun IslandMini(d: PreviewData) {
         } else {
             Spacer(Modifier.weight(1f))
         }
-        Bars(d.playing, d.accent, Modifier.size(16.dp, 14.dp))
+        Bars(d.playing, d.accent, Modifier.size(20.dp, 18.dp))
     }
 }
 
@@ -274,7 +276,11 @@ private fun IslandBig(d: PreviewData) {
                     Text(d.artist, color = Color(d.look.sub), fontSize = (13f * d.textScale).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Bars(d.playing, d.accent, Modifier.size(20.dp, 18.dp))
+            // Tombol Love hanya di kartu besar: kotak 40dp, hati 22dp (outline).
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.FavoriteBorder, null, tint = main, modifier = Modifier.size(22.dp))
+            }
+            Bars(d.playing, d.accent, Modifier.size(20.dp, 18.dp).graphicsLayer(scaleX = 1.25f, scaleY = 1.25f, transformOrigin = TransformOrigin(1f, 0.5f)))
         }
         Spacer(Modifier.height(8.dp))
         Canvas(Modifier.fillMaxWidth().height(22.dp)) {
@@ -345,19 +351,21 @@ private fun PreviewArt(d: PreviewData, sizeDp: Int, radiusDp: Int) {
     }
 }
 
-/** Empat batang equalizer yang menari saat [playing]; diam rendah saat dijeda (sama seperti di island asli). */
+/** Lima batang equalizer (3dp, ujung bulat, tumbuh dari tengah, 4-18dp, amplitudo berbentuk lonceng); turun jadi titik saat dijeda. */
 @Composable
 private fun Bars(playing: Boolean, color: Color, modifier: Modifier) {
     val tr = rememberInfiniteTransition(label = "bars")
     val t by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "barsT")
+    val env = floatArrayOf(0.6f, 0.85f, 1f, 0.8f, 0.62f)
     Canvas(modifier) {
-        val n = 4
-        val gap = size.width * 0.12f
-        val barW = (size.width - gap * (n - 1)) / n
+        val n = 5
+        val barW = 3.dp.toPx()
+        val step = (size.width - barW) / (n - 1)
         for (i in 0 until n) {
-            val level = if (playing) 0.3f + 0.7f * abs(sin(2.0 * PI * (t + i * 0.21))).toFloat() else 0.22f
-            val h = size.height * level
-            drawRoundRect(color, Offset(i * (barW + gap), (size.height - h) / 2f), Size(barW, h), CornerRadius(barW / 2))
+            val w = abs(sin(2.0 * PI * (t + i * 0.19))).toFloat()
+            val hDp = if (playing) 4f + 14f * env[i] * (0.2f + 0.8f * w) else 4f
+            val h = hDp.dp.toPx()
+            drawRoundRect(color, Offset(i * step, (size.height - h) / 2f), Size(barW, h), CornerRadius(barW / 2))
         }
     }
 }

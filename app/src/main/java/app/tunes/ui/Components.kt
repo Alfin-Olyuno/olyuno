@@ -114,15 +114,19 @@ fun Artwork(
 ) {
     val context = LocalContext.current
     var loading by remember(url) { mutableStateOf(url != null) }
+    // Request dibuat sekali per url, bukan di setiap rekomposisi (daftar panjang punya banyak sampul).
+    val request = remember(url) {
+        url?.let { ImageRequest.Builder(context).data(it).crossfade(true).build() }
+    }
     Box(
         modifier = modifier
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
-        if (url != null) {
+        if (request != null) {
             AsyncImage(
-                model = ImageRequest.Builder(context).data(url).crossfade(true).build(),
+                model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -370,6 +374,11 @@ private fun MiniLikeButton(song: SongItem) {
  *  - ketukan biasa tidak mengubah apa pun (tetap membuka pemutar);
  *  - posisi hanya dikirim sekali, saat jari dilepas (bukan tiap frame), dan geseran bersifat relatif sehingga tidak melompat.
  */
+/** Posisi lagu terkini (ms). Dibaca hanya oleh komponen yang menampilkannya; disediakan dari akar aplikasi. */
+val LocalPlayerPosition = androidx.compose.runtime.compositionLocalOf<androidx.compose.runtime.State<Long>> {
+    androidx.compose.runtime.mutableStateOf(0L)
+}
+
 @Composable
 private fun MiniProgressLine(
     state: PlayerState,
@@ -378,7 +387,8 @@ private fun MiniProgressLine(
     onActiveChange: (Boolean) -> Unit = {},
 ) {
     val duration = state.durationMs
-    val target = if (duration > 0L) (state.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val position = LocalPlayerPosition.current.value
+    val target = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
     var dragFrac by remember { mutableStateOf<Float?>(null) }
     // Setelah dilepas, tahan posisi hasil geseran sebentar sampai pemutar benar-benar pindah (hindari kedip mundur).
     var held by remember { mutableStateOf<Float?>(null) }
@@ -392,7 +402,8 @@ private fun MiniProgressLine(
     val active = dragging || pressed
     LaunchedEffect(active) { onActiveChange(active) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onActiveChange(false) } }
-    val fraction = dragFrac ?: held ?: animated
+    // Dibaca di fase gambar (di dalam Canvas), bukan di komposisi: animasi progres tidak merekomposisi tiap frame.
+    val fractionNow = { dragFrac ?: held ?: animated }
     // Garis tipis saat diam, membesar jelas saat ditekan atau digeser. Tanpa bulatan penanda.
     val thick by animateFloatAsState(
         if (active) 10f else 2f,
@@ -474,6 +485,7 @@ private fun MiniProgressLine(
         Canvas(Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter)) {
             val h = thick.dp.toPx()
             val r = CornerRadius(h / 2f)
+            val fraction = fractionNow()
             drawRoundRect(track, size = Size(size.width, h), cornerRadius = r)
             if (fraction > 0f) drawRoundRect(fill, size = Size(size.width * fraction, h), cornerRadius = r)
         }

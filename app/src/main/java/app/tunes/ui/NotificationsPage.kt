@@ -217,7 +217,7 @@ fun NotificationsPage(
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.LibraryMusic) },
                     label = t("Rilis baru artis yang diikuti"),
-                    description = t("Diberi tahu saat artis yang kamu ikuti merilis album, single, atau EP baru. Dicek beberapa kali sehari."),
+                    description = t("Notifikasi saat artis yang diikuti merilis album, single, atau EP. Dicek beberapa kali sehari."),
                     checked = releasesOn,
                     onChange = vm::setNotifyNewReleases,
                     dimmed = !granted,
@@ -230,7 +230,7 @@ fun NotificationsPage(
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.Movie) },
                     label = t("Render video di latar belakang"),
-                    description = t("Render tetap jalan saat aplikasi ditutup, dengan notifikasi progres dan hasil. Kalau dimatikan, render berhenti saat halaman Bagikan video ditutup."),
+                    description = t("Render lanjut saat aplikasi ditutup, dengan notifikasi progres. Kalau mati, render berhenti saat halaman Bagikan video ditutup."),
                     checked = renderOn,
                     onChange = vm::setNotifyRender,
                     dimmed = !granted,
@@ -275,7 +275,7 @@ fun NotificationsPage(
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.NightsStay) },
                     label = t("Pengingat terakhir"),
-                    description = t("Sekali lagi menjelang pergantian hari kalau streak masih belum terhitung."),
+                    description = t("Pengingat terakhir menjelang tengah malam kalau streak belum terhitung."),
                     checked = lastOn,
                     onChange = vm::setNotifyStreakLast,
                     dimmed = !granted,
