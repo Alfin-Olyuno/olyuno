@@ -73,9 +73,9 @@ fun AppIconSheet(onDismiss: () -> Unit) {
     // Terapkan ke launcher begitu sheet hilang dari layar (ditutup, atau halaman Tampilan ditinggalkan).
     DisposableEffect(Unit) {
         onDispose {
-            val app = context.applicationContext
-            when (AppIcons.commit(app)) {
-                true -> app.tunes.player.OlyunoWidget.refresh(app)
+            val appCtx = context.applicationContext
+            when (AppIcons.commit(appCtx)) {
+                true -> app.tunes.player.OlyunoWidget.refresh(appCtx)
                 false -> TopMessages.show(t("Gagal mengganti ikon."))
                 null -> Unit
             }
