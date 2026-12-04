@@ -581,6 +581,54 @@ private fun PlayPauseButton(state: PlayerState, onToggle: () -> Unit) {
     }
 }
 
+/** Keadaan tombol utama di halaman daftar lagu (Album, Playlist, Artis, dll.). */
+internal enum class PlayButtonMode { Play, Pause, Resume }
+
+/**
+ * Tombol utama halaman daftar lagu: kalau lagu yang sedang aktif berasal dari [songs] dan sedang diputar jadi
+ * [PlayButtonMode.Pause] (Jeda); aktif tapi sedang dijeda jadi [PlayButtonMode.Resume] (Lanjutkan); selain itu
+ * [PlayButtonMode.Play] (Putar dari awal).
+ */
+@Composable
+internal fun rememberPlayButtonMode(player: app.tunes.player.PlayerState, songs: List<app.tunes.innertube.SongItem>?): PlayButtonMode {
+    val currentId = player.current?.videoId
+    val fromHere = remember(songs, currentId) {
+        currentId != null && songs != null && songs.any { it.videoId == currentId }
+    }
+    return when {
+        !fromHere -> PlayButtonMode.Play
+        player.isPlaying -> PlayButtonMode.Pause
+        else -> PlayButtonMode.Resume
+    }
+}
+
+/** Isi tombol utama (ikon + label) yang bergantian memudar saat [mode] berubah; lebar tombol tidak berubah. */
+@Composable
+internal fun PlayButtonContent(mode: PlayButtonMode, iconSize: androidx.compose.ui.unit.Dp?, label: @Composable (String) -> Unit) {
+    val smooth = LocalSmoothAnim.current
+    Crossfade(
+        targetState = mode,
+        animationSpec = if (smooth) tween(180) else snap(),
+        label = "playButtonMode",
+    ) { m ->
+        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Icon(
+                if (m == PlayButtonMode.Pause) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = null,
+                modifier = if (iconSize != null) Modifier.size(iconSize) else Modifier,
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+            label(
+                when (m) {
+                    PlayButtonMode.Play -> t("Putar")
+                    PlayButtonMode.Pause -> t("Jeda")
+                    PlayButtonMode.Resume -> t("Lanjutkan")
+                },
+            )
+        }
+    }
+}
+
 /**
  * Ikon putar / jeda. Animasi smooth nyala: bergantian memudar (180 ms); mati: langsung berganti.
  */

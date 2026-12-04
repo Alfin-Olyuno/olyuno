@@ -173,7 +173,9 @@ fun ShareVideoPage(
     // ---- bahan gambar
     var cover by remember(song.thumbnail) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(song.thumbnail) { cover = loadCover(context, song.thumbnail) }
-    val logo = remember { BitmapFactory.decodeResource(context.resources, R.drawable.ic_olyuno_logo) }
+    // Watermark memakai logo sesuai warna ikon aplikasi yang dipilih pengguna.
+    val iconColor = app.tunes.data.AppIcons.selected
+    val logo = remember(iconColor) { BitmapFactory.decodeResource(context.resources, iconColor.logo) }
     // Font yang sama dengan halaman Lirik: diselesaikan lewat resolver Compose dari font aplikasi.
     val fontResolver = LocalFontFamilyResolver.current
     val fontFamily = MaterialTheme.typography.bodyLarge.fontFamily

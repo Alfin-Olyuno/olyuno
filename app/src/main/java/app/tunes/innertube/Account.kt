@@ -3,8 +3,8 @@ package app.tunes.innertube
 import kotlinx.serialization.json.JsonArray
 import java.security.MessageDigest
 
-/** Nama dan foto akun Google yang sedang masuk. */
-data class AccountInfo(val name: String, val photoUrl: String?)
+/** Nama, foto, dan (kalau tersedia) email akun Google yang sedang masuk. */
+data class AccountInfo(val name: String, val photoUrl: String?, val email: String? = null)
 
 private fun sha1Hex(s: String): String =
     MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -43,5 +43,9 @@ suspend fun InnerTube.accountInfo(cookie: String): AccountInfo? {
     if (name.isBlank()) return null
     val photo = ((header.path("accountPhoto", "thumbnails") ?: header.path("accountPhoto", "thumbnail", "thumbnails")) as? JsonArray)
         ?.lastOrNull().path("url").text?.let(::normalizePhoto)
-    return AccountInfo(name, photo)
+    // Email ada di header yang sama; kalau tidak ada, null (halaman Profil Anda menyembunyikannya).
+    val email = (header.path("email", "runs").objects().joinToString("") { it["text"].text.orEmpty() }
+        .ifBlank { header.path("email", "simpleText").text.orEmpty() })
+        .trim().takeIf { it.contains("@") }
+    return AccountInfo(name, photo, email)
 }

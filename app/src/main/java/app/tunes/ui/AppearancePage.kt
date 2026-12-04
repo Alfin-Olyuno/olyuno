@@ -72,11 +72,16 @@ fun AppearancePage(
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
     onOpenTheme: () -> Unit,
+    onOpenStyle: () -> Unit,
     onOpenDynamicIsland: () -> Unit,
 ) {
     val mode by vm.colorMode.collectAsStateWithLifecycle()
     val custom by vm.customColor.collectAsStateWithLifecycle()
     val style by vm.uiStyle.collectAsStateWithLifecycle()
+    val uiFont by vm.appFont.collectAsStateWithLifecycle()
+    val uiAccent by vm.uiAccent.collectAsStateWithLifecycle()
+    val uiShimmer by vm.shimmerLevel.collectAsStateWithLifecycle()
+    val activePreset = app.tunes.data.activeUiPreset(mode, custom, style, uiFont, uiAccent, uiShimmer)
     val smoothAnim by vm.smoothAnim.collectAsStateWithLifecycle()
     val highRefresh by vm.highRefresh.collectAsStateWithLifecycle()
     val batterySaver by vm.batterySaver.collectAsStateWithLifecycle()
@@ -91,6 +96,7 @@ fun AppearancePage(
     var showPlayerBgDialog by rememberSaveable { mutableStateOf(false) }
     var showSheet by rememberSaveable { mutableStateOf(false) }
     var showStyleSheet by rememberSaveable { mutableStateOf(false) }
+    var showIconSheet by rememberSaveable { mutableStateOf(false) }
 
     SubPage(title = t("Tampilan"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         Column(
@@ -101,6 +107,19 @@ fun AppearancePage(
         ) {
             SectionTitle(t("Tampilan aplikasi"))
             MenuGroup {
+                MenuRow(
+                    leading = { MenuBadge(Icons.Rounded.Brush) },
+                    label = t("Gaya UI"),
+                    onClick = onOpenStyle,
+                ) { ValueText(activePreset?.let { t(it.label) } ?: t("Kustom")) }
+                MenuDivider()
+                // Ikon aplikasi di launcher: state Compose, jadi nilai di kanan ikut berubah begitu ikon diganti.
+                MenuRow(
+                    leading = { MenuBadge(Icons.Rounded.Smartphone) },
+                    label = t("Ikon aplikasi"),
+                    onClick = { showIconSheet = true },
+                ) { ValueText(iconDisplayName(app.tunes.data.AppIcons.variant)) }
+                MenuDivider()
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.Palette) },
                     label = t("Warna tampilan"),
@@ -264,6 +283,10 @@ fun AppearancePage(
             onReset = vm::resetLyricsPanel,
             onDismiss = { showLyricsPanelSheet = false },
         )
+    }
+
+    if (showIconSheet) {
+        AppIconSheet(onDismiss = { showIconSheet = false })
     }
 
     if (showStyleSheet) {

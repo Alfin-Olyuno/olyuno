@@ -177,7 +177,7 @@ private fun Hero(versionName: String) {
     ) {
         // Logo Olyuno saja (tanpa latar kotak): lingkaran "O" dengan bagian tengah gelap tetap utuh, sisi luarnya transparan.
         Image(
-            painter = painterResource(R.drawable.ic_olyuno_logo),
+            painter = painterResource(app.tunes.data.AppIcons.selected.logo),
             contentDescription = null,
             modifier = Modifier.size(104.dp),
         )

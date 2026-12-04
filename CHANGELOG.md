@@ -10,6 +10,92 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Penambahan: Ikon aplikasi jadi sheet Olyuno dengan 26 pilihan ikon
+
+- **Sebelumnya** Ikon aplikasi (Pengaturan > Tampilan > Ikon aplikasi) membuka halaman penuh berisi tujuh warna.
+- **Sekarang** ketuk **Ikon aplikasi** membuka sheet gaya Olyuno (`IosSheet`: kartu melayang dengan tombol Batal terpisah, sama seperti sheet lain), berisi 26 ikon dalam empat bagian: **Warna** (10: Biru, Ungu, Pink, Merah, Oranye, Kuning, Hijau, Tosca, Indigo, Mono), **Terang** (6), **Solid** (6), dan **Garis** (4). Ikon aktif ditandai latar abu-abu, nama tebal, dan centang bulat. Ketuk satu ikon, konfirmasi "Ganti ikon ke ...?", lalu ikon di launcher berganti dan sheet menutup. Nilai di kanan baris Ikon aplikasi ikut berubah (mis. "Terang Biru").
+- **Cara kerja**: file baru `AppIconSheet.kt` menggantikan `AppIconPage.kt` (dihapus; halaman `andaPage == 20` dan parameter `onOpenAppIcon` ikut dihapus dari `OlyunoRoot.kt` dan `AppearancePage.kt`). `AppIcons.kt` kini punya `AppIconVariant` (26 pilihan, tiap satu = satu `activity-alias` di `AndroidManifest.xml`) dan `IconGroup`. `AppIconColor` (tujuh warna) tetap dipakai untuk semua logo di dalam app lewat `AppIconVariant.base`; `AppIcons.selected` tetap bertipe `AppIconColor`, `AppIcons.variant` baru menyimpan pilihan ikon launcher, dan `AppIcons.current` kini mengembalikan `AppIconVariant`.
+- **Resource baru**: 19 ikon adaptif di `mipmap-anydpi-v26/ic_launcher_<id>.xml`, gambar depan berupa vector di `drawable/ic_launcher_fg_<id>.xml` (digambar ulang dari bentuk logo asli: cakram, segitiga play, tiga bar), latar di `colors.xml` (`ic_launcher_bg_<id>`) dan, untuk gaya Solid, gradien di `drawable/ic_launcher_bgg_<id>.xml`. Tujuh warna lama tetap memakai gambar PNG aslinya. Pratinjau di sheet digambar dari lapisan yang sama dengan ikon launcher, jadi cocok dengan yang tampil di layar utama. Ikon tema (monochrome) tetap sama di semua pilihan.
+- **Logo di dalam app** (Informasi, Tentang, pembuka, watermark, widget) mengikuti warna dasar pilihan: Kuning memakai logo Oranye, Tosca memakai Hijau, Indigo memakai Biru, Solid/Garis Hitam dan Putih memakai Mono; gaya Terang, Solid, dan Garis memakai logo warna yang sama.
+- Teks baru di `EnglishStrings.kt`: Kuning, Tosca, Indigo, Solid, Garis, dan kalimat pengantar sheet.
+- Perlu diperhatikan: belum diuji build di sini (tidak ada akses jaringan untuk Gradle). Cek: buka sheet dari Tampilan, ganti ke satu ikon tiap gaya dan pastikan ikon di launcher berganti, nilai baris Ikon aplikasi ikut berubah, pratinjau di sheet mirip ikon di launcher (terutama gradien gaya Solid dan cincin gaya Garis), lalu kembali ke Warna Biru. Alias lama tetap dipakai, jadi pengguna yang sudah memilih warna lama tidak berubah.
+
+## Perbaikan: Semua logo Olyuno di dalam app ikut warna ikon yang dipilih
+
+- **Sebelumnya** ganti warna di Pengaturan > Tampilan > Ikon aplikasi hanya mengubah ikon di launcher; logo di dalam app tetap biru.
+- **Sekarang ikut warna pilihan**: logo di halaman Informasi dan Tentang, watermark logo "Olyuno" di video Bagikan video, animasi pembuka (bunderan, tombol play, tiga garis gelombang, dan warna teks "Olyuno"), serta gambar cadangan widget 4x1 dan 1x1 (saat belum ada sampul lagu). Widget langsung diperbarui begitu warna diganti.
+- **Cara kerja**: `AppIconColor` (`AppIcons.kt`) kini membawa semua gambar per warna (`logo`, `ring`, `play`, `bars`, `launcher`, `dark`), dan `AppIcons.selected` adalah state Compose yang diisi dari alias aktif saat app mulai (`OlyunoApp.onCreate`) lalu diperbarui `AppIcons.apply`. Halaman Informasi, Tentang, dan pembuka langsung membacanya; Bagikan video memuat ulang bitmap logo saat warna berubah.
+- **Gambar baru** di `drawable-nodpi/`: `ic_olyuno_logo_<warna>.png` dan `ic_olyuno_{ring,play,bar1,bar2,bar3}_open_<warna>.png` untuk Ungu, Pink, Merah, Oranye, Hijau, Mono (36 file). Dibuat dengan geser rona yang sama persis dengan `ic_launcher_fg_<warna>.png` (selisih maksimal 1 dari 255), jadi cakram gelap di tengah logo juga sama dengan latar ikon launcher. Biru tetap memakai gambar asli.
+- **Tidak berubah**: ikon kecil notifikasi (monokrom, diwarnai sistem), ikon pintasan tekan-lama, pratinjau widget di pemilih widget Android (gambar statis biru), serta ikon app di menu Bagikan, Pengaturan Android, dan Terbaru (Android memakai ikon bawaan manifest, tidak bisa diganti saat app berjalan).
+- Perlu diperhatikan: belum diuji build di sini (tidak ada akses jaringan untuk Gradle). Cek: ganti ke tiap warna lalu buka Informasi, Tentang, tutup dan buka app lagi (animasi pembuka), buat video Bagikan video (watermark), dan lihat widget di layar utama; terakhir kembali ke Biru dan pastikan semuanya biru lagi.
+
+## Penambahan: Ganti warna ikon aplikasi (Pengaturan > Tampilan > Ikon aplikasi)
+
+- Menu baru **Ikon aplikasi** di Tampilan > Tampilan aplikasi (nilai kanan = warna aktif), membuka halaman `AppIconPage.kt` (`andaPage == 20`) berisi tujuh warna: Biru (asli), Ungu, Pink, Merah, Oranye, Hijau, Mono. Ketuk satu warna, konfirmasi "Ganti ikon ke ...?", lalu ikon di launcher berganti. Hanya mengubah ikon di launcher, bukan warna di dalam aplikasi.
+- Cara kerja: tiap warna = satu `activity-alias` di `AndroidManifest.xml` (`IconBiru`, `IconUngu`, dst.), dengan ikon adaptif sendiri (`mipmap-anydpi-v26/ic_launcher_<warna>.xml`, latar `ic_launcher_bg_<warna>` di `colors.xml`, gambar depan hasil geser rona dari ikon asli di `drawable-nodpi/ic_launcher_fg_<warna>.png`). Tepat satu alias aktif; Biru bawaan. `AppIcons.kt` mengaktifkan alias baru dulu baru mematikan yang lain, jadi launcher tidak pernah kehilangan pintu masuk app. Ikon tema (monochrome) tetap sama di semua warna.
+- **Pintu launcher pindah**: `MainActivity` tidak lagi punya filter LAUNCHER, pindah ke alias. Pintasan tekan-lama (Putar Disukai, Acak Disukai, Cari) ditaruh di tiap alias. Intent yang menunjuk `MainActivity` (notifikasi, widget, tautan YouTube, Bagikan) tidak berubah.
+- Pratinjau tiap warna di halaman memakai gambar jadi (`ic_icon_preview_<warna>.png`). Nama warna dan teks halaman sudah ada terjemahan Inggrisnya; teks bantuan Olyuno AI ikut diperbarui.
+- **Perlu diperhatikan**: belum diuji build di sini. (1) Pada update pertama yang membawa perubahan ini, ikon yang sudah dipasang di layar utama bisa hilang di sebagian launcher karena pintu launchernya pindah ke alias; ikon di daftar aplikasi tetap ada. Begitu juga saat ganti warna, launcher bisa butuh beberapa detik dan sebagian menutup app sebentar. (2) Widget masih memakai ikon Biru sebagai gambar cadangan. (3) Cek ikon berubah di daftar aplikasi dan layar utama, pintasan tekan-lama masih ada, dan ganti-ganti warna berulang tidak menyisakan dua ikon.
+
+## Penambahan: Tombol Edit profil dan sheet Ubah foto di Profil Anda
+
+- **Tombol Edit profil** di bawah penanda "Terhubung ke YouTube Music" (`ProfilePage.kt`), dan **ketukan di foto profil** (ada lencana kamera kecil di pojok foto), sama-sama membuka sheet foto bergaya sheet Olyuno (`IosSheet`: kartu melayang dengan kepala foto + nama, tombol Batal terpisah).
+- Isi sheet: **Ubah foto** membuka pemilih gambar bawaan Android (tanpa izin penyimpanan). **Pakai foto asli** hanya muncul kalau foto sudah pernah diganti, untuk kembali ke foto akun Google (sejalan dengan "Pakai nama asli").
+- Foto pilihan dipotong persegi di tengah, diputar sesuai EXIF, dikecilkan maksimal 512 px, lalu disimpan di penyimpanan internal app (`MainViewModel.setAccountPhoto`, `AccountStore.customPhoto`). Hanya berlaku di Olyuno; foto akun Google tidak berubah. Foto baru langsung ikut tampil di tempat lain yang memakai foto akun (tab Anda, Pengaturan, Beranda) karena lewat `shownAccount`.
+- Foto kustom dihapus saat Keluar dan tidak ikut cadangan Ekspor data. Kalau gambar gagal dibaca, muncul pesan singkat dan foto lama tetap.
+- Perlu diperhatikan: belum diuji build di sini; cek tombol Edit profil dan ketuk foto membuka sheet yang sama, Ubah foto dengan foto berbeda (termasuk foto miring dari kamera), Pakai foto asli, foto ikut berubah di tab Anda dan Pengaturan, serta foto hilang setelah Keluar.
+
+## Penambahan: Halaman Profil Anda, Keluar dihapus dari Pengaturan
+
+- **Halaman baru Profil Anda** (`ProfilePage.kt`, `andaPage == 19` di `OlyunoRoot.kt`), mengikuti pratinjau HTML. Isi: foto, nama, email (kalau terbaca), penanda "Terhubung ke YouTube Music"; tiga angka (Hari streak, Lagu diputar, Waktu dengar, dihitung dari seluruh riwayat putar); kartu Akun berisi Nama Olyuno (ketuk untuk ganti nama, ikon pensil), Akun Google, dan saklar Sinkronisasi; lalu **Keluar** di kartu merah sendiri di bawah.
+- **Cara membuka**: ketuk baris nama akun di tab Anda atau di Pengaturan. Baris itu kini berpanah dan tidak lagi membuka modal ganti nama; ganti nama pindah ke Profil Anda. Tombol kembali dari Profil mengikuti asalnya (tab Anda atau Pengaturan, lewat `profileBackTo`).
+- **Keluar dihapus dari Pengaturan** (`SettingsPage.kt`, parameter `onLogout` ikut dihapus). Keluar sekarang ada di Profil Anda; dialog "Keluar dari akun?" dan alur ekspor dulu tidak berubah. Baris Keluar di tab Anda tidak diubah (sesuai pratinjau, grup Akun Anda masih memuatnya).
+- **Email akun** (`AccountInfo.email`, `Account.kt`, `AccountStore.kt`): dibaca dari header akun saat login dan disimpan. Pengguna yang sudah login sebelum update belum punya email tersimpan sampai masuk ulang; selama itu subjudul email disembunyikan dan baris Akun Google menampilkan nama akun Google asli.
+- Teks bantuan Olyuno AI (`LyricsAnalyzer.kt`) ikut diperbarui: Keluar tidak lagi disebut di Pengaturan, Profil Anda disebut di bagian Anda. Terjemahan Inggris ditambah di `EnglishStrings.kt`.
+- Perlu diperhatikan: belum diuji build di sini; cek ketuk nama akun dari tab Anda dan Pengaturan, tombol kembali dari Profil, ganti nama dan "Pakai nama asli", saklar Sinkronisasi, Keluar (dengan dan tanpa ekspor), serta angka statistik. Pembacaan email dari server belum bisa dicoba di sini, jadi cek apakah email muncul setelah masuk ulang.
+
+## Penambahan: Gaya UI (pilih satu gaya, tampilan langsung berubah)
+
+- Menu baru **Gaya UI** di paling atas Pengaturan > Tampilan > Tampilan aplikasi, membuka halaman `StylePage.kt` berisi enam kartu pratinjau: iOS Kaca, Solid Klasik, AMOLED Hemat, Material You, Minimal Putih, Neon. Nilai di kolom kanan menu menunjukkan gaya aktif, atau "Kustom" kalau pengaturannya sudah diubah satu per satu.
+- Satu gaya = paket pengaturan yang diterapkan sekaligus (`UiPreset` di `AppearanceStore.kt`): Warna tampilan, warna latar kustom, aksen, Gaya tampilan (Kaca/Biasa), Font, dan kilau skeleton. Ketuk kartu untuk menerapkan; tidak ada tombol simpan.
+- Aksen baru (`accent` di `AppearanceStore.kt`) dipakai tema hanya pada mode Kustom (`Theme.kt`); mengganti Warna tampilan atau warna Kustom secara manual melepas aksen itu.
+- Saat Penghemat baterai menyala, kartu diredupkan dan diketuk memunculkan pesan "Matikan Penghemat baterai".
+- Cara pakai: Anda > Pengaturan > Tampilan > Gaya UI, pilih kartu. Pengaturan Warna tampilan, Gaya tampilan, dan Font masih bisa diubah sendiri sesudahnya.
+- Perlu diperhatikan: belum diuji build di sini; cek tiap gaya di HP (terutama Material You dan Neon pada halaman putih/gelap), dan bahwa sudut bentuk serta bilah navigasi melayang/menempel dari pratinjau HTML belum dibuat karena banyak komponen memakai sudut tetap.
+
+## Perubahan: Notifikasi Unduhan selesai nyala bawaan, baris Progres unduhan dihapus
+
+- **Unduhan selesai** kini nyala secara bawaan (`NotificationPrefsStore.kt`, bawaan `downloadDone` dari mati jadi nyala). Pengguna yang belum pernah mengubah saklar ini ikut nyala setelah update; yang sudah pernah mengubahnya tetap memakai pilihannya.
+- **Progres unduhan** dihapus dari halaman Notifikasi (`NotificationsPage.kt`). Baris itu hanya keterangan tanpa saklar karena notifikasi progres memang selalu tampil selama mengunduh; perilaku notifikasinya tidak berubah. Teks keterangannya dihapus dari `EnglishStrings.kt`.
+- Perlu diperhatikan: belum diuji build di sini; cek halaman Notifikasi (bagian Unduhan hanya berisi Unduhan gagal dan Unduhan selesai) dan unduh satu playlist untuk melihat notifikasi selesai.
+
+## Perbaikan: Terakhir dilihat dan Lanjutkan langsung memuat lagu baru saat sudah login
+
+- **Penyebab**: kalau sudah login akun YouTube Music, daftar `recent` di `MainViewModel.kt` memakai riwayat akun saja. Daftar itu dipakai bagian Lanjutkan di Beranda, halaman **Terakhir dilihat**, dan kartu Tanya Olyuno AI. Riwayat akun terlambat memuat lagu yang baru diputar, atau tidak memuatnya sama sekali, jadi lagu yang kamu putar tidak pernah muncul dan tidak menggeser lagu terlama.
+- **Perbaikan**: `recent` kini menaruh lagu yang diputar di perangkat dalam 24 jam terakhir (`RECENT_LOCAL_WINDOW_MS`) di depan riwayat akun, lalu membuang duplikat. Lagu terbaru selalu paling depan, riwayat akun tetap mengisi sisanya dan riwayat dari perangkat lain. Lanjutkan tetap maksimal 20 lagu.
+- Tanpa login, atau riwayat akun kosong / gagal dimuat: tetap memakai riwayat lokal seperti sebelumnya. Mode privat tetap tidak mencatat lagu.
+- **Sudah dicek, tidak ada yang serupa**: tempat lain yang memilih antara data akun dan data lokal (Disukai, jumlah putar, Mix, Streak, Riwayat lagu) memakai satu sumber saja atau sudah menggabung perubahan lokal yang masih antre, jadi tidak ikut diubah.
+- Perlu diperhatikan: belum diuji build di sini; cek di Beranda dan Terakhir dilihat: putar lagu baru lalu buka lagi, lagu itu harus paling atas, juga setelah beberapa kali buka ulang halaman.
+
+## Penambahan: Tombol Putar jadi Jeda / Lanjutkan
+
+- **Halaman daftar lagu** (Album, Playlist, Artis, Mix, Genre, Suasana, hasil kata kunci di `CollectionScreen.kt`, dan isi Playlist lokal di `PlaylistUi.kt`): tombol utama kini punya tiga keadaan. **Putar** (lagu aktif bukan dari daftar ini) memutar daftar dari awal seperti sebelumnya; **Jeda** (lagu aktif ada di daftar ini dan sedang diputar) menjeda; **Lanjutkan** (lagu aktif ada di daftar ini tapi sedang dijeda) melanjutkan dari posisi terakhir.
+- Keadaan ditentukan oleh `rememberPlayButtonMode` (`Components.kt`): lagu yang sedang aktif dicocokkan dengan `videoId` lagu di daftar. Jeda dan Lanjutkan memakai `vm.togglePlay()`, jadi tidak mengulang antrean.
+- Ikon dan label (`PlayButtonContent`) bergantian memudar 180 ms, dan lebar tombol tetap. Mati bersama pengaturan Animasi smooth. Tombol Acak, Ikuti, dan menu titik tiga tidak berubah.
+- Label baru memakai teks yang sudah ada ("Jeda", "Lanjutkan"), jadi terjemahan Inggris tetap muncul (Pause, Continue).
+- Perlu diperhatikan: belum diuji build di sini; cek di Album, Playlist, dan Artis: putar, jeda, lanjutkan, lalu ganti ke daftar lain dan pastikan tombol kembali jadi Putar.
+
+## Perbaikan: Logo halaman Informasi
+
+- Penutup pesan "Olyuno / Dibuat di Indonesia" kini memakai logo aplikasi Olyuno (`ic_olyuno_logo`, lingkaran yang sama dengan halaman Tentang) di sampingnya, bukan huruf "O" di lingkaran polos. Ukuran 40 dp.
+
+## Perbaikan: Toggle dan kotak ikon fitur di tampilan Hitam
+
+- **Toggle**: di tampilan Hitam aksen adalah putih, jadi toggle menyala berjalur putih dengan jempol putih sehingga jempolnya tidak terlihat. `IosSwitch` (`SmoothSwitch.kt`) kini memilih warna jempol dari terang-gelapnya jalur: jalur terang (luminance di atas 0,6) memakai jempol gelap (`#1C1C1E`), selain itu tetap putih. Warna jempol ikut beranimasi bersama jalur. Tampilan Putih, Ikuti sistem terang, dan Kustom tidak berubah tampilannya.
+- **Kotak ikon fitur** (`MenuBadge` di `AndaScreen.kt`): di tampilan Hitam latarnya putih asli (`#FFFFFF`) dengan ikon hitam asli. Pengecekan lewat `isHitamTheme()` (latar hitam pekat dan aksen putih). Warna di tampilan lain tidak diubah.
+- **Baris yang diredupkan** (mis. "Kustom warna background" saat toggle di atasnya nyala): di tampilan Hitam kotak ikon tetap putih penuh, hanya teks dan sisi kanan yang diredupkan (`MenuRow`). Di tampilan lain seluruh baris tetap diredupkan seperti sebelumnya.
+- Perlu diperhatikan: belum diuji build di sini; cek toggle menyala dan mati di tampilan Hitam, Putih, dan Kustom, serta baris yang diredupkan di halaman Tampilan.
+
 ## Perbaikan: Salah ketik "Olyners" di pesan Selamat Datang
 
 - Salam di pesan bawaan halaman Informasi tertulis "Halo, Olyners!"; kini "Halo, Olyuners!" (`InfoStore.kt`). Kunci terjemahan Inggris di `EnglishStrings.kt` ikut disamakan ("Hello, Olyuners!") supaya terjemahannya tetap muncul.

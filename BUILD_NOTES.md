@@ -10,7 +10,23 @@ Catatan build harus pendek. Sebut hanya apa yang diperbaiki atau fitur barunya, 
 
 Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal karena sebab apa pun) lalu kodenya diperbaiki dan di-push ulang, itu BUKAN perbaikan baru. Perbaikan itu hanya usaha ulang untuk fitur atau perbaikan yang sama. Jadi catatan build tidak diubah sama sekali: tidak ada entri baru, tanggal tidak diganti, tidak ada baris `perbaikan:` tambahan, dan pesan commit sama persis dengan sebelumnya. Entri baru hanya dibuat kalau ada fitur atau perbaikan baru yang benar-benar terlihat oleh pengguna aplikasi.
 
+### 2026-12-04
+penambahan: Ikon aplikasi kini berupa sheet dengan 26 pilihan ikon (Warna, Terang, Solid, Garis).
+
 ### 2026-12-03
+perbaikan: Logo Olyuno di dalam app (Informasi, Tentang, animasi pembuka, watermark Bagikan video, widget) kini ikut warna ikon yang dipilih.
+penambahan: Ikon aplikasi di Tampilan, ganti warna ikon Olyuno di layar utama (Biru, Ungu, Pink, Merah, Oranye, Hijau, Mono).
+penambahan: Tombol Edit profil di Profil Anda, dan ketuk foto profil, membuka sheet untuk Ubah foto.
+penambahan: Halaman Profil Anda, dibuka dari nama akun di tab Anda atau Pengaturan: ringkasan, ganti nama, sinkronisasi, dan Keluar.
+perbaikan: Keluar dihapus dari halaman Pengaturan dan pindah ke Profil Anda.
+penambahan: Halaman Gaya UI di menu Tampilan, pilih satu gaya (iOS Kaca, Solid Klasik, AMOLED Hemat, Material You, Minimal Putih, Neon) dan tampilan langsung berubah.
+perbaikan: Notifikasi Unduhan selesai kini nyala secara bawaan.
+perbaikan: Baris Progres unduhan dihapus dari halaman Notifikasi.
+perbaikan: Lanjutkan di Beranda dan halaman Terakhir dilihat kini langsung memuat lagu yang baru diputar walau sudah login akun.
+penambahan: Tombol Putar di Album, Playlist, Artis, dan sejenisnya berubah jadi Jeda dan Lanjutkan saat lagu dari daftar itu sedang diputar.
+perbaikan: Logo di halaman Informasi kini memakai logo aplikasi Olyuno.
+perbaikan: Toggle menyala di tampilan Hitam kini jempolnya terlihat jelas, tidak lagi putih di atas putih.
+perbaikan: Kotak ikon fitur di tampilan Hitam kini putih asli, juga pada baris yang diredupkan.
 perbaikan: Salah ketik di pesan Selamat Datang dibetulkan menjadi "Halo, Olyuners!".
 perbaikan: Dialog, sheet, dan menu kini terbaca jelas di semua warna tampilan, tidak lagi menyatu dengan teks atau tembus ke isi di belakangnya.
 perbaikan: Slider durasi kini tanpa bulatan dan membesar saat ditekan atau digeser.

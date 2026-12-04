@@ -33,7 +33,6 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Mail
-import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MusicNote
@@ -324,13 +323,6 @@ fun NotificationsPage(
                     description = t("Saat playlist atau lagu selesai diunduh."),
                     checked = doneOn,
                     onChange = vm::setNotifyDownloadDone,
-                    dimmed = !granted,
-                )
-                MenuDivider()
-                SwitchMenuRow(
-                    leading = { MenuBadge(Icons.Rounded.Downloading) },
-                    label = t("Progres unduhan"),
-                    description = t("Selalu tampil selama mengunduh."),
                     dimmed = !granted,
                 )
             }

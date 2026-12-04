@@ -37,8 +37,6 @@ import kotlinx.coroutines.launch
 
 /** Latar splash putih; sama dengan windowSplashScreenBackground di themes.xml supaya menyambung dengan splash sistem. */
 private val SplashBackground = Color.White
-/** Warna teks "Olyuno": biru tua yang sama dengan latar ikon aplikasi. */
-private val SplashText = Color(0xFF010D2D)
 
 private const val APP_NAME = "Olyuno"
 
@@ -49,12 +47,12 @@ private const val ART = 264f
  * Satu batang gelombang: gambarnya serta kotak batangnya (x0..x1 dan y0..y1, pecahan dari sisi gambar)
  * yang dipakai untuk menggambarnya dari atas ke bawah.
  */
-private class WaveBar(val res: Int, val x0: Float, val x1: Float, val y0: Float, val y1: Float)
+private class WaveBar(val x0: Float, val x1: Float, val y0: Float, val y1: Float)
 
 private val WaveBars = listOf(
-    WaveBar(R.drawable.ic_olyuno_bar1_open, 131f / ART, 147f / ART, 107f / ART, 163f / ART),
-    WaveBar(R.drawable.ic_olyuno_bar2_open, 151f / ART, 170f / ART, 94f / ART, 174f / ART),
-    WaveBar(R.drawable.ic_olyuno_bar3_open, 174f / ART, 191f / ART, 117f / ART, 155f / ART),
+    WaveBar(131f / ART, 147f / ART, 107f / ART, 163f / ART),
+    WaveBar(151f / ART, 170f / ART, 94f / ART, 174f / ART),
+    WaveBar(174f / ART, 191f / ART, 117f / ART, 155f / ART),
 )
 
 /**
@@ -69,6 +67,9 @@ private val WaveBars = listOf(
  */
 @Composable
 fun LaunchSplash(onFinished: () -> Unit) {
+    // Gambar logo dan warna teks mengikuti warna ikon aplikasi yang dipilih (Pengaturan > Tampilan > Ikon aplikasi).
+    val icon = remember { app.tunes.data.AppIcons.selected }
+    val splashText = Color(icon.dark)
     val ringAlpha = remember { Animatable(0f) }
     val groupScale = remember { Animatable(0.9f) }
     val playAlpha = remember { Animatable(0f) }
@@ -124,7 +125,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
         ) {
             // Bunderan: langsung muncul penuh (memudar masuk cepat), tanpa animasi menggambar.
             Image(
-                painter = painterResource(R.drawable.ic_olyuno_ring_open),
+                painter = painterResource(icon.ring),
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
@@ -132,7 +133,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
             )
             // Tombol play: memudar masuk dengan lembut.
             Image(
-                painter = painterResource(R.drawable.ic_olyuno_play_open),
+                painter = painterResource(icon.play),
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
@@ -145,7 +146,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
             // Gelombang: tiap garis digambar dari atas ke bawah, satu per satu (tanpa gerak membal).
             WaveBars.forEachIndexed { i, bar ->
                 Image(
-                    painter = painterResource(bar.res),
+                    painter = painterResource(icon.bars[i]),
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
@@ -181,7 +182,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
         // sambil meluncur dari kiri dan memudar masuk, sampai terlihat penuh.
         Text(
             text = APP_NAME,
-            color = SplashText,
+            color = splashText,
             fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier

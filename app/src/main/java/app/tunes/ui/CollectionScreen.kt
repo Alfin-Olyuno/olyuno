@@ -151,6 +151,7 @@ fun CollectionScreen(
 
                     is CollectionState.Loaded -> {
                         val songs = state.songs
+                        val playMode = rememberPlayButtonMode(player, songs)
                         val shown = remember(songs, query) {
                             val q = query.trim()
                             if (q.isEmpty()) songs
@@ -166,6 +167,8 @@ fun CollectionScreen(
                                     info = state.info,
                                     songs = songs,
                                     onPlay = { vm.playList(songs, 0) },
+                                    playMode = playMode,
+                                    onTogglePlay = vm::togglePlay,
                                     onShuffle = { vm.playList(songs.shuffled(), 0) },
                                     onAddAll = { vm.addAllToQueue(songs) },
                                     onDownload = {
@@ -323,6 +326,8 @@ private fun CollectionHeader(
     onDownload: () -> Unit,
     downloaded: Boolean,
     onRemoveDownload: () -> Unit,
+    playMode: PlayButtonMode = PlayButtonMode.Play,
+    onTogglePlay: () -> Unit = {},
     following: Boolean = false,
     onToggleFollow: (() -> Unit)? = null,
 ) {
@@ -424,7 +429,7 @@ private fun CollectionHeader(
             ) {
                 val playSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Button(
-                    onClick = onPlay,
+                    onClick = if (playMode == PlayButtonMode.Play) onPlay else onTogglePlay,
                     enabled = songs != null,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
@@ -434,14 +439,15 @@ private fun CollectionHeader(
                     interactionSource = playSource,
                     modifier = Modifier.weight(1f).height(56.dp).pressScale(playSource, 0.96f),
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "Putar",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = lightFillInk(MaterialTheme.colorScheme.onBackground),
-                        fontWeight = lightFillWeight(MaterialTheme.colorScheme.onBackground),
-                    )
+                    // Putar → Jeda saat lagu dari daftar ini sedang diputar → Lanjutkan saat dijeda.
+                    PlayButtonContent(playMode, iconSize = null) { label ->
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = lightFillInk(MaterialTheme.colorScheme.onBackground),
+                            fontWeight = lightFillWeight(MaterialTheme.colorScheme.onBackground),
+                        )
+                    }
                 }
 
                 if (ref.kind == app.tunes.innertube.CollectionKind.ARTIST && onToggleFollow != null) {

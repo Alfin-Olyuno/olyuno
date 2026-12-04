@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -127,6 +128,12 @@ fun IosSwitch(
         animationSpec = if (smooth) tween(200) else snap(),
         label = "iosSwitchThumb",
     )
+    // Jalur terang (mis. putih di tampilan Hitam) → jempol gelap supaya tetap terlihat; selain itu jempol putih.
+    val thumbColor by animateColorAsState(
+        if (track.luminance() > 0.6f) Color(0xFF1C1C1E) else Color.White,
+        animationSpec = if (smooth) tween(200) else snap(),
+        label = "iosSwitchThumbColor",
+    )
     Box(
         modifier
             .size(width = 51.dp, height = 31.dp)
@@ -146,7 +153,7 @@ fun IosSwitch(
                 .offset(x = x)
                 .size(27.dp)
                 .shadow(2.dp, CircleShape)
-                .background(Color.White, CircleShape),
+                .background(thumbColor, CircleShape),
         )
     }
 }

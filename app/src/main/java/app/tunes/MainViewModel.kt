@@ -107,6 +107,8 @@ sealed interface SearchState {
 
 // Cari lagu: berapa kandidat teratas yang dicocokkan ke lirik asli, dari sumber mana saja, dan batasnya.
 /** Bagian "Mirip dengan" di Beranda: maksimal tiga, dicoba dari beberapa artis acak karena tidak semua punya artis mirip. */
+/** Lagu yang diputar di perangkat dalam rentang ini selalu tampil di depan Terakhir dilihat, walau riwayat akun belum memuatnya. */
+private const val RECENT_LOCAL_WINDOW_MS = 24L * 60 * 60 * 1000
 private const val MAX_SIMILAR_SECTIONS = 3
 private const val SIMILAR_CANDIDATES = 5
 
@@ -1291,11 +1293,71 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Akun untuk ditampilkan: sama dengan [account] tapi namanya diganti nama kustom bila ada. Hanya untuk tampilan;
      * logika sinkronisasi tetap memakai [account] (nama asli).
      */
-    val shownAccount: StateFlow<AccountInfo?> = kotlinx.coroutines.flow.combine(container.account.account, container.account.customName) { acc, custom ->
-        if (acc != null && custom != null) acc.copy(name = custom) else acc
+    val shownAccount: StateFlow<AccountInfo?> = kotlinx.coroutines.flow.combine(
+        container.account.account,
+        container.account.customName,
+        container.account.customPhoto,
+    ) { acc, custom, photo ->
+        var shown = acc
+        if (shown != null && custom != null) shown = shown.copy(name = custom)
+        if (shown != null && photo != null) shown = shown.copy(photoUrl = android.net.Uri.fromFile(java.io.File(photo)).toString())
+        shown
     }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, container.account.account.value)
 
     fun setAccountName(name: String) = container.account.setCustomName(name)
+
+    /** Foto profil buatan pengguna (hanya di Olyuno); null = pakai foto asli akun. */
+    val customAccountPhoto: StateFlow<String?> = container.account.customPhoto
+
+    /**
+     * Pakai gambar [uri] (dari pemilih foto) sebagai foto profil: dipotong persegi di tengah, diputar sesuai EXIF,
+     * dikecilkan maksimal 512 px, lalu disimpan di penyimpanan internal app. Gagal = pesan singkat, foto lama tetap.
+     */
+    fun setAccountPhoto(uri: android.net.Uri) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val ctx = getApplication<Application>()
+            val saved = try {
+                val resolver = ctx.contentResolver
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1024) sample *= 2
+                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+                val decoded = resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+                    ?: error("decode")
+                val degrees = runCatching {
+                    resolver.openInputStream(uri)?.use {
+                        when (android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+                            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                            else -> 0f
+                        }
+                    } ?: 0f
+                }.getOrDefault(0f)
+                val side = minOf(decoded.width, decoded.height)
+                val matrix = android.graphics.Matrix().apply {
+                    postRotate(degrees)
+                    if (side > 512) postScale(512f / side, 512f / side)
+                }
+                val out = android.graphics.Bitmap.createBitmap(
+                    decoded, (decoded.width - side) / 2, (decoded.height - side) / 2, side, side, matrix, true,
+                )
+                // Nama unik per ganti foto supaya gambar lama di cache Coil tidak ikut tampil.
+                val file = java.io.File(ctx.filesDir, "profile_photo_${System.currentTimeMillis()}.jpg")
+                file.outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+                file.absolutePath
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (saved != null) container.account.setCustomPhoto(saved) else _messages.tryEmit(t("Gagal memakai foto ini."))
+        }
+    }
+
+    /** Kembali ke foto asli akun Google. */
+    fun resetAccountPhoto() = container.account.setCustomPhoto(null)
 
     /** Dipanggil setelah login di WebView selesai; [done] menerima true kalau akun berhasil dibaca. */
     fun completeLogin(cookie: String, done: (Boolean) -> Unit) {
@@ -1416,8 +1478,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _remoteHistory = MutableStateFlow<List<SongItem>?>(null)
 
     /** "Terakhir dilihat": riwayat akun YouTube Music kalau sudah masuk dan berhasil dimuat, selain itu riwayat lokal. */
-    val recent: StateFlow<List<SongItem>> = combine(history, _remoteHistory, account) { local, remote, acc ->
-        if (acc != null && !remote.isNullOrEmpty()) remote else local
+    /**
+     * Dipakai Lanjutkan di Beranda, halaman Terakhir dilihat, dan kartu AI. Sudah login: riwayat akun jadi dasar
+     * (lintas perangkat), tapi lagu yang diputar di perangkat ini dalam 24 jam terakhir selalu ditaruh di depan,
+     * karena riwayat akun terlambat memuat lagu baru atau tidak memuatnya sama sekali. Duplikat dibuang.
+     */
+    val recent: StateFlow<List<SongItem>> = combine(historyEntries, _remoteHistory, account) { local, remote, acc ->
+        if (acc != null && !remote.isNullOrEmpty()) {
+            val since = System.currentTimeMillis() - RECENT_LOCAL_WINDOW_MS
+            val fresh = local.filter { it.playedAt >= since }.map { it.song }
+            (fresh + remote).distinctBy { it.videoId }
+        } else local.map { it.song }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // ------------------------------------------------------------- unduhan
@@ -1711,6 +1782,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val uiStyle: StateFlow<app.tunes.data.UiStyle> = container.appearance.style
     fun setUiStyle(style: app.tunes.data.UiStyle) = container.appearance.setStyle(style)
     val smoothAnim: StateFlow<Boolean> = container.appearance.smoothAnim
+    val uiAccent: StateFlow<Int?> = container.appearance.accent
+    fun applyUiPreset(p: app.tunes.data.UiPreset) = container.appearance.applyPreset(p)
 
     /** Streak mendengarkan (lihat StreakStore). */
     val streak: StateFlow<app.tunes.data.StreakState> = container.streak.state
@@ -1742,8 +1815,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setSmoothAnim(enabled: Boolean) = container.appearance.setSmoothAnim(enabled)
     val batterySaver: StateFlow<Boolean> = container.appearance.batterySaver
     fun setBatterySaver(enabled: Boolean) = container.appearance.setBatterySaver(enabled)
-    fun setColorMode(mode: app.tunes.data.ColorMode) = container.appearance.setMode(mode)
-    fun setCustomColor(argb: Int, persist: Boolean) = container.appearance.setCustom(argb, persist)
+    fun setColorMode(mode: app.tunes.data.ColorMode) {
+        container.appearance.setAccent(null)
+        container.appearance.setMode(mode)
+    }
+    fun setCustomColor(argb: Int, persist: Boolean) {
+        if (persist) container.appearance.setAccent(null)
+        container.appearance.setCustom(argb, persist)
+    }
 
     /** Muat ulang riwayat dari akun (dipanggil saat halaman Terakhir dilihat dibuka). */
     fun refreshRecent() {

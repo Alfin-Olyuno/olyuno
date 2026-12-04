@@ -1,4 +1,25 @@
 <resources>
     <color name="ic_launcher_background">#010D2D</color>
     <color name="splash_background">#FFFFFF</color>
+    <!-- Latar ikon aplikasi per warna (Pengaturan > Tampilan > Ikon aplikasi); Biru memakai ic_launcher_background. -->
+    <color name="ic_launcher_bg_ungu">#2C012D</color>
+    <color name="ic_launcher_bg_pink">#2D0106</color>
+    <color name="ic_launcher_bg_merah">#2D1601</color>
+    <color name="ic_launcher_bg_oranye">#2D2801</color>
+    <color name="ic_launcher_bg_hijau">#012D28</color>
+    <color name="ic_launcher_bg_mono">#0A0A0A</color>
+    <!-- Latar ikon gaya Warna baru, Terang, Garis (Solid memakai drawable ic_launcher_bgg_*). -->
+    <color name="ic_launcher_bg_kuning">#2A2200</color>
+    <color name="ic_launcher_bg_tosca">#012B2A</color>
+    <color name="ic_launcher_bg_indigo">#0B0E33</color>
+    <color name="ic_launcher_bg_terang_biru">#EEF1F6</color>
+    <color name="ic_launcher_bg_terang_ungu">#EEF1F6</color>
+    <color name="ic_launcher_bg_terang_pink">#EEF1F6</color>
+    <color name="ic_launcher_bg_terang_oranye">#EEF1F6</color>
+    <color name="ic_launcher_bg_terang_hijau">#EEF1F6</color>
+    <color name="ic_launcher_bg_terang_mono">#EEF1F6</color>
+    <color name="ic_launcher_bg_garis_biru">#0B0C10</color>
+    <color name="ic_launcher_bg_garis_pink">#0B0C10</color>
+    <color name="ic_launcher_bg_garis_hijau">#0B0C10</color>
+    <color name="ic_launcher_bg_garis_putih">#0B0C10</color>
 </resources>
