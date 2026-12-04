@@ -31,7 +31,7 @@ internal fun shareVideoFile(context: Context, file: File, song: SongItem) {
     runCatching {
         context.startActivity(shareVideoChooser(context, file, song))
     }.onFailure {
-        Toast.makeText(context, t("Tidak ada aplikasi untuk berbagi"), Toast.LENGTH_SHORT).show()
+        app.tunes.ui.TopMessages.show(t("Tidak ada aplikasi untuk berbagi"))
     }
 }
 

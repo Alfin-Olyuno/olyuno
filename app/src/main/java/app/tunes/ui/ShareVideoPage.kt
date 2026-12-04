@@ -306,8 +306,9 @@ fun ShareVideoPage(
             TopMessages.show(t("Video lain masih dibuat"))
             return
         }
-        if (lines.isEmpty()) {
-            TopMessages.show(t("Lirik tersinkron belum tersedia untuk lagu ini"))
+        // Tanpa lirik tersinkron video tetap dibuat (sampul, judul, artis, latar, dan watermark); hanya tunggu kalau lirik masih dimuat.
+        if (lines.isEmpty() && lyrics is LyricsState.Loading) {
+            TopMessages.show(t("Memuat lirik…"))
             return
         }
         if (save && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -407,16 +408,6 @@ fun ShareVideoPage(
                                 previewPaint,
                             )
                         }
-                    }
-                    if (lines.isEmpty()) {
-                        Text(
-                            if (ready == null && lyrics is LyricsState.Loading) t("Memuat lirik…")
-                            else t("Lirik tersinkron belum tersedia untuk lagu ini"),
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(24.dp),
-                        )
                     }
                 }
 

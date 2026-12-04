@@ -239,7 +239,10 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
     }
 
     private fun toast(text: String, length: Int) {
-        main.post { Toast.makeText(app, text, length).show() }
+        // Aplikasi tampil: pakai banner Olyuno (di atas semua halaman dan sheet); di latar belakang tetap Toast sistem.
+        main.post {
+            if (uiVisible) app.tunes.ui.TopMessages.show(text) else Toast.makeText(app, text, length).show()
+        }
     }
 
     // ------------------------------------------------------------- notifikasi

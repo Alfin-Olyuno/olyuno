@@ -967,7 +967,6 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "Teks menyala per huruf" to "Letter-by-letter highlight",
     "Sampul dan judul" to "Cover and title",
     "Memuat lirik…" to "Loading lyrics…",
-    "Lirik tersinkron belum tersedia untuk lagu ini" to "Synced lyrics aren't available for this song",
     "Membuat video %d%%" to "Making video %d%%",
     "Dijeda" to "Paused",
     "Resolusi" to "Resolution",

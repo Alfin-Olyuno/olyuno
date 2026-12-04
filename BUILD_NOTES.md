@@ -11,6 +11,7 @@ Catatan build harus pendek. Sebut hanya apa yang diperbaiki atau fitur barunya, 
 Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal karena sebab apa pun) lalu kodenya diperbaiki dan di-push ulang, itu BUKAN perbaikan baru. Perbaikan itu hanya usaha ulang untuk fitur atau perbaikan yang sama. Jadi catatan build tidak diubah sama sekali: tidak ada entri baru, tanggal tidak diganti, tidak ada baris `perbaikan:` tambahan, dan pesan commit sama persis dengan sebelumnya. Entri baru hanya dibuat kalau ada fitur atau perbaikan baru yang benar-benar terlihat oleh pengguna aplikasi.
 
 ### 2026-12-04
+perbaikan: Bagikan video tetap bisa dibuat walau lagu tidak punya lirik, dan semua pesan muncul di atas halaman, sheet, dan dialog.
 penambahan: Pemilihan lirik Otomatis lebih pintar: per kata yang sehat diutamakan, lalu per baris, lalu polos.
 perbaikan: Sheet di mode Putih tidak kosong lagi, Akun Google di Profil Anda menampilkan email, dan lagu di pencarian tidak muncul dua kali.
 penambahan: Dynamic Island punya tombol Love di kartu besar dan equalizer lima batang yang baru.

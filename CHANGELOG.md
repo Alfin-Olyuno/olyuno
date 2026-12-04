@@ -10,6 +10,15 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Perbaikan: Bagikan video tanpa lirik, dan pesan (toast) selalu di atas semua layar
+
+- **Bagikan video (`ShareVideoPage.kt`):** teks "Lirik tersinkron belum tersedia untuk lagu ini" di pratinjau dan toast penolakan saat ketuk Bagikan/Simpan dihapus. Lagu tanpa lirik tersinkron tetap bisa dijadikan video (latar, sampul, judul, artis, watermark Olyuno); `LyricFrameRenderer` memang sudah mendukung nol baris. Kalau lirik masih dimuat, ketuk Bagikan hanya menampilkan "Memuat lirik…" supaya video tidak jadi tanpa lirik karena terlalu cepat. String lama dihapus dari `EnglishStrings.kt`.
+- **Pesan (`TopMessageBar.kt`):** banner pesan sekarang digambar di jendela tersendiri (Dialog transparan, setinggi banner, tanpa fokus), dibuat saat pesan muncul, sehingga tampil di atas halaman, sheet, menu, dan dialog yang sedang terbuka. Sentuhan di luar banner tetap sampai ke layar di bawahnya. Geser ke atas untuk menutup tetap ada. Batas: dialog yang baru dibuka saat banner masih tampil (maks 3,2 detik) bisa menutupinya.
+- **Toast sistem diganti banner** di `ShareExportManager.kt` (video disimpan/gagal, hanya saat aplikasi tampil; di latar belakang tetap Toast sistem) dan `ShareVideoActions.kt` ("Tidak ada aplikasi untuk berbagi"). Toast di `PlaybackService` dan `WidgetConfigActivity` tidak diubah (bukan bagian layar aplikasi).
+- Tidak dikompilasi di sini (jaringan build mati); perlu dicek lewat build GitHub Actions.
+
+---
+
 ## Perbaikan: Pemilihan layanan lirik Otomatis lebih pintar
 
 - Urutan pilihan: per kata yang sehat, lalu per baris, lalu lirik polos. Per kata yang waktunya janggal tidak dipakai per kata (sorotan huruf dimatikan) dan kalah dari layanan per baris yang sehat.
