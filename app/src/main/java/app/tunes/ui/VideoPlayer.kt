@@ -5,6 +5,7 @@ import android.content.pm.ActivityInfo
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -174,17 +175,32 @@ fun VideoSurface(holder: VideoHolder, enabled: Boolean, modifier: Modifier = Mod
 
 /** Tombol bulat transparan di atas video. */
 @Composable
-private fun GlassButton(icon: ImageVector, desc: String, size: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun GlassButton(
+    icon: ImageVector,
+    desc: String,
+    size: Dp,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Tidak null = tombol putar/jeda: ikon bergantian memudar mengikuti status, [icon] diabaikan. */
+    playing: Boolean? = null,
+) {
+    // Mengecil sedikit saat ditekan (ikut Animasi smooth), lalu kembali dengan pegas lembut.
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier
+            .pressScale(source, 0.9f)
             .size(size)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.22f))
             .border(0.5.dp, Color.White.copy(alpha = 0.28f), CircleShape)
-            .clickable(onClick = onClick),
+            .pressClickable(source, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = desc, tint = Color.White, modifier = Modifier.size(size * 0.5f))
+        if (playing != null) {
+            PlayPauseIcon(playing, Modifier.size(size * 0.5f), tint = Color.White)
+        } else {
+            Icon(icon, contentDescription = desc, tint = Color.White, modifier = Modifier.size(size * 0.5f))
+        }
     }
 }
 
@@ -240,8 +256,8 @@ fun VideoStage(
         AnimatedVisibility(
             visible = controls && !holder.failed,
             modifier = Modifier.fillMaxSize(),
-            enter = fadeIn(tween(250)),
-            exit = fadeOut(tween(200)),
+            enter = smoothEnter(fadeIn(tween(250))),
+            exit = smoothExit(fadeOut(tween(200))),
         ) {
             Box(
                 Modifier
@@ -249,10 +265,11 @@ fun VideoStage(
                     .background(Brush.verticalGradient(listOf(Color.Black.copy(0.22f), Color.Transparent, Color.Black.copy(0.3f)))),
             ) {
                 GlassButton(
-                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    Icons.Rounded.PlayArrow,
                     t("Putar / jeda"), 48.dp,
                     onClick = { vm.togglePlay(); touch++ },
                     modifier = Modifier.align(Alignment.Center),
+                    playing = isPlaying,
                 )
                 GlassButton(
                     Icons.Rounded.Fullscreen, t("Layar penuh"), 32.dp,
@@ -287,6 +304,27 @@ fun VideoFullscreen(
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         DisposableEffect(window) {
             if (window != null) {
+                // Jendela dialog harus menutup SELURUH layar (di bawah status bar, nav bar, dan notch kamera),
+                // kalau tidak, tampilan aplikasi di belakang kelihatan di tepi video.
+                window.setLayout(
+                    android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                    android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                )
+                window.addFlags(
+                    android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                        android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                )
+                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
+                if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    window.attributes = window.attributes.apply {
+                        layoutInDisplayCutoutMode =
+                            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                            } else {
+                                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                            }
+                    }
+                }
                 WindowCompat.setDecorFitsSystemWindows(window, false)
                 WindowInsetsControllerCompat(window, window.decorView).apply {
                     systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -327,25 +365,38 @@ fun VideoFullscreen(
                     modifier = Modifier.align(Alignment.Center).clickable(onClick = onRetry).padding(16.dp),
                 )
             }
-            if (line.isNotBlank()) {
-                Text(
-                    line,
-                    color = Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 18.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(start = 48.dp, end = 48.dp, bottom = if (controls) 72.dp else 28.dp),
-                )
+            // Subtitle: naik-turun halus mengikuti kontrol, dan ganti baris dengan pudar silang (ikut Animasi smooth).
+            val subtitleBottom by animateDpAsState(
+                if (controls) 72.dp else 28.dp,
+                smoothSpec(tween(250, easing = FastOutSlowInEasing)),
+                label = "fsSubtitleBottom",
+            )
+            Crossfade(
+                targetState = line,
+                modifier = Modifier.fillMaxSize(),
+                animationSpec = smoothSpec(tween(180)),
+                label = "fsSubtitle",
+            ) { l ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    if (l.isNotBlank()) {
+                        Text(
+                            l,
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 48.dp, end = 48.dp, bottom = subtitleBottom),
+                        )
+                    }
+                }
             }
             AnimatedVisibility(
                 visible = controls,
                 modifier = Modifier.fillMaxSize(),
-                enter = fadeIn(tween(250)),
-                exit = fadeOut(tween(200)),
+                enter = smoothEnter(fadeIn(tween(250))),
+                exit = smoothExit(fadeOut(tween(200))),
             ) {
                 Box(
                     Modifier
@@ -366,9 +417,10 @@ fun VideoFullscreen(
                     ) {
                         GlassButton(Icons.Rounded.SkipPrevious, t("Sebelumnya"), 48.dp, onClick = { vm.previous(); touch++ })
                         GlassButton(
-                            if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            Icons.Rounded.PlayArrow,
                             t("Putar / jeda"), 60.dp,
                             onClick = { vm.togglePlay(); touch++ },
+                            playing = state.isPlaying,
                         )
                         GlassButton(Icons.Rounded.SkipNext, t("Berikutnya"), 48.dp, onClick = { vm.next(); touch++ })
                     }

@@ -49,7 +49,7 @@ import kotlin.math.roundToInt
  * ditekan, isian mengikuti warna tombol terpilih ([solidColors]: hitam di tampilan terang, putih di gelap), tanpa
  * bulatan penanda. Ketuk dan geser memakai guard yang sama dengan [GuardedSlider] ([sliderGuard]).
  *
- *  - [steps] > 0: titik di tiap langkah; titik di dalam isian membalik warna.
+ *  - [steps] > 0: titik di tiap langkah (kecuali [stepDots] false); titik di dalam isian membalik warna.
  *  - [center] != null: isian mulai dari nilai itu (mis. 0 dB di Ekualiser) ke kiri atau kanan, dengan penanda
  *    tengah. Ujung di titik tengah rata; hanya ujung yang mengikuti jari yang membulat.
  *  - [valueLabel] != null: gelembung nilai di atas jari saat ditekan atau digeser.
@@ -63,6 +63,8 @@ fun CleanSlider(
     enabled: Boolean = true,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
+    /** false = langkah tetap berlaku tapi titiknya tidak digambar (banyak langkah); gagang meluncur singkat antar langkah. */
+    stepDots: Boolean = true,
     center: Float? = null,
     valueLabel: ((Float) -> String)? = null,
     gradient: List<Color>? = null,
@@ -81,9 +83,10 @@ fun CleanSlider(
     val span = valueRange.endInclusive - valueRange.start
     val target = if (span > 0f) ((value - valueRange.start) / span).coerceIn(0f, 1f) else 0f
     // Saat jari menyentuh, ikut jari tanpa animasi; ketukan (nilai berubah lalu jari terangkat) bergeser halus.
+    val glide = steps > 0 && !stepDots
     val frac by animateFloatAsState(
         target,
-        if (active) snap() else tween(120, easing = FastOutSlowInEasing),
+        if (active && !glide) snap() else tween(if (active) 70 else 120, easing = FastOutSlowInEasing),
         label = "cleanSliderFrac",
     )
     val thick by animateFloatAsState(
@@ -168,7 +171,7 @@ fun CleanSlider(
                     val w = max(frac * trackW, h).coerceAtMost(trackW)
                     drawRoundRect(fillColor, Offset(insetPx, top), Size(w, h), CornerRadius(r))
                 }
-                if (steps > 0) {
+                if (steps > 0 && stepDots) {
                     val n = steps + 1
                     for (i in 0..n) {
                         val f = i / n.toFloat()

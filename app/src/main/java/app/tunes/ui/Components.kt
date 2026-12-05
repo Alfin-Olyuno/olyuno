@@ -3,6 +3,8 @@ package app.tunes.ui
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -157,15 +159,20 @@ fun SongRow(
     enterIndex: Int = -1,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    // Penanda lagu aktif memudar halus saat berpindah (Animasi smooth mati: langsung berganti).
+    val primary = MaterialTheme.colorScheme.primary
+    val highlight by animateColorAsState(
+        targetValue = primary.copy(alpha = if (isCurrent && highlightCurrent) 0.25f else 0f),
+        animationSpec = smoothSpec(tween(220, easing = FastOutSlowInEasing)),
+        label = "songRowHighlight",
+    )
     Row(
         modifier = modifier
             .staggerIn(enterIndex)
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(
-                if (isCurrent && highlightCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.Transparent,
-            )
+            .background(highlight)
             .softClickable(pressedScale = 0.985f, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

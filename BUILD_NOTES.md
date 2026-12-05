@@ -18,7 +18,18 @@ Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal kar
 - Push ke branch `main`, build APK jalan lewat workflow `Build APK` di tab Actions.
 
 ### 2026-12-06
+penambahan: Akun TikTok pembuat kini ada di halaman Tentang.
+penambahan: Pemberitahuan sekali saat pertama dibuka bahwa Olyuno gratis dan unduhan resmi hanya di olyuno.my.id.
+penambahan: Tautan Privacy Policy kini ada di halaman Tentang.
+perbaikan: Warna tampilan kini konsisten bergaya iOS, kartu dan isinya tidak lagi menyatu.
+perbaikan: Penggeser Ekualiser kini bergerak per 1 dB, lebih mudah diatur.
+perbaikan: Halaman Artis, Album, dan Playlist lebih rapi, foto sampai atas dan tombol Putar jadi bulat.
+penambahan: Animasi halus di Antrean dan video layar penuh, ikut pengaturan Animasi smooth.
+perbaikan: Kontrol video kini ikut pengaturan Animasi smooth.
+perbaikan: Video layar penuh kini benar-benar penuh, tidak ada tepi di atas dan bawah.
 penambahan: Lirik kini punya Romanisasi, cara baca huruf Latin untuk lagu Jepang, Korea, dan Arab.
+perbaikan: Tombol bulat di Hasil teratas kini berpanah untuk artis, album, dan playlist.
+perbaikan: Menghapus riwayat pencarian kini rapi, teksnya tidak bertumpuk lagi.
 perbaikan: Pengaturan Lirik kini dibagi per bagian supaya lebih rapi.
 perbaikan: Romanisasi lirik kini lebih jarang gagal.
 perbaikan: Animasi saat ditekan kini konsisten di lebih banyak baris.

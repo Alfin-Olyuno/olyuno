@@ -630,6 +630,8 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "Lagu • %s" to "Song • %s",
     "Buka bilah navigasi (%s)" to "Open navigation bar (%s)",
     "%d lagu" to "%d songs",
+    "%d j %d m" to "%d hr %d min",
+    "%d m" to "%d min",
     "\"%s\" akan dihapus dari Terakhir diputar." to "\"%s\" will be removed from Recently played.",
     "Lirik %s" to "Lyrics %s",
     "Server lirik membalas HTTP %d" to "Lyrics server replied HTTP %d",
@@ -1101,4 +1103,8 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "lagu di perangkat" to "songs on device",
     "Tidak ada %s" to "No %s",
     "Coba filter lain di atas." to "Try another filter above.",
+    "Unduh resmi dan gratis" to "Official and free download",
+    "Olyuno hanya dibagikan lewat olyuno.my.id, tanpa biaya. Kalau kamu mendapatkannya dari tempat lain atau membayar, itu bukan dari PINZZ." to "Olyuno is only distributed through olyuno.my.id, free of charge. If you got it from somewhere else or paid for it, it didn't come from PINZZ.",
+    "Buka situs resmi" to "Open official site",
+    "Mengerti" to "Got it",
 )

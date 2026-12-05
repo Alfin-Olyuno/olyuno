@@ -56,8 +56,16 @@ private fun freqLabel(hz: Int): String =
 private fun dbLabel(milliBel: Int): String {
     val db = milliBel / 100f
     val v = (db * 10).roundToInt() / 10f
-    return if (v > 0f) "+$v dB" else "$v dB"
+    // Bilangan bulat tanpa ".0" ("+6 dB", "0 dB"); pecahan (dari preset) tetap satu desimal.
+    val text = if (v % 1f == 0f) v.toInt().toString() else v.toString()
+    return if (v > 0f) "+$text dB" else "$text dB"
 }
+
+/** Langkah penggeser Ekualiser: 1 dB (100 mB), dihitung dari 0 dB, supaya 0 dB dan nilai bulat mudah didapat. */
+private const val EQ_STEP_MB = 100
+
+private fun snapEqLevel(raw: Float, min: Int, max: Int): Int =
+    ((raw / EQ_STEP_MB).roundToInt() * EQ_STEP_MB).coerceIn(min, max)
 
 /** Halaman Ekualiser: satu penggeser per frekuensi untuk menyesuaikan suara. */
 @Composable
@@ -159,10 +167,15 @@ fun EqualizerPage(
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.width(64.dp),
                     )
+                    // Per 1 dB (bukan per 0,01 dB): jari tidak perlu presisi, 0 dB mudah didapat. Langkah dipakai
+                    // hanya kalau rentang perangkat kelipatan 1 dB (umumnya -15..+15 dB); selain itu dibulatkan manual.
+                    val gridOk = state.minLevel % EQ_STEP_MB == 0 && state.maxLevel % EQ_STEP_MB == 0
                     CleanSlider(
                         value = level.toFloat(),
-                        onValueChange = { vm.setEqBand(i, it.roundToInt()) },
+                        onValueChange = { vm.setEqBand(i, snapEqLevel(it, state.minLevel, state.maxLevel)) },
                         valueRange = state.minLevel.toFloat()..state.maxLevel.toFloat(),
+                        steps = if (gridOk) (state.maxLevel - state.minLevel) / EQ_STEP_MB - 1 else 0,
+                        stepDots = false,
                         center = 0f,
                         valueLabel = { dbLabel(it.roundToInt()) },
                         enabled = state.enabled,

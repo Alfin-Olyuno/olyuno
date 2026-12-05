@@ -82,6 +82,8 @@ fun MiniPlayerScaffold(
     showMiniPlayer: Boolean = true,
     /** false = tanpa blur / pemudaran warna di tepi atas layar. */
     showTopBlur: Boolean = true,
+    /** true (hanya bila [topBar] null) = isi naik sampai tepi atas layar di belakang status bar (mis. foto hero); halamannya mengatur sendiri jarak status bar. */
+    topEdgeToEdge: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val backdrop = rememberGlassBackdrop()
@@ -103,7 +105,7 @@ fun MiniPlayerScaffold(
             Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier
-                        .padding(top = if (topBar == null) padding.calculateTopPadding() else 0.dp)
+                        .padding(top = if (topBar == null && !topEdgeToEdge) padding.calculateTopPadding() else 0.dp)
                         .fillMaxSize()
                         .nestedScroll(bars)
                         // Hanya halaman dengan bar judul: isinya menjangkau tepi atas layar (di belakang status bar + bar).

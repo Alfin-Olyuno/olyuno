@@ -2,6 +2,8 @@ package app.tunes.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -117,6 +121,8 @@ fun CollectionScreen(
             vm = vm,
             player = player,
             onOpenPlayer = onOpenPlayer,
+            // Foto hero naik sampai tepi atas layar; tombol melayang dan judul tanpa foto sudah memakai statusBarsPadding sendiri.
+            topEdgeToEdge = true,
         ) {
             Box(Modifier.fillMaxSize()) {
                 when (state) {
@@ -380,7 +386,8 @@ private fun CollectionHeader(
                 ),
             )
 
-            info?.owner?.let {
+            // Nama yang sama dengan judul (mis. halaman artis) tidak diulang.
+            info?.owner?.takeIf { !it.trim().equals(ref.title.trim(), ignoreCase = true) }?.let {
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = it,
@@ -394,7 +401,7 @@ private fun CollectionHeader(
                 val totalSec = songs.sumOf { it.durationSec }
                 val summary = buildString {
                     append(t("%d lagu", songs.size))
-                    if (totalSec > 0) append(" • ${formatTime(totalSec * 1000L)}")
+                    if (totalSec > 0) append(" • ${totalDurationText(totalSec.toLong())}")
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -404,7 +411,7 @@ private fun CollectionHeader(
                 )
             }
 
-            info?.description?.let { desc ->
+            info?.description?.takeIf { !it.trim().equals(ref.title.trim(), ignoreCase = true) }?.let { desc ->
                 var expanded by remember(desc) { mutableStateOf(false) }
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -417,48 +424,29 @@ private fun CollectionHeader(
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
+            val scheme = MaterialTheme.colorScheme
+            val enabled = songs != null
+            val lineColor = scheme.onBackground.copy(alpha = 0.28f)
+            // Kiri: Ikuti (khusus artis) dan menu. Kanan: Acak dan tombol Putar bulat besar.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                val playSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                Button(
-                    onClick = if (playMode == PlayButtonMode.Play) onPlay else onTogglePlay,
-                    enabled = songs != null,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.onBackground,
-                        contentColor = bg,
-                    ),
-                    interactionSource = playSource,
-                    modifier = Modifier.weight(1f).height(56.dp).pressScale(playSource, 0.96f),
-                ) {
-                    // Putar → Jeda saat lagu dari daftar ini sedang diputar → Lanjutkan saat dijeda.
-                    PlayButtonContent(playMode, iconSize = null) { label ->
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = lightFillInk(MaterialTheme.colorScheme.onBackground),
-                            fontWeight = lightFillWeight(MaterialTheme.colorScheme.onBackground),
-                        )
-                    }
-                }
-
                 if (ref.kind == app.tunes.innertube.CollectionKind.ARTIST && onToggleFollow != null) {
                     val followSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    // Ikuti = isian hitam/putih sesuai tampilan; Mengikuti = abu-abu tenang.
-                    val solid = solidColors()
+                    // Ikuti = berbingkai tipis; Mengikuti = abu-abu tenang tanpa bingkai. Warna berpindah halus.
+                    val followBg = smoothTint(scheme.surfaceContainerHigh.copy(alpha = if (following) 1f else 0f))
+                    val followInk = smoothTint(if (following) scheme.onSurface else scheme.onBackground)
+                    val followLine = smoothTint(scheme.onBackground.copy(alpha = if (following) 0f else 0.28f))
                     Button(
                         onClick = onToggleFollow,
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (following) MaterialTheme.colorScheme.surfaceContainerHigh else solid.container,
-                            contentColor = if (following) MaterialTheme.colorScheme.onSurface else solid.content,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 18.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = followBg, contentColor = followInk),
+                        border = BorderStroke(1.5.dp, followLine),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
                         interactionSource = followSource,
-                        modifier = Modifier.height(56.dp).pressScale(followSource, 0.96f),
+                        modifier = Modifier.pressScale(followSource, 0.96f).smoothContentSize().height(42.dp),
                     ) {
                         Text(
                             if (following) t("Mengikuti") else t("Ikuti"),
@@ -474,18 +462,17 @@ private fun CollectionHeader(
                     val moreSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Box(
                         modifier = Modifier
-                            .size(56.dp)
+                            .size(42.dp)
                             .pressScale(moreSource, 0.92f)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .pressClickable(moreSource, enabled = songs != null) { menuOpen = true },
+                            .border(1.5.dp, lineColor, CircleShape)
+                            .pressClickable(moreSource, enabled = enabled) { menuOpen = true },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Icons.Rounded.MoreVert, contentDescription = t("Menu"))
                     }
                     IosDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        IosMenuItem(t("Putar acak"), Icons.Rounded.Shuffle, divider = false) { onShuffle(); menuOpen = false }
-                        IosMenuItem(t("Tambah semua ke antrean"), Icons.Rounded.QueueMusic) { onAddAll(); menuOpen = false }
+                        IosMenuItem(t("Tambah semua ke antrean"), Icons.Rounded.QueueMusic, divider = false) { onAddAll(); menuOpen = false }
                         if (downloaded) {
                             IosMenuItem(t("Hapus unduhan"), Icons.Rounded.Delete, destructive = true) {
                                 onRemoveDownload(); menuOpen = false
@@ -495,9 +482,58 @@ private fun CollectionHeader(
                         }
                     }
                 }
+
+                Spacer(Modifier.weight(1f))
+
+                val shuffleSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .alpha(if (enabled) 1f else 0.5f)
+                        .size(48.dp)
+                        .pressScale(shuffleSource, 0.92f)
+                        .clip(CircleShape)
+                        .background(scheme.surfaceContainerHigh)
+                        .pressClickable(shuffleSource, enabled = enabled, onClick = onShuffle),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Shuffle, contentDescription = t("Putar acak"))
+                }
+
+                // Putar / Jeda / Lanjutkan: ikon saja (Putar dan Lanjutkan sama-sama panah), bergantian memudar.
+                val playSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val fill = scheme.onBackground
+                val ink = lightFillInk(fill).let { if (it == Color.Unspecified) bg else it }
+                Box(
+                    modifier = Modifier
+                        .alpha(if (enabled) 1f else 0.5f)
+                        .size(68.dp)
+                        .pressScale(playSource, 0.94f)
+                        .shadow(6.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(fill)
+                        .pressClickable(
+                            playSource,
+                            enabled = enabled,
+                            onClick = if (playMode == PlayButtonMode.Play) onPlay else onTogglePlay,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PlayPauseIcon(playMode == PlayButtonMode.Pause, Modifier.size(32.dp), tint = ink)
+                }
             }
             Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+/** Total durasi untuk ringkasan koleksi: "5 j 49 m", "49 m"; kurang dari semenit tetap m:dd. */
+private fun totalDurationText(totalSec: Long): String {
+    val h = totalSec / 3600
+    val m = (totalSec % 3600) / 60
+    return when {
+        h > 0 -> t("%d j %d m", h, m)
+        m > 0 -> t("%d m", m)
+        else -> formatTime(totalSec * 1000L)
     }
 }
 

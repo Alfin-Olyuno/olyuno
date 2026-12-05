@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
@@ -45,12 +46,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
@@ -102,6 +108,9 @@ import androidx.compose.foundation.layout.heightIn
 
 /** Jumlah riwayat pencarian yang tampil saat kolom cari tidak sedang difokus. */
 private const val COLLAPSED_SEARCH_HISTORY = 5
+
+/** Lama animasi baris riwayat yang dihapus (memudar + menciut), dalam ms. Data baru dihapus sesudahnya. */
+private const val SEARCH_HISTORY_REMOVE_MS = 200
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -569,7 +578,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionHeader(key: St
     }
 }
 
-/** Kartu \"Hasil teratas\": sampul besar, nama, info, dan tombol putar/jeda bulat (hidup untuk lagu). */
+/** Kartu \"Hasil teratas\": sampul besar, nama, info, dan tombol bulat (putar/jeda untuk lagu, panah untuk artis/album/playlist). */
 @Composable
 private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
     val scheme = MaterialTheme.colorScheme
@@ -615,7 +624,14 @@ private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
         Box(
             Modifier.size(52.dp).glassChip(CircleShape, selected = true).clickable { onRound() },
             contentAlignment = Alignment.Center,
-        ) { PlayPauseIcon(showPause, tint = scheme.onPrimary, modifier = Modifier.size(28.dp)) }
+        ) {
+            // Lagu: Putar/Jeda sungguhan. Artis, Album, Playlist: tombol hanya membuka halamannya, jadi pakai panah.
+            if (hit is SearchHit.Track) {
+                PlayPauseIcon(showPause, tint = scheme.onPrimary, modifier = Modifier.size(28.dp))
+            } else {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(32.dp))
+            }
+        }
     }
 }
 
@@ -932,11 +948,50 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchHistorySection(
     }
     val shown = if (expanded) entries else entries.take(COLLAPSED_SEARCH_HISTORY)
     items(shown, key = { "search_$it" }) { q ->
+        SearchHistoryRow(q, smoothItem(), onClick, onRemove, onFill)
+    }
+    if (entries.size > COLLAPSED_SEARCH_HISTORY) {
+        item(key = "search_toggle") {
+            Text(
+                text = if (expanded) t("Tampilkan lebih sedikit") else t("Lihat semua (%d)", entries.size),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().softClickable(onClick = onToggleExpanded).padding(horizontal = 16.dp, vertical = 14.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Satu baris Riwayat pencarian. Saat dihapus, baris memudar dan menciut dulu ([SEARCH_HISTORY_REMOVE_MS]) baru datanya
+ * dihapus, supaya baris di bawahnya naik bersama dan teksnya tidak saling menimpa. Animasi smooth mati: langsung dihapus.
+ */
+@Composable
+private fun SearchHistoryRow(
+    q: String,
+    modifier: Modifier,
+    onClick: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onFill: (String) -> Unit,
+) {
+    val smooth = LocalSmoothAnim.current
+    var removing by remember { mutableStateOf(false) }
+    LaunchedEffect(removing) {
+        if (removing) {
+            delay(SEARCH_HISTORY_REMOVE_MS + 20L)
+            onRemove(q)
+        }
+    }
+    AnimatedVisibility(
+        visible = !removing,
+        modifier = modifier,
+        exit = shrinkVertically(tween(SEARCH_HISTORY_REMOVE_MS)) + fadeOut(tween(130)),
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .then(smoothItem())
-                .softClickable(pressedScale = 0.985f) { onClick(q) }
+                .softClickable(pressedScale = 0.985f) { if (!removing) onClick(q) }
                 .padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -953,24 +1008,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchHistorySection(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f),
             )
-            SmoothIconButton(onClick = { onRemove(q) }) {
+            SmoothIconButton(onClick = {
+                if (!removing) {
+                    if (smooth) removing = true else onRemove(q)
+                }
+            }) {
                 Icon(Icons.Rounded.Close, contentDescription = t("Hapus dari riwayat"))
             }
             // Panah: isi kolom cari dengan kata ini (tanpa mencari), kursor di paling akhir.
-            SmoothIconButton(onClick = { onFill(q) }) {
+            SmoothIconButton(onClick = { if (!removing) onFill(q) }) {
                 Icon(Icons.Rounded.NorthWest, contentDescription = t("Pakai riwayat ini"))
             }
-        }
-    }
-    if (entries.size > COLLAPSED_SEARCH_HISTORY) {
-        item(key = "search_toggle") {
-            Text(
-                text = if (expanded) t("Tampilkan lebih sedikit") else t("Lihat semua (%d)", entries.size),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().softClickable(onClick = onToggleExpanded).padding(horizontal = 16.dp, vertical = 14.dp),
-            )
         }
     }
 }

@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
                         onOpenSearchConsumed = { openSearchRequest = false },
                         openInfoRequest = openInfoRequest,
                         onOpenInfoConsumed = { openInfoRequest = false },
+                        welcomeReady = !showSplash,
                     )
                     if (showSplash) LaunchSplash(onFinished = { showSplash = false })
                 }

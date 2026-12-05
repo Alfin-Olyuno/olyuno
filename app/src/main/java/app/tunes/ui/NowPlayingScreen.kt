@@ -733,8 +733,14 @@ private fun PlayerPage(
             }
         }
 
-        itemsIndexed(state.queue, key = { index, s -> "$index-${s.videoId}" }) { index, s ->
+        // Kunci = id lagu + urutan kemunculannya (bukan indeks), supaya baris yang dihapus atau dipindah bisa bergeser halus.
+        val queueKeys = run {
+            val seen = HashMap<String, Int>()
+            state.queue.map { q -> val n = seen[q.videoId] ?: 0; seen[q.videoId] = n + 1; "${q.videoId}#$n" }
+        }
+        itemsIndexed(state.queue, key = { index, _ -> queueKeys[index] }) { index, s ->
             SongRow(
+                modifier = smoothItem(),
                 song = s,
                 isCurrent = index == state.currentIndex,
                 highlightCurrent = true,

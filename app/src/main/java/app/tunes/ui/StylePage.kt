@@ -43,7 +43,7 @@ private class PreviewColors(val bg: Color, val card: Color, val nav: Color, val 
 
 private fun previewOf(p: UiPreset): PreviewColors = when (p) {
     UiPreset.IosGlass -> PreviewColors(Color(0xFFF2F2F7), Color(0xFFFFFFFF), Color(0xFFE4E4EA), Color(0xFF111111), Color(0xFF111111))
-    UiPreset.ClassicSolid -> PreviewColors(Color(0xFFF5F5F5), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFF000000), Color(0xFF111111))
+    UiPreset.ClassicSolid -> PreviewColors(Color(0xFFF2F2F2), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFF000000), Color(0xFF111111))
     UiPreset.AmoledSaver -> PreviewColors(Color(0xFF000000), Color(0xFF151515), Color(0xFF0C0C0C), Color(0xFFFFFFFF), Color(0xFFF2F2F2))
     UiPreset.MaterialYou -> PreviewColors(Color(0xFFFEF7FF), Color(0xFFF3EDF7), Color(0xFFF3EDF7), Color(0xFF6750A4), Color(0xFF1D1B20))
     UiPreset.MinimalWhite -> PreviewColors(Color(0xFFFFFFFF), Color(0xFFF1F1F1), Color(0xFFF1F1F1), Color(0xFF111111), Color(0xFF111111))

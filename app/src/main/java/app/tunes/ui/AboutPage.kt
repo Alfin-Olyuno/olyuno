@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
 import app.tunes.MainViewModel
@@ -97,6 +98,13 @@ import java.util.Date
 
 /** Nama pembuat yang tampil di halaman Tentang Olyuno. */
 private const val DEVELOPER = "PINZZ"
+
+/** Halaman Privacy Policy Olyuno di web. */
+private const val PRIVACY_POLICY_URL = "https://olyuno.my.id/privacy-policy"
+
+/** Akun TikTok pembuat. */
+private const val TIKTOK_HANDLE = "@pinzz1018"
+private const val TIKTOK_URL = "https://www.tiktok.com/@pinzz1018"
 
 /** Info aplikasi & perangkat yang dibaca langsung dari sistem (bukan teks tetap). */
 private data class AboutInfo(
@@ -158,7 +166,11 @@ fun AboutPage(
             MenuGroup { UpdateSection(info.versionName) }
 
             SectionTitle(t("Pembuat"))
-            MenuGroup { DeveloperCard() }
+            MenuGroup {
+                DeveloperCard()
+                MenuDivider()
+                TikTokRow()
+            }
 
             SectionTitle(t("Olyuno AI"))
             MenuGroup {
@@ -264,6 +276,30 @@ private fun DeveloperCard() {
     }
 }
 
+/** Baris akun TikTok pembuat; diketuk membuka aplikasi TikTok (atau browser kalau belum terpasang). */
+@Composable
+private fun TikTokRow() {
+    val context = LocalContext.current
+    MenuRow(
+        leading = { MenuBadge(TikTokIcon) },
+        label = "TikTok",
+        description = TIKTOK_HANDLE,
+        onClick = {
+            runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(TIKTOK_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        },
+    ) {
+        Icon(
+            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** Baris info teknis: label, nilainya di bawah, ikon salin di kanan; diketuk = nilai disalin. */
 @Composable
 private fun InfoRow(icon: ImageVector, label: String, value: String, copiedMessage: String) {
@@ -295,6 +331,24 @@ private fun Footer() {
             t("Dibuat oleh %s", DEVELOPER),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val context = LocalContext.current
+        Text(
+            "Privacy Policy",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textDecoration = TextDecoration.Underline,
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
         )
         Text(
             "© $year $DEVELOPER",

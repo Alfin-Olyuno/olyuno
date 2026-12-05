@@ -14,12 +14,95 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 Rilis besar. Versi APK dinaikkan ke 1.1.0 (`versionName`) dan `versionCode` dari 2 ke 3 di `app/build.gradle.kts`; User-Agent lirik di `LyricsRepository.kt` ikut `Olyuno/1.1.0`. Nama zip: `olyuno-V1.1.0.zip`.
 
+### Penambahan: akun TikTok pembuat di halaman Tentang
+- Kartu Pembuat di halaman Tentang kini punya baris "TikTok" (`@pinzz1018`) di bawah PINZZ, dipisah garis tipis, bergaya sama dengan baris Info teknis, dengan panah di kanan. Diketuk membuka https://www.tiktok.com/@pinzz1018 (aplikasi TikTok kalau terpasang, kalau tidak browser; tidak crash kalau keduanya tidak ada).
+- Ikon TikTok dibuat sebagai vektor sendiri (`TikTokIcon`), mengikuti warna lencana menu.
+- File: `ui/AboutPage.kt`, `ui/TikTokIcon.kt` (baru). Nama zip: `olyuno-V1_1_0-r13.zip`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: baris dan ikon rapi di tema Terang, Gelap, dan Hitam; ketuk membuka TikTok atau browser.
+
+### Perbaikan: kalimat penutup pemberitahuan Unduh resmi memakai nama PINZZ
+- Kalimat penutup kini "...itu bukan dari PINZZ." (sebelumnya "pembuatnya"), Indonesia dan Inggris. Hanya teks.
+- File: `ui/OlyunoRoot.kt`, `i18n/EnglishStrings.kt`. Nama zip: `olyuno-V1_1_0-r12.zip`.
+
+### Perbaikan: kata "kami" di pemberitahuan Unduh resmi diganti "pembuatnya"
+- Olyuno dikembangkan satu orang, jadi kalimat penutup kini "...itu bukan dari pembuatnya." (Indonesia dan Inggris). Hanya teks.
+- File: `ui/OlyunoRoot.kt`, `i18n/EnglishStrings.kt`. Nama zip: `olyuno-V1_1_0-r11.zip`.
+
+### Penambahan: pemberitahuan "Unduh resmi dan gratis" saat pertama kali dibuka
+- Saat Olyuno dibuka pertama kali (setelah splash), muncul dialog gaya iOS yang ringkas: Olyuno gratis, hanya dibagikan lewat olyuno.my.id, dan kalau didapat dari tempat lain atau berbayar itu bukan dari pembuatnya. Tombol: Buka situs resmi (membuka olyuno.my.id) dan Mengerti. Muncul sekali saja; menutup lewat tombol, ketuk di luar, atau Kembali sama-sama dianggap sudah dilihat.
+- Memakai `IosDialog` yang sudah ada. Penanda sudah dilihat: SharedPreferences `welcome` (`free_notice_seen`). Teks Inggris ditambahkan di `EnglishStrings.kt`.
+- File: `ui/OlyunoRoot.kt`, `MainActivity.kt`, `i18n/EnglishStrings.kt`. Nama zip: `olyuno-V1_1_0-r10.zip`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: muncul setelah splash dan hanya sekali (pasang ulang atau hapus data untuk mengulang), tema Terang dan Gelap, ukuran dialog pas, dua tombol muat sejajar, Buka situs resmi membuka browser, bahasa Inggris.
+
+### Penambahan: tautan Privacy Policy di halaman Tentang
+- Footer halaman Tentang Olyuno kini punya teks "Privacy Policy" bergaris bawah, di antara "Dibuat oleh PINZZ" dan "© tahun PINZZ". Diketuk membuka https://olyuno.my.id/privacy-policy di browser; ada efek tekan halus.
+- File: `ui/AboutPage.kt`. Nama zip: `olyuno-V1_1_0-r9.zip`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: tampil rapi di tema Terang dan Gelap, ketuk membuka halaman yang benar, tidak crash kalau tidak ada browser.
+
+### Perbaikan: warna tampilan konsisten gaya iOS, tidak ada lagi yang menyatu dengan wadahnya
+- **Sebelumnya:** tema terang memakai putih yang sama untuk sheet, kartu, dan kartu di dalamnya (kontras 1,0), dan halaman `#F5F5F5` nyaris sama dengan kartu. Tema gelap memakai `#242424` untuk kartu, sheet, dan sampul kosong, jadi sampul kosong di kartu hilang.
+- **Sekarang:** satu aturan tingkat. Halaman, lalu kartu/sheet, lalu isi di dalamnya (`surfaceVariant`, `Highest`); tiap lapis bersarang naik satu langkah. Gelap: `#000000`, `#1C1C1C`, `#2C2C2C`. Terang: `#F2F2F2`, `#FFFFFF`, `#F2F2F2` (isian chip `#E5E5E5`). Garis pemisah terang `#C6C6C6` (`outlineVariant`).
+- Sheet, dialog, menu, garis action sheet, slider, dan tema Kustom tidak diubah. Preset Klasik Solid ikut halaman `#F2F2F2`.
+- File: `theme/Theme.kt`, `StylePage.kt`. Nama zip: `olyuno-V1_1_0-r8.zip`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: tema Terang dan Gelap di Beranda, Cari, Statistik, Profil, Analisis Lirik, Tema; sheet dan dialog; chip di Beranda dan Gaya; garis tepi terang tidak terlalu tebal.
+
+### Perbaikan: penggeser Ekualiser kini per 1 dB
+- **Sebelumnya:** tiap penggeser frekuensi bergerak mulus per 0,01 dB (1 milibel), padahal jalurnya hanya sekitar 210dp untuk rentang -15 sampai +15 dB, jadi satu geseran kecil berarti sekitar 0,1 dB. Nilai bulat (terutama 0 dB) sulit didapat, dan label menampilkan pecahan seperti "+6.3 dB".
+- **Sekarang:** penggeser menempel per 1 dB, dihitung dari 0 dB, untuk geser maupun ketuk. Gagang meluncur singkat (70 ms) antar langkah. Titik langkah tidak digambar (30 titik terlalu ramai). Label bulat tanpa ".0" ("+6 dB", "0 dB"); nilai pecahan dari preset tetap satu desimal. Kalau rentang perangkat bukan kelipatan 1 dB, nilai dibulatkan manual ke 1 dB tanpa langkah bawaan.
+- `CleanSlider` dapat parameter baru `stepDots` (bawaan true, slider lain tidak berubah). Penguat bass tidak diubah.
+- File: `CleanSlider.kt`, `EqualizerScreen.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: geser tiap penggeser (loncat per 1 dB, mudah berhenti di 0 dB), ketuk jalur, label gelembung dan label kanan sama, pilih preset lalu geser (preset berpecahan tetap tampil benar), Atur ulang, Simpan sebagai preset, tema Terang dan Gelap.
+
+### Perbaikan: halaman Artis, Album, dan Playlist lebih rapi (Opsi B, Putar bulat)
+- **Sebelumnya:** foto hero berhenti di bawah status bar (strip kosong di atas, tepi atas terpotong); tombol Kembali dan Cari turun sekitar 37dp karena tinggi status bar terhitung dua kali (scaffold + `statusBarsPadding()` tombolnya); durasi total tampil seperti jam ("5:49:31"); nama artis tampil dua kali (judul + deskripsi/owner yang isinya sama); Putar dan Ikuti sama-sama hitam pekat; tombol ⋮ putih di atas latar hampir putih.
+- **Sekarang:**
+  - Foto naik sampai tepi atas layar (parameter baru `topEdgeToEdge` di `MiniPlayerScaffold`, dipakai `CollectionScreen`); pemucat atas-layar yang sudah ada menjaga jam dan ikon status tetap terbaca. Tombol Kembali dan Cari naik ke posisi semestinya. Judul halaman tanpa foto (genre, suasana, kata kunci) ikut naik 37dp ke posisi yang benar.
+  - Durasi total jadi "5 j 49 m" / "49 m" (di bawah semenit tetap m:dd). Terjemahan English: "5 hr 49 min" / "49 min".
+  - Owner atau deskripsi yang sama dengan judul tidak ditampilkan lagi.
+  - Baris aksi disusun ulang: kiri Ikuti (khusus artis, berbingkai tipis; Mengikuti = abu-abu tanpa bingkai, warna berpindah halus) dan ⋮ berbingkai; kanan tombol Acak (bulat 48dp) dan tombol Putar bulat besar 68dp (ikon saja, Putar/Jeda/Lanjutkan bergantian memudar). Tinggi Ikuti dan ⋮ jadi 42dp.
+  - "Putar acak" dipindah dari menu ⋮ jadi tombol sendiri, jadi dihapus dari menu (sisa: Tambah semua ke antrean, Unduh/Hapus unduhan).
+- Pratinjau: `Preview__Halaman_artis.html` (opsi B).
+- File: `SubPage.kt`, `CollectionScreen.kt`, `EnglishStrings.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: buka halaman Artis (foto sampai tepi atas, tombol Kembali/Cari di posisi benar, tidak ada nama ganda, durasi "j m"), Ikuti dan Mengikuti, Putar lalu Jeda lalu Lanjutkan, Acak, menu ⋮; halaman Album dan Playlist (tanpa tombol Ikuti); halaman Genre/Suasana tanpa foto (judul tidak terlalu naik); tema Terang dan Gelap; status bar saat daftar digulir.
+
+### Ditambahkan: animasi halus di Antrean, penanda lagu aktif, dan video layar penuh [Ikut Animasi smooth]
+- **Sebelumnya:** baris Antrean di pemutar langsung loncat saat lagu dihapus, ditambah, atau dipindah (satu-satunya daftar tanpa `smoothItem()`); penanda lagu yang sedang diputar langsung ganti warna; di layar penuh video subtitle melompat (72dp ke 28dp) saat kontrol muncul/hilang, ganti baris tanpa transisi, ikon putar/jeda berganti langsung, tombol bulat tanpa gerak tekan, dan kontrol video tetap memudar walau Animasi smooth mati.
+- **Sekarang:**
+  - Antrean: baris bergeser halus saat dihapus/ditambah/dipindah. Kunci baris diganti dari `indeks-videoId` jadi `videoId#urutan kemunculan` supaya perpindahan bisa dilacak (lagu kembar tetap unik).
+  - Penanda lagu aktif (`SongRow`, dipakai di antrean) memudar 220 ms lewat `smoothSpec`.
+  - Layar penuh video: subtitle naik-turun 250 ms mengikuti kontrol, ganti baris dengan pudar silang 180 ms; ikon putar/jeda memakai `PlayPauseIcon` (pudar silang); tombol bulat memakai `pressScale` (mengecil 0.9 lalu kembali dengan pegas lembut).
+  - Kontrol video (kotak 16:9 dan layar penuh) kini memakai `smoothEnter`/`smoothExit`, jadi langsung muncul/hilang kalau Animasi smooth mati.
+- Animasi smooth mati: semuanya berganti seketika seperti sebelumnya.
+- Pratinjau: `Preview__Animasi_smooth_tambahan.html`.
+- File: `Components.kt` (`SongRow`), `NowPlayingScreen.kt` (antrean), `VideoPlayer.kt` (`GlassButton`, `VideoStage`, `VideoFullscreen`).
+- Catatan: belum dibuild dan diuji di perangkat. Cek: hapus/tambah/pindah lagu di Antrean (baris tidak boleh loncat atau berkedip), ketuk lagu lain di Antrean (penanda memudar), lagu yang sama dua kali di antrean, video layar penuh dengan lirik tersinkron (subtitle naik-turun, ganti baris, ikon putar/jeda, tekan tombol), dan matikan Animasi smooth lalu ulangi (semua harus seketika).
+
+### Perbaikan: video layar penuh kini benar-benar menutupi seluruh layar
+- **Sebelumnya:** di layar penuh (miring), video punya bingkai: bagian atas, bawah, dan sisi kiri (area notch) tidak ikut penuh, dan tampilan aplikasi di belakang (mis. "Antrean", "Simpan", "Bersihkan") terlihat di tepi.
+- **Sekarang:** jendela dialog layar penuh dipaksa menutupi seluruh layar sampai ke bawah status bar, bar navigasi, dan notch kamera (`MATCH_PARENT`, `FLAG_LAYOUT_NO_LIMITS`, `FLAG_LAYOUT_IN_SCREEN`, mode cutout `ALWAYS` di Android 11+ dan `SHORT_EDGES` di Android 9-10), latar jendela hitam. Tampilan portrait tidak berubah.
+- File: `VideoPlayer.kt` (`VideoFullscreen`).
+- Catatan: belum dibuild dan diuji di perangkat. Cek: putar lagu bervideo, ketuk Layar penuh (tidak boleh ada tepi/UI belakang yang kelihatan di atas, bawah, atau kiri), geser dari tepi untuk bar sementara, lalu Tutup dan pastikan kembali ke portrait normal.
+
 ### Ditambahkan: Romanisasi lirik [Toggle]
 - **Sekarang:** menu titik tiga di layar lirik dan Pengaturan > Lirik punya toggle "Romanisasi lirik" (satu pengaturan yang sama, bawaan mati). Kalau nyala, lagu berlirik Jepang, Korea, Arab, atau Mandarin menampilkan cara baca huruf Latin (miring, redup) tepat di bawah baris asli, di atas terjemahan. Bisa dipakai bersama Terjemahkan lirik.
 - Cara kerja: Gemini lewat ai-proxy yang sama dengan terjemahan (`TranslationPrompt.MODEL`), `TranslationRepository.romanize`. Jepang = Hepburn, Korea = Revised Romanization, Arab = transliterasi sederhana, Mandarin = pinyin. Aturan di kode: satu baris masuk satu baris keluar, teks Latin disalin apa adanya, tidak menerjemahkan.
 - Lirik tanpa aksara itu tidak memanggil Gemini sama sekali. Hasil disimpan di cache terjemahan (kunci terpisah). Mode hemat data mematikannya, sama seperti terjemahan. Tidak ada cadangan Google: kalau Gemini gagal atau jumlah baris beda, muncul pil "gagal" yang sama dengan terjemahan (ketuk untuk coba lagi).
 - Terjemahan English: "Romanize lyrics".
 - File: `Translation.kt`, `LyricsPrefsStore.kt`, `MainViewModel.kt`, `LyricsView.kt`, `LyricsMenuSheet.kt`, `LyricsSettingsPage.kt`, `NowPlayingScreen.kt`, `EnglishStrings.kt`.
+
+### Perbaikan: tombol bulat Hasil teratas tidak lagi menyesatkan untuk artis, album, playlist
+- **Sebelumnya:** kartu Hasil teratas di tab Cari selalu memakai ikon Putar (▶), padahal untuk Artis, Album, dan Playlist tombolnya hanya membuka halamannya, tidak memutar apa pun.
+- **Sekarang:** Lagu tetap Putar/Jeda. Artis, Album, dan Playlist memakai ikon panah (›). Perilaku ketukan tidak berubah (tombol dan kartu sama-sama membuka halaman).
+- Pratinjau: `Preview__Hasil_teratas.html` (opsi 1).
+- File: `SearchScreen.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: cari "alan walker" (kartu artis harus berpanah dan membuka halaman artis), cari judul lagu (tetap Putar/Jeda), cari nama album dan playlist.
+
+### Perbaikan: animasi hapus Riwayat pencarian tidak bertumpuk lagi
+- **Sebelumnya:** saat satu riwayat dihapus, barisnya tetap di tempat sambil memudar (`animateItem` bawaan), sementara baris di bawahnya sudah naik, jadi teksnya saling menimpa.
+- **Sekarang:** baris memudar dan menciut tingginya dulu (200 ms), baris di bawahnya naik bersama, lalu datanya dihapus sesudah animasi selesai. Ketukan ganda pada X, serta ketukan baris atau panah selama animasi, diabaikan. Animasi smooth mati: langsung dihapus seperti sebelumnya. Logika hapus (`removeSearchHistory`) tidak berubah.
+- Pratinjau: `Preview__Hapus_riwayat_pencarian.html`.
+- File: `SearchScreen.kt` (`SearchHistoryRow` baru).
+- Catatan: belum dibuild dan diuji di perangkat. Cek: di tab Cari ketuk X pada riwayat di tengah daftar (tidak boleh ada teks bertumpuk), hapus beruntun cepat, hapus saat daftar lebih dari 5 (entri ke-6 muncul), dan matikan Animasi smooth lalu hapus.
 
 ### Perbaikan: Pengaturan Lirik dibagi per bagian
 - **Sebelumnya:** semua pengaturan lirik (9 baris, bisa 11 saat terjemahan dibuka) ada di satu grup berjudul "Lirik".

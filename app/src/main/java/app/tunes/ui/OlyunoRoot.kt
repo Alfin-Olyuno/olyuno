@@ -73,6 +73,7 @@ fun OlyunoRoot(
     onOpenSearchConsumed: () -> Unit = {},
     openInfoRequest: Boolean = false,
     onOpenInfoConsumed: () -> Unit = {},
+    welcomeReady: Boolean = true,
     vm: MainViewModel = viewModel(),
 ) {
     val player by vm.player.collectAsStateWithLifecycle()
@@ -819,6 +820,37 @@ fun OlyunoRoot(
 
         // Pemilih "Tambah ke playlist" (dibuka dari menu lagu mana pun).
         PlaylistPickerHost(vm)
+
+        // Pemberitahuan sekali saat pertama kali dibuka: Olyuno gratis dan hanya dibagikan lewat situs resmi.
+        val welcomePrefs = remember { context.getSharedPreferences("welcome", android.content.Context.MODE_PRIVATE) }
+        var showWelcome by rememberSaveable { mutableStateOf(!welcomePrefs.getBoolean("free_notice_seen", false)) }
+        if (showWelcome && welcomeReady) {
+            val closeWelcome = {
+                welcomePrefs.edit().putBoolean("free_notice_seen", true).apply()
+                showWelcome = false
+            }
+            IosDialog(
+                onDismiss = closeWelcome,
+                title = t("Unduh resmi dan gratis"),
+                message = t("Olyuno hanya dibagikan lewat olyuno.my.id, tanpa biaya. Kalau kamu mendapatkannya dari tempat lain atau membayar, itu bukan dari PINZZ."),
+                actions = listOf(
+                    IosAction(
+                        t("Buka situs resmi"),
+                        {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://olyuno.my.id"))
+                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            }
+                            closeWelcome()
+                        },
+                        tone = IosTone.Plain,
+                    ),
+                    IosAction(t("Mengerti"), closeWelcome, bold = true),
+                ),
+            )
+        }
 
         if (showLogoutConfirm) {
             IosDialog(

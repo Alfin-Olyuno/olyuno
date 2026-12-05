@@ -39,7 +39,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 /**
  * Palet Olyuno: hitam & putih netral, tanpa semburat warna (bukan warna wallpaper).
  * Gelap = latar hitam pekat, aksen putih. Terang = latar putih bersih, aksen hitam.
- * Permukaan bertingkat tipis supaya kartu, menu, dan sheet tetap terbaca tanpa terlihat ramai.
+ * Permukaan bertingkat gaya iOS: halaman -> kartu/sheet (Low, Container, High) -> isi di dalamnya (surfaceVariant, Highest).
+ * Tiap lapis bersarang naik satu langkah, jadi tidak ada yang sama warnanya dengan wadahnya.
  */
 private val DarkScheme = darkColorScheme(
     primary = Color(0xFFFFFFFF),
@@ -58,7 +59,7 @@ private val DarkScheme = darkColorScheme(
     onBackground = Color(0xFFF2F2F2),
     surface = Color(0xFF000000),
     onSurface = Color(0xFFF2F2F2),
-    surfaceVariant = Color(0xFF242424),
+    surfaceVariant = Color(0xFF2C2C2C),
     onSurfaceVariant = Color(0xFFA6A6A6),
     surfaceTint = Color(0xFFFFFFFF),
     inverseSurface = Color(0xFFF2F2F2),
@@ -67,12 +68,12 @@ private val DarkScheme = darkColorScheme(
     outline = Color(0xFF5E5E5E),
     outlineVariant = Color(0xFF3A3A3A),
     surfaceDim = Color(0xFF000000),
-    surfaceBright = Color(0xFF383838),
+    surfaceBright = Color(0xFF3A3A3A),
     surfaceContainerLowest = Color(0xFF000000),
-    surfaceContainerLow = Color(0xFF151515),
+    surfaceContainerLow = Color(0xFF1C1C1C),
     surfaceContainer = Color(0xFF1C1C1C),
-    surfaceContainerHigh = Color(0xFF242424),
-    surfaceContainerHighest = Color(0xFF2E2E2E),
+    surfaceContainerHigh = Color(0xFF1C1C1C),
+    surfaceContainerHighest = Color(0xFF2C2C2C),
 )
 
 private val LightScheme = lightColorScheme(
@@ -88,25 +89,25 @@ private val LightScheme = lightColorScheme(
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFE0E0E0),
     onTertiaryContainer = Color(0xFF000000),
-    background = Color(0xFFF5F5F5),
+    background = Color(0xFFF2F2F2),
     onBackground = Color(0xFF0A0A0A),
-    surface = Color(0xFFF5F5F5),
+    surface = Color(0xFFF2F2F2),
     onSurface = Color(0xFF0A0A0A),
-    surfaceVariant = Color(0xFFEDEDED),
+    surfaceVariant = Color(0xFFF2F2F2),
     onSurfaceVariant = Color(0xFF5E5E5E),
     surfaceTint = Color(0xFF000000),
     inverseSurface = Color(0xFF0A0A0A),
     inverseOnSurface = Color(0xFFFFFFFF),
     inversePrimary = Color(0xFFFFFFFF),
     outline = Color(0xFF8C8C8C),
-    outlineVariant = Color(0xFFDCDCDC),
-    surfaceDim = Color(0xFFF5F5F5),
+    outlineVariant = Color(0xFFC6C6C6),
+    surfaceDim = Color(0xFFF2F2F2),
     surfaceBright = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFFFFFFF),
-    surfaceContainerHighest = Color(0xFFECECEC),
+    surfaceContainerHighest = Color(0xFFE5E5E5),
 )
 
 /** Sudut seragam dan tidak berlebihan (menu, snackbar, kartu, dialog, dll). */
