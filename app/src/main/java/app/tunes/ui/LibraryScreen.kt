@@ -45,7 +45,7 @@ fun SongListScreen(
     Column(Modifier.fillMaxSize()) {
         Text(
             text = title,
-            style = glassPageTitleStyle(MaterialTheme.typography.headlineSmall),
+            style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
         )
         if (songs.isEmpty()) {
@@ -83,7 +83,7 @@ fun CollectionHomeScreen(
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(top = LocalTabTopInset.current)) {
         Text(
             text = t("Koleksi"),
-            style = glassPageTitleStyle(MaterialTheme.typography.headlineSmall),
+            style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(start = 20.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
         )
         // Daftar polos: ikon tanpa lingkaran / kartu, label, dan panah di kanan; latar halaman sendiri.
@@ -167,7 +167,6 @@ fun SongListPage(
                     search = search,
                     canSearch = songs.isNotEmpty(),
                     sort = sortState.takeIf { songs.size > 1 },
-                    hintWords = songSearchWords(songs.size),
                 )
             },
             bars = bars,
@@ -191,7 +190,6 @@ fun SongListPage(
                                 song = song,
                                 isCurrent = song.videoId == currentId,
                                 onClick = { vm.playList(shown, index) },
-                                enterIndex = index,
                                 menu = { dismiss -> SongMenu(vm, song, dismiss) },
                             )
                         }

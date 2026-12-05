@@ -14,19 +14,7 @@ import javax.net.ssl.SSLException
  * diterjemahkan; selain itu dipakai [fallback] (teks Indonesia, diterjemahkan lewat [t]).
  * Pesan mentah dari library (selalu English / teknis) sengaja tidak ditampilkan.
  */
-fun Throwable.userMessage(fallback: String): String = userMessageOrNull() ?: t(fallback)
-
-/**
- * Kalimat gagal untuk toast: "[title]. [alasan]" kalau alasannya dikenali (mis. tidak ada internet),
- * selain itu hanya [fallback] (kalimat utuh). Tidak pernah menampilkan "kesalahan tidak dikenal".
- */
-fun Throwable.failMessage(title: String, fallback: String): String {
-    val reason = userMessageOrNull() ?: return t(fallback)
-    return t(title) + ". " + reason
-}
-
-/** Pesan aman untuk pengguna, atau null kalau penyebabnya tidak dikenali. */
-fun Throwable.userMessageOrNull(): String? {
+fun Throwable.userMessage(fallback: String): String {
     var c: Throwable? = this
     while (c != null) {
         when (c) {
@@ -54,7 +42,7 @@ fun Throwable.userMessageOrNull(): String? {
     if (msg.isNotEmpty() && msg in KnownMessages) return t(msg)
     // Server lirik membalas kode HTTP tertentu (mis. 429 / 5xx): tampilkan kodenya supaya penyebabnya kelihatan.
     if (this is java.io.IOException && (msg.startsWith("Server lirik membalas HTTP") || msg.startsWith("Lyrics server replied HTTP"))) return msg
-    return null
+    return t(fallback)
 }
 
 /** Semua kalimat buatan aplikasi (kunci Indonesia dan terjemahan English), untuk mengenali pesan sendiri. */

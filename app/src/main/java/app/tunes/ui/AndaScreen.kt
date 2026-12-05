@@ -57,7 +57,7 @@ import app.tunes.i18n.t
 
 /**
  * Halaman tab Anda. Paling atas bagian "Akun Anda": "Masuk dengan Google" (belum login) atau nama akun (ketuk = Profil Anda) + "Keluar".
- * Di bawahnya: menu dalam tiga kartu (Riwayat+Statistik+Streak+Ekualiser, Ekspor+Impor, Pengaturan+Informasi). Keluar juga ada di Pengaturan.
+ * Di bawahnya: menu dalam tiga kartu (Riwayat+Statistik & Rekap+Streak+Ekualiser, Ekspor+Impor, Pengaturan+Informasi). Keluar juga ada di Pengaturan.
  */
 @Composable
 fun AndaScreen(
@@ -108,7 +108,7 @@ fun AndaScreen(
             MenuDivider()
             MenuItem(Icons.Rounded.History, t("Riwayat lagu"), onOpenHistory)
             MenuDivider()
-            MenuItem(Icons.Rounded.Insights, t("Statistik & Recap"), onOpenStats)
+            MenuItem(Icons.Rounded.Insights, t("Statistik & Rekap"), onOpenStats)
             MenuDivider()
             MenuItem(Icons.Rounded.LocalFireDepartment, t("Streak"), onOpenStreak)
             MenuDivider()
@@ -148,7 +148,9 @@ internal fun MenuGroup(top: androidx.compose.ui.unit.Dp = 16.dp, content: @Compo
         Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = top)
-            .glassCard(RoundedCornerShape(20.dp)),
+            .clip(RoundedCornerShape(20.dp))
+            // Gaya Kaca: kartu agak tembus dengan garis tipis di tepinya; gaya Biasa: solid seperti semula.
+            .background(glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh)),
         content = content,
     )
 }
@@ -195,7 +197,7 @@ internal fun MenuRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .then(if (onClick != null) Modifier.softClickable(onClick = onClick) else Modifier)
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .then(if (dimmed && !keepBadgeSolid) Modifier.alpha(0.38f) else Modifier)
                 .heightIn(min = 54.dp)
                 .padding(horizontal = 20.dp, vertical = 7.dp),

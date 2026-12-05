@@ -16,8 +16,6 @@ data class ClientConfig(
     val userAgent: String,
     val host: String = "www.youtube.com",
     val extra: Map<String, JsonPrimitive> = emptyMap(),
-    /** Diisi untuk client embed: dikirim sebagai context.thirdParty.embedUrl. */
-    val embedUrl: String? = null,
 )
 
 object Clients {
@@ -82,31 +80,6 @@ object Clients {
         ),
     )
 
-    /** Client Android biasa: dulu masih memberi format progresif (itag 18). Dipakai hanya untuk mode Video. */
-    val ANDROID = ClientConfig(
-        name = "ANDROID",
-        version = "20.10.38",
-        id = 3,
-        userAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip",
-        extra = mapOf(
-            "androidSdkVersion" to JsonPrimitive(30),
-            "osName" to JsonPrimitive("Android"),
-            "osVersion" to JsonPrimitive("11"),
-        ),
-    )
-
-    /** Client TV embed: sering memberi format progresif tanpa PO token. Dipakai hanya untuk mode Video. */
-    val TV_EMBEDDED = ClientConfig(
-        name = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
-        version = "2.0",
-        id = 85,
-        userAgent = "Mozilla/5.0 (PlayStation; PlayStation 4/12.00) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.4 Safari/605.1.15",
-        embedUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-    )
-
     /** Urutan percobaan saat mengambil URL stream. Tambah client baru di sini. */
     val PLAYER_CHAIN = listOf(VISIONOS, ANDROID_VR, IOS)
-
-    /** Urutan untuk mode Video: PLAYER_CHAIN ditambah client yang masih memberi format progresif. */
-    val VIDEO_CHAIN = PLAYER_CHAIN + listOf(ANDROID, TV_EMBEDDED)
 }

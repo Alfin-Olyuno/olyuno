@@ -161,15 +161,6 @@ class IslandPrefsStore(context: Context) {
         _showTitle.value = on
     }
 
-    /** Tampilkan baris lirik yang sedang dinyanyikan di bawah seek bar kartu besar (hanya bila lagu punya lirik tersinkron). Bawaan: ya. */
-    private val _showLyrics = MutableStateFlow(prefs.getBoolean(SHOW_LYRICS, true))
-    val showLyrics: StateFlow<Boolean> = _showLyrics.asStateFlow()
-
-    fun setShowLyrics(on: Boolean) {
-        prefs.edit().putBoolean(SHOW_LYRICS, on).apply()
-        _showLyrics.value = on
-    }
-
     /** Kartu hanya tampil saat lagu sedang diputar (disembunyikan saat dijeda). Bawaan: mati. */
     private val _onlyWhenPlaying = MutableStateFlow(prefs.getBoolean(ONLY_WHEN_PLAYING, false))
     val onlyWhenPlaying: StateFlow<Boolean> = _onlyWhenPlaying.asStateFlow()
@@ -230,7 +221,6 @@ class IslandPrefsStore(context: Context) {
         setShowButtons(true)
         setShowArtist(true)
         setShowTitle(true)
-        setShowLyrics(true)
         setOnlyWhenPlaying(false)
         setSwipeToSkip(true)
         setPauseHideSec(DEFAULT_PAUSE_HIDE_SEC)
@@ -250,7 +240,6 @@ class IslandPrefsStore(context: Context) {
         private const val SHOW_BUTTONS = "show_buttons"
         private const val SHOW_ARTIST = "show_artist"
         private const val SHOW_TITLE = "show_title"
-        private const val SHOW_LYRICS = "show_lyrics"
         private const val BUTTON_STYLE = "button_style"
         const val MIN_TEXT_SCALE = 0.8f
         const val MAX_TEXT_SCALE = 1.3f

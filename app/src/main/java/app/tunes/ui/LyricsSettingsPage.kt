@@ -21,8 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FormatColorText
 import androidx.compose.material.icons.rounded.Language
@@ -58,8 +56,6 @@ import app.tunes.data.ColorMode
 import app.tunes.i18n.t
 import app.tunes.lyrics.Languages
 import app.tunes.lyrics.LyricsSource
-import app.tunes.lyrics.TranslationEngine
-import app.tunes.lyrics.TranslationPrompt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import app.tunes.player.PlayerState
@@ -82,10 +78,6 @@ fun LyricsSettingsPage(
     val translate by vm.lyricsTranslate.collectAsStateWithLifecycle()
     val targetLang by vm.lyricsTargetLang.collectAsStateWithLifecycle()
     var langMenu by remember { mutableStateOf(false) }
-    val engine by vm.lyricsEngine.collectAsStateWithLifecycle()
-    val prompt by vm.lyricsPrompt.collectAsStateWithLifecycle()
-    var engineMenu by remember { mutableStateOf(false) }
-    var showPrompt by rememberSaveable { mutableStateOf(false) }
     // Sumber lirik: pilihan & sheet yang sama dengan di layar lirik (Otomatis / LRCLIB / Better Lyrics / BiniLyrics).
     val source by vm.lyricsSource.collectAsStateWithLifecycle()
     // Sama dengan "Jaga layar tetap hidup" di menu titik tiga layar lirik (satu pengaturan yang sama).
@@ -206,73 +198,6 @@ fun LyricsSettingsPage(
                                 }
                             }
                         }
-                        MenuDivider()
-                        Box(Modifier.fillMaxWidth()) {
-                            SwitchMenuRow(
-                                leading = { MenuBadge(Icons.Rounded.AutoAwesome) },
-                                label = t("Mesin terjemahan"),
-                                onClick = { engineMenu = true },
-                            ) {
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    t(engine.label),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                Icon(
-                                    Icons.Rounded.ArrowDropDown,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = engineMenu,
-                                onDismissRequest = { engineMenu = false },
-                                shape = RoundedCornerShape(20.dp),
-                            ) {
-                                TranslationEngine.entries.forEach { e ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                t(e.label),
-                                                fontWeight = if (e == engine) FontWeight.Bold else FontWeight.Normal,
-                                            )
-                                        },
-                                        trailingIcon = {
-                                            if (e == engine) {
-                                                Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                            }
-                                        },
-                                        onClick = {
-                                            vm.setLyricsEngine(e)
-                                            engineMenu = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        SmoothVisibility(visible = engine == TranslationEngine.Gemini) {
-                            Column {
-                                MenuDivider()
-                                SwitchMenuRow(
-                                    leading = { MenuBadge(Icons.Rounded.Edit) },
-                                    label = t("Prompt terjemahan"),
-                                    onClick = { showPrompt = true },
-                                ) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        t(if (prompt.isBlank() || prompt == TranslationPrompt.DEFAULT) "Bawaan" else "Kustom"),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                    )
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
                 MenuDivider()
@@ -332,14 +257,6 @@ fun LyricsSettingsPage(
         }
     }
 
-    if (showPrompt) {
-        TranslationPromptDialog(
-            saved = prompt,
-            onSave = { vm.setLyricsPrompt(it) },
-            onDismiss = { showPrompt = false },
-        )
-    }
-
     if (showSheet) {
         LyricsTextColorDialog(
             mode = mode,
@@ -385,39 +302,6 @@ private fun LyricsTextColorDialog(
                 presets = LyricsTextPresets,
                 swatchSize = 32.dp,
                 horizontalPadding = 22.dp,
-            )
-        }
-    }
-}
-
-/** Dialog gaya terjemahan Gemini: hanya gaya, maksimal [TranslationPrompt.MAX] karakter. Aturan inti ada di kode. */
-@Composable
-private fun TranslationPromptDialog(saved: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    val default = TranslationPrompt.DEFAULT
-    var text by rememberSaveable { mutableStateOf(saved.ifBlank { default }) }
-    IosDialog(
-        onDismiss = onDismiss,
-        title = t("Prompt terjemahan"),
-        actions = listOf(
-            IosAction(
-                t("Simpan"),
-                {
-                    val v = text.trim()
-                    onSave(if (v == default) "" else v)
-                    onDismiss()
-                },
-                bold = true,
-            ),
-            IosAction(t("Bawaan"), { text = default }, tone = IosTone.Plain),
-            IosAction(t("Batal"), onDismiss, tone = IosTone.Plain),
-        ),
-    ) {
-        Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-            IosTextField(
-                value = text,
-                onValueChange = { text = it.take(TranslationPrompt.MAX) },
-                placeholder = "",
-                minLines = 6,
             )
         }
     }

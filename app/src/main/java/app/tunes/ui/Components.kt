@@ -153,20 +153,17 @@ fun SongRow(
     menu: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
     /** null = mode biasa; true/false = mode pilih manual (centang menggantikan menu titik tiga). */
     selected: Boolean? = null,
-    /** Urutan baris untuk gerak masuk berurutan (0..9); -1 = tanpa gerak masuk. */
-    enterIndex: Int = -1,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
-            .staggerIn(enterIndex)
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(
                 if (isCurrent && highlightCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.Transparent,
             )
-            .softClickable(pressedScale = 0.985f, onClick = onClick)
+            .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -346,7 +343,7 @@ internal fun MiniPlayerBody(
         }
         PlayPauseButton(state, onToggle)
         SmoothIconButton(onClick = onNext, enabled = state.hasNext) {
-            Icon(BoldIcons.SkipNext, contentDescription = t("Berikutnya"))
+            Icon(Icons.Rounded.SkipNext, contentDescription = t("Berikutnya"))
         }
     }
     }
@@ -363,7 +360,7 @@ private fun MiniLikeButton(song: SongItem) {
     val liked: Boolean? by remember(song.videoId) { vm.isLiked(song.videoId) }
         .collectAsState(initial = likedMemo[song.videoId])
     LaunchedEffect(liked) { liked?.let { likedMemo[song.videoId] = it } }
-    SmoothIconButton(onClick = { vm.toggleLike(song) }) { LikedIcon(liked ?: false, settled = liked != null, iconSize = 21.dp) }
+    SmoothIconButton(onClick = { vm.toggleLike(song) }) { LikedIcon(liked ?: false, settled = liked != null) }
 }
 
 /**
@@ -585,24 +582,6 @@ fun contrastRatio(a: Color, b: Color): Float {
 @Composable
 fun invertedIconColor(): Color? = playCircleColors()?.circle
 
-/** Isian tombol/chip berisian ([container]) dan warna isi di atasnya ([content]). */
-class SolidColors(val container: Color, val content: Color)
-
-/**
- * Warna tombol dan chip berisian yang dipilih: hitam di tampilan terang (Putih / Ikuti sistem terang), putih di
- * tampilan gelap (Hitam / Ikuti sistem gelap), aksen turunan latar di Kustom. Semuanya diambil dari skema warna
- * aktif (primary / onPrimary), jadi selalu berlawanan dengan latar dan tidak pernah menyatu. Di layar pemutar,
- * warnanya mengikuti latar pemutar (lihat [playCircleColors]). Teks di atas isian terang dibuat hitam.
- */
-@Composable
-fun solidColors(): SolidColors {
-    val scheme = MaterialTheme.colorScheme
-    val pc = if (LocalPlayerBackdrop.current != null) playCircleColors() else null
-    val container = pc?.circle ?: scheme.primary
-    val content = if (isLightFill(container)) Color.Black else (pc?.icon ?: scheme.onPrimary)
-    return SolidColors(container, content)
-}
-
 /** Tampilan terang: Putih, atau Ikuti sistem saat sistem terang (Kustom dan gelap tidak termasuk). */
 @Composable
 fun isWhiteAppearance(): Boolean {
@@ -635,7 +614,11 @@ fun lightFillInk(container: Color): Color =
 private fun PlayPauseButton(state: PlayerState, onToggle: () -> Unit) {
     val tint = invertedIconColor()
     SmoothIconButton(onClick = onToggle) {
-        PlayPauseIcon(state.isPlaying, tint = tint ?: androidx.compose.material3.LocalContentColor.current, bold = true)
+        if (state.isBuffering) {
+            ShimmerBox(Modifier.size(24.dp), CircleShape, tint)
+        } else {
+            PlayPauseIcon(state.isPlaying, tint = tint ?: androidx.compose.material3.LocalContentColor.current)
+        }
     }
 }
 
@@ -691,7 +674,7 @@ internal fun PlayButtonContent(mode: PlayButtonMode, iconSize: androidx.compose.
  * Ikon putar / jeda. Animasi smooth nyala: bergantian memudar (180 ms); mati: langsung berganti.
  */
 @Composable
-fun PlayPauseIcon(playing: Boolean, modifier: Modifier = Modifier, tint: Color = androidx.compose.material3.LocalContentColor.current, bold: Boolean = false) {
+fun PlayPauseIcon(playing: Boolean, modifier: Modifier = Modifier, tint: Color = androidx.compose.material3.LocalContentColor.current) {
     val smooth = LocalSmoothAnim.current
     Crossfade(
         targetState = playing,
@@ -699,7 +682,7 @@ fun PlayPauseIcon(playing: Boolean, modifier: Modifier = Modifier, tint: Color =
         label = "playPauseIcon",
     ) { p ->
         Icon(
-            if (bold) (if (p) BoldIcons.Pause else BoldIcons.Play) else if (p) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            if (p) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
             contentDescription = if (p) t("Jeda") else t("Putar"),
             modifier = modifier,
             tint = tint,
@@ -721,7 +704,7 @@ fun LazyItemScope.smoothItem(): Modifier =
  * normal sambil bertukar isi; batal suka: menekan ringan lalu kembali tanpa pantulan.
  */
 @Composable
-fun LikedIcon(liked: Boolean, settled: Boolean = true, iconSize: androidx.compose.ui.unit.Dp? = null) {
+fun LikedIcon(liked: Boolean, settled: Boolean = true) {
     val smooth = LocalSmoothAnim.current
     val scale = remember { Animatable(1f) }
     // Status pertama yang sudah pasti jadi acuan; hanya perubahan sesudahnya yang dianimasikan.
@@ -756,7 +739,6 @@ fun LikedIcon(liked: Boolean, settled: Boolean = true, iconSize: androidx.compos
             Icon(
                 if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                 contentDescription = t("Suka"),
-                modifier = if (iconSize != null) Modifier.size(iconSize) else Modifier,
                 tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

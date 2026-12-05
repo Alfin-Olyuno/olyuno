@@ -95,7 +95,7 @@ fun IosSheet(
                 content(dismiss)
                 IosCard {
                     Box(
-                        Modifier.fillMaxWidth().softClickable(onClick = dismiss).padding(vertical = 16.dp),
+                        Modifier.fillMaxWidth().clickable(onClick = dismiss).padding(vertical = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -149,7 +149,7 @@ fun IosRow(
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.softClickable(enabled = enabled, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
             .drawBehind {
                 if (divider) drawRect(line, size = Size(size.width, 1.dp.toPx()))
             }
@@ -225,7 +225,7 @@ fun IosMenuItem(
     Row(
         Modifier
             .fillMaxWidth()
-            .softClickable(onClick = onClick)
+            .clickable(onClick = onClick)
             .drawBehind {
                 if (divider) drawRect(line, size = Size(size.width, 1.dp.toPx()))
             }

@@ -50,8 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
-import app.tunes.data.AppIcon
-import app.tunes.data.AppIcons
 import androidx.core.graphics.drawable.toBitmap
 import app.tunes.i18n.t
 import coil.imageLoader
@@ -64,14 +62,12 @@ import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 
-/** Satu baris lagu / artis di gambar Recap. [subtitle] = nama artis untuk lagu, null untuk artis. */
+/** Satu baris lagu / artis di kartu Rekap. [subtitle] = nama artis untuk lagu, null untuk artis. */
 data class RekapEntry(val title: String, val subtitle: String?, val thumbnail: String?)
 
-/** Isi gambar Recap (yang dibagikan) untuk satu periode. */
+/** Isi kartu Rekap untuk satu periode. */
 data class RekapData(
     val periodLabel: String,
-    /** true = gambar gelap (arang berlapis), false = putih bersih. Ikut tampilan yang dipakai saat Recap dibuka. */
-    val dark: Boolean = false,
     val minutes: Long,
     val songs: Int,
     val activeDays: Int,
@@ -80,7 +76,131 @@ data class RekapData(
     val topArtists: List<RekapEntry>,
 )
 
+private val GRAD_TOP = Color(0xFFC4492F)
+private val GRAD_MID = Color(0xFF7A2A3D)
+private val GRAD_BOTTOM = Color(0xFF2F2144)
+
 private fun number(n: Long): String = NumberFormat.getIntegerInstance(Locale.getDefault()).format(n)
+
+/**
+ * Kartu Rekap di atas halaman Statistik & Rekap: total menit, jumlah lagu, hari aktif, 3 lagu dan 3 artis teratas
+ * (dengan sampul), streak terpanjang di periode itu, dan tombol Bagikan yang membuat satu gambar rapi.
+ * Warnanya tetap (tidak mengikuti tema) supaya gambar yang dibagikan sama dengan yang terlihat.
+ */
+@Composable
+fun RekapCard(data: RekapData, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(Brush.linearGradient(listOf(GRAD_TOP, GRAD_MID, GRAD_BOTTOM)))
+            .padding(horizontal = 20.dp, vertical = 20.dp),
+    ) {
+        Text(
+            "${t("Rekap")} · ${data.periodLabel}",
+            color = Color.White.copy(alpha = 0.85f),
+            fontSize = 13.sp,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(number(data.minutes), color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Bold, lineHeight = 52.sp)
+        Text(t("menit mendengarkan"), color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp)
+
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RekapTile(t("Lagu"), number(data.songs.toLong()), Modifier.weight(1f))
+            RekapTile(t("Hari aktif"), number(data.activeDays.toLong()), Modifier.weight(1f))
+            RekapTile(t("Streak terpanjang"), t("%d hari", data.longestStreak), Modifier.weight(1f), fire = true)
+        }
+
+        if (data.topSongs.isNotEmpty()) {
+            Spacer(Modifier.height(18.dp))
+            Text(t("Lagu teratas"), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            data.topSongs.forEachIndexed { i, e ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${i + 1}", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.width(20.dp))
+                    Artwork(url = e.thumbnail, modifier = Modifier.size(44.dp), shape = RoundedCornerShape(8.dp))
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(e.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (e.subtitle != null) {
+                            Text(e.subtitle, color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (data.topArtists.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            Text(t("Artis teratas"), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                data.topArtists.forEach { e ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Artwork(url = e.thumbnail, modifier = Modifier.size(64.dp), shape = CircleShape)
+                        Spacer(Modifier.height(6.dp))
+                        Text(e.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                // Isi sisa kolom bila artisnya kurang dari 3 supaya yang ada tetap rapi di kiri.
+                repeat(3 - data.topArtists.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White)
+                .clickable(enabled = !busy) {
+                    busy = true
+                    scope.launch {
+                        val ok = shareRekapImage(context, data)
+                        busy = false
+                        if (!ok) TopMessages.show(t("Tidak ada aplikasi untuk berbagi"))
+                    }
+                }
+                .padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Share, contentDescription = null, tint = Color(0xFF1C1B1A), modifier = Modifier.size(18.dp))
+            Text(
+                t("Bagikan rekap"),
+                color = Color(0xFF1C1B1A),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RekapTile(label: String, value: String, modifier: Modifier, fire: Boolean = false) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.14f))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Text(label, color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (fire) {
+                Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = Color(0xFFFFB02E), modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(2.dp))
+            }
+            Text(value, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
 
 // ------------------------------------------------------------------ gambar untuk dibagikan
 
@@ -95,7 +215,7 @@ internal suspend fun shareRekapImage(context: Context, data: RekapData): Boolean
             val bmp = renderRekap(context, data)
             val dir = File(context.cacheDir, "share").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
-            val out = File(dir, "olyuno-recap.png")
+            val out = File(dir, "olyuno-rekap.png")
             out.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bmp.recycle()
             out
@@ -106,10 +226,10 @@ internal suspend fun shareRekapImage(context: Context, data: RekapData): Boolean
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, "Recap Olyuno ${data.periodLabel}")
+            putExtra(Intent.EXTRA_TEXT, "Rekap Olyuno ${data.periodLabel}")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, t("Bagikan Recap")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        context.startActivity(Intent.createChooser(send, t("Bagikan rekap")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         true
     }.getOrDefault(false)
 }
@@ -145,38 +265,9 @@ private fun Canvas.drawCover(bmp: Bitmap?, rect: RectF, circle: Boolean, radius:
         val src = android.graphics.Rect((bmp.width - side) / 2, (bmp.height - side) / 2, (bmp.width + side) / 2, (bmp.height + side) / 2)
         drawBitmap(bmp, src, rect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     } else {
-        drawRect(rect, Paint().apply { color = AColor.argb(40, 128, 128, 128) })
+        drawRect(rect, Paint().apply { color = AColor.argb(60, 255, 255, 255) })
     }
     restore()
-}
-
-/**
- * Ikon launcher yang dipilih, digambar dari lapisan yang sama dengan ikon adaptif (latar + gambar depan, diperbesar
- * 1,5x karena kanvas adaptif 108dp hanya menampilkan 72dp), dipotong squircle, dengan garis tepi tipis.
- */
-private fun Canvas.drawAppIcon(context: Context, icon: AppIcon, rect: RectF, strokeColor: Int) {
-    val radius = rect.width() * 0.3f
-    val path = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
-    save()
-    clipPath(path)
-    drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = icon.bg.toInt() })
-    androidx.core.content.ContextCompat.getDrawable(context, icon.fg)?.mutate()?.let { d ->
-        val grow = rect.width() * 0.25f
-        d.setBounds(
-            (rect.left - grow).toInt(), (rect.top - grow).toInt(),
-            (rect.right + grow).toInt(), (rect.bottom + grow).toInt(),
-        )
-        d.draw(this)
-    }
-    restore()
-    drawPath(
-        path,
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2f
-            color = strokeColor
-        },
-    )
 }
 
 private suspend fun renderRekap(context: Context, data: RekapData): Bitmap {
@@ -185,38 +276,25 @@ private suspend fun renderRekap(context: Context, data: RekapData): Bitmap {
 
     val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
-    val dark = data.dark
-    // Terang: putih bersih + kartu abu muda. Gelap: arang berlapis + kartu lebih terang dari latar, supaya tidak menyatu.
-    val white = if (dark) 0xFFF5F5F7.toInt() else 0xFF0A0A0B.toInt()   // warna teks utama
-    val tileFill = if (dark) 0xFF1C1D21.toInt() else 0xFFF2F3F6.toInt()
-    val tileStroke = if (dark) AColor.argb(36, 255, 255, 255) else AColor.argb(20, 0, 0, 0)
+    val white = AColor.WHITE
 
-    // Latar: gradasi tipis + kilau lembut di kanan atas.
+    // Latar: gradasi yang sama dengan kartu di layar + kilau di kanan atas.
     c.drawRect(
         0f, 0f, W.toFloat(), H.toFloat(),
         Paint().apply {
-            shader = LinearGradient(
-                0f, 0f, W * 0.2f, H.toFloat(),
-                if (dark) intArrayOf(0xFF141518.toInt(), 0xFF0B0B0D.toInt(), 0xFF050506.toInt())
-                else intArrayOf(0xFFFFFFFF.toInt(), 0xFFFAFBFD.toInt(), 0xFFF3F5FA.toInt()),
-                floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
-            )
+            shader = LinearGradient(0f, 0f, W * 0.35f, H.toFloat(), intArrayOf(0xFFC4492F.toInt(), 0xFF7A2A3D.toInt(), 0xFF2F2144.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         },
     )
     c.drawRect(
         0f, 0f, W.toFloat(), H.toFloat(),
         Paint().apply {
-            shader = RadialGradient(
-                W * 0.85f, H * 0.06f, W * 0.7f,
-                if (dark) AColor.argb(22, 255, 255, 255) else AColor.argb(60, 138, 180, 255),
-                AColor.TRANSPARENT, Shader.TileMode.CLAMP,
-            )
+            shader = RadialGradient(W * 0.85f, H * 0.06f, W * 0.7f, AColor.argb(140, 255, 180, 120), AColor.TRANSPARENT, Shader.TileMode.CLAMP)
         },
     )
 
     val innerW = W - PAD * 2
     var y = 150f
-    c.drawText("OLYUNO · ${t("Recap").uppercase()}", PAD, y, paint(white, 34f, bold = true, alpha = 215))
+    c.drawText("OLYUNO · ${t("Rekap").uppercase()}", PAD, y, paint(white, 34f, bold = true, alpha = 215))
     y += 56f
     c.textFit(data.periodLabel, PAD, y, paint(white, 40f, alpha = 200), innerW)
 
@@ -237,9 +315,7 @@ private suspend fun renderRekap(context: Context, data: RekapData): Bitmap {
     )
     tiles.forEachIndexed { i, (label, value) ->
         val left = PAD + i * (tileW + 24f)
-        val tile = RectF(left, y, left + tileW, y + tileH)
-        c.drawRoundRect(tile, 36f, 36f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tileFill })
-        c.drawRoundRect(tile, 36f, 36f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = tileStroke })
+        c.drawRoundRect(RectF(left, y, left + tileW, y + tileH), 36f, 36f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.argb(38, 255, 255, 255) })
         c.textFit(label, left + 28f, y + 56f, paint(white, 28f, alpha = 205), tileW - 56f)
         c.textFit(value, left + 28f, y + 126f, paint(white, 50f, bold = true), tileW - 56f)
     }
@@ -276,11 +352,8 @@ private suspend fun renderRekap(context: Context, data: RekapData): Bitmap {
         }
     }
 
-    // Penutup: logo ikon aplikasi yang dipilih (sama dengan logo di dalam app) di kiri nama Olyuno.
-    val logo = RectF(PAD, H - 142f, PAD + 88f, H - 54f)
-    c.drawAppIcon(context, AppIcons.selected, logo, tileStroke)
-    val footX = logo.right + 24f
-    c.drawText("Olyuno", footX, H - 110f, paint(white, 44f, bold = true))
-    c.drawText(t("Pemutar musik Android"), footX, H - 62f, paint(white, 30f, alpha = 190))
+    // Penutup
+    c.drawText("Olyuno", PAD, H - 110f, paint(white, 44f, bold = true))
+    c.drawText(t("Pemutar musik Android"), PAD, H - 62f, paint(white, 30f, alpha = 190))
     return bmp
 }

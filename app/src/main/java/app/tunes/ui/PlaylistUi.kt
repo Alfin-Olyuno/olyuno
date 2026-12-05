@@ -190,7 +190,6 @@ fun LocalPlaylistsPage(
                     onBack = onBack,
                     search = search,
                     canSearch = playlists.isNotEmpty(),
-                    hintWords = playlistSearchWords(playlists.size),
                 )
             },
             bars = bars,
@@ -360,7 +359,6 @@ fun LocalPlaylistDetailPage(
                     search = search,
                     canSearch = songs.isNotEmpty(),
                     sort = sortState.takeIf { songs.size > 1 },
-                    hintWords = songSearchWords(songs.size),
                 )
             },
             bars = bars,

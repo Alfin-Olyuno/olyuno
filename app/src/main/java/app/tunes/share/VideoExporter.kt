@@ -444,7 +444,7 @@ object VideoExporter {
                     sampleRate = inFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                     channels = inFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                 }
-                if (channels !in 1..2) throw IOException("Jumlah kanal audio tidak didukung")
+                if (channels !in 1..2) throw IOException("Jumlah kanal audio tidak didukung: $channels")
                 bytesPerFrame = 2 * channels
                 encoder = createAacEncoder(sampleRate, channels)
             }

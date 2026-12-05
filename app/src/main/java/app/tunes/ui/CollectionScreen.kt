@@ -189,7 +189,6 @@ fun CollectionScreen(
                                 SongRow(
                                     modifier = smoothItem(),
                                     song = song,
-                                    enterIndex = index,
                                     isCurrent = song.videoId == currentId,
                                     onClick = {
                                         if (!selecting) vm.playList(shown, index)
@@ -257,26 +256,32 @@ fun CollectionScreen(
                             }
                         }
                     } else if (searching) {
-                        OlyunoSearchField(
+                        TextField(
                             value = query,
                             onValueChange = { query = it },
-                            modifier = Modifier.weight(1f),
-                            fieldModifier = Modifier.focusRequester(focus),
-                            placeholder = {
-                                SearchPlaceholder(
-                                    lead = t("Cari"),
-                                    words = songSearchWords((state as? CollectionState.Loaded)?.songs?.size ?: 0),
-                                )
-                            },
-                            leading = {
-                                SearchFieldIconButton(Icons.AutoMirrored.Rounded.ArrowBack, t("Tutup pencarian")) {
-                                    searching = false
-                                    query = ""
+                            singleLine = true,
+                            placeholder = { Text("Cari di sini") },
+                            leadingIcon = {
+                                IconButton(onClick = { searching = false; query = "" }) {
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Tutup pencarian"))
                                 }
                             },
-                            trailing = if (query.isNotEmpty()) {
-                                { SearchFieldIconButton(Icons.Rounded.Close, t("Hapus")) { query = "" } }
-                            } else null,
+                            trailingIcon = {
+                                if (query.isNotEmpty()) {
+                                    IconButton(onClick = { query = "" }) {
+                                        Icon(Icons.Rounded.Close, contentDescription = t("Hapus"))
+                                    }
+                                }
+                            },
+                            shape = CircleShape,
+                            colors = TextFieldDefaults.colors(
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                                disabledIndicatorColor = Color.Transparent,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ),
+                            modifier = Modifier.weight(1f).focusRequester(focus),
                         )
                     } else {
                         HeroIconButton(Icons.AutoMirrored.Rounded.ArrowBack, t("Kembali"), vm::closeCollection)
@@ -447,14 +452,12 @@ private fun CollectionHeader(
 
                 if (ref.kind == app.tunes.innertube.CollectionKind.ARTIST && onToggleFollow != null) {
                     val followSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    // Ikuti = isian hitam/putih sesuai tampilan; Mengikuti = abu-abu tenang.
-                    val solid = solidColors()
                     Button(
                         onClick = onToggleFollow,
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (following) MaterialTheme.colorScheme.surfaceContainerHigh else solid.container,
-                            contentColor = if (following) MaterialTheme.colorScheme.onSurface else solid.content,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
                         contentPadding = PaddingValues(horizontal = 18.dp),
                         interactionSource = followSource,
@@ -463,7 +466,6 @@ private fun CollectionHeader(
                         Text(
                             if (following) t("Mengikuti") else t("Ikuti"),
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                         )
                     }
@@ -503,14 +505,13 @@ private fun CollectionHeader(
 
 /** Baris artis / album / playlist di hasil pencarian. Artis berbentuk lingkaran. */
 @Composable
-fun EntityRow(ref: CollectionRef, trailing: (@Composable () -> Unit)? = null, enterIndex: Int = -1, onClick: () -> Unit) {
+fun EntityRow(ref: CollectionRef, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .staggerIn(enterIndex)
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .clip(RoundedCornerShape(18.dp))
-            .softClickable(pressedScale = 0.985f, onClick = onClick)
+            .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

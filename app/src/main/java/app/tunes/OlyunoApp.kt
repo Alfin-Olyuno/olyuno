@@ -52,12 +52,7 @@ class AppContainer(context: Context) {
     val islandPrefs = app.tunes.data.IslandPrefsStore(context)
     val storagePrefs = app.tunes.data.StoragePrefsStore(context)
     val notificationPrefs = app.tunes.data.NotificationPrefsStore(context)
-    val translations = TranslationRepository(
-        context.cacheDir,
-        gemini = { system, user ->
-            lyricsAnalyzer.generate(aiPrefs.deviceId, app.tunes.lyrics.TranslationPrompt.MODEL, system, user)
-        },
-    )
+    val translations = TranslationRepository(context.cacheDir)
     val info = InfoStore(context)
     val searchHistory = SearchHistoryStore(context)
     val artistPhotos = app.tunes.data.ArtistPhotoStore(context)
@@ -124,36 +119,8 @@ class OlyunoApp : Application() {
     val appVisible: StateFlow<Boolean> = _appVisible.asStateFlow()
     private var startedActivities = 0
 
-    /**
-     * Saat offline, pekerjaan latar (muat sampul, lirik, sinkron, dll.) yang gagal karena jaringan tidak boleh
-     * menutup aplikasi. Error jaringan di thread selain utama diabaikan; error lain tetap diteruskan.
-     */
-    private fun installNetworkErrorGuard() {
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            val isMain = thread === android.os.Looper.getMainLooper().thread
-            if (!isMain && isNetworkError(error)) return@setDefaultUncaughtExceptionHandler
-            previous?.uncaughtException(thread, error)
-        }
-    }
-
-    private fun isNetworkError(e: Throwable): Boolean {
-        var c: Throwable? = e
-        var depth = 0
-        while (c != null && depth++ < 8) {
-            if (c is java.net.UnknownHostException || c is java.net.SocketException ||
-                c is java.net.SocketTimeoutException || c is javax.net.ssl.SSLException ||
-                c is java.io.InterruptedIOException || c is app.tunes.innertube.InnerTubeException ||
-                c is androidx.media3.datasource.HttpDataSource.HttpDataSourceException
-            ) return true
-            c = c.cause
-        }
-        return false
-    }
-
     override fun onCreate() {
         super.onCreate()
-        installNetworkErrorGuard()
         // Samakan warna ikon di dalam app (logo, animasi pembuka, watermark) dengan ikon launcher yang aktif.
         app.tunes.data.AppIcons.init(this)
         app.tunes.i18n.I18n.init(this)

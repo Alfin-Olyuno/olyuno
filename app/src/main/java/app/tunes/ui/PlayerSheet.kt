@@ -77,11 +77,6 @@ class PlayerSheetState(private val scope: CoroutineScope) {
         animateTo(open)
     }
 
-    /** Langsung ke terbuka / tertutup tanpa animasi (dibuka dari luar app, saat jendela mungkin belum tergambar). */
-    fun jumpTo(open: Boolean) {
-        scope.launch { progress.snapTo(if (open) 1f else 0f) }
-    }
-
     fun animateTo(open: Boolean) {
         scope.launch {
             progress.animateTo(

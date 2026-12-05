@@ -10,64 +10,7 @@ Catatan build harus pendek. Sebut hanya apa yang diperbaiki atau fitur barunya, 
 
 Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal karena sebab apa pun) lalu kodenya diperbaiki dan di-push ulang, itu BUKAN perbaikan baru. Perbaikan itu hanya usaha ulang untuk fitur atau perbaikan yang sama. Jadi catatan build tidak diubah sama sekali: tidak ada entri baru, tanggal tidak diganti, tidak ada baris `perbaikan:` tambahan, dan pesan commit sama persis dengan sebelumnya. Entri baru hanya dibuat kalau ada fitur atau perbaikan baru yang benar-benar terlihat oleh pengguna aplikasi.
 
-## Repo GitHub
-
-- Akun GitHub: `Alfin-Olyuno`
-- Nama repo: `olyuno`
-- URL remote: `https://github.com/Alfin-Olyuno/olyuno.git`
-- Push ke branch `main`, build APK jalan lewat workflow `Build APK` di tab Actions.
-
-### 2026-12-05
-penambahan: Terjemahan lirik kini bisa memakai Gemini, lengkap dengan prompt gaya terjemahan sendiri.
-perbaikan: Pesan error Olyuno AI, ekspor, impor, radio, tautan, dan video kini singkat dan jelas, tanpa "kesalahan tidak dikenal".
-perbaikan: Pesan gagal membuat video dan error alat AI kini ramah dibaca, tidak lagi menampilkan teks teknis.
-perbaikan: Saat offline, lagu tidak lagi ganti-ganti sendiri dan tombol putar tidak langsung menyala sebelum lagunya bisa bunyi.
-perbaikan: Pindah dari mode Video kembali ke Audio di pemutar tidak lagi membuat aplikasi tertutup sendiri.
-penambahan: Gambar bagikan Recap kini punya logo Olyuno sesuai ikon pilihan di kiri nama Olyuno.
-perbaikan: Recap kini menutupi seluruh layar, tidak ada lagi bagian bawah yang bolong.
-perbaikan: Tombol bulat di Hasil teratas kini berubah jadi Jeda saat lagunya diputar.
-perbaikan: Video di pemutar kini dicoba lewat lebih banyak jalur, dan lagu yang punya video tidak lagi salah disebut tanpa video.
-perbaikan: Riwayat pencarian kini punya animasi saat ditekan.
-penambahan: Pemutar kini punya pil Audio | Video, video 16:9 di halaman pemutar dan layar penuh.
-perbaikan: Tombol putar dan berikutnya di pemutar mini kini lebih tebal, ukuran love disamakan.
-perbaikan: Tombol putar tidak lagi berkedip skeleton saat memuat, dan memutar lagu saat offline tidak membuat aplikasi tertutup sendiri.
-perbaikan: Hapus semua riwayat pencarian kini memakai dialog khas Olyuno.
-perbaikan: Tampilan gaya Kaca di Cari, Beranda, Koleksi, dan Anda lebih terasa seperti kaca.
-penambahan: Tab Cari kini punya filter, kartu Hasil teratas, dan cari lagu di Perangkat.
-penambahan: Koreksi salah ketik, Hapus semua riwayat pencarian, dan saran ketik lebih lengkap.
-penambahan: Baris menu, chip, dan hasil cari kini punya gerak halus, ikut Animasi smooth.
-
 ### 2026-12-04
-penambahan: Panah > di kartu Periksa pembaruan.
-penambahan: Animasi halus di menu dan daftar lagu, bisa dimatikan lewat Animasi smooth.
-penambahan: Periksa pembaruan di Tentang Olyuno, tombol Unduh membuka situs Olyuno.
-perbaikan: Teratas di hasil cari kini hanya 1 lagu, versi aslinya dengan durasi paling pendek.
-perbaikan: Halaman Recap kini menutupi seluruh layar, bagian bawahnya tidak bolong lagi.
-perbaikan: Tombol Bagikan Recap kini berfungsi.
-perbaikan: Menu Statistik kini bernama Statistik & Recap.
-perbaikan: Pemutar kini langsung muncul saat dibuka dari kartu Dynamic Island, tidak perlu diketuk dulu.
-penambahan: Placeholder semua kolom cari kini hidup dan berganti pelan (judul, artis, jumlah lagu, dan lainnya).
-perbaikan: Tampilan modal Cari lirik dirapikan, kini bergaya dialog Olyuno dengan tombol Tutup.
-perbaikan: Lirik BiniLyrics, Lyrics Plus, dan LRCLIB kini memilih versi lagu yang benar, tidak salah ke versi live atau medley.
-perbaikan: Lagu versi video klip yang lebih panjang kini tetap dapat lirik versi resminya, tidak kosong lagi.
-perbaikan: Teks lirik per kata di Lyrics Plus dirapikan supaya spasi dan tanda bacanya sesuai baris aslinya.
-perbaikan: Slider durasi di pemutar tidak lagi memberi getaran saat digeser atau diketuk.
-perbaikan: Judul lagu di kartu Dynamic Island tidak bergetar lagi saat kartu membesar atau mengecil.
-penambahan: Baris lirik di kartu besar Dynamic Island kini bergeser sendiri kalau kepanjangan dan bisa digeser manual.
-penambahan: Layanan lirik yang mendukung per kata kini ikut tersorot per kata di kartu besar Dynamic Island.
-perbaikan: Slider di Tema, pemilih warna, Ekualiser, Crossfade, dan lainnya tampil lebih bersih dan rapi.
-penambahan: Semua slider kini bisa diketuk atau disentuh lalu digeser dari bagian mana pun, langsung loncat ke jari.
-perbaikan: Slider durasi di pemutar lebih halus, tidak kedip mundur setelah digeser, dan tidak penuh saat durasi belum ada.
-penambahan: Ketuk tombol Lirik yang sedang aktif lagi untuk kembali ke halaman pemutar.
-perbaikan: Lirik Otomatis kini mengutamakan versi lagu dengan durasi yang pas, tidak sinkron ke versi lain lagi.
-perbaikan: Recap kini putih modern, dan di tampilan Hitam tetap hitam tapi tidak menyatu lagi.
-perbaikan: Tombol dan chip terpilih kini hitam (putih di tampilan gelap), tidak abu-abu atau menyatu lagi.
-penambahan: Halaman Recap baru yang hidup dan beranimasi, dibuka dari tombol Recap di Statistik.
-perbaikan: Statistik dan Streak tampil lebih bersih dan rapi.
-penambahan: Tombol Simpan sebagai preset di Ekualiser, simpan pengaturan sendiri dengan nama preset.
-penambahan: Kartu besar Dynamic Island menampilkan baris lirik yang sedang dinyanyikan, bisa dimatikan di pengaturan Dynamic Island.
-perbaikan: Toggle Sinkronisasi di Profil Anda kini mepet kanan.
-perbaikan: Kartu kecil Dynamic Island tidak bergeser ke kiri lagi setelah kartu besar menutup.
 perbaikan: Tombol di layar pemutar menyesuaikan warna latar pemutar supaya tidak menyatu.
 perbaikan: Ganti ikon aplikasi kini tetap berhasil walau langsung keluar ke layar utama sebelum menutup sheet.
 perbaikan: Kartu besar Dynamic Island tidak terpotong lagi di layar utama.

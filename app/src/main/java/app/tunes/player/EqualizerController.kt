@@ -3,8 +3,6 @@ package app.tunes.player
 import android.content.Context
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
-import org.json.JSONArray
-import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,12 +23,7 @@ data class EqState(
     val bassSupported: Boolean = false,
     /** Id preset yang sedang dipakai ([EqPreset.id]); kosong = pengaturan manual. */
     val preset: String = "",
-    /** Preset buatan pengguna ("Simpan sebagai preset"), urut dari yang paling lama. */
-    val customPresets: List<CustomEqPreset> = emptyList(),
 )
-
-/** Preset buatan pengguna: level tiap band (milibel) + kekuatan penguat bass. [id] unik dan tidak bentrok dengan [EqPreset.id]. */
-data class CustomEqPreset(val id: String, val name: String, val levels: List<Int>, val bass: Int)
 
 /**
  * Preset ekualiser. [curve] = penguatan dalam dB di titik-titik rata dari bass ke treble; dipetakan ke jumlah
@@ -82,34 +75,7 @@ class EqualizerController(context: Context) {
             levels = levels,
             bass = prefs.getInt("bass", 0).coerceIn(0, 1000),
             preset = prefs.getString("preset", "") ?: "",
-            customPresets = loadCustomPresets(),
         )
-    }
-
-    private fun loadCustomPresets(): List<CustomEqPreset> = try {
-        val arr = JSONArray(prefs.getString("custom_presets", "[]") ?: "[]")
-        (0 until arr.length()).mapNotNull { i ->
-            val o = arr.optJSONObject(i) ?: return@mapNotNull null
-            val lv = o.optJSONArray("levels") ?: return@mapNotNull null
-            val id = o.optString("id")
-            val name = o.optString("name")
-            if (id.isEmpty() || name.isEmpty()) return@mapNotNull null
-            CustomEqPreset(id, name, List(lv.length()) { lv.optInt(it) }, o.optInt("bass").coerceIn(0, 1000))
-        }
-    } catch (ex: Exception) {
-        emptyList()
-    }
-
-    private fun persistCustomPresets(list: List<CustomEqPreset>) {
-        val arr = JSONArray()
-        list.forEach { p ->
-            arr.put(
-                JSONObject()
-                    .put("id", p.id).put("name", p.name).put("bass", p.bass)
-                    .put("levels", JSONArray(p.levels)),
-            )
-        }
-        prefs.edit().putString("custom_presets", arr.toString()).apply()
     }
 
     /** Dipanggil service pemutar setelah ExoPlayer dibuat. */
@@ -143,7 +109,6 @@ class EqualizerController(context: Context) {
             _state.value = EqState(
                 attached = true, enabled = enabled, minLevel = min, maxLevel = max, freqsHz = freqs, levels = levels,
                 bass = bass, bassSupported = bassOk, preset = prefs.getString("preset", "") ?: "",
-                customPresets = loadCustomPresets(),
             )
         } catch (ex: Exception) {
             eq = null
@@ -210,61 +175,6 @@ class EqualizerController(context: Context) {
             }
         }
         _state.value = s.copy(levels = levels, preset = preset.id)
-    }
-
-    /**
-     * Simpan pengaturan sekarang (semua band + penguat bass) sebagai preset baru bernama [name], lalu pilih preset itu.
-     * Nama yang sama (tanpa membedakan huruf besar/kecil) menimpa preset lama.
-     */
-    @Synchronized
-    fun saveCustomPreset(name: String) {
-        val clean = name.trim().take(24)
-        if (clean.isEmpty()) return
-        val s = _state.value
-        val old = s.customPresets.firstOrNull { it.name.equals(clean, ignoreCase = true) }
-        val item = CustomEqPreset(
-            id = old?.id ?: "c_${System.currentTimeMillis()}",
-            name = clean,
-            levels = s.levels,
-            bass = if (s.bassSupported) s.bass else 0,
-        )
-        val list = if (old != null) s.customPresets.map { if (it.id == old.id) item else it } else s.customPresets + item
-        persistCustomPresets(list)
-        prefs.edit().putString("preset", item.id).apply()
-        _state.value = s.copy(customPresets = list, preset = item.id)
-    }
-
-    /** Terapkan preset buatan pengguna; kalau jumlah band perangkat beda, kurvanya diinterpolasi. */
-    @Synchronized
-    fun applyCustomPreset(id: String) {
-        val p = _state.value.customPresets.firstOrNull { it.id == id } ?: return
-        setBass(p.bass)
-        val s = _state.value
-        val levels = if (p.levels.size == s.levels.size) {
-            p.levels.map { it.coerceIn(s.minLevel, s.maxLevel) }
-        } else {
-            interpolate(p.levels.map { it / 100f }, s.levels.size)
-                .map { (it * 100).toInt().coerceIn(s.minLevel, s.maxLevel) }
-        }
-        prefs.edit().putString("levels", levels.joinToString(",")).putString("preset", p.id).apply()
-        levels.forEachIndexed { i, l ->
-            try {
-                eq?.setBandLevel(i.toShort(), l.toShort())
-            } catch (ex: Exception) {
-                // abaikan
-            }
-        }
-        _state.value = s.copy(levels = levels, preset = p.id)
-    }
-
-    @Synchronized
-    fun deleteCustomPreset(id: String) {
-        val s = _state.value
-        val list = s.customPresets.filterNot { it.id == id }
-        persistCustomPresets(list)
-        val keep = if (s.preset == id) "" else s.preset
-        if (keep != s.preset) prefs.edit().putString("preset", keep).apply()
-        _state.value = s.copy(customPresets = list, preset = keep)
     }
 
     /** Kekuatan penguat bass 0..1000. */

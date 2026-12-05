@@ -26,8 +26,6 @@ import app.tunes.OlyunoApp
 import app.tunes.R
 import app.tunes.data.NotificationPrefsStore
 import app.tunes.i18n.t
-import app.tunes.i18n.failMessage
-import app.tunes.i18n.userMessage
 import app.tunes.innertube.SongItem
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -236,9 +234,7 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
 
     private fun fail(e: Throwable) {
         _state.value = ExportState()
-        // Detail teknis hanya ke log; pengguna melihat kalimat yang sudah disaring (tanpa nama class / pesan library).
-        android.util.Log.w("ShareExport", "export gagal", e)
-        val msg = e.failMessage("Video gagal dibuat", "Video gagal dibuat. Coba lagi.")
+        val msg = t("Gagal membuat video: %s", e.message ?: e.javaClass.simpleName)
         val shown = backgroundOn && !uiVisible && postResult(t("Video gagal dibuat"), msg, null, failed = true)
         if (!shown) toast(msg, Toast.LENGTH_LONG)
     }

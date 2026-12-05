@@ -60,7 +60,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.tunes.MainViewModel
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import app.tunes.i18n.t
 
@@ -126,10 +125,8 @@ fun OlyunoRoot(
     // libraryPage 7 = daftar Playlist pintar, 8 = isi satu playlist pintar (id-nya di sini).
     var smartListId by rememberSaveable { mutableStateOf(SmartList.Top.id) }
     val localPlaylists by vm.localPlaylists.collectAsStateWithLifecycle()
-    // Halaman penuh dari tab Anda: -1 tidak ada, 0 Ekualiser, 1 Riwayat lagu, 2 Informasi, 3 Pengaturan, 4 Tampilan, 11 Statistik (tombol Recap di dalamnya membuka Recap layar penuh), 14 Streak, 15 Cari lagu (suara), 16 Olyuno AI, 19 Profil Anda, 20 Ikon aplikasi.
+    // Halaman penuh dari tab Anda: -1 tidak ada, 0 Ekualiser, 1 Riwayat lagu, 2 Informasi, 3 Pengaturan, 4 Tampilan, 11 Statistik & Rekap (satu halaman), 14 Streak, 15 Cari lagu (suara), 16 Olyuno AI, 19 Profil Anda, 20 Ikon aplikasi.
     var andaPage by rememberSaveable { mutableIntStateOf(-1) }
-    // Recap layar penuh, dibuka dari tombol Recap di halaman Statistik.
-    var showRecap by rememberSaveable { mutableStateOf(false) }
     // Halaman Tentang Olyuno (andaPage == 12) bisa dibuka dari tab Anda atau Pengaturan; ini halaman tujuan saat kembali (-1 atau 3).
     var aboutBackTo by rememberSaveable { mutableIntStateOf(-1) }
     // Halaman Profil Anda (andaPage == 19) bisa dibuka dari tab Anda atau Pengaturan; ini halaman tujuan saat kembali (-1 atau 3).
@@ -149,13 +146,7 @@ fun OlyunoRoot(
         // 1:1 dengan jari: layar pemutar naik / turun sejauh jari bergeser (jarak penuh = tinggi layar).
         playerSheet.rangePx = with(density) { screenH.dp.toPx() }
     }
-    // Dibuka dari luar app (kartu Dynamic Island, widget, notifikasi): pemutar dipasang langsung terbuka tanpa animasi,
-    // supaya tidak ada animasi yang habis selagi jendela belum tergambar (layar tertinggal gelap tanpa pemutar).
-    var openInstantly by remember { mutableStateOf(false) }
-    LaunchedEffect(showPlayer) {
-        if (showPlayer && openInstantly) playerSheet.jumpTo(true) else playerSheet.animateTo(showPlayer)
-        openInstantly = false
-    }
+    LaunchedEffect(showPlayer) { playerSheet.animateTo(showPlayer) }
     // Permintaan "Olyuno AI" dari menu lirik di layar pemutar: tutup pemutar, buka halamannya, mulai analisis.
     val analysisRequest by vm.lyricsAnalysisRequest.collectAsStateWithLifecycle()
     LaunchedEffect(analysisRequest) {
@@ -170,23 +161,9 @@ fun OlyunoRoot(
     val currentId = player.current?.videoId
 
     // Dari ketukan notifikasi: buka layar pemutar begitu lagu sudah terhubung.
-    // Dari kartu Dynamic Island / widget, aplikasi baru kembali dari latar: animasi buka harus dimulai setelah
-    // aplikasi benar-benar tampil (RESUMED) dan satu frame tergambar. Kalau dimulai lebih awal, animasinya habis
-    // selagi jendela belum tergambar dan layar tertinggal gelap tanpa pemutar sampai disentuh.
-    val openView = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(openPlayerRequest, currentId) {
         if (openPlayerRequest && currentId != null) {
-            infoLifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) }
-            androidx.compose.runtime.withFrameNanos { }
-            delay(80)
-            openInstantly = true
             showPlayer = true
-            // Dorong gambar ulang berkali-kali (~0,8 detik) sampai jendela benar-benar tergambar, tanpa menunggu sentuhan.
-            repeat(16) {
-                openView.invalidate()
-                openView.postInvalidateOnAnimation()
-                delay(50)
-            }
             onOpenPlayerConsumed()
         }
     }
@@ -605,7 +582,6 @@ fun OlyunoRoot(
                 currentId = currentId,
                 onBack = { andaPage = -1 },
                 onOpenPlayer = { showPlayer = true },
-                onOpenRecap = { showRecap = true },
             )
         }
 
@@ -879,9 +855,6 @@ fun OlyunoRoot(
                 )
             }
         }
-
-        // Recap layar penuh: di atas semua halaman, mini player, dan layar pemutar; di bawah pesan singkat.
-        if (showRecap) RecapDialog(vm = vm, onDismiss = { showRecap = false })
 
         // Pesan singkat di atas layar; paling akhir supaya berada di atas halaman dan layar pemutar.
         TopMessageHost(topMessage, Modifier.align(androidx.compose.ui.Alignment.TopCenter))
