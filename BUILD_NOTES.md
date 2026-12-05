@@ -18,6 +18,7 @@ Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal kar
 - Push ke branch `main`, build APK jalan lewat workflow `Build APK` di tab Actions.
 
 ### 2026-12-05
+perbaikan: Video di pemutar kini dicoba lewat lebih banyak jalur, dan lagu yang punya video tidak lagi salah disebut tanpa video.
 perbaikan: Riwayat pencarian kini punya animasi saat ditekan.
 penambahan: Pemutar kini punya pil Audio | Video, video 16:9 di halaman pemutar dan layar penuh.
 perbaikan: Tombol putar dan berikutnya di pemutar mini kini lebih tebal, ukuran love disamakan.

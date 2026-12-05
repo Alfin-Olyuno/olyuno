@@ -10,6 +10,16 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Perbaikan: mode Video tidak lagi salah menyebut semua lagu tanpa video
+
+- **Sebelumnya:** ketuk Video di pemutar untuk lagu apa pun (mis. "bad guy") menampilkan "Lagu ini tidak punya video". Penyebab: mode Video hanya memakai format progresif, dan client VISIONOS, ANDROID_VR, dan IOS sekarang hampir tidak memberi format itu. Daftar format kosong dianggap "tidak punya video".
+- **Sekarang:** (1) mode Video mencoba dua client tambahan, ANDROID dan TV embed, yang masih bisa memberi format progresif. Urutan untuk audio tidak berubah. (2) "Tidak punya video" hanya muncul kalau tak satu pun client menyebut format video. Kalau ada format video tapi tidak ada yang bisa diputar, tampil kotak video dengan "coba lagi", bukan pesan tidak punya video. (3) Saat video gagal, alasan tiap client dicatat di logcat (tag `InnerTube`).
+- **Tidak diubah:** pemutaran audio, pil Video redup untuk lagu Perangkat, layar penuh.
+- File: `innertube/Clients.kt` (`ANDROID`, `TV_EMBEDDED`, `VIDEO_CHAIN`, parameter `embedUrl`), `innertube/InnerTube.kt` (`resolveStream`, `hasAnyVideo`, `thirdParty` di context).
+- Catatan: belum dibuild dan diuji di perangkat; nilai versi client ANDROID dan TV embed belum diverifikasi. Cek: ketuk Video di beberapa lagu YouTube. Kalau masih gagal, kirim logcat tag `InnerTube` (`adb logcat -s InnerTube`), baris "video ... gagal" menunjukkan alasan tiap client.
+
+---
+
 ## Perbaikan: riwayat pencarian punya animasi saat ditekan
 
 - **Sebelumnya:** mengetuk baris riwayat pencarian, ikon × dan ↖, atau "Hapus semua" / "Lihat semua" hanya memunculkan riak bawaan; riwayat yang dihapus langsung hilang.

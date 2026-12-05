@@ -65,6 +65,7 @@ class InnerTube(
                     if (vd != null) put("visitorData", vd)
                     client.extra.forEach { (k, v) -> put(k, v) }
                 })
+                client.embedUrl?.let { u -> put("thirdParty", buildJsonObject { put("embedUrl", u) }) }
             })
             body()
         }
@@ -228,7 +229,8 @@ class InnerTube(
         var lastError: Throwable? = null
         var noVideo = false // ada client yang menjawab OK tapi tanpa format video
         var hard = false    // ada kegagalan jaringan / URL ditolak (bukan sekadar tidak ada video)
-        for (client in Clients.PLAYER_CHAIN) {
+        var sawVideo = false // ada client yang memang menyebut format video (progresif atau adaptif)
+        for (client in if (video) Clients.VIDEO_CHAIN else Clients.PLAYER_CHAIN) {
             try {
                 val root = post(client, "player") {
                     put("videoId", videoId)
@@ -242,9 +244,10 @@ class InnerTube(
                     continue
                 }
                 val candidates = audioCandidates(root, client, quality, video)
+                if (video && hasAnyVideo(root)) sawVideo = true
                 if (candidates.isEmpty()) {
                     if (video) noVideo = true
-                    report += "${client.name}: tanpa URL"
+                    report += "${client.name}: " + if (video && hasAnyVideo(root)) "video ada tapi bukan progresif" else "tanpa URL"
                     continue
                 }
                 for (c in candidates) {
@@ -261,8 +264,18 @@ class InnerTube(
                 report += "${client.name}: ${e.message?.take(50)}"
             }
         }
-        if (video && noVideo && !hard) throw NoVideoException(t("Lagu ini tidak punya video"))
+        // Tidak punya video hanya kalau tak satu pun client menyebut format video. Kalau ada format video
+        // tapi tak ada yang progresif, itu kegagalan biasa (bisa dicoba lagi), bukan "tidak punya video".
+        if (video) android.util.Log.w("InnerTube", "video $videoId gagal: " + report.joinToString("; "))
+        if (video && noVideo && !sawVideo && !hard) throw NoVideoException(t("Lagu ini tidak punya video"))
         throw InnerTubeException(t("Semua client ditolak -> %s", report.joinToString("; ")), lastError)
+    }
+
+    /** Ada format bergambar (progresif atau adaptif) di respons player, walau URL-nya belum bisa dipakai. */
+    private fun hasAnyVideo(root: JsonObject): Boolean {
+        val sd = root["streamingData"] as? JsonObject ?: return false
+        return (sd["formats"].objects() + sd["adaptiveFormats"].objects())
+            .any { it["mimeType"].text?.startsWith("video/") == true }
     }
 
     /** Request 2 byte pertama untuk memastikan URL benar-benar bisa diputar (bukan 403). */
