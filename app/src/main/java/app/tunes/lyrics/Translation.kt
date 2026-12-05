@@ -50,6 +50,9 @@ enum class TranslationEngine(val label: String) {
 /** Gaya terjemahan bawaan dan batas panjang teks gaya buatan pengguna. Aturan inti ada di [TranslationRepository]. */
 object TranslationPrompt {
     const val MAX = 500
+
+    /** Model Gemini khusus terjemahan (cepat dan stabil), terpisah dari model Olyuno AI. */
+    const val MODEL = "gemini-3.5-flash-lite"
     const val DEFAULT =
         "Pakai bahasa sehari-hari yang enak dibaca sambil mendengarkan lagu. " +
             "Terjemahkan makna dan nuansanya, bukan kata per kata. " +

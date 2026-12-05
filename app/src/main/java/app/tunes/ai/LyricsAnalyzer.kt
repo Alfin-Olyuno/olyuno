@@ -167,7 +167,6 @@ class LyricsAnalyzer(cacheDir: File) {
             val body = JSONObject()
                 .put("systemInstruction", textContent(null, system))
                 .put("contents", JSONArray().put(textContent("user", user)))
-                .put("generationConfig", JSONObject().put("temperature", 0.3))
             call(deviceId, modelId, body)
         }
 

@@ -55,7 +55,7 @@ class AppContainer(context: Context) {
     val translations = TranslationRepository(
         context.cacheDir,
         gemini = { system, user ->
-            lyricsAnalyzer.generate(aiPrefs.deviceId, aiPrefs.idOf(app.tunes.data.AiModel.Olyuno35), system, user)
+            lyricsAnalyzer.generate(aiPrefs.deviceId, app.tunes.lyrics.TranslationPrompt.MODEL, system, user)
         },
     )
     val info = InfoStore(context)
