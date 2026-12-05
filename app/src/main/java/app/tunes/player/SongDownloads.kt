@@ -362,9 +362,16 @@ class SongDownloads(
             val c = caches.value
             val dataSource = c.downloadFactory().createDataSource()
             val spec = DataSpec.Builder().setUri("tunes://$id").setKey(id).build()
+            // Callback datang tiap potongan data (puluhan kali per detik). Kemajuan baru dikirim ke UI kalau
+            // naik minimal 1% (atau selesai), supaya halaman yang memantau unduhan tidak direkomposisi terus.
+            var lastSent = -1f
             val writer = CacheWriter(dataSource, spec, null) { requestLength, bytesCached, _ ->
                 if (requestLength > 0) {
-                    _progress.update { it + (id to (bytesCached.toFloat() / requestLength).coerceIn(0f, 1f)) }
+                    val f = (bytesCached.toFloat() / requestLength).coerceIn(0f, 1f)
+                    if (f >= 1f || f - lastSent >= 0.01f) {
+                        lastSent = f
+                        _progress.update { it + (id to f) }
+                    }
                 }
             }
             val handle = currentCoroutineContext()[Job]!!.invokeOnCompletion { cause ->

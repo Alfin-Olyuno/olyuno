@@ -60,6 +60,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.tunes.MainViewModel
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import app.tunes.i18n.t
 
@@ -88,6 +89,9 @@ fun OlyunoRoot(
     val collectionState by vm.collection.collectAsStateWithLifecycle()
     val account by vm.shownAccount.collectAsStateWithLifecycle()
     val hasCustomName = vm.customAccountName.collectAsStateWithLifecycle().value != null
+    val hasCustomPhoto = vm.customAccountPhoto.collectAsStateWithLifecycle().value != null
+    // Akun apa adanya (nama asli Google), untuk baris "Akun Google" di Profil Anda.
+    val rawAccount by vm.account.collectAsStateWithLifecycle()
     val autoSync by vm.autoSync.collectAsStateWithLifecycle()
     val historyEntries by vm.historyEntries.collectAsStateWithLifecycle()
     val eqState by vm.equalizer.collectAsStateWithLifecycle()
@@ -122,10 +126,14 @@ fun OlyunoRoot(
     // libraryPage 7 = daftar Playlist pintar, 8 = isi satu playlist pintar (id-nya di sini).
     var smartListId by rememberSaveable { mutableStateOf(SmartList.Top.id) }
     val localPlaylists by vm.localPlaylists.collectAsStateWithLifecycle()
-    // Halaman penuh dari tab Anda: -1 tidak ada, 0 Ekualiser, 1 Riwayat lagu, 2 Informasi, 3 Pengaturan, 4 Tampilan, 11 Statistik & Rekap (satu halaman), 14 Streak, 15 Cari lagu (suara), 16 Olyuno AI.
+    // Halaman penuh dari tab Anda: -1 tidak ada, 0 Ekualiser, 1 Riwayat lagu, 2 Informasi, 3 Pengaturan, 4 Tampilan, 11 Statistik (tombol Recap di dalamnya membuka Recap layar penuh), 14 Streak, 15 Cari lagu (suara), 16 Olyuno AI, 19 Profil Anda, 20 Ikon aplikasi.
     var andaPage by rememberSaveable { mutableIntStateOf(-1) }
+    // Recap layar penuh, dibuka dari tombol Recap di halaman Statistik.
+    var showRecap by rememberSaveable { mutableStateOf(false) }
     // Halaman Tentang Olyuno (andaPage == 12) bisa dibuka dari tab Anda atau Pengaturan; ini halaman tujuan saat kembali (-1 atau 3).
     var aboutBackTo by rememberSaveable { mutableIntStateOf(-1) }
+    // Halaman Profil Anda (andaPage == 19) bisa dibuka dari tab Anda atau Pengaturan; ini halaman tujuan saat kembali (-1 atau 3).
+    var profileBackTo by rememberSaveable { mutableIntStateOf(-1) }
     var showLogin by rememberSaveable { mutableStateOf(false) }
     // Halaman "Akun" (perpustakaan akun YouTube Music), dibuka dari panah di "Mix untukmu" di Beranda.
     var accountPage by rememberSaveable { mutableStateOf(false) }
@@ -141,7 +149,13 @@ fun OlyunoRoot(
         // 1:1 dengan jari: layar pemutar naik / turun sejauh jari bergeser (jarak penuh = tinggi layar).
         playerSheet.rangePx = with(density) { screenH.dp.toPx() }
     }
-    LaunchedEffect(showPlayer) { playerSheet.animateTo(showPlayer) }
+    // Dibuka dari luar app (kartu Dynamic Island, widget, notifikasi): pemutar dipasang langsung terbuka tanpa animasi,
+    // supaya tidak ada animasi yang habis selagi jendela belum tergambar (layar tertinggal gelap tanpa pemutar).
+    var openInstantly by remember { mutableStateOf(false) }
+    LaunchedEffect(showPlayer) {
+        if (showPlayer && openInstantly) playerSheet.jumpTo(true) else playerSheet.animateTo(showPlayer)
+        openInstantly = false
+    }
     // Permintaan "Olyuno AI" dari menu lirik di layar pemutar: tutup pemutar, buka halamannya, mulai analisis.
     val analysisRequest by vm.lyricsAnalysisRequest.collectAsStateWithLifecycle()
     LaunchedEffect(analysisRequest) {
@@ -156,9 +170,23 @@ fun OlyunoRoot(
     val currentId = player.current?.videoId
 
     // Dari ketukan notifikasi: buka layar pemutar begitu lagu sudah terhubung.
+    // Dari kartu Dynamic Island / widget, aplikasi baru kembali dari latar: animasi buka harus dimulai setelah
+    // aplikasi benar-benar tampil (RESUMED) dan satu frame tergambar. Kalau dimulai lebih awal, animasinya habis
+    // selagi jendela belum tergambar dan layar tertinggal gelap tanpa pemutar sampai disentuh.
+    val openView = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(openPlayerRequest, currentId) {
         if (openPlayerRequest && currentId != null) {
+            infoLifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) }
+            androidx.compose.runtime.withFrameNanos { }
+            delay(80)
+            openInstantly = true
             showPlayer = true
+            // Dorong gambar ulang berkali-kali (~0,8 detik) sampai jendela benar-benar tergambar, tanpa menunggu sentuhan.
+            repeat(16) {
+                openView.invalidate()
+                openView.postInvalidateOnAnimation()
+                delay(50)
+            }
             onOpenPlayerConsumed()
         }
     }
@@ -227,7 +255,13 @@ fun OlyunoRoot(
     }
 
     // Keluar akun: halaman Akun ditutup.
-    LaunchedEffect(account) { if (account == null) accountPage = false }
+    LaunchedEffect(account) {
+        if (account == null) {
+            accountPage = false
+            // Profil Anda hanya ada saat masuk (mis. sesi habis): tutup.
+            if (andaPage == 19) andaPage = profileBackTo
+        }
+    }
 
     // Tutup layar pemutar kalau tidak ada lagu lagi.
     LaunchedEffect(currentId) {
@@ -258,14 +292,19 @@ fun OlyunoRoot(
     androidx.compose.runtime.SideEffect { prevCovered[0] = baseCovered }
 
     // Latar akar berwarna sama dengan latar halaman: celah di tepi saat halaman bergeser tidak menampakkan jendela.
+    val highRefresh by vm.highRefresh.collectAsStateWithLifecycle()
+    val highRefreshBoost = rememberHighRefreshBoost()
+    // Hanya State-nya yang dibagikan (tidak dibaca di sini), jadi tick posisi tidak merekomposisi akar.
+    val positionState = vm.position.collectAsStateWithLifecycle()
     androidx.compose.runtime.CompositionLocalProvider(
         LocalPlayerSheet provides playerSheet,
         LocalMiniFromTabs provides miniFromTabs,
+        LocalPlayerPosition provides positionState,
     ) {
-    Box(Modifier.fillMaxSize().pageBackdrop()) {
+    Box(Modifier.fillMaxSize().pageBackdrop().highRefreshTouch(highRefreshBoost, highRefresh)) {
         // Landscape: sisi kiri/kanan menjauhi lekuk kamera & bilah navigasi sisi; di portrait tidak ada efeknya.
         Box(Modifier.fillMaxSize().safeHorizontalPadding()) {
-        HighRefreshKeeper(enabled = vm.highRefresh.collectAsStateWithLifecycle().value)
+        HighRefreshKeeper(enabled = highRefresh, boost = highRefreshBoost)
         androidx.compose.runtime.CompositionLocalProvider(LocalGlass provides glass) {
         Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -336,8 +375,10 @@ fun OlyunoRoot(
                     )
                     else -> AndaScreen(
                         account = account,
-                        hasCustomName = hasCustomName,
-                        onRenameAccount = vm::setAccountName,
+                        onOpenProfile = {
+                            profileBackTo = -1
+                            andaPage = 19
+                        },
                         onLogin = { showLogin = true },
                         onLogout = { showLogoutConfirm = true },
                         onExport = {
@@ -564,8 +605,10 @@ fun OlyunoRoot(
                 currentId = currentId,
                 onBack = { andaPage = -1 },
                 onOpenPlayer = { showPlayer = true },
+                onOpenRecap = { showRecap = true },
             )
         }
+        if (showRecap) RecapDialog(vm = vm, onDismiss = { showRecap = false })
 
         // Streak: dibuka dari kartu di Beranda atau menu di tab Anda.
         PageTransition(visible = andaPage == 14) {
@@ -589,14 +632,15 @@ fun OlyunoRoot(
             )
         }
 
-        PageTransition(visible = andaPage in 3..10 || andaPage == 13 || andaPage == 17 || (andaPage == 12 && aboutBackTo == 3), covered = andaPage >= 4) {
+        PageTransition(visible = andaPage in 3..10 || andaPage == 13 || andaPage == 17 || andaPage == 18 || (andaPage == 12 && aboutBackTo == 3) || (andaPage == 19 && profileBackTo == 3), covered = andaPage >= 4) {
             SettingsPage(
                 account = account,
-                hasCustomName = hasCustomName,
-                onRenameAccount = vm::setAccountName,
+                onOpenProfile = {
+                    profileBackTo = 3
+                    andaPage = 19
+                },
                 autoSync = autoSync,
                 onAutoSyncChange = vm::setAutoSync,
-                onLogout = { showLogoutConfirm = true },
                 onOpenAppearance = { andaPage = 4 },
                 onOpenLanguage = { andaPage = 6 },
                 onOpenPlayback = { andaPage = 8 },
@@ -615,13 +659,39 @@ fun OlyunoRoot(
             )
         }
 
-        PageTransition(visible = andaPage in 4..5 || andaPage == 9, covered = andaPage == 5 || andaPage == 9) {
+        // Profil Anda: foto, nama, angka ringkas, ganti nama, sinkronisasi, dan Keluar. Isi terakhir ditahan supaya
+        // halaman tetap utuh selama animasi keluar (mis. setelah Keluar).
+        val heldProfileAccount = remember { mutableStateOf(account) }
+        if (account != null) heldProfileAccount.value = account
+        PageTransition(visible = andaPage == 19) {
+            heldProfileAccount.value?.let { shown ->
+                ProfilePage(
+                    account = shown,
+                    hasCustomName = hasCustomName,
+                    googleLabel = shown.email ?: rawAccount?.email ?: "–",
+                    onRenameAccount = vm::setAccountName,
+                    hasCustomPhoto = hasCustomPhoto,
+                    onPickPhoto = vm::setAccountPhoto,
+                    onResetPhoto = vm::resetAccountPhoto,
+                    autoSync = autoSync,
+                    onAutoSyncChange = vm::setAutoSync,
+                    onLogout = { showLogoutConfirm = true },
+                    vm = vm,
+                    player = player,
+                    onBack = { andaPage = profileBackTo },
+                    onOpenPlayer = { showPlayer = true },
+                )
+            }
+        }
+
+        PageTransition(visible = andaPage in 4..5 || andaPage == 9 || andaPage == 18, covered = andaPage == 5 || andaPage == 9 || andaPage == 18) {
             AppearancePage(
                 vm = vm,
                 player = player,
                 onBack = { andaPage = 3 },
                 onOpenPlayer = { showPlayer = true },
                 onOpenTheme = { andaPage = 5 },
+                onOpenStyle = { andaPage = 18 },
                 onOpenDynamicIsland = { andaPage = 9 },
             )
         }
@@ -694,6 +764,15 @@ fun OlyunoRoot(
                 vm = vm,
                 player = player,
                 onBack = { andaPage = 3 },
+                onOpenPlayer = { showPlayer = true },
+            )
+        }
+
+        PageTransition(visible = andaPage == 18) {
+            StylePage(
+                vm = vm,
+                player = player,
+                onBack = { andaPage = 4 },
                 onOpenPlayer = { showPlayer = true },
             )
         }

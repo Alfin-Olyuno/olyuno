@@ -1,5 +1,6 @@
 package app.tunes.ui
 
+import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -72,11 +73,16 @@ fun AppearancePage(
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
     onOpenTheme: () -> Unit,
+    onOpenStyle: () -> Unit,
     onOpenDynamicIsland: () -> Unit,
 ) {
     val mode by vm.colorMode.collectAsStateWithLifecycle()
     val custom by vm.customColor.collectAsStateWithLifecycle()
     val style by vm.uiStyle.collectAsStateWithLifecycle()
+    val uiFont by vm.appFont.collectAsStateWithLifecycle()
+    val uiAccent by vm.uiAccent.collectAsStateWithLifecycle()
+    val uiShimmer by vm.shimmerLevel.collectAsStateWithLifecycle()
+    val activePreset = app.tunes.data.activeUiPreset(mode, custom, style, uiFont, uiAccent, uiShimmer)
     val smoothAnim by vm.smoothAnim.collectAsStateWithLifecycle()
     val highRefresh by vm.highRefresh.collectAsStateWithLifecycle()
     val batterySaver by vm.batterySaver.collectAsStateWithLifecycle()
@@ -91,6 +97,7 @@ fun AppearancePage(
     var showPlayerBgDialog by rememberSaveable { mutableStateOf(false) }
     var showSheet by rememberSaveable { mutableStateOf(false) }
     var showStyleSheet by rememberSaveable { mutableStateOf(false) }
+    var showIconSheet by rememberSaveable { mutableStateOf(false) }
 
     SubPage(title = t("Tampilan"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         Column(
@@ -101,6 +108,19 @@ fun AppearancePage(
         ) {
             SectionTitle(t("Tampilan aplikasi"))
             MenuGroup {
+                MenuRow(
+                    leading = { MenuBadge(Icons.Rounded.Brush) },
+                    label = t("Gaya UI"),
+                    onClick = onOpenStyle,
+                ) { ValueText(activePreset?.let { t(it.label) } ?: t("Kustom")) }
+                MenuDivider()
+                // Ikon aplikasi: state Compose, jadi nilai di kanan ikut berubah begitu ikon dipilih di sheet (ikon launcher berganti saat sheet ditutup).
+                MenuRow(
+                    leading = { MenuBadge(Icons.Rounded.Smartphone) },
+                    label = t("Ikon aplikasi"),
+                    onClick = { showIconSheet = true },
+                ) { ValueText(iconDisplayName(app.tunes.data.AppIcons.selected)) }
+                MenuDivider()
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.Palette) },
                     label = t("Warna tampilan"),
@@ -266,6 +286,10 @@ fun AppearancePage(
         )
     }
 
+    if (showIconSheet) {
+        AppIconSheet(onDismiss = { showIconSheet = false })
+    }
+
     if (showStyleSheet) {
         StyleDialog(
             current = style,
@@ -412,9 +436,22 @@ internal fun CustomColorPicker(
             }
         }
         Spacer(Modifier.height(8.dp))
-        PickerSlider(t("Rona"), h, 0f..360f, { h = it; emit(false) }) { emit(true) }
-        PickerSlider(t("Kejenuhan"), s, 0f..1f, { s = it; emit(false) }) { emit(true) }
-        PickerSlider(t("Kecerahan"), v, 0f..maxValue, { v = it; emit(false) }) { emit(true) }
+        val thumbNow = Color.hsv(h, s, v)
+        PickerSlider(
+            t("Rona"), h, 0f..360f, { h = it; emit(false) },
+            gradient = List(7) { Color.hsv(it * 60f, 1f, 1f) }, thumbColor = thumbNow,
+            valueLabel = { "${it.roundToInt()}°" },
+        ) { emit(true) }
+        PickerSlider(
+            t("Kejenuhan"), s, 0f..1f, { s = it; emit(false) },
+            gradient = listOf(Color.hsv(h, 0f, v), Color.hsv(h, 1f, v)), thumbColor = thumbNow,
+            valueLabel = { "${(it * 100).roundToInt()}%" },
+        ) { emit(true) }
+        PickerSlider(
+            t("Kecerahan"), v, 0f..maxValue, { v = it; emit(false) },
+            gradient = listOf(Color.Black, Color.hsv(h, s, maxValue)), thumbColor = thumbNow,
+            valueLabel = { "${(it * 100).roundToInt()}%" },
+        ) { emit(true) }
     }
 }
 
@@ -424,15 +461,21 @@ private fun PickerSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit,
+    gradient: List<Color>,
+    thumbColor: Color,
+    valueLabel: (Float) -> String,
     onFinished: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(92.dp))
-        GuardedSlider(
+        CleanSlider(
             value = value,
             onValueChange = onChange,
             valueRange = range,
             onValueChangeFinished = onFinished,
+            gradient = gradient,
+            thumbColor = thumbColor,
+            valueLabel = valueLabel,
             modifier = Modifier.weight(1f),
         )
     }
@@ -642,7 +685,7 @@ private fun BatterySaverDialog(
         t("Animasi smooth") to t("Bilah navigasi dan pemutar mini tidak lagi beranimasi."),
         t("Gaya tampilan Kaca") to t("Diganti Biasa: tanpa efek blur dan transparan."),
         t("Background thumbnail") to t("Latar layar pemutar berupa gradien warna, bukan gambar kabur."),
-        t("Kilau skeleton") to t("Dimatikan: kerangka saat memuat tampil diam."),
+        t("Loading skeleton") to t("Dimatikan: kerangka saat memuat tampil diam."),
     )
     IosDialog(
         onDismiss = onDismiss,

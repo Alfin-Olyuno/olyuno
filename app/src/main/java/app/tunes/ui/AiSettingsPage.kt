@@ -87,7 +87,7 @@ fun AiSettingsPage(
             SectionTitle(t("Privasi"))
             MenuGroup {
                 Text(
-                    t("Pertanyaan, judul lagu, nama artis, lirik, dan hasil pencarian yang kamu minta lewat Olyuno AI dikirim ke server Olyuno."),
+                    t("Pertanyaan, judul, artis, lirik, dan hasil pencarian lewat Olyuno AI dikirim ke server Olyuno."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),

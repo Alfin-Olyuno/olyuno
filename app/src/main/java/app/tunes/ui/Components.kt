@@ -114,15 +114,19 @@ fun Artwork(
 ) {
     val context = LocalContext.current
     var loading by remember(url) { mutableStateOf(url != null) }
+    // Request dibuat sekali per url, bukan di setiap rekomposisi (daftar panjang punya banyak sampul).
+    val request = remember(url) {
+        url?.let { ImageRequest.Builder(context).data(it).crossfade(true).build() }
+    }
     Box(
         modifier = modifier
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
-        if (url != null) {
+        if (request != null) {
             AsyncImage(
-                model = ImageRequest.Builder(context).data(url).crossfade(true).build(),
+                model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -149,17 +153,20 @@ fun SongRow(
     menu: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
     /** null = mode biasa; true/false = mode pilih manual (centang menggantikan menu titik tiga). */
     selected: Boolean? = null,
+    /** Urutan baris untuk gerak masuk berurutan (0..9); -1 = tanpa gerak masuk. */
+    enterIndex: Int = -1,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
+            .staggerIn(enterIndex)
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(
                 if (isCurrent && highlightCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.Transparent,
             )
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.985f, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -370,6 +377,11 @@ private fun MiniLikeButton(song: SongItem) {
  *  - ketukan biasa tidak mengubah apa pun (tetap membuka pemutar);
  *  - posisi hanya dikirim sekali, saat jari dilepas (bukan tiap frame), dan geseran bersifat relatif sehingga tidak melompat.
  */
+/** Posisi lagu terkini (ms). Dibaca hanya oleh komponen yang menampilkannya; disediakan dari akar aplikasi. */
+val LocalPlayerPosition = androidx.compose.runtime.compositionLocalOf<androidx.compose.runtime.State<Long>> {
+    androidx.compose.runtime.mutableStateOf(0L)
+}
+
 @Composable
 private fun MiniProgressLine(
     state: PlayerState,
@@ -378,7 +390,8 @@ private fun MiniProgressLine(
     onActiveChange: (Boolean) -> Unit = {},
 ) {
     val duration = state.durationMs
-    val target = if (duration > 0L) (state.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val position = LocalPlayerPosition.current.value
+    val target = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
     var dragFrac by remember { mutableStateOf<Float?>(null) }
     // Setelah dilepas, tahan posisi hasil geseran sebentar sampai pemutar benar-benar pindah (hindari kedip mundur).
     var held by remember { mutableStateOf<Float?>(null) }
@@ -392,7 +405,8 @@ private fun MiniProgressLine(
     val active = dragging || pressed
     LaunchedEffect(active) { onActiveChange(active) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onActiveChange(false) } }
-    val fraction = dragFrac ?: held ?: animated
+    // Dibaca di fase gambar (di dalam Canvas), bukan di komposisi: animasi progres tidak merekomposisi tiap frame.
+    val fractionNow = { dragFrac ?: held ?: animated }
     // Garis tipis saat diam, membesar jelas saat ditekan atau digeser. Tanpa bulatan penanda.
     val thick by animateFloatAsState(
         if (active) 10f else 2f,
@@ -474,6 +488,7 @@ private fun MiniProgressLine(
         Canvas(Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter)) {
             val h = thick.dp.toPx()
             val r = CornerRadius(h / 2f)
+            val fraction = fractionNow()
             drawRoundRect(track, size = Size(size.width, h), cornerRadius = r)
             if (fraction > 0f) drawRoundRect(fill, size = Size(size.width * fraction, h), cornerRadius = r)
         }
@@ -525,6 +540,22 @@ fun playCircleColors(): PlayCircleColors? {
     val appearance = remember(context) { (context.applicationContext as OlyunoApp).container.appearance }
     val mode by appearance.mode.collectAsState()
     val scheme = MaterialTheme.colorScheme
+    // Di dalam layar pemutar, warna tombol mengikuti warna latar pemutar (dari cover lagu), bukan Warna tampilan app,
+    // supaya tombol hitam tidak lenyap di latar gelap dan tombol putih tidak lenyap di latar terang.
+    val backdrop = LocalPlayerBackdrop.current
+    if (backdrop != null) {
+        val bgLum = backdrop.luminance()
+        val onBg = if (bgLum > 0.5f) Color.Black else Color.White
+        val onBgInv = if (bgLum > 0.5f) Color.White else Color.Black
+        return when (mode) {
+            app.tunes.data.ColorMode.System -> null
+            app.tunes.data.ColorMode.Dark, app.tunes.data.ColorMode.Light -> PlayCircleColors(onBg, onBgInv)
+            // Kustom: tetap warna aksen kalau kontrasnya cukup terhadap latar pemutar, kalau tidak hitam/putih.
+            app.tunes.data.ColorMode.Custom ->
+                if (contrastRatio(scheme.primary, backdrop) >= 3f) PlayCircleColors(scheme.primary, scheme.onPrimary)
+                else PlayCircleColors(onBg, onBgInv)
+        }
+    }
     return when (mode) {
         app.tunes.data.ColorMode.System -> null
         app.tunes.data.ColorMode.Dark -> PlayCircleColors(Color.White, Color.Black)
@@ -534,12 +565,43 @@ fun playCircleColors(): PlayCircleColors? {
 }
 
 /**
+ * Warna latar layar pemutar (rata-rata gradien dari cover lagu atau warna kustom). Diisi NowPlayingScreen; null di
+ * luar layar pemutar, jadi bagian app lain tidak terpengaruh.
+ */
+val LocalPlayerBackdrop = androidx.compose.runtime.compositionLocalOf<Color?> { null }
+
+/** Rasio kontras WCAG antara dua warna (1 sampai 21). */
+fun contrastRatio(a: Color, b: Color): Float {
+    val la = a.luminance()
+    val lb = b.luminance()
+    return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
+}
+
+/**
  * Warna ikon tombol (tanpa bulatan) mengikuti Warna tampilan:
  * Hitam = putih; Putih = hitam; Kustom = warna aksen turunan latar kustom;
  * Ikuti sistem = null (pakai warna bawaan).
  */
 @Composable
 fun invertedIconColor(): Color? = playCircleColors()?.circle
+
+/** Isian tombol/chip berisian ([container]) dan warna isi di atasnya ([content]). */
+class SolidColors(val container: Color, val content: Color)
+
+/**
+ * Warna tombol dan chip berisian yang dipilih: hitam di tampilan terang (Putih / Ikuti sistem terang), putih di
+ * tampilan gelap (Hitam / Ikuti sistem gelap), aksen turunan latar di Kustom. Semuanya diambil dari skema warna
+ * aktif (primary / onPrimary), jadi selalu berlawanan dengan latar dan tidak pernah menyatu. Di layar pemutar,
+ * warnanya mengikuti latar pemutar (lihat [playCircleColors]). Teks di atas isian terang dibuat hitam.
+ */
+@Composable
+fun solidColors(): SolidColors {
+    val scheme = MaterialTheme.colorScheme
+    val pc = if (LocalPlayerBackdrop.current != null) playCircleColors() else null
+    val container = pc?.circle ?: scheme.primary
+    val content = if (isLightFill(container)) Color.Black else (pc?.icon ?: scheme.onPrimary)
+    return SolidColors(container, content)
+}
 
 /** Tampilan terang: Putih, atau Ikuti sistem saat sistem terang (Kustom dan gelap tidak termasuk). */
 @Composable
@@ -577,6 +639,54 @@ private fun PlayPauseButton(state: PlayerState, onToggle: () -> Unit) {
             ShimmerBox(Modifier.size(24.dp), CircleShape, tint)
         } else {
             PlayPauseIcon(state.isPlaying, tint = tint ?: androidx.compose.material3.LocalContentColor.current)
+        }
+    }
+}
+
+/** Keadaan tombol utama di halaman daftar lagu (Album, Playlist, Artis, dll.). */
+internal enum class PlayButtonMode { Play, Pause, Resume }
+
+/**
+ * Tombol utama halaman daftar lagu: kalau lagu yang sedang aktif berasal dari [songs] dan sedang diputar jadi
+ * [PlayButtonMode.Pause] (Jeda); aktif tapi sedang dijeda jadi [PlayButtonMode.Resume] (Lanjutkan); selain itu
+ * [PlayButtonMode.Play] (Putar dari awal).
+ */
+@Composable
+internal fun rememberPlayButtonMode(player: app.tunes.player.PlayerState, songs: List<app.tunes.innertube.SongItem>?): PlayButtonMode {
+    val currentId = player.current?.videoId
+    val fromHere = remember(songs, currentId) {
+        currentId != null && songs != null && songs.any { it.videoId == currentId }
+    }
+    return when {
+        !fromHere -> PlayButtonMode.Play
+        player.isPlaying -> PlayButtonMode.Pause
+        else -> PlayButtonMode.Resume
+    }
+}
+
+/** Isi tombol utama (ikon + label) yang bergantian memudar saat [mode] berubah; lebar tombol tidak berubah. */
+@Composable
+internal fun PlayButtonContent(mode: PlayButtonMode, iconSize: androidx.compose.ui.unit.Dp?, label: @Composable (String) -> Unit) {
+    val smooth = LocalSmoothAnim.current
+    Crossfade(
+        targetState = mode,
+        animationSpec = if (smooth) tween(180) else snap(),
+        label = "playButtonMode",
+    ) { m ->
+        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Icon(
+                if (m == PlayButtonMode.Pause) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = null,
+                modifier = if (iconSize != null) Modifier.size(iconSize) else Modifier,
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+            label(
+                when (m) {
+                    PlayButtonMode.Play -> t("Putar")
+                    PlayButtonMode.Pause -> t("Jeda")
+                    PlayButtonMode.Resume -> t("Lanjutkan")
+                },
+            )
         }
     }
 }

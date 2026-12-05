@@ -20,6 +20,7 @@ import app.tunes.innertube.SongItem
 import app.tunes.innertube.MixPlaylist
 import app.tunes.innertube.AccountTab
 import app.tunes.innertube.accountInfo
+import app.tunes.innertube.refreshEmail
 import app.tunes.innertube.isAuthError
 import app.tunes.innertube.fallbackGenres
 import app.tunes.innertube.genres
@@ -102,11 +103,24 @@ sealed interface SearchState {
     data object Idle : SearchState
     data object Loading : SearchState
     data class Error(val message: String) : SearchState
-    data class Results(val results: SearchResults) : SearchState
+    /** Pencarian selesai tapi tidak ada yang cocok untuk [query]. */
+    data class Empty(val query: String) : SearchState
+    /**
+     * [fixed] != null: hasil untuk kata hasil koreksi, [original] = yang diketik user.
+     * [fromCache]: hasil diambil dari cache sesi ini (tanpa permintaan jaringan).
+     */
+    data class Results(
+        val results: SearchResults,
+        val fixed: String? = null,
+        val original: String? = null,
+        val fromCache: Boolean = false,
+    ) : SearchState
 }
 
 // Cari lagu: berapa kandidat teratas yang dicocokkan ke lirik asli, dari sumber mana saja, dan batasnya.
 /** Bagian "Mirip dengan" di Beranda: maksimal tiga, dicoba dari beberapa artis acak karena tidak semua punya artis mirip. */
+/** Lagu yang diputar di perangkat dalam rentang ini selalu tampil di depan Terakhir dilihat, walau riwayat akun belum memuatnya. */
+private const val RECENT_LOCAL_WINDOW_MS = 24L * 60 * 60 * 1000
 private const val MAX_SIMILAR_SECTIONS = 3
 private const val SIMILAR_CANDIDATES = 5
 
@@ -132,6 +146,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val connection = PlayerConnection(app, viewModelScope)
     val player: StateFlow<PlayerState> = connection.state
+
+    /** Posisi lagu (ms), dipisah dari [player] supaya tick 500 ms tidak merekomposisi seluruh layar. */
+    val position: StateFlow<Long> = connection.position
 
     // ---------------------------------------------------------------- search
     private val _query = MutableStateFlow("")
@@ -191,16 +208,114 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         runSearch(q)
     }
 
-    private fun runSearch(q: String) {
+    // Cache hasil cari selama sesi (kata kunci huruf kecil -> hasil), supaya cari ulang langsung tampil.
+    private val searchCache = HashMap<String, SearchResults>()
+
+    // Lagu tambahan untuk filter "Lagu" (gulir sampai bawah = muat lagi).
+    private val _moreSongs = MutableStateFlow<List<SongItem>>(emptyList())
+    val moreSongs: StateFlow<List<SongItem>> = _moreSongs.asStateFlow()
+    private val _moreLoading = MutableStateFlow(false)
+    val moreLoading: StateFlow<Boolean> = _moreLoading.asStateFlow()
+    private val _moreDone = MutableStateFlow(false)
+    val moreDone: StateFlow<Boolean> = _moreDone.asStateFlow()
+    private var morePage = 0
+    private var moreJob: Job? = null
+
+    private fun resetMoreSongs() {
+        moreJob?.cancel()
+        _moreSongs.value = emptyList()
+        _moreLoading.value = false
+        _moreDone.value = false
+        morePage = 0
+    }
+
+    /** Muat lagi untuk filter Lagu: tiap panggilan satu halaman tambahan, maksimal 3 halaman. */
+    fun loadMoreSongs() {
+        val s = _search.value as? SearchState.Results ?: return
+        if (_moreLoading.value || _moreDone.value) return
+        val base = s.fixed ?: s.original ?: _query.value.trim()
+        if (base.isEmpty()) return
+        val suffixes = listOf("lagu", "terbaik", "official")
+        if (morePage >= suffixes.size) { _moreDone.value = true; return }
+        val suffix = suffixes[morePage]
+        moreJob = viewModelScope.launch {
+            _moreLoading.value = true
+            try {
+                val known = (s.results.top.filterIsInstance<app.tunes.innertube.SearchHit.Track>().map { it.song } + s.results.songs + _moreSongs.value)
+                    .map { it.videoId }.toHashSet()
+                val extra = innerTube.search("$base $suffix").filter { known.add(it.videoId) }
+                _moreSongs.value = _moreSongs.value + extra
+                morePage++
+                if (extra.isEmpty() || morePage >= suffixes.size) _moreDone.value = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _moreDone.value = true
+            } finally {
+                _moreLoading.value = false
+            }
+        }
+    }
+
+    private fun lev(a: String, b: String): Int {
+        val d = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            var prev = d[0]; d[0] = i
+            for (j in 1..b.length) {
+                val tmp = d[j]
+                d[j] = minOf(d[j] + 1, d[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1)
+                prev = tmp
+            }
+        }
+        return d[b.length]
+    }
+
+    /** Salah ketik: cari kandidat terdekat dari saran YouTube Music + riwayat pencarian. Null kalau tidak ada yang mirip. */
+    private suspend fun correctionFor(q: String): String? {
+        val n = q.lowercase().trim()
+        val pool = try { innerTube.searchSuggestions(q) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() } +
+            container.searchHistory.items.value
+        val limit = maxOf(1, n.length / 4)
+        var best: String? = null
+        var bd = Int.MAX_VALUE
+        for (cand in pool) {
+            val c = cand.lowercase().trim()
+            // Bandingkan dengan seluruh saran dan dengan tiap kata di dalamnya.
+            for (part in listOf(c) + c.split(' ')) {
+                if (part.length < 3 || part == n) continue
+                val d = lev(n, part)
+                if (d < bd) { bd = d; best = cand.trim() }
+            }
+        }
+        return if (bd in 1..limit) best else null
+    }
+
+    private fun runSearch(q: String, correct: Boolean = true) {
         suggestJob?.cancel()
         _suggestions.value = emptyList()
         searchJob?.cancel()
+        resetMoreSongs()
         searchJob = viewModelScope.launch {
+            val key = (if (correct) "" else "!") + q.lowercase()
+            val cached = searchCache[key]
+            if (cached != null) {
+                _search.value = SearchState.Results(cached, fromCache = true)
+                return@launch
+            }
             _search.value = SearchState.Loading
             _search.value = try {
                 val results = innerTube.searchAll(q)
-                if (results.isEmpty) SearchState.Error(t("Tidak ada hasil untuk \"%s\"", q))
-                else SearchState.Results(results)
+                if (!results.isEmpty) {
+                    searchCache[key] = results
+                    SearchState.Results(results)
+                } else {
+                    val fixed = if (correct) correctionFor(q) else null
+                    val fixedResults = fixed?.let { innerTube.searchAll(it) }
+                    if (fixed != null && fixedResults != null && !fixedResults.isEmpty) {
+                        searchCache[key] = fixedResults
+                        SearchState.Results(fixedResults, fixed = fixed, original = q)
+                    } else SearchState.Empty(q)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -208,6 +323,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** "Cari '<kata>' saja": cari persis yang diketik, tanpa koreksi. */
+    fun searchLiteral(q: String) {
+        _query.value = q
+        runSearch(q.trim(), correct = false)
+    }
+
+    /** Hapus semua riwayat pencarian (tombol Hapus semua di tab Cari). */
+    fun clearAllSearchHistory() = container.searchHistory.clear()
 
     /** Riwayat kata kunci pencarian, terbaru di depan. */
     val searchHistory: StateFlow<List<String>> = container.searchHistory.items
@@ -1291,11 +1415,71 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Akun untuk ditampilkan: sama dengan [account] tapi namanya diganti nama kustom bila ada. Hanya untuk tampilan;
      * logika sinkronisasi tetap memakai [account] (nama asli).
      */
-    val shownAccount: StateFlow<AccountInfo?> = kotlinx.coroutines.flow.combine(container.account.account, container.account.customName) { acc, custom ->
-        if (acc != null && custom != null) acc.copy(name = custom) else acc
+    val shownAccount: StateFlow<AccountInfo?> = kotlinx.coroutines.flow.combine(
+        container.account.account,
+        container.account.customName,
+        container.account.customPhoto,
+    ) { acc, custom, photo ->
+        var shown = acc
+        if (shown != null && custom != null) shown = shown.copy(name = custom)
+        if (shown != null && photo != null) shown = shown.copy(photoUrl = android.net.Uri.fromFile(java.io.File(photo)).toString())
+        shown
     }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, container.account.account.value)
 
     fun setAccountName(name: String) = container.account.setCustomName(name)
+
+    /** Foto profil buatan pengguna (hanya di Olyuno); null = pakai foto asli akun. */
+    val customAccountPhoto: StateFlow<String?> = container.account.customPhoto
+
+    /**
+     * Pakai gambar [uri] (dari pemilih foto) sebagai foto profil: dipotong persegi di tengah, diputar sesuai EXIF,
+     * dikecilkan maksimal 512 px, lalu disimpan di penyimpanan internal app. Gagal = pesan singkat, foto lama tetap.
+     */
+    fun setAccountPhoto(uri: android.net.Uri) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val ctx = getApplication<Application>()
+            val saved = try {
+                val resolver = ctx.contentResolver
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1024) sample *= 2
+                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+                val decoded = resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+                    ?: error("decode")
+                val degrees = runCatching {
+                    resolver.openInputStream(uri)?.use {
+                        when (android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+                            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                            else -> 0f
+                        }
+                    } ?: 0f
+                }.getOrDefault(0f)
+                val side = minOf(decoded.width, decoded.height)
+                val matrix = android.graphics.Matrix().apply {
+                    postRotate(degrees)
+                    if (side > 512) postScale(512f / side, 512f / side)
+                }
+                val out = android.graphics.Bitmap.createBitmap(
+                    decoded, (decoded.width - side) / 2, (decoded.height - side) / 2, side, side, matrix, true,
+                )
+                // Nama unik per ganti foto supaya gambar lama di cache Coil tidak ikut tampil.
+                val file = java.io.File(ctx.filesDir, "profile_photo_${System.currentTimeMillis()}.jpg")
+                file.outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+                file.absolutePath
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (saved != null) container.account.setCustomPhoto(saved) else _messages.tryEmit(t("Gagal memakai foto ini."))
+        }
+    }
+
+    /** Kembali ke foto asli akun Google. */
+    fun resetAccountPhoto() = container.account.setCustomPhoto(null)
 
     /** Dipanggil setelah login di WebView selesai; [done] menerima true kalau akun berhasil dibaca. */
     fun completeLogin(cookie: String, done: (Boolean) -> Unit) {
@@ -1313,6 +1497,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 autoSyncNow()
             }
             done(info != null)
+        }
+    }
+
+    /** Akun yang masuk sebelum email dibaca: ambil emailnya sekali (diam-diam; gagal = dibiarkan kosong). */
+    private fun refreshAccountEmail() {
+        val acc = container.account.account.value ?: return
+        if (acc.email != null) return
+        val cookie = container.account.cookie() ?: return
+        viewModelScope.launch {
+            val email = try {
+                innerTube.refreshEmail(cookie)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (email != null) container.account.updateEmail(email)
         }
     }
 
@@ -1416,8 +1617,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _remoteHistory = MutableStateFlow<List<SongItem>?>(null)
 
     /** "Terakhir dilihat": riwayat akun YouTube Music kalau sudah masuk dan berhasil dimuat, selain itu riwayat lokal. */
-    val recent: StateFlow<List<SongItem>> = combine(history, _remoteHistory, account) { local, remote, acc ->
-        if (acc != null && !remote.isNullOrEmpty()) remote else local
+    /**
+     * Dipakai Lanjutkan di Beranda, halaman Terakhir dilihat, dan kartu AI. Sudah login: riwayat akun jadi dasar
+     * (lintas perangkat), tapi lagu yang diputar di perangkat ini dalam 24 jam terakhir selalu ditaruh di depan,
+     * karena riwayat akun terlambat memuat lagu baru atau tidak memuatnya sama sekali. Duplikat dibuang.
+     */
+    val recent: StateFlow<List<SongItem>> = combine(historyEntries, _remoteHistory, account) { local, remote, acc ->
+        if (acc != null && !remote.isNullOrEmpty()) {
+            val since = System.currentTimeMillis() - RECENT_LOCAL_WINDOW_MS
+            val fresh = local.filter { it.playedAt >= since }.map { it.song }
+            (fresh + remote).distinctBy { it.videoId }
+        } else local.map { it.song }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // ------------------------------------------------------------- unduhan
@@ -1711,6 +1921,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val uiStyle: StateFlow<app.tunes.data.UiStyle> = container.appearance.style
     fun setUiStyle(style: app.tunes.data.UiStyle) = container.appearance.setStyle(style)
     val smoothAnim: StateFlow<Boolean> = container.appearance.smoothAnim
+    val uiAccent: StateFlow<Int?> = container.appearance.accent
+    fun applyUiPreset(p: app.tunes.data.UiPreset) = container.appearance.applyPreset(p)
 
     /** Streak mendengarkan (lihat StreakStore). */
     val streak: StateFlow<app.tunes.data.StreakState> = container.streak.state
@@ -1742,8 +1954,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setSmoothAnim(enabled: Boolean) = container.appearance.setSmoothAnim(enabled)
     val batterySaver: StateFlow<Boolean> = container.appearance.batterySaver
     fun setBatterySaver(enabled: Boolean) = container.appearance.setBatterySaver(enabled)
-    fun setColorMode(mode: app.tunes.data.ColorMode) = container.appearance.setMode(mode)
-    fun setCustomColor(argb: Int, persist: Boolean) = container.appearance.setCustom(argb, persist)
+    fun setColorMode(mode: app.tunes.data.ColorMode) {
+        container.appearance.setAccent(null)
+        container.appearance.setMode(mode)
+    }
+    fun setCustomColor(argb: Int, persist: Boolean) {
+        if (persist) container.appearance.setAccent(null)
+        container.appearance.setCustom(argb, persist)
+    }
 
     /** Muat ulang riwayat dari akun (dipanggil saat halaman Terakhir dilihat dibuka). */
     fun refreshRecent() {
@@ -1783,6 +2001,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun resetEq() = container.equalizer.reset()
     fun applyEqPreset(preset: app.tunes.player.EqPreset) = container.equalizer.applyPreset(preset)
     fun setEqBass(strength: Int) = container.equalizer.setBass(strength)
+    fun saveEqPreset(name: String) = container.equalizer.saveCustomPreset(name)
+    fun applyCustomEqPreset(id: String) = container.equalizer.applyCustomPreset(id)
+    fun deleteCustomEqPreset(id: String) = container.equalizer.deleteCustomPreset(id)
 
     // ------------------------------------------------------------ informasi
     /** Id pesan informasi yang sudah dibuka pengguna. */
@@ -2005,6 +2226,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setIslandShowArtist(on: Boolean) = container.islandPrefs.setShowArtist(on)
     val islandShowTitle: StateFlow<Boolean> = container.islandPrefs.showTitle
     fun setIslandShowTitle(on: Boolean) = container.islandPrefs.setShowTitle(on)
+    val islandShowLyrics: StateFlow<Boolean> = container.islandPrefs.showLyrics
+    fun setIslandShowLyrics(on: Boolean) = container.islandPrefs.setShowLyrics(on)
     val islandOnlyWhenPlaying: StateFlow<Boolean> = container.islandPrefs.onlyWhenPlaying
     fun setIslandOnlyWhenPlaying(on: Boolean) = container.islandPrefs.setOnlyWhenPlaying(on)
     val islandSwipeToSkip: StateFlow<Boolean> = container.islandPrefs.swipeToSkip
@@ -2198,6 +2421,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadSimilar()
         loadNewReleases()
         autoSyncNow()
+        refreshAccountEmail()
         container.downloadNotifier
         container.downloads.resumePending()
         // Halaman paket unduhan yang sedang terbuka ikut diperbarui saat lagunya selesai diunduh / dihapus.

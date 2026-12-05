@@ -141,7 +141,7 @@ fun StoragePage(
                 CacheRow(
                     icon = Icons.Rounded.MusicNote,
                     label = t("Cache audio"),
-                    description = t("Lagu yang sudah diputar lewat streaming, supaya cepat diputar lagi."),
+                    description = t("Lagu hasil streaming, disimpan supaya cepat diputar lagi."),
                     bytes = u?.audioCache ?: 0L,
                     loading = busy == "audio",
                     enabled = busy == null,

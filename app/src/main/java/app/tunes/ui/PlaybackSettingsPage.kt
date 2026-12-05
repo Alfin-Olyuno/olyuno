@@ -1,5 +1,6 @@
 package app.tunes.ui
 
+import kotlin.math.roundToInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -96,7 +97,7 @@ fun PlaybackSettingsPage(
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.QueueMusic) },
                     label = t("Antrean cerdas"),
-                    description = t("Saat antrean hampir habis, otomatis menambah lagu serupa agar musik tidak berhenti."),
+                    description = t("Menambah lagu serupa saat antrean hampir habis."),
                     checked = autoplay,
                     onChange = vm::setAutoplay,
                 )
@@ -131,7 +132,7 @@ fun PlaybackSettingsPage(
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.VolumeDown) },
                     label = t("Pudarkan volume saat timer habis"),
-                    description = t("Volume turun perlahan beberapa detik sebelum musik berhenti."),
+                    description = t("Volume turun perlahan sebelum musik berhenti."),
                     checked = sleepFade,
                     onChange = vm::setSleepFade,
                 )
@@ -154,10 +155,11 @@ fun PlaybackSettingsPage(
                             color = if (crossfadeValue == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                         )
                     }
-                    androidx.compose.material3.Slider(
+                    CleanSlider(
                         value = crossfadeValue.toFloat(),
+                        valueLabel = { if (it.roundToInt() == 0) t("Mati") else t("%d detik", it.roundToInt()) },
                         onValueChange = {
-                            val v = it.toInt()
+                            val v = it.roundToInt()
                             if (v == 0) {
                                 if (crossfade) vm.setCrossfade(false)
                             } else {
@@ -194,7 +196,7 @@ fun PlaybackSettingsPage(
                         SwitchMenuRow(
                             leading = { MenuBadge(Icons.Rounded.SkipNext) },
                             label = t("Crossfade saat skip"),
-                            description = t("Tombol next juga memudarkan lagu, bukan memotongnya langsung."),
+                            description = t("Tombol next ikut memudarkan lagu."),
                             checked = crossfadeSkip,
                             onChange = vm::setCrossfadeSkip,
                         )
@@ -321,7 +323,7 @@ fun PlaybackSettingsPage(
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.GraphicEq) },
                     label = t("Normalisasi volume"),
-                    description = t("Menyamakan kerasnya tiap lagu agar tidak ada yang terlalu keras."),
+                    description = t("Menyamakan volume antar lagu."),
                     checked = normalizeVolume,
                     onChange = vm::setNormalizeVolume,
                 )
@@ -394,8 +396,8 @@ private fun wifiQualityLabel(q: WifiQuality): String = when (q) {
 }
 
 private fun wifiQualityDescription(q: WifiQuality): String = when (q) {
-    WifiQuality.High -> t("Bitrate tertinggi yang tersedia dari YouTube (AAC hingga 256 kbps atau Opus hingga 160 kbps). Format lossy, bukan MP3/FLAC.")
-    WifiQuality.Standard -> t("Sekitar 128 kbps. Kualitas bagus dengan pemakaian data sedang.")
+    WifiQuality.High -> t("Bitrate tertinggi dari YouTube (AAC sampai 256 kbps atau Opus sampai 160 kbps). Lossy, bukan MP3/FLAC.")
+    WifiQuality.Standard -> t("Sekitar 128 kbps. Data sedang.")
     WifiQuality.Saver -> t("Bitrate terendah yang tersedia. Hemat data, kualitas suara berkurang.")
 }
 

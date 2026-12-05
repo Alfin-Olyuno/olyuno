@@ -10,6 +10,575 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Poles: tampilan gaya Kaca lebih terasa di Cari, Beranda, Koleksi, dan Anda
+
+- **Sebelumnya:** gaya Kaca hampir sama dengan Biasa: kartu, chip, dan kolom cari tetap solid datar, dan semua judul bagian berukuran sama.
+- **Sekarang (hanya saat Gaya UI = Kaca, yaitu iOS Kaca dan Neon):** (1) kartu, chip, kolom cari, kartu streak, kartu menu Anda, dan kartu AI di Beranda memakai gradasi kaca dengan tepi terang tipis dan bayangan lembut, tanpa blur. (2) Chip dan tombol putar yang terpilih punya kilau tipis di atas. (3) Judul bagian (Jelajahi genre, Riwayat pencarian, Terakhir diputar, Lagu, dan judul bagian Beranda) jadi 20sp tebal rapat; judul halaman Beranda dan Koleksi lebih tebal; link "Lihat semua" dan "Hapus semua" lebih jelas. (4) Baris daftar (riwayat, lagu, playlist) tetap datar.
+- **Gaya Biasa:** tidak berubah.
+- **Belum dikerjakan:** layar pemutar, bilah navigasi dan pemutar mini (sudah punya gaya kaca sendiri), semburat warna latar halaman.
+- File: `ui/GlassStyle.kt` (baru: `glassCard`, `glassChip`, `glassSectionStyle`, `glassPageTitleStyle`, `glassLinkColor`), `ui/SearchField.kt`, `ui/SearchScreen.kt`, `ui/HomeScreen.kt`, `ui/LibraryScreen.kt`, `ui/AndaScreen.kt`, `ui/StreakUi.kt`. Preview: `Preview__UI_Kaca_sebelum_vs_sesudah.html`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: pilih iOS Kaca lalu buka Cari, Beranda, Koleksi, Anda (tema terang dan gelap); lalu pilih Solid Klasik dan pastikan tampilannya sama seperti semula.
+
+---
+
+## Fitur baru: Tab Cari lebih lengkap (filter, Hasil teratas, mode Perangkat, koreksi salah ketik)
+
+- **Sebelumnya:** hasil cari berupa daftar Teratas / Lainnya / Artis / Playlist / Album tanpa filter; saran saat mengetik hanya teks; riwayat pencarian tidak bisa dihapus sekaligus; tidak ada cari di lagu perangkat.
+- **Sekarang:**
+  1. **Pilihan sumber** YouTube / Perangkat di bawah kolom cari (hanya di tampilan awal). Perangkat: minta izin audio kalau belum ada (kalau sudah ditolak permanen, tombolnya membuka pengaturan aplikasi), daftar lagu perangkat, dan pencarian lokal langsung saat mengetik (Lagu + Artis, tanpa jaringan). Ketuk artis = filter lagu artis itu. Album tidak ada di mode Perangkat karena data lagu perangkat tidak punya album.
+  2. **Chip filter** Semua / Lagu / Artis / Album / Playlist di atas hasil (Perangkat: Semua / Lagu / Artis). Pilihan direset tiap pencarian baru.
+  3. **Kartu Hasil teratas** (sampul besar, nama, info, tombol putar bulat) menggantikan baris Teratas. Urutan bagian: Lagu (4), Artis (3), Album (3), Playlist (3), masing-masing punya "Lihat semua" yang membuka filter-nya. Judul "Lainnya" jadi "Lagu".
+  4. **Baris info** "N hasil" (+ "dari cache" kalau hasil diambil dari cache sesi).
+  5. **Koreksi salah ketik:** kalau hasil kosong, dicari kata terdekat dari saran YouTube Music + riwayat; hasilnya tampil dengan catatan "Menampilkan hasil untuk ...", ketuk "Ya, cari itu" untuk mencari persis yang diketik.
+  6. **Filter Lagu:** gulir sampai bawah memuat lagu tambahan (maks. 3 halaman, tanpa duplikat), lalu "Sudah semua".
+  7. **Saran saat mengetik:** lagu dari Terakhir diputar yang cocok (dengan sampul, ketuk = putar), saran YouTube Music, lalu riwayat yang cocok; bagian yang diketik dicetak tebal; panah tetap mengisi kolom.
+  8. **Riwayat pencarian:** "Hapus semua" dengan konfirmasi di tempat (Batal / Hapus), 5 teratas + "Lihat semua (N)" / "Tampilkan lebih sedikit".
+- **Tidak diubah:** versi APK (tetap V1.0.3), Jelajahi genre, Terakhir diputar, placeholder bergerak, cari lewat suara.
+- File: `ui/SearchScreen.kt`, `MainViewModel.kt` (`SearchState.Results` punya `fixed` / `original` / `fromCache`; cache cari, `loadMoreSongs`, `searchLiteral`, `clearAllSearchHistory`), `ui/DeviceSongsPage.kt` (helper izin jadi `internal`), `i18n/EnglishStrings.kt`. Preview: `Preview__Tab_Cari_Olyuno_hasil.html`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: ganti sumber ke Perangkat dan izinkan, cari lagu, ketuk artis; cari kata salah ketik (mis. "kagen"); filter Lagu lalu gulir ke bawah; Hapus semua riwayat; saran saat mengetik.
+
+---
+
+## Poles: umpan tekan lembut di baris menu & chip, hasil cari masuk berurutan (ikut "Animasi smooth")
+
+- **Sebelumnya:** baris menu (Anda, Pengaturan, Tentang, dan lainnya), baris artis / album / playlist, dan chip genre hanya punya ripple bawaan; hasil cari langsung penuh.
+- **Sekarang:** (1) baris `MenuRow` memakai umpan tekan lembut (lapisan tipis memudar pelan). (2) `EntityRow` (artis / album / playlist) ikut umpan tekan + mengecil tipis (0.985). (3) Chip genre di Home (kotak genre, chip mood) dan Cari mengecil tipis (0.94) saat ditekan; lapisan tekan mengikuti bentuk chip (tidak keluar dari sudut bulat). (4) Hasil cari (Teratas, Lagu, Artis, Playlist, Album) masuk berurutan: memudar + naik, 10 baris pertama per bagian, sekali per item.
+- **Animasi smooth mati:** kembali ke ripple bawaan dan hasil cari langsung tampil.
+- **Tidak diubah:** tombol Suka (sudah memantul).
+- File: `ui/SoftMotion.kt` (`softClickable` kini punya parameter `shape`), `ui/AndaScreen.kt`, `ui/CollectionScreen.kt` (`EntityRow` param `enterIndex`), `ui/SearchScreen.kt`, `ui/HomeScreen.kt`. Preview: `Preview__Poles_animasi_dan_UI.html`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: ketuk-tahan baris di halaman Anda / Tentang, chip genre, cari sesuatu lalu lihat hasilnya, lalu matikan Animasi smooth dan ulangi.
+
+---
+
+## Penambahan: Panah > di kartu Periksa pembaruan
+
+- **Sebelumnya:** kartu Periksa pembaruan tidak punya penanda di kanan, beda dengan baris menu lain.
+- **Sekarang:** ada panah `>` di tengah-kanan kartu. Kartu dibuat lebih pendek: judul dan "Versi ..." dirapatkan jadi satu blok dengan jarak atas-bawah 12dp (sebelumnya baris judul 54dp + deskripsi terpisah, ~80dp). Lebar kiri-kanan tidak diubah. Panah ikut di tengah vertikal karena satu Row.
+- File: `ui/AboutPage.kt`. Preview: `Preview__Periksa_pembaruan_panah.html`.
+- Catatan: belum dibuild dan diuji di perangkat.
+
+---
+
+## Fitur baru: Animasi halus di menu, sheet, dan daftar lagu (ikut "Animasi smooth")
+
+- **Sebelumnya:** baris menu / pilihan / lagu hanya punya ripple bawaan, dan daftar lagu langsung penuh.
+- **Sekarang:** (1) **Dialog** tetap muncul seperti sebelumnya (tanpa animasi pop-in, sesuai permintaan). (2) **Umpan tekan lembut** di tombol dialog, baris pilihan dialog, baris kartu sheet, item menu titik tiga, dan tombol tutup sheet: lapisan tipis menebal cepat lalu memudar pelan, tanpa ripple. (3) **Baris lagu** ikut mengecil tipis (0.985) saat ditekan. (4) **Daftar lagu** (Perpustakaan, Unduhan, halaman koleksi) masuk berurutan: memudar + naik 10dp, jeda 40 ms per baris, hanya 10 baris pertama dan hanya sekali per item (tidak mengulang saat digulir balik).
+- **Animasi smooth mati:** semuanya kembali ke perilaku lama (ripple bawaan, daftar langsung tampil). Semua gerak lewat `graphicsLayer` / `drawWithContent`, tanpa layout ulang.
+- File: `ui/SoftMotion.kt` (baru: `softClickable`, `staggerIn`, `popIn`), `ui/IosDialog.kt`, `ui/IosMenu.kt`, `ui/Components.kt` (`SongRow` param `enterIndex`), `ui/LibraryScreen.kt`, `ui/DownloadsScreen.kt`, `ui/CollectionScreen.kt`. Preview: `Preview__Animasi_halus_UI.html`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: dialog (mis. hapus playlist), menu titik tiga, sheet lagu, buka Perpustakaan, lalu matikan Animasi smooth dan ulangi.
+
+---
+
+## Fitur baru: Periksa pembaruan di Tentang Olyuno (Unduh membuka olyuno.my.id)
+
+- **Sebelumnya:** Tentang Olyuno tidak punya cara mengecek versi baru.
+- **Sekarang:** ada bagian **Pembaruan** dengan kartu **Periksa pembaruan** sesuai preview HTML. Status: Belum dicek, Mengecek (ikon berputar), Sudah terbaru (ikon hijau + centang memantul), Ada pembaruan (teks hijau "Versi X tersedia", panel catatan "Yang baru" terbuka halus, catatan muncul berurutan, tombol Nanti / Unduh), dan Gagal (ikon diam). Hasil terbaru / gagal juga muncul di banner atas.
+- **Logic:** app membaca rilis terbaru GitHub `Alfin-Olyuno/olyuno` (bagian Releases, `releases/latest`) dan membandingkan nama tag (mis. `v1.0.4`, awalan `v` diabaikan, dibandingkan per angka) dengan `versionName` terpasang. Tag lebih tinggi = ada pembaruan; sama / lebih rendah, atau repo belum punya rilis (404) = sudah terbaru; jaringan mati / error / kena batas API = Gagal. Tanggal diambil dari tanggal rilis; catatan "Yang baru" dari deskripsi rilis (maks 8 baris, judul `#` dan baris kosong dibuang, awalan `-` / `*` dilepas). **Unduh selalu membuka `https://olyuno.my.id`**, bukan aset rilis GitHub. **Nanti** menyembunyikan panel sampai dicek lagi. Timeout 8 detik; minimal 700 ms animasi putar supaya tidak berkedip.
+- **Cara merilis versi baru:** naikkan `versionName` di `app/build.gradle.kts`, lalu buat Release di GitHub dengan tag `v<versionName>` (bukan draft / pre-release) dan isi deskripsi dengan butir perubahan satu per baris. Deskripsi rilis selalu tampil dalam bahasa yang ditulis (tidak ada terjemahan otomatis).
+- **Tanpa:** animasi goyang saat gagal dan gelombang hijau saat ada pembaruan (sesuai perbaikan sebelumnya). Animasi mati otomatis kalau pengaturan animasi sistem dimatikan.
+- File: `data/UpdateChecker.kt` (baru), `ui/AboutPage.kt`, `i18n/EnglishStrings.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: tanpa internet (Gagal), rilis tag sama (Sudah terbaru), rilis tag lebih tinggi (panel + Unduh membuka olyuno.my.id), Nanti.
+
+---
+
+## Perbaikan: Ikon "Periksa pembaruan" tidak lagi bergoyang saat gagal
+
+- **Sebelumnya:** saat status "Gagal", ikon di kartu Periksa pembaruan bergoyang kiri-kanan.
+- **Sekarang:** animasi goyang dihapus. Ikon tampil diam; teks status Gagal tidak berubah.
+- File: `Preview__Periksa_pembaruan___Tentang_Olyuno.html` (animasi `shake` dan `@keyframes sh` dihapus). Saat layar ini dibuat di app Kotlin, jangan pasang animasi goyang di status gagal.
+- Catatan: hanya preview, belum dibuild.
+
+---
+
+## Perbaikan: Ikon "Periksa pembaruan" tidak lagi berdenyut hijau saat ada pembaruan
+
+- **Sebelumnya:** saat status "Ada pembaruan" (Versi 1.0.4 tersedia), ikon di kartu Periksa pembaruan punya efek gelombang lingkaran hijau yang membesar dan memudar.
+- **Sekarang:** efek gelombang hijau dihapus. Ikon tampil diam; teks hijau "Versi ... tersedia" dan tombol Nanti / Unduh tidak berubah.
+- File: `Preview__Periksa_pembaruan___Tentang_Olyuno.html` (animasi `pulse` dan `@keyframes pl` dihapus). Kode Kotlin di zip belum punya layar Periksa pembaruan, jadi saat fitur itu dibuat, jangan pasang animasi gelombang di status ini.
+- Catatan: hanya preview, belum dibuild.
+
+---
+
+## Perbaikan: Teratas di hasil cari kini hanya 1 lagu, versi aslinya dengan durasi paling pendek
+
+- **Sebelumnya:** mencari judul lagu (mis. "the one that got away") menampilkan sampai 4 lagu di Teratas, tercampur versi video klip, unggahan orang lain (lirik / fan edit), dan versi live, jadi hasil teratas terasa acak.
+- **Sekarang:** kalau hasil teratasnya sebuah lagu, Teratas hanya berisi 1 lagu: yang judul dan artisnya sama dengan hasil teratas, bukan versi live / remix / slowed / nightcore / acoustic / instrumental / karaoke / cover / radio edit / dll, dan durasinya paling pendek (minimal 1 menit supaya potongan pendek tidak terpilih). Kalau kata versi itu memang diketik pengguna (mis. "... acoustic"), versi tersebut boleh terpilih. Lagu lain yang tadinya di Teratas turun ke "Lainnya".
+- **Tidak diubah:** pencarian artis / album / playlist (Teratas tetap seperti sebelumnya kalau hasil teratasnya bukan lagu), bagian Artis / Playlist / Album, urutan "Lainnya", halaman artis.
+- File: `innertube/Browse.kt` (`searchAll`).
+- Catatan: belum dibuild dan diuji di perangkat. Cek cari "the one that got away", lagu populer lain, judul yang ada banyak versinya, pencarian dengan kata versi ("... live", "... acoustic"), dan pencarian nama artis (Teratas tetap artis + lagunya).
+
+---
+
+## Perbaikan: Pemutar dari kartu Dynamic Island tidak lagi tertinggal gelap (percobaan kedua)
+
+- **Sebelumnya:** meski sudah menunggu RESUMED + 80 ms, mengetuk kartu besar Dynamic Island masih kadang menghasilkan layar abu-abu rata (peredup 40% penuh, tab dan pemutar mini hilang) tanpa layar pemutar sampai disentuh. Dari screenshot, progres sheet sudah 1 tapi isinya tidak tergambar.
+- **Dugaan penyebab:** animasi buka tetap bisa habis tanpa ada frame yang benar-benar tergambar (jam animasi Compose jalan lewat Choreographer walau jendela belum tampil), jadi isi pemutar yang baru dikomposisi tidak ikut tergambar. Belum dikonfirmasi di perangkat.
+- **Sekarang:** buka dari luar app (Dynamic Island, widget, notifikasi) memasang pemutar langsung terbuka tanpa animasi (`PlayerSheetState.jumpTo`), jadi tidak ada animasi yang bisa habis tanpa terlihat. Gambar ulang dipaksa tiap 50 ms selama ~0,8 detik (sebelumnya sekali). Ketuk pemutar mini di dalam app, tarik, dan tutup tetap beranimasi seperti biasa.
+- **Tidak diubah:** `IslandOverlay.openApp`, gestur sheet, urutan menunggu RESUMED + satu frame + 80 ms.
+- File: `OlyunoRoot.kt`, `PlayerSheet.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek ketuk kartu besar Dynamic Island berulang kali dari beranda, halaman lain, layar baru menyala, dan app dimatikan dari recent. Kalau masih abu-abu rata tanpa pemutar, kirim logcat saat kejadian (filter `app.tunes`): berarti penyebabnya bukan di animasi.
+
+---
+
+## Perbaikan: Recap menutupi seluruh layar, tombol Bagikan Recap berfungsi, menu jadi "Statistik & Recap"
+
+- **Sebelumnya:**
+  - Halaman Recap tidak sampai ke tepi layar: status bar dan bilah navigasi tampak abu-abu gelap, dan di bawahnya terlihat halaman Olyuno di belakang (sampul lagu) seperti bolong.
+  - Tombol "Bagikan Recap" tidak bereaksi. Ketukan malah ditangkap zona ketuk kiri / kanan (pindah slide) yang digambar di atas isi slide, jadi tombol tidak pernah menerima ketukan. Di separuh kanan, ketukan itu bahkan menutup Recap karena itu slide terakhir.
+  - Menu dan judul halaman hanya "Statistik", padahal di dalamnya ada Recap.
+- **Sekarang:**
+  - Jendela Recap digambar penuh sampai ke tepi atas dan bawah layar, tanpa peredup, dengan status bar dan bilah navigasi transparan (juga di area poni). Ikon bilah tetap mengikuti terang / gelapnya Recap.
+  - Zona ketuk kiri / kanan dipindah menjadi pendeteksi ketukan di pembungkus pager (bukan lapisan di atasnya). Tombol di dalam slide menerima ketukan lebih dulu, jadi "Bagikan Recap" berfungsi. Ketuk kiri / kanan untuk pindah slide tetap sama (di luar 150dp atas dan bawah), begitu juga geser dan ketuk kanan di slide terakhir untuk menutup.
+  - Nama menu di tab Anda dan judul halamannya jadi "Statistik & Recap" (English: "Statistics & Recap"). Deskripsi menu untuk Olyuno AI ikut diperbarui.
+- **Tidak diubah:** pembuatan gambar dan menu berbagi (`shareRekapImage`, FileProvider), isi dan animasi slide, bilah atas (progres, pilih periode, tombol tutup).
+- File: `RecapPage.kt`, `AndaScreen.kt`, `StatisticsScreen.kt`, `EnglishStrings.kt`, `LyricsAnalyzer.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek Recap di keempat warna tampilan (bawah dan atas tidak lagi tampak halaman belakang, ikon status dan navigasi terbaca), navigasi 3 tombol dan gestur, layar berponi, ketuk kiri / kanan di tengah layar, tombol periode dan tutup, tombol Bagikan Recap (menu berbagi muncul dan gambar terkirim), serta judul "Statistik & Recap" di menu dan di halamannya (tidak terpotong) dalam bahasa Indonesia dan English.
+
+---
+
+## Perbaikan: Pemutar langsung muncul saat dibuka dari kartu Dynamic Island (tidak perlu diketuk dulu)
+
+- **Sebelumnya:** mengetuk kartu besar Dynamic Island saat Olyuno ada di latar kadang hanya membuka halaman gelap (lapisan peredup tanpa layar pemutar, tab dan pemutar mini hilang) dan pemutar baru muncul setelah layar disentuh.
+- **Dugaan penyebab:** permintaan buka pemutar dari Dynamic Island langsung memulai animasi buka sementara aplikasi belum tampil. Animasi (320 ms) bisa selesai saat jendela belum tergambar, jadi layar tertinggal di keadaan akhir yang belum digambar sampai ada sentuhan yang memicu gambar ulang. Penyebabnya belum dikonfirmasi di perangkat.
+- **Sekarang:** buka pemutar menunggu aplikasi benar-benar tampil (RESUMED), satu frame tergambar, jeda singkat 80 ms, baru animasi buka dimulai, lalu gambar ulang didorong. Berlaku sama untuk buka dari widget dan notifikasi (jalurnya satu: `openPlayerRequest`).
+- **Tidak diubah:** `IslandOverlay.openApp`, animasi dan gestur sheet pemutar, ketukan di dalam aplikasi.
+- File: `OlyunoRoot.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek ketuk kartu besar Dynamic Island dari beranda, dari halaman lain, saat layar baru dinyalakan, dan saat app dimatikan dari recent lalu dibuka lewat Dynamic Island; juga widget dan notifikasi. Kalau masih gelap tanpa pemutar, kirim logcat saat kejadian (filter `app.tunes`).
+
+---
+
+## Perubahan: Placeholder kolom cari kini hidup dan khas Olyuno, kolom di tab Cari dan Daftar lagu jadi pil tipis
+
+- **Sebelumnya:** kolom cari memakai teks placeholder polos satu warna: "Cari lagu, artis…" di tab Cari, "Cari di sini" di Disukai / Terakhir dilihat / Playlist / Diunduh / Lagu perangkat / Koleksi, "Ketik bagian lirik…" di dialog Cari lirik, dan kolom ubah teks di Cari lagu (mikrofon) tanpa placeholder sama sekali.
+- **Sekarang:** satu komponen baru `SearchPlaceholder` dipakai di semua kolom cari. Kata depan ("Cari") diam berwarna redup, lalu satu kata contoh berganti pelan dari bawah ke atas (sekitar tiap 3,4 detik, kecuali dialog Cari lirik yang tetap) dengan warna sedikit lebih tegas. Hanya hitam-putih mengikuti tema, tanpa ikon tambahan, tanpa efek ketik, tanpa kursor palsu.
+  - **Tab Cari:** "Cari lagu" > "Cari artis" > "Cari album" > "Cari playlist" > "Cari potongan lirik".
+  - **Daftar lagu** (Disukai, Terakhir dilihat, Playlist, Diunduh, Lagu perangkat, Koleksi): "Cari judul" > "Cari artis" > "Cari di 128 lagu" (jumlah lagu sungguhan di halaman itu; tidak tampil kalau daftar kosong).
+  - **Playlist saya:** "Cari nama playlist" > "Cari di 12 playlist".
+  - **Dialog Cari lirik:** tidak bergantian, teks tetap "Cari bagian lirik…" (sebelumnya "Ketik bagian lirik…").
+  - **Bentuk dan ukuran kolom (tab Cari, daftar lagu, Playlist saya, Koleksi, Cari lagu mikrofon):** kolom tidak lagi `OutlinedTextField` / `TextField` Material setinggi 56dp. Kini kolom buatan sendiri `OlyunoSearchField` (`SearchField.kt`): pil berlatar tipis setinggi 44dp, teks dan ikon sedikit lebih kecil (15sp, ikon 20dp), garis tepi super tipis yang tidak menebal saat fokus. Lebar kiri-kanan tetap sama seperti sebelumnya. Dialog Cari lirik tidak berubah ukuran.
+  - **Cari lagu (mikrofon), saat teks diedit:** placeholder baru "Judul atau potongan lirik" (diam, tidak bergantian).
+- **Perilaku:** kalau "Animasi smooth" mati, kata berganti langsung tanpa gerak. Timer hanya jalan selama kolom kosong; begitu mengetik, placeholder lepas dan timer berhenti, jadi tidak membebani baterai. Ganti bahasa Indonesia / English ikut otomatis.
+- **Tidak diubah:** bentuk kolom dialog Cari lirik dan kolom ubah teks di Cari lagu, pencarian, saran, riwayat, "Tanya Olyuno" (itu kolom obrolan AI, bukan pencarian).
+- File: `SearchPlaceholder.kt` (baru: `SearchPlaceholder`, `songSearchWords`, `playlistSearchWords`), `SearchField.kt` (baru: `OlyunoSearchField`, `SearchFieldIcon`, `SearchFieldIconButton`), `SearchScreen.kt`, `ListSearch.kt` (`SearchableTopBar` dapat parameter opsional `hintWords`; pembantu warna dan garis tepi lama dihapus), `CollectionScreen.kt`, `LyricsSearchSheet.kt`, `SongFinderPage.kt`, `IosDialog.kt` (`IosTextField` dapat parameter opsional `placeholderContent`, bawaannya sama jadi pemakai lain tidak berubah), `PlaylistUi.kt`, `LibraryScreen.kt`, `DeviceSongsPage.kt`, `DownloadsScreen.kt`, `EnglishStrings.kt` (10 teks baru, "Ketik bagian lirik…" diganti "Cari bagian lirik…"). Teks lama "Cari lagu, artis…" dan "Cari di sini" di `EnglishStrings.kt` sekarang tidak terpakai (dibiarkan).
+- Catatan: belum dibuild dan diuji di perangkat. Cek di keempat warna tampilan (kata contoh terbaca, pil tidak menyatu dengan latar, terutama Putih dan Ikuti sistem), tinggi 44dp nyaman diketuk, kursor dan seleksi teks, teks panjang tidak menabrak tombol hapus, font iOS dan font sistem dengan ketebalan besar, dan kolom di bar atas daftar tidak terpotong, kata berganti mulus tanpa kolom melompat, kata panjang ("Cari di 1234 lagu", English) tidak terpotong di bar atas yang sempit dan landscape, font iOS dan font sistem, "Animasi smooth" mati, placeholder hilang saat mengetik dan muncul lagi saat dihapus, dan bahasa English.
+
+---
+
+## Perubahan: Modal "Cari lirik" kini memakai gaya dialog Olyuno yang bersih
+
+- **Sebelumnya:** modal "Cari lirik" berupa kartu putih dengan kolom isian bergaris tebal hitam (OutlinedTextField), ikon kaca pembesar, judul rata kiri, dan tanpa tombol tutup. Warnanya memakai gaya sheet (putih bersemburat aksen di mode Ikuti sistem), beda dengan dialog Olyuno lain.
+- **Sekarang:** bahasa desain yang sama dengan dialog Olyuno lain (`IosDialog`): kartu membulat 22dp berwarna permukaan tema, judul di tengah, kolom isian berlatar tipis tanpa garis tepi (`IosTextField`, dengan tombol hapus kecil di kanan saat ada tulisan), garis tipis pemisah, hasil dipisah garis tipis berinset, jumlah hasil sebagai keterangan kecil di atas daftar, keterangan kosong ("Ketik kata atau kalimat ..." / "Tidak ditemukan") di tengah area hasil, dan tombol "Tutup" penuh lebar di bawah. Kata yang cocok tetap ditebalkan berwarna aksen, waktu baris dan terjemahan tetap tampil.
+- **Ukuran kartu:** pendek secukupnya saat belum ada hasil (kosong atau tidak ditemukan), lalu tumbuh dengan halus sesuai jumlah hasil sampai maksimal 2/3 tinggi layar; sesudah itu hanya daftar hasil yang bergulir. Sebelumnya tinggi kartu selalu tetap.
+- **Tidak diubah:** pencarian (`searchLyricLines`), fokus otomatis ke kolom isian, tombol cari di keyboard menutup keyboard, memilih hasil membawa lirik ke baris itu, dan teks (semua sudah ada terjemahan Inggris-nya).
+- File: `LyricsSearchSheet.kt`, `IosDialog.kt` (`IosButton` jadi `internal`; `IosTextField` dapat parameter opsional `trailingIcon`, `keyboardOptions`, `keyboardActions` yang bawaannya sama seperti sebelumnya, jadi pemakai lain tidak berubah).
+- Catatan: belum dibuild dan diuji di perangkat. Cek di keempat warna tampilan (terutama Ikuti sistem yang sebelumnya putih), keyboard terbuka (kartu tidak tertutup), kartu memendek lagi saat tulisan dihapus, hasil banyak (tinggi berhenti di 2/3 layar, gulir mulus, garis pemisah rapi), hasil dengan terjemahan, lagu tanpa waktu per baris (tanpa kolom waktu), landscape, tombol hapus, dan tombol Tutup.
+
+---
+
+## Perbaikan: Lirik BiniLyrics, Lyrics Plus, dan LRCLIB memilih versi lagu yang benar (bukan versi live, remix, atau medley)
+
+- **Sebelumnya:** lagu yang durasinya di pemutar jauh beda dari versi album (mis. Despacito video klip 4:42 vs album 3:50) hanya bisa cocok dengan versi lain yang kebetulan durasinya dekat. BiniLyrics memakai "Despacito (Live)" atau medley dengan penyanyi lain (liriknya beda susunan dan tidak lengkap), sedangkan versi resminya dibuang karena selisih durasi lebih dari 8 detik. Lagu yang tidak punya kandidat sedekat itu jadi kosong ("Lirik tidak tersedia"). Lyrics Plus menerima balasan server apa adanya, termasuk versi lain.
+- **Sekarang:**
+  - **BiniLyrics:** judul yang persis sama diutamakan. Versi lain (Live, Remix, Versión ..., Acoustic, Cover, Karaoke, Instrumental, Medley, dst.) dan gabungan "Lagu A & Lagu B" dibuang walau durasinya dekat. Waktu per kata diutamakan di atas per baris, dan entri tanpa waktu (`timing_type` none) diturunkan. Kalau tidak ada yang durasinya pas, versi resmi dengan judul persis dan artis cocok tetap dipakai (hanya saat longgar: pilihan layanan manual atau tahap kedua Otomatis, selisih durasi maksimal sekitar 40% sampai 70%). Geseran waktu lirik per lagu bisa merapikan sisanya.
+  - **LRCLIB:** aturan versi lain dan cadangan durasi jauh yang sama. Kandidat yang durasinya pas tetap selalu menang.
+  - **Lyrics Plus:** balasan ditolak kalau judul pilihan server jelas versi lain, atau kalau waktu liriknya berjalan lebih dari 15 detik melewati akhir lagu. Teks tiap potongan kata kini diambil dari teks baris aslinya (spasi dan tanda baca persis), dan baris yang potongannya tidak cocok dengan teks barisnya jadi per baris saja, bukan menampilkan kata yang rusak. Aksen disatukan ke satu bentuk Unicode (NFC) di Lyrics Plus dan BiniLyrics supaya cocok.
+  - Cache lirik lama diabaikan (versi cache 4 ke 5), supaya lagu yang sebelumnya tersimpan dengan versi live dimuat ulang.
+- **Tidak diubah:** mode Otomatis tahap ketat (hanya durasi pas), Better Lyrics, pemilihan pemenang Otomatis (`pickBest`), geseran waktu per lagu.
+- File: `LyricsRepository.kt` (`fetchBiniOnce`, `pickBest` LRCLIB, `fetchLyricsPlusOnce`, `isAltVersion`, `TtmlParser.decode`, `LyricsPlusParser`).
+- Catatan: belum dibuild dan diuji di perangkat. Peringkat BiniLyrics sudah disimulasikan dengan daftar hasil asli untuk Despacito (durasi 282 detik: versi resmi 230 detik per kata terpilih; live dan medley tidak lagi). Cek Despacito di BiniLyrics, Lyrics Plus, dan Otomatis, lagu dengan versi live atau remix, lagu yang tadinya kosong di BiniLyrics, geseran waktu per lagu, dan apakah teks seperti "mirándote" sudah utuh. Penyebab spasi di tengah kata itu belum terkonfirmasi (bisa dari data sumber); kalau masih muncul, kirim balasan mentah layanannya.
+
+---
+
+## Perbaikan: Slider durasi di pemutar tidak lagi bergetar (getaran haptic dihapus)
+
+- **Sebelumnya:** garis durasi di halaman pemutar memberi getaran haptic saat mulai digeser, saat dilepas, dan saat diketuk.
+- **Sekarang:** tidak ada getaran sama sekali di garis durasi (mulai geser, lepas, ketuk). Perilaku seek-nya sama persis.
+- **Tidak diubah:** slider lain (CleanSlider, GuardedSlider, volume, slider Bagikan video) memang tidak pernah memberi getaran. Getaran tekan lama di Beranda dan Mood tidak disentuh.
+- File: `SeekBar.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek geser, lepas, dan ketuk di garis durasi, tidak boleh ada getaran.
+
+---
+
+## Perbaikan: Judul lagu di kartu Dynamic Island tidak bergetar saat kartu membesar atau mengecil
+
+- **Sebelumnya:** selama animasi kecil ke besar dan sebaliknya, ukuran font judul diganti tiap frame (12sp ke 16sp) bersama lebar teks, sehingga huruf bergetar dan titik "..." loncat.
+- **Sekarang:** font judul dipasang sekali di ukuran besar dan mengecil ke ukuran mini lewat skala (pivot di kiri tengah). Lebar tata letak dibagi skala, jadi lebar yang terlihat tetap sama seperti dulu (120dp saat mini sampai lebar kartu dikurangi 168dp saat besar), dan posisi atas judul dikoreksi supaya tidak bergeser. Ukuran font hanya diganti kalau pengaturan skala teks berubah.
+- **Tidak diubah:** posisi, lebar, warna, marquee judul saat kartu besar terbuka penuh, artis, cover, dan equalizer.
+- File: `IslandOverlay.kt` (`applyFraction`, `titleSizeSp`).
+- Catatan: belum dibuild dan diuji di perangkat. Cek buka dan tutup kartu berkali-kali dengan judul pendek dan panjang, skala teks Dynamic Island kecil dan besar, judul mini tetap tajam, dan marquee saat kartu besar terbuka penuh.
+
+---
+
+## Perubahan: Baris lirik kartu besar Dynamic Island bergeser otomatis, bisa digeser manual, dan menyorot per kata
+
+- **Sebelumnya:** baris lirik di kartu besar dipotong dengan "..." kalau kepanjangan, dan hanya mengganti baris per baris (tidak pernah per kata).
+- **Sekarang (`IslandLyricView`, baru):**
+  - **Tidak ada "...":** baris yang muat tampil di tengah; baris yang kepanjangan bergeser ke kanan sendiri mengikuti nyanyian, dengan pudar halus di tepi kiri dan kanan.
+  - **Geser otomatis:** kalau layanan lirik punya waktu per kata, geseran menjaga sorotan sekitar 40% dari kiri; kalau hanya per baris, geseran merata sepanjang durasi baris (mulai sedikit setelah baris tampil, selesai sebelum baris berikutnya).
+  - **Geser manual:** baris panjang bisa digeser dengan jari (ada luncuran sesudah dilepas). Geser otomatis lanjut lagi 3 detik setelah jari dilepas. Gerakan menegak tetap diserahkan ke kartu (tarik turun / sapu naik), ketukan tanpa geser tetap diteruskan ke kartu, dan baris pendek tidak menangkap sentuhan sama sekali.
+  - **Sinkron per kata:** kalau layanan lirik mendukung waktu per kata / suku kata (mis. Lyrics Plus, atau hasil Otomatis yang memilih per kata), sorotan menyapu huruf demi huruf di kartu besar, dengan rumus waktu huruf yang sama dengan layar lirik. Layanan per baris tetap tampil terang penuh seperti sebelumnya.
+- **Tidak diubah:** pemilihan dan pemuatan lirik, geseran waktu lirik per lagu, animasi ganti baris (naik 7dp sambil muncul), tinggi baris kartu, dan saklar "Tampilkan lirik".
+- Teks deskripsi saklar "Tampilkan lirik" di pengaturan Dynamic Island diperbarui (Indonesia dan English).
+- File: `IslandLyricView.kt` (baru), `IslandOverlay.kt` (TextView diganti `IslandLyricView`, `updateLyric` mengirim kata dan akhir baris, ticker memanggil `kick()`), `DynamicIslandPage.kt`, `EnglishStrings.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek baris pendek (tetap di tengah, tidak menangkap sentuhan), baris panjang per baris dan per kata, geser manual lalu lepas (lanjut otomatis setelah 3 detik), geser menegak dari baris (kartu tetap bisa ditarik / disapu), ketukan di baris, jeda dan lanjut putar, ganti lagu saat menggeser, baris sama berurutan, dan keempat gaya serta warna kartu (pudar tepi di gaya Kaca).
+
+---
+
+## Perubahan: Slider bawaan Material diganti slider bersih (gaya garis durasi)
+
+- **Sebelumnya:** slider di Tema, pemilih warna, Ekualiser, Crossfade, widget, dan Dynamic Island memakai tampilan bawaan Material (bulatan 20dp dengan garis tipis polos).
+- **Sekarang (`CleanSlider`):** garis membulat 6dp yang membesar jadi 14dp saat ditekan, isian mengikuti warna tombol terpilih (hitam di tampilan terang, putih di gelap), tanpa bulatan, dan gelembung nilai muncul di atas jari saat digeser.
+  - **Ketebalan font dan Crossfade (bertahap):** titik di tiap langkah; titik di dalam isian membalik warna.
+  - **Ekualiser:** isian mulai dari 0 dB ke kiri atau kanan dengan penanda tengah. Ujung di titik tengah rata, hanya ujung yang mengikuti jari yang membulat (sesuai permintaan). Penguat bass memakai isian biasa.
+  - **Pemilih warna:** garis berupa gradasi warna asli (Rona pelangi; Kejenuhan dan Kecerahan mengikuti rona dan warna saat ini) dengan gagang cincin putih berisi warna terpilih.
+  - **Dynamic Island:** garis bersih tanpa gelembung (nilai sudah tampil di kapsul atas).
+- **Perilaku sentuh sama:** ketuk dan geser dari mana saja dengan guard yang sama; gestur dipisah jadi `sliderGuard` (dipakai `GuardedSlider` dan `CleanSlider`). Slider yang dinonaktifkan tampil redup dan tidak bisa disentuh. Pembaca layar mendapat nilai dan bisa menggeser.
+- **Tidak diubah:** garis durasi pemutar, volume perangkat, garis progres mini player, dan slider klip di Bagikan video.
+- File: `CleanSlider.kt` (baru), `GuardedSlider.kt` (gestur dipisah ke `sliderGuard`), `ThemePage.kt`, `AppearancePage.kt`, `EqualizerScreen.kt`, `PlaybackSettingsPage.kt`, `DynamicIslandPage.kt`, `WidgetConfigActivity.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek di keempat warna tampilan, terutama gelembung nilai di dekat tepi layar, titik langkah (font, Crossfade), isian Ekualiser ke kiri dan kanan (ujung tengah rata), gradasi pemilih warna, Ekualiser mati (redup), dan widget (Activity terpisah, tema sendiri).
+
+---
+
+## Perubahan: Slider bisa disentuh lalu digeser dari mana saja (loncat ke jari, tetap ada guard)
+
+- **Sebelumnya:** ketuk sudah melompat, tapi geser hanya bisa dimulai dari dekat gagang; sentuh di tempat lain lalu geser tidak melakukan apa-apa, dan ketukan yang jarinya sedikit bergeser ditolak.
+- **Sekarang:** sentuh bagian mana pun pada slider lalu geser mendatar: begitu geseran jelas (melewati ambang sentuh dan lebih mendatar daripada menegak), slider langsung loncat ke jari dan mengikutinya sampai dilepas. Ketuk tetap melompat.
+- **Cara kerja:** nilai sekarang dihitung dari posisi jari oleh gestur `GuardedSlider` sendiri (callback slider Material tidak dipakai lagi), jadi ketuk dan geser memakai guard yang sama dan bisa menempel ke langkah pada slider bertahap. Kalau sentuhan dibatalkan di tengah geseran, nilai terakhir tetap disimpan.
+- **Guard tetap ada:** gerakan menegak lebih dulu (scroll) tidak menggeser slider, sentuhan dua jari, tekan lama, dan sentuhan yang diambil scroll induk (termasuk menyentuh untuk menghentikan scroll yang meluncur) tidak mengubah nilai. Loncat ke jari baru terjadi setelah geseran mendatar terbukti disengaja, bukan saat jari baru menyentuh.
+- **Garis durasi pemutar:** geseran kini juga loncat ke jari (dulu relatif); lagu pindah saat jari dilepas.
+- **Tidak berubah:** `Slider` Material biasa (Crossfade, Bagikan video, Widget) dan garis progres mini player.
+- File: `GuardedSlider.kt`, `SeekBar.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek sentuh di ujung lalu geser ke tengah (harus loncat dan mengikuti), geser vertikal dari atas slider di halaman yang bisa di-scroll (tidak boleh mengubah nilai), geser mendatar sedikit miring, slider bertahap (font), dan Ekualiser mati.
+
+---
+
+## Perubahan: Slider bisa diketuk di mana saja untuk langsung loncat ke titik itu (tetap ada guard)
+
+- **Sebelumnya:** slider yang memakai `GuardedSlider` dan garis durasi pemutar tidak bereaksi pada ketukan; nilai hanya berubah lewat geseran dari dekat gagang.
+- **Sekarang:** ketuk bagian mana pun pada slider = nilai langsung loncat ke titik itu (garis durasi: lagu langsung pindah ke titik itu, dengan getar halus). Slider bertahap (mis. ketebalan font) menempel ke langkah terdekat.
+- **Guard tetap ada.** Ketukan hanya dihitung kalau: satu jari, jari tidak bergeser lebih dari ambang sentuh, dilepas sebelum batas tekan lama, dan sentuhan tidak diambil scroll induk (menyentuh untuk menghentikan scroll yang masih meluncur tidak dihitung). Gerakan menegak, sentuhan dua jari, dan tekan lama tetap tidak mengubah nilai. Geser tetap hanya boleh dimulai di dekat gagang (garis durasi: geseran relatif dari mana saja, seperti sebelumnya).
+- **Dipakai di:** garis durasi pemutar, volume perangkat, ketebalan font (Tema), Rona/Kejenuhan/Kecerahan (pemilih warna), band Ekualiser dan Penguat bass, serta slider Dynamic Island.
+- **Perbaikan kecil:** titik gagang di `GuardedSlider` sekarang memperhitungkan lebar gagang (volume memakai gagang 14dp), jadi area pegang gagang lebih pas. Slider yang dinonaktifkan (mis. Ekualiser mati) tidak bisa diketuk.
+- **Tidak berubah:** `Slider` Material biasa (Crossfade, Bagikan video, Widget) memang sudah bisa diketuk dan tidak punya guard, jadi tidak disentuh. Garis progres mini player tidak diberi ketuk-loncat karena ketukan di sana membuka pemutar.
+- File: `GuardedSlider.kt` (parameter baru `thumbWidth`), `SeekBar.kt`, `DeviceVolume.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek ketuk di awal, tengah, dan ujung tiap slider; ketuk saat daftar masih meluncur (tidak boleh lompat); geser vertikal dari atas slider di halaman yang bisa di-scroll; slider bertahap (font) menempel ke langkah; Ekualiser mati.
+
+---
+
+## Perbaikan: Slider durasi di halaman pemutar lebih halus dan bebas bug
+
+- **Bug yang diperbaiki:**
+  - **Kedip mundur setelah digeser:** begitu jari dilepas, garis langsung kembali ke posisi lama lalu melompat maju (posisi pemutar baru terbaca setelah sampai 500 ms). Sekarang posisi hasil geseran ditahan sampai pemutar benar-benar pindah (maks. 1,5 detik).
+  - **Garis penuh saat lagu belum punya durasi:** posisi dipaksa ke angka 1 sehingga garis terisi penuh. Sekarang garis kosong, waktu tampil `-:--`, dan garis tidak bisa digeser.
+  - **Progres melompat tiap setengah detik:** pemutar hanya melapor tiap 500 ms dan garis langsung loncat. Sekarang progres bergeser linear mulus, dan tidak ada sapuan mundur saat ganti lagu.
+  - **Posisi geser terbawa ke lagu berikutnya:** kalau lagu berganti saat jari masih menggeser, nilai lama ikut. Sekarang keadaan geser di-reset per lagu.
+  - **Gagang tak terlihat sulit dipegang dan bisa melompat:** slider Material hanya bisa digeser kalau sentuhan jatuh dalam 24dp dari gagang yang tidak tampak, dan posisi bisa meloncat ke jari. Sekarang geseran relatif (seperti garis progres mini player): sentuh di mana saja pada strip, garis tidak melompat.
+  - **Tidak ada petunjuk aksesibilitas:** sekarang ada deskripsi "Durasi lagu" dan nilai progres untuk pembaca layar, yang juga bisa menggeser.
+- **Tampilan:** ujung isian membulat (di awal lagu tetap bulat), garis membesar 4dp ke 12dp saat ditekan atau digeser, waktu di bawahnya ikut posisi jari dan menebal saat aktif (angka lebar tetap, tidak bergoyang), getar halus saat mulai dan selesai menggeser.
+- **Tidak berubah:** ketukan biasa dulu tidak memindahkan posisi (sekarang melompat, lihat perubahan di atas), gerakan menegak (scroll dan tarik tutup pemutar) tetap tidak menggeser, warna mengikuti tampilan seperti sebelumnya, tinggi area sentuh tetap 48dp.
+- File: `SeekBar.kt` (baru), `NowPlayingScreen.kt` (`SeekSection` memakai `SeekBar`), `EnglishStrings.kt`. `GuardedSlider.kt` tidak diubah (masih dipakai Ekualiser, volume, dll).
+- Catatan: belum dibuild dan diuji di perangkat. Cek geser lalu lepas (tidak boleh kedip mundur), geser di tengah scroll daftar (halaman pemutar potret), tarik tutup pemutar dari dekat garis, ganti lagu saat menggeser, lagu tanpa durasi, mode lanskap, dan keempat warna tampilan.
+
+---
+
+## Perubahan: Ketuk tombol Lirik lagi untuk kembali ke halaman pemutar
+
+- **Sebelumnya:** di halaman lirik, tombol Lirik (paling kiri di bilah bawah pemutar) yang sedang aktif tidak melakukan apa-apa saat diketuk lagi; kembali ke pemutar hanya lewat tombol Kembali atau mengetuk Antrean.
+- **Sekarang:** ketuk Lirik saat halaman lirik terbuka = tutup lirik dan kembali ke halaman pemutar (sampul, kontrol, daftar), sorotan tombol hilang. Persis sama dengan tombol Kembali. Ketuk Lirik dari halaman pemutar tetap membuka lirik dan menyorot tombolnya, jadi tombolnya berfungsi sebagai saklar buka/tutup.
+- **Tidak berubah:** Antrean (dari lirik menutup lirik lalu menggulir ke antrean), Bagikan (aksi sekali ketuk), tombol Kembali, dan perilaku layar penuh lirik (bilah bawah tersembunyi saat tidak disentuh).
+- File: `NowPlayingScreen.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek ketuk Lirik berkali-kali (buka-tutup-buka) di mode potret dan lanskap, dan sorotan tombol setelah kembali.
+
+---
+
+## Perbaikan: Lirik Otomatis tidak lagi memakai waktu versi lagu lain
+
+- **Gejala:** lagu yang punya beberapa versi (contoh: "Love Me Not" Ravyn Lenae 3:39 dan unggahan lain 3:34 / 4:12 / slowed) kadang dapat lirik yang sinkronnya milik versi satunya, jadi baris lirik tidak pas dengan suara.
+- **Penyebab:** tiap layanan lirik punya percobaan kedua **tanpa durasi** (server memilih versi apa saja), dan pencarian cadangan menerima selisih durasi sampai 8 detik. Di mode Otomatis, hasil seperti itu bisa menang atas lirik yang durasinya pas.
+- **Perbaikan:** Otomatis sekarang dua tahap. Tahap 1 (ketat): semua layanan ditanya hanya dengan durasi lagu, tanpa percobaan ulang tanpa durasi, dan selisih durasi yang diterima maksimal 3 detik (LRCLIB dan BiniLyrics). Kalau ada hasil, pemenangnya dipilih dari situ. Tahap 2 (longgar, perilaku lama): hanya dipakai kalau tahap 1 kosong, supaya lagu yang durasinya agak beda di sumber tetap punya lirik (selisih sampai 8 detik, geser waktu per lagu masih bisa merapikan).
+- **Tidak berubah:** memilih satu layanan secara manual tetap memakai perilaku longgar seperti sebelumnya; aturan penilaian di `pickBest` (per kata, per baris, dibuang kalau menyimpang) tidak diubah.
+- **Cache:** kunci cache lirik Otomatis naik dari `auto2` ke `auto3`, jadi lirik Otomatis yang sudah tersimpan (termasuk yang salah versi) diunduh ulang sekali saat lagunya diputar. Cache layanan yang dipilih manual tidak terpengaruh.
+- File: `LyricsRepository.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Batasan: kalau tidak ada layanan yang punya lirik untuk durasi pas dan hanya versi lain yang ada, lirik versi lain tetap tampil (tahap 2); layanan seperti Better Lyrics dan Lyrics Plus tidak mengembalikan durasi, jadi cocoknya hanya bergantung parameter durasi yang dikirim. Cek terutama "Love Me Not" 3:39 dan 3:34, serta lagu yang durasi YouTube Music-nya beda 1-3 detik dari sumber lirik.
+
+---
+
+## Perbaikan: Recap putih modern, hitam tidak menyatu di tampilan gelap
+
+- **Sebelumnya:** Recap, tombol Recap di Statistik, dan gambar bagikan selalu navy gelap, tidak peduli Warna tampilan yang dipilih.
+- **Sekarang ikut Warna tampilan:**
+  - **Putih / Ikuti sistem terang:** Recap putih bersih (gradasi sangat tipis ke abu kebiruan), teks hitam, kartu abu sangat muda berbingkai garis tipis, aksen hitam (batang, progres, tombol terpilih), kilau latar biru langit sangat lembut.
+  - **Hitam / Ikuti sistem gelap:** tetap hitam, tapi berlapis: latar arang hampir hitam, kartu lebih terang (`#1C1D21`) dengan garis tepi putih tipis, jadi kartu, chip periode, tombol tutup, dan daftar tidak menyatu dengan latar. Aksen putih, tombol terpilih putih berteks hitam, kilau latar putih redup.
+  - **Kustom:** ikut skema warna aktif (latar, kartu, teks, aksen), terang atau gelap otomatis.
+- **Isi slide:** daftar Artis teratas dan 5 lagu teratas sekarang berupa kartu (bukan baris polos); tiga angka di slide waktu dan lencana "kali diputar" juga kartu; ikon pembuka dan tombol Bagikan Recap memakai warna kebalikan latar. Sampul lagu nomor 1 diberi garis tepi tipis.
+- **Ikon status bar dan bilah navigasi** di Recap ikut terang/gelap Recap (jendela dialog punya pengaturan sendiri), jadi jam dan baterai tidak hilang di latar putih.
+- **Tombol Recap di Statistik:** tidak lagi navy; kartu `surfaceContainerHigh` + garis tepi tipis, lingkaran ikon memakai `solidColors()`, kilau tipis tetap bergeser (diam bila Animasi smooth mati).
+- **Gambar bagikan (`olyuno-recap.png`):** ikut terang/gelap yang sedang dipakai saat Recap dibuka (`RekapData.dark`): putih bersih dengan kartu abu muda, atau arang berlapis dengan kartu lebih terang.
+- **Tidak berubah:** isi, animasi, urutan slide, perhitungan data, dan teks.
+- File: `RecapPage.kt`, `StatisticsScreen.kt`, `RekapCard.kt`.
+- Catatan: belum dibuild dan diuji di perangkat (Gradle tidak bisa jalan tanpa Android SDK). Cek di keempat mode (Ikuti sistem terang/gelap, Putih, Hitam, Kustom), terutama keterbacaan jam/baterai di status bar Recap putih, kontras kartu di mode Hitam, dan gambar bagikan di kedua tema.
+
+---
+
+## Perbaikan: Tombol dan chip terpilih hitam, menyesuaikan tampilan
+
+- **Gejala:** chip terpilih (mis. "Datar" di Ekualiser) dan beberapa tombol berwarna abu-abu terang di tampilan terang; di tampilan lain ada yang putih di atas latar hitam sehingga menyatu.
+- **Perbaikan:** helper baru `solidColors()` (`Components.kt`) memberi isian + warna isi dari skema warna aktif (`primary` / `onPrimary`): hitam di tampilan terang (Putih / Ikuti sistem terang), putih di tampilan gelap (Hitam / Ikuti sistem gelap), aksen turunan latar di Kustom. Selalu berlawanan dengan latar, jadi tidak pernah menyatu; teks di atas isian terang hitam tebal. Di layar pemutar mengikuti latar pemutar.
+- **Dipakai di:** chip preset Ekualiser (terpilih, termasuk preset buatan sendiri) dan tombol "Simpan sebagai preset"; chip periode di Statistik (terpilih); tombol "Ikuti" di halaman artis (setelah mengikuti: abu-abu "Mengikuti"); chip pilihan di Dynamic Island (bayangan putih diganti isian); chip font di Tampilan (bingkai tebal diganti isian).
+- **Sengaja tidak diubah:** kapsul tab navigasi (abu-abu transparan sesuai permintaan sebelumnya), tombol Acak (tetap abu-abu supaya Putar menonjol), dropdown bahasa Cari lagu, tombol "Atur ulang font" (garis tepi), avatar dan gelembung chat, serta kontrol di atas latar lirik/pemutar.
+- File: `Components.kt`, `EqualizerScreen.kt`, `StatisticsScreen.kt`, `CollectionScreen.kt`, `DynamicIslandPage.kt`, `ThemePage.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek di keempat mode (Ikuti sistem terang/gelap, Putih, Hitam, Kustom) terutama chip preset Ekualiser dan chip Dynamic Island.
+
+---
+
+## Fitur baru + perombakan: Statistik dan Recap dipisah, Recap baru, Statistik dan Streak lebih bersih
+
+- **Dipisah:** menu di tab Anda sekarang bernama "Statistik" (dulu "Statistik & Rekap") dan membuka halaman Statistik. Di paling atas halaman ada tombol "Recap" (kartu bergradasi dengan kilau pelan yang bergeser); diketuk membuka Recap layar penuh. Kartu Rekap dan kartu Wrapped lama dihapus dari halaman Statistik (`WrappedPage.kt` dihapus, `RekapCard.kt` tinggal data + gambar bagikan).
+- **Recap baru (`RecapPage.kt`, `RecapDialog`):** layar penuh ala story, enam slide: pembuka, waktu dengar (menit menghitung naik + batang equalizer bergerak + tiga angka), lagu nomor 1 (sampul "bernapas" dengan cahaya), tiga artis teratas (batang proporsi terisi), 5 lagu teratas, streak terpanjang + tombol Bagikan Recap. Latar satu lapis yang hidup: gradasi berganti halus tiap slide dan tiga cahaya melayang. Isi tiap slide muncul bertahap saat slide-nya dibuka, dan diputar ulang tiap kali dikunjungi. Ruas atas: segmen progres animasi, pilihan periode (Minggu ini / Bulan ini / Tahun ini / Semuanya, bawaan Tahun ini; ganti periode kembali ke slide pertama), dan tombol tutup. Ketuk kiri/kanan atau geser untuk pindah slide; ketuk kanan di slide terakhir menutup.
+- **Animasi smooth:** saat dimatikan, gerakan yang berulang terus (cahaya latar, napas sampul, batang equalizer, kilau tombol) diam; hanya muncul bertahap yang tetap ada.
+- **Statistik:** tombol Recap di atas, lalu kartu ringkasan periode (menit mendengarkan naik dari nol, Lagu, Hari aktif, kali diputar), baru daftar teratas. Kartu daftar muncul bertahap; tiga lagu teratas diberi lencana peringkat 1-3. Dropdown cakupan dan chip periode tidak berubah.
+- **Streak:** hero dengan cahaya api yang berdenyut saat hari ini terhitung, angka naik dari nol, dan pil status (mulai / sudah terhitung / dengarkan musik); strip 7 hari minggu ini (Senin-Minggu); tiga kartu angka (Rekor terpanjang, Freeze, Total hari); progres hari ini beranimasi dan lebih tebal. Kalender bulanan, legenda, dan aturan freeze tetap.
+- **Warna:** tanpa gradasi ungu-pink-oranye. Recap memakai keluarga navy (serumpun dengan logo) dengan satu aksen biru langit lembut untuk cahaya latar, batang equalizer, dan batang isi; tombol Recap di Statistik navy polos dengan kilau tipis; gambar bagikan ikut palet navy. Api Streak tetap oranye (warna api) dengan cahaya lebih redup.
+- **Gambar bagikan:** judul gambar jadi "Recap", tombol "Bagikan Recap", file `olyuno-recap.png`.
+- **Teks lain:** Olyuno AI (`LyricsAnalyzer.kt`) menyebut menu Statistik (berisi tombol Recap); kamus Inggris diperbarui.
+- **File:** `RecapPage.kt` (baru), `WrappedPage.kt` (dihapus), `StatisticsScreen.kt`, `StreakUi.kt`, `RekapCard.kt`, `OlyunoRoot.kt`, `AndaScreen.kt`, `LyricsAnalyzer.kt`, `EnglishStrings.kt`.
+- Catatan: belum dibuild dan diuji di perangkat (Gradle tidak bisa jalan tanpa Android SDK). Cek terutama: lancar tidaknya animasi latar Recap di HP lama, slide kosong saat periode tanpa data, dan tampilan hero Streak di mode Hitam/Kustom.
+
+---
+
+## Fitur baru: Simpan sebagai preset di Ekualiser
+
+- **Apa:** di halaman Ekualiser ada tombol hitam "Simpan sebagai preset" di bawah slider, dengan teks "Atur ulang" di sisi kirinya (satu baris; tombol mengisi sisa lebar). Diketuk membuka modal khas Olyuno (`IosDialog`) berjudul "Simpan preset" dengan kolom "Nama preset" (maks. 24 karakter), tombol Batal dan Simpan (nonaktif kalau nama kosong). Preset yang tersimpan muncul sebagai chip di baris Preset, sesudah preset bawaan, dan langsung terpilih.
+- **Isi preset:** level semua band + penguat bass (bass hanya kalau perangkat mendukung). Memilih chip menerapkan semuanya; kalau jumlah band perangkat beda, kurva diinterpolasi. Nama sama (tanpa membedakan huruf besar/kecil) menimpa preset lama, modal menampilkan keterangan "Preset dengan nama ini akan ditimpa.".
+- **Hapus:** chip preset sendiri punya ikon silang kecil; diketuk membuka konfirmasi "Hapus preset?". Menghapus preset yang sedang dipilih mengosongkan pilihan preset (band tidak berubah).
+- **Warna:** tombol hitam di tampilan terang; di tampilan gelap (Hitam/Kustom gelap) dibalik jadi putih dengan teks hitam supaya tidak lenyap di latar hitam. Chip terpilih memakai warna kebalikan yang sama dengan chip preset bawaan.
+- **Penyimpanan:** SharedPreferences `equalizer`, kunci `custom_presets` (JSON). Tidak mengubah kunci lama.
+- **File:** `EqualizerController.kt` (`CustomEqPreset`, `saveCustomPreset`, `applyCustomPreset`, `deleteCustomPreset`), `MainViewModel.kt`, `EqualizerScreen.kt`, `EnglishStrings.kt`.
+- Catatan: belum dibuild dan diuji di perangkat (Gradle tidak bisa jalan tanpa Android SDK). Cek terutama: lebar tombol di layar sempit, chip nama panjang di baris yang bisa digeser, dan tampilan di mode Hitam/Kustom.
+
+---
+
+## Fitur baru: Baris lirik di kartu besar Dynamic Island
+
+- **Apa:** kartu besar Dynamic Island menampilkan baris lirik yang sedang dinyanyikan, satu baris di bawah waktu seek bar dan di atas tombol kontrol (opsi B dari preview). Teks 14sp (ikut skala ukuran teks), warna teks utama kartu, satu baris dengan "…" kalau terlalu panjang. Ganti baris: baris baru naik 7dp sambil muncul (~320 ms). Baris jeda / instrumental tampil sebagai ♪.
+- **Tinggi kartu:** bertambah 24dp (diskalakan mengikuti lebar kartu) hanya saat lagu punya lirik tersinkron; isi dan tombol turun 24dp lewat pegas baru `sL` (muncul dan hilang halus). Tanpa lirik tersinkron (tidak ditemukan, tidak sinkron, gagal muat) kartu tetap setinggi semula dan tidak ada baris. Jendela overlay ditambah 24dp di `windowH` supaya kartu yang lebih tinggi tidak terpotong.
+- **Sumber dan waktu:** memakai `LyricsRepository.load` dengan layanan lirik yang dipilih pengguna, dan rumus baris aktif yang sama dengan layar lirik (`LrcParser.activeIndex`, lead 250 ms, ditambah geseran waktu per lagu dari `LyricsOffsetStore`). Pembaruan lewat ticker 250 ms yang sudah ada, jadi hanya jalan saat kartu besar terbuka.
+- **Hemat data:** lirik hanya dimuat saat kartu besar dibuka (kartu kecil tidak mengunduh apa pun). Lagu yang sama tidak dimuat dua kali; ganti lagu membatalkan muat lama dan menutup baris lama. Kalau muat gagal atau belum ada, dicoba lagi di pembukaan kartu berikutnya.
+- **Pengaturan:** saklar baru "Tampilkan lirik" di halaman Dynamic Island (setelah "Tampilkan nama lagu"), bawaan nyala, ikut "Reset tampilan". Mati = kartu besar seperti semula dan lirik tidak dimuat. Pratinjau kartu di halaman itu ikut menampilkan baris contoh dan tinggi tambahan.
+- **File:** `IslandPrefsStore.kt` (pref `show_lyrics`), `MainViewModel.kt`, `DynamicIslandPage.kt`, `IslandPreview.kt`, `EnglishStrings.kt`, `IslandOverlay.kt` (parameter `showLyrics`, `loadLyrics`, `lyricsOffsetMs`), `PlaybackService.kt`.
+- Catatan: belum dibuild dan diuji di perangkat (Gradle tidak bisa jalan tanpa Android SDK). Cek terutama: tinggi kartu saat lirik muncul/hilang, tombol tidak terpotong di lebar kartu kecil, dan baris panjang.
+
+---
+
+## Perbaikan: Toggle Sinkronisasi di Profil Anda tidak mepet kanan
+
+- **Gejala:** di halaman Profil Anda, toggle Sinkronisasi berhenti sekitar 49dp sebelum tepi kanan kartu, tidak sejajar dengan email Akun Google dan ikon pensil di atasnya.
+- **Penyebab:** `ProfileRow` (`ProfilePage.kt`) memakai label `weight(1f, fill = false)` ditambah `Spacer(weight(1f))`. Label pendek tidak memakai jatah ruangnya dan sisanya tidak dibagikan ke Spacer, jadi baris tidak terisi penuh dan toggle tidak terdorong ke tepi kanan.
+- **Perbaikan:** `ProfileRow` sekarang memakai `Arrangement.SpaceBetween`: ikon dan label dikelompokkan di kiri (`weight(1f, fill = false)`), isi kanan (`trailing`) dibungkus `Row` sendiri dan selalu mentok kanan. Spacer berbobot dihapus. Berlaku untuk semua baris kartu Profil (Nama Olyuno, Akun Google, Sinkronisasi, Keluar).
+- Catatan: belum dibuild dan diuji di perangkat; cek tampilan Nama Olyuno panjang dan email panjang setelah build.
+
+---
+
+## Perbaikan: Kartu kecil Dynamic Island bergeser ke kiri sesaat setelah kartu besar menutup
+
+- **Gejala:** saat kartu besar menutup jadi kecil, kartu kecil terlihat meluncur ke kiri beberapa saat lalu kembali ke tengah.
+- **Dugaan penyebab (belum diuji di perangkat):** di akhir penutupan, jendela overlay mengecil (lebar dan tinggi). Sebagian ROM (mis. MIUI) menganimasikan perubahan ukuran/posisi jendela overlay, jadi isi jendela tampak bergeser dulu baru menetap di tengah.
+- **Perbaikan (`IslandOverlay.kt`):** `noMoveAnimation()` memasang `PRIVATE_FLAG_NO_MOVE_ANIMATION` (lewat refleksi, diabaikan kalau ROM tidak mengizinkan) dan `windowAnimations = 0` pada jendela island, di `attach()` dan setiap `syncWindow()` sebelum `updateViewLayout`. Ukuran jendela tetap hanya diubah saat kartu berganti mode, tidak tiap frame. Kalau masih bergeser setelah ini, penyebabnya bukan animasi jendela dan perlu rekaman layar untuk diperiksa lebih lanjut.
+
+---
+
+## Perbaikan: Tombol di layar pemutar mengikuti warna latar pemutar
+
+- **Gejala:** Warna tampilan Putih membuat ikon tombol hitam, tapi latar layar pemutar berwarna gelap dari cover lagu, jadi tombol (acak, sebelumnya, putar/jeda, berikutnya, ulang, slider volume, tombol Lirik/Antrean/Bagikan, panah tutup, titik tiga) menyatu dengan latar.
+- **Perbaikan:** `NowPlayingScreen.kt` mengisi `LocalPlayerBackdrop` (rata-rata gradien `palette.top` ke `palette.bottom`, dari cover lagu atau warna latar kustom). `playCircleColors()` di `Components.kt` memakainya hanya di dalam layar pemutar: latar gelap = ikon putih, latar terang = ikon hitam. Warna tampilan Hitam dan Putih sama-sama mengikuti latar di sini; Kustom tetap pakai warna aksen kalau kontrasnya terhadap latar minimal 3:1, kalau tidak hitam/putih; Ikuti sistem tidak berubah. Warna di luar layar pemutar (mini player, halaman lain) tidak berubah. Tombol di halaman lirik ikut karena memakai fungsi warna yang sama.
+- Catatan: warna latar dihitung dari rata-rata gradien, bukan dari piksel sampul yang terlihat, jadi cover yang sangat terang di sebagian area tetap bisa kurang kontras di titik tertentu.
+
+---
+
+## Perbaikan: Ganti ikon aplikasi kadang tidak berubah di launcher
+
+- **Penyebab:** ikon launcher baru hanya diterapkan saat sheet Ikon aplikasi ditutup (`DisposableEffect` di `AppIconSheet.kt`). Pesan "Ikon diganti ke …" muncul begitu ikon dipilih, tapi kalau sheet masih terbuka lalu pengguna langsung ke layar utama atau app lain, sheet tidak pernah ditutup, jadi launcher tidak pernah diberi tahu. Kalau sheet ditutup dulu, ikon berhasil; itu sebabnya hasilnya kadang berhasil kadang tidak.
+- **Perbaikan:** `MainActivity.onStop()` sekarang juga memanggil `AppIcons.commit()` (dan menyegarkan widget) saat app tidak lagi terlihat. Penerapan saat sheet ditutup tetap ada; `commit()` tidak melakukan apa-apa kalau tidak ada yang berubah.
+- Catatan: sebagian launcher (mis. MIUI) bisa butuh beberapa detik untuk memuat ulang ikon setelah alias berganti.
+
+---
+
+## Perbaikan: Kartu besar Dynamic Island terpotong di kiri, kanan, dan atas
+
+- **Gejala:** di layar utama (terlihat di MIUI), kartu besar Dynamic Island terpotong: sampul terpotong di kiri, equalizer terpotong di kanan, sudut kartu tampak kotak, dan teks waktu seek bar terpotong.
+- **Penyebab (dugaan kuat dari gejalanya, belum diuji di perangkat):** jendela overlay memakai `WRAP_CONTENT`, dan ukurannya tidak ikut membesar saat kartu melebar lewat `layoutParams` pada tiap frame animasi pegas, jadi kartu digambar lebih lebar dari jendelanya dan dipotong tepi jendela.
+- **Perbaikan (`IslandOverlay.kt`):** jendela sekarang berukuran pasti. `windowW`/`windowH` menghitung ukuran: besar (lebar kartu besar + ruang geser 44dp di tiap sisi, tinggi kartu besar + ruang tarik ke bawah) selama kartu terbuka atau masih bergerak, kecil (kartu mini) kalau sudah diam dan tertutup. `syncWindow()` dipanggil dari `renderAll()` dan hanya memanggil `updateViewLayout` saat mode berganti (bukan tiap frame). Ukuran juga dihitung ulang saat layar diputar. Animasi, pegas, dan geser tidak berubah.
+- Efek samping: selama kartu terbuka, area sentuh jendela setinggi kartu besar plus sekitar 86dp di bawahnya (ruang tarik ke bawah); begitu kartu menutup dan diam, area sentuh kembali kecil.
+
+---
+
+## Perbaikan: Email di Profil Anda tampil penuh
+
+- Baris **Akun Google** di `ProfilePage.kt` tidak lagi memotong email dengan "…". Teks email diukur lebih dulu (tanpa bobot, tanpa batas satu baris) dan rata kanan; email yang sangat panjang turun ke baris berikutnya, bukan terpotong.
+
+---
+
+## Perbaikan: Bagikan video tanpa lirik, dan pesan (toast) selalu di atas semua layar
+
+- **Bagikan video (`ShareVideoPage.kt`):** teks "Lirik tersinkron belum tersedia untuk lagu ini" di pratinjau dan toast penolakan saat ketuk Bagikan/Simpan dihapus. Lagu tanpa lirik tersinkron tetap bisa dijadikan video (latar, sampul, judul, artis, watermark Olyuno); `LyricFrameRenderer` memang sudah mendukung nol baris. Kalau lirik masih dimuat, ketuk Bagikan hanya menampilkan "Memuat lirik…" supaya video tidak jadi tanpa lirik karena terlalu cepat. String lama dihapus dari `EnglishStrings.kt`.
+- **Pesan (`TopMessageBar.kt`):** banner pesan sekarang digambar di jendela tersendiri (Dialog transparan, setinggi banner, tanpa fokus), dibuat saat pesan muncul, sehingga tampil di atas halaman, sheet, menu, dan dialog yang sedang terbuka. Sentuhan di luar banner tetap sampai ke layar di bawahnya. Geser ke atas untuk menutup tetap ada. Batas: dialog yang baru dibuka saat banner masih tampil (maks 3,2 detik) bisa menutupinya.
+- **Toast sistem diganti banner** di `ShareExportManager.kt` (video disimpan/gagal, hanya saat aplikasi tampil; di latar belakang tetap Toast sistem) dan `ShareVideoActions.kt` ("Tidak ada aplikasi untuk berbagi"). Toast di `PlaybackService` dan `WidgetConfigActivity` tidak diubah (bukan bagian layar aplikasi).
+- **Perbaikan build:** nama variabel `app` bentrok dengan nama package `app.tunes` (error "Unresolved reference 'tunes'") di `ShareExportManager.kt` (diperbaiki dengan `import app.tunes.ui.TopMessages`) dan `AppIconSheet.kt` (variabel `app` diganti `appCtx`, bug dari build sebelumnya).
+- Tidak dikompilasi di sini (jaringan build mati); perlu dicek lewat build GitHub Actions.
+
+---
+
+## Perbaikan: Pemilihan layanan lirik Otomatis lebih pintar
+
+- Urutan pilihan: per kata yang sehat, lalu per baris, lalu lirik polos. Per kata yang waktunya janggal tidak dipakai per kata (sorotan huruf dimatikan) dan kalah dari layanan per baris yang sehat.
+- Layanan yang waktu barisnya menyimpang jauh dari beberapa layanan lain yang saling sepakat dianggap geser, dan kalah dari lirik polos. Lirik terpotong, baris bertumpuk, dan sinkron palsu hasil bagi rata ikut dinilai turun. Semua di `LyricsRepository.kt`.
+- Pilihan Otomatis lama di cache dihitung ulang sekali.
+
+---
+
+## Perbaikan: Sheet kosong di mode Putih / Minimal Putih, dan "Akun Google" sekarang menampilkan email
+
+- **Sheet (Ubah foto, menu titik tiga, pilihan, dll):** di Warna tampilan Putih (termasuk gaya Minimal Putih) dan Kustom terang, latar sheet putih tapi teks dan ikonnya ikut putih, jadi kosong. Sekarang warna teks sheet mengikuti terang/gelapnya tema (`SheetStyle.kt`). Ikuti sistem dan tema gelap tidak berubah.
+- **Pencarian:** lagu yang sama (judul dan artis sama, beda videoId) tidak muncul dua kali lagi di Teratas dan Lainnya.
+- **Profil Anda > Akun Google:** menampilkan email akun yang dipakai login, bukan nama akun. Kalau email belum terbaca saat login, akun lama mengambilnya sekali saat aplikasi dibuka (`Account.kt`, `AccountStore.kt`, `MainViewModel.kt`). Kalau tetap gagal, tampil "–".
+
+---
+
+## Penambahan: Animasi Dynamic Island berbasis pegas, geser karet, equalizer lima batang, tombol Love
+
+Acuan perilaku dan tampilan: `island-preview.html` mode "Baru". Semua di `IslandOverlay.kt` (View, bukan Compose), plus `PlaybackService.kt` (penyambung Love) dan `IslandPreview.kt` (pratinjau di pengaturan). `DynamicIslandPage.kt` dan `IslandPrefsStore.kt` tidak berubah: toggle **Geser ganti lagu** (`swipeToSkip`) tetap ada dan berfungsi sama.
+
+- **Sebelumnya** buka kartu memakai `OvershootInterpolator(0.85)` pada lebar dan tinggi (melewati target lalu mantul, patah kalau dipotong), isi hanya crossfade alpha, masuk memakai skala 0.7 + Overshoot(1.2), keluar memakai `AccelerateInterpolator`, dan geser mendatar kembali memakai Overshoot(1.6).
+- **Pegas fisika** (kelas `Spring` di `IslandOverlay.kt`, ditulis sendiri karena `androidx.dynamicanimation` belum jadi dependensi dan jaringan build tidak ada). Empat kanal, satu pemacu `Choreographer`: **F** buka/tutup (kekakuan 380, redaman 0.88), **E** masuk/keluar kartu (320, 0.86), **X** geser mendatar (430, 0.74), **P** tarikan ke bawah (400, 0.82). Mengganti target (`go`) tidak menghentikan kecepatan, jadi buka/tutup yang dipotong di tengah jalan tetap lanjut mulus. Kalau animasi sistem dimatikan (skala 0), redaman jadi 1 (tanpa pantulan). Hardware layer dipakai hanya saat kartu cuma bergeser atau masuk/keluar (ukuran tetap).
+- **Satu nilai f** menggerakkan semuanya. Elemen bersama berubah bentuk langsung dari kartu kecil ke besar (tanpa crossfade, satu `ImageView` cover, satu judul, satu equalizer): cover 24dp ke 52dp (x 8 ke 16, y 8 ke 14, radius 7 ke 12), judul 12sp ke 16sp (x 40 ke 80, y 13 ke 23, lebar 120 ke lebar kartu - 168dp), equalizer pindah ke kanan dan membesar 1.25x. Artis (0.35-0.8, naik 5dp), seek bar dan waktu (0.45-0.85), tombol prev/play/next (0.5-0.88, 0.56-0.92, 0.62-0.96, skala 0.7 ke 1), tombol Love, dan handle (0.6-1) muncul bertahap dengan easeOutCubic per segmen. Isi besar tetap berukuran tetap di tengah dan dipotong kartu (tidak di-reflow). Lebar kartu kustom tetap berlaku: nilai besar dikali skala. Bentuk mini Bulat: cover 28dp di tengah, judul dan equalizer baru muncul saat membesar.
+- **Masuk kartu** memakai pegas (skala 0.8 ke 1, turun 10dp, alpha cepat); **keluar** memakai pegas yang sama ke 0, jendela dilepas saat pegas diam (tidak ada akselerasi mendadak). Animasi `animate()` di root dan `ValueAnimator` lama dihapus.
+- **Geser mendatar**: kartu mengikuti jari dengan tarikan karet (maks sekitar 34dp kalau ada lagu di arah itu, 9dp kalau tidak). "Tirai" di tepi sisi yang terbuka (gradien dari warna kartu, ikon prev di kiri / next di kanan): ikon membesar mengikuti progres dan menyala dengan warna aksen (1.2x) begitu jarak cukup (sekitar 40dp di jari); tidak muncul kalau tidak ada lagu di arah itu. Setelah lepas kartu kembali dengan pegas membawa kecepatan jari (maks 350dp/detik). Lagu diganti di pemutar saat lepas, tapi cover, judul, dan artis lama keluar searah geseran (18dp, alpha 0, 110 ms), lalu yang baru masuk dari arah sebaliknya (340 ms, decelerate); isi kartu baru ditahan sampai animasi keluar selesai. Tombol prev/next di kartu besar memakai animasi yang sama, hanya kalau lagunya benar-benar berganti (prev saat posisi lagu lebih dari 3 detik hanya mengulang lagu, tanpa animasi).
+- **Tarik ke bawah** (menuju layar pemutar) sekarang juga karet (maks 70dp) dan kembali dengan pegas; syarat membuka layar pemutar tetap jarak jari 70dp.
+- **Jendela island**: `SWIPE_PAD_DP` dari 16 ke 44 supaya kartu yang bergeser sampai 34dp plus sisa pegas tidak terpotong, dan ada ruang 12dp di atas (`TOP_PAD_DP`) untuk kartu yang naik 10dp saat masuk/keluar (posisi jendela digeser -12dp, posisi kartu di layar sama). Efek samping: area sentuh jendela island sekarang 44dp lebih lebar di kiri dan kanan kartu (sebelumnya 16dp); sentuhan di sana tidak diteruskan ke aplikasi di bawahnya.
+- **Equalizer baru** (`EqualizerView`): 5 batang lebar 3dp ujung bulat, tumbuh dari tengah, tinggi 4 sampai 18dp, amplitudo per batang berbentuk lonceng (0.6, 0.85, 1.0, 0.8, 0.62). Tetap digerakkan level suara asli dari `AudioLevels` (4 pita, diinterpolasi ke 5 batang). Penghalusan naik cepat (0.35 per frame) dan turun pelan (0.12 per frame), dihitung per 60 fps supaya sama di layar 90/120 Hz. Saat dijeda semua batang turun halus jadi titik. Satu equalizer dipakai di kartu kecil dan besar (20x18dp).
+- **Tombol Love di kartu besar** (kotak 40dp, hati 22dp outline, sudah disukai = merah #FF4D6D terisi), di antara judul dan equalizer; tidak ada di kartu kecil. Status mengikuti lagu yang sedang diputar lewat `isLiked` (`SongRepository`), dan menekan memanggil fungsi yang sama dengan mini player dan widget (`toggleLike` lalu `sync.pushLike`), disambungkan lewat dua parameter baru `IslandOverlay` (`isLikedFlow`, `toggleLike`) dari `PlaybackService`. Animasi: disukai 0.86 ke 1.1 ke 1 (400 ms), batal suka 1 ke 0.92 ke 1 (300 ms), saat ditekan mengecil 0.9; tidak ada efek lingkaran atau gelombang. Sentuhan yang mulai di Love (juga di prev/play/next) tidak memicu geseran, tarikan, atau penutupan kartu (`IslandCard.exempt`); sentuhan tetap dihitung sebagai interaksi biasa untuk timer tutup otomatis. Judul dan artis di kartu besar dipersempit supaya tidak menabrak Love.
+- **Pratinjau di pengaturan** (`IslandPreview.kt`): equalizer 5 batang berbentuk lonceng dan tombol Love outline di kartu besar (statis, tanpa gerakan pegas).
+- Perubahan kecil yang ikut: cover tidak lagi memakai crossfade Coil (pergantian ditangani animasi ganti lagu), judul di kartu besar memakai marquee hanya setelah kartu selesai membesar (selama animasi memakai titik-titik).
+- Perlu diperhatikan: **belum diuji build di sini** (tidak ada Android SDK dan jaringan untuk Gradle). Yang bisa dicek: berkas lolos penguraian sintaks oleh kompiler Kotlin 2.0.21 (tanpa error sintaks), tetapi pengecekan tipe dan referensi Android belum jalan. Cek di HP: (1) buka dan tutup kartu berkali-kali, termasuk dipotong di tengah jalan (ketuk, ketuk lagi sebelum selesai); (2) geser kiri dan kanan dengan dan tanpa lagu di arah itu (tirai muncul hanya kalau ada lagu, ikon menyala sekitar 40dp); (3) matikan Geser ganti lagu di pengaturan Dynamic Island lalu pastikan kartu tidak ikut bergeser; (4) Love: suka, batal suka, ganti lagu (status ikut lagu), dan pastikan menekannya tidak menggeser atau menutup kartu; (5) equalizer saat putar dan jeda (turun jadi titik), di kartu kecil dan besar; (6) gaya iPhone, Kaca, dan Biasa, bentuk mini Persegi membulat dan Bulat, mode terang dan gelap; (7) tarik kartu besar ke bawah (karet lalu pegas, sampai membuka layar pemutar), sapu cepat ke atas, jeda lama sampai kartu menghilang lalu muncul lagi, dan lebar kartu kustom di pengaturan.
+
+## Perbaikan: Teks yang bertele-tele diringkas
+
+- **Teks pengaturan dan deskripsi** diringkas dan dibuat lebih langsung: Normalisasi volume, Tombol next memudar, Antrean otomatis, Timer tidur, kualitas audio (Tinggi dan Sedang), Cache streaming, Render di latar, Reset Dynamic Island, Notifikasi rilis artis, dan keterangan ganti ikon (`PlaybackSettingsPage.kt`, `StoragePage.kt`, `NotificationsPage.kt`, `DynamicIslandPage.kt`, `AppIconSheet.kt`).
+- **Notifikasi streak** (`StreakReminder.kt`) dan keterangan pengingat terakhir di `NotificationsPage.kt` dipersingkat. Urutan argumen `%d` tidak berubah.
+- **Pesan error dan penjelasan data Olyuno AI** (`LyricsAnalysisPage.kt`, `AboutPage.kt`, `AiSettingsPage.kt`) dirapikan tanpa mengubah maknanya, termasuk penjelasan pengiriman data ke server Olyuno dan Google.
+- Kunci teks di `EnglishStrings.kt` ikut disesuaikan, jadi terjemahan Inggris tetap muncul. Satu entri Inggris lama ("Selalu memutar dengan kualitas suara tertinggi...") sudah tidak dipakai di kode dan tidak diubah.
+- Perlu diperhatikan: **belum diuji build di sini**. Cek di HP: halaman Pemutaran, Notifikasi, Dynamic Island, Ikon aplikasi, dan Olyuno AI tampil dengan teks baru, baik dalam bahasa Indonesia maupun Inggris.
+
+## Perbaikan: Performa lebih lancar di refresh rate tinggi, label Loading skeleton
+
+- **Posisi lagu dipisah dari `PlayerState`** (`PlayerConnection.kt`, `MainViewModel.kt`, `Components.kt`, `NowPlayingScreen.kt`, `OlyunoRoot.kt`). Sebelumnya posisi ikut di `PlayerState` dan berubah tiap 500 ms, jadi seluruh layar yang membaca state itu direkomposisi terus selama lagu diputar (patah-patah berkala). Sekarang ada `PlayerConnection.position` / `MainViewModel.position`; hanya garis progres mini player (lewat `LocalPlayerPosition`) dan slider di layar pemutar yang membacanya. Antrean pemutar juga hanya dibangun ulang saat timeline atau metadata berubah, bukan di setiap event.
+- **`HighRefreshKeeper` tidak lagi menggambar ulang tiap frame selamanya** (`HighRefresh.kt`). Sekarang refresh tinggi ditahan selama ada interaksi dan 2,5 detik setelah sentuhan terakhir (`HOLD_MS`); saat layar diam tidak ada frame paksaan. Mode layar tertinggi tetap dikunci lewat `preferredDisplayModeId` di `Theme.kt`, dan Android 15+ tetap meminta kategori frame rate tinggi. `applyRefreshRate` kini dilewati kalau nilainya sudah sama (menghindari `updateViewLayout` berulang).
+- **Progres mini player** dibaca di fase gambar (Canvas), bukan di komposisi, jadi tidak direkomposisi tiap frame selama lagu jalan.
+- **Lirik** (`LyricsView.kt`): hanya baris karaoke di sekitar baris aktif (jarak <= 2) yang membaca posisi dan digambar ulang tiap frame; kotak huruf dihitung sekali per tata letak dan `Path` dipakai ulang; loop pengikut gulir tidur (60 ms) saat lagu jeda, "Mengikuti per lirik" mati, atau pengguna sedang menggulir.
+- **Lain-lain**: request sampul di `Artwork` di-`remember` per url; progres unduhan (`SongDownloads.kt`) hanya dikirim ke UI tiap naik minimal 1%.
+- **Teks**: label "Kilau skeleton" (dialog Penghemat baterai) dan "Kilau memuat" (halaman Tema) diganti jadi **Loading skeleton** (Inggris: Skeleton loading) di `AppearancePage.kt`, `ThemePage.kt`, dan `EnglishStrings.kt`.
+- Perlu diperhatikan: **belum diuji build di sini** (tidak ada Android SDK), kompilasi Kotlin belum dicoba. Cek di HP dengan refresh rate tinggi: (1) putar lagu lalu gulir Beranda dan buka layar pemutar, pastikan tidak ada patah tiap setengah detik; (2) garis progres mini player dan slider layar pemutar tetap bergerak dan bisa digeser; (3) lirik karaoke tetap menyapu huruf demi huruf dan gulir otomatis tetap mulus; (4) saat layar diam lalu disentuh, refresh rate langsung naik lagi; (5) unduh lagu dan pastikan progres di halaman Unduhan tetap jalan.
+
+## Penambahan: Ikon aplikasi jadi 16 ikon bertema, modal tidak menutup otomatis
+
+- **Sebelumnya** Ikon aplikasi berisi 26 pilihan bernama warna dalam empat bagian (Warna, Terang, Solid, Garis).
+- **Sekarang** 16 ikon bernama tema, tanpa bagian: **Bawaan** (ikon asli, sebelumnya Default atau Biru), **Kaca**, **Aurora**, **Emas**, **Senja**, **Samudra**, **Rimba**, **Bara**, **Es**, **Arang**, **Pualam**, **Nila**, **Sakura**, **Pasir**, **Tinta**, **Kopi**. Tiap ikon beda karakter, bukan sekadar ganti rona: cincin tebal (Kaca, Aurora, dst.), cincin tipis (Samudra, Pasir, Kopi), atau tanpa cincin (Es, Tinta); latar gelap atau terang; maksimal tiga warna, dan bar serta segitiga play satu keluarga rona dengan cincinnya. Logonya tetap logo Olyuno: cakram, segitiga play, tiga bar gelombang dengan proporsi dan posisi diukur dari logo asli. Nilai di kanan baris Ikon aplikasi menampilkan nama ikon aktif.
+- **Sheet** tetap `IosSheet` (kartu melayang, daftar digulir maksimal 52% layar, Batal terpisah, dialog "Ganti ikon ke ...?"), kini 4 ikon per baris dengan nama di bawah. Tiap ikon di dalam bingkai kotak sudut tumpul (radius 14 dp) berlatar putih agak hangat (`#F9F9F6`, bukan krem pekat, supaya tidak menyatu dengan tampilan putih maupun Pualam dan Pasir yang berwarna krem) dan garis tipis 1 dp di tepi ikon. Ikon aktif: bingkai tebal, nama tebal, centang kecil di pojok. Bingkai dan garis hanya di sheet, bukan di ikon launcher.
+- **Sheet tidak menutup otomatis** setelah Ganti: dialog menutup, ikon aktif pindah, nilai di Tampilan dan logo di dalam app langsung berubah, posisi gulir tidak lompat. Penutup berubah dari **Batal** jadi **Tutup** setelah ada ikon yang diganti. Ikon di launcher baru berganti **saat sheet ditutup** (`AppIcons.commit`, juga dipanggil kalau halaman Tampilan ditinggalkan), karena sebagian launcher menutup app saat activity-alias berganti dan itu akan memotong sheet. Widget ikut diperbarui setelah itu.
+- **Logo dalam app** (Informasi, Tentang, animasi pembuka, watermark Bagikan video, widget) ikut ikon yang dipilih. Keputusan: tiap ikon punya **set PNG sendiri** (`ic_olyuno_logo_<id>`, `ic_olyuno_{ring,play,bar1,bar2,bar3}_open_<id>`, `ic_launcher_fg_<id>`), tidak berbagi, karena tidak ada dua ikon yang paletnya sama. Semua dibuat dari satu pipeline datar (geometri yang sama, tanpa kilap), sedangkan Bawaan tetap memakai gambar asli. Untuk ikon terang (Kaca, Es, Pualam, Sakura) logo dalam app memakai **cakram gelap** dengan warna cincin yang sama supaya terbaca di permukaan terang; Tinta memakai cincin hitam dan cakram putih. Di animasi pembuka (latar putih), gambar cincin ikon baru sudah berisi cakramnya (Bawaan tetap transparan di tengah) karena bar berwarna muda tidak terbaca di atas putih. Warna teks "Olyuno" di pembuka = warna gelap tiap ikon.
+- **Migrasi**: alias lama (IconUngu, IconTerangBiru, IconSolidHitam, dst., 25 alias) **tidak dihapus**, tetap ada di manifest sebagai cadangan tersembunyi (mati secara bawaan, ikonnya sudah ikon baru terdekat). Saat app dibuka (`AppIcons.init` > `migrate`), kalau salah satu alias lama masih aktif, ikon baru terdekat diaktifkan dulu baru alias lama dimatikan. Peta: Ungu, Indigo, Terang Ungu, Solid Ungu > Nila (Terang Ungu > Kaca); Pink, Terang Pink, Garis Pink > Sakura; Merah, Solid Merah > Bara; Oranye, Solid Oranye > Senja; Kuning > Emas; Hijau, Solid Hijau, Garis Hijau > Rimba; Tosca > Aurora; Mono, Garis Putih > Arang; Terang Biru > Kaca; Terang Oranye > Pasir; Terang Hijau > Es; Terang Mono > Pualam; Solid Biru, Garis Biru > Samudra; Solid Hitam > Tinta. Kalau migrasi gagal, alias lama tetap aktif dan app tetap menganggapnya ikon baru terdekat, lalu dicoba lagi saat app dibuka berikutnya. Alias **IconBiru** sekarang = Bawaan dan tetap alias default di manifest (namanya tidak diganti supaya pintasan di layar utama tidak putus).
+- **Kode**: `AppIconColor`, `AppIconVariant`, dan `IconGroup` diganti satu enum `AppIcon` (16 entri, tiap entri membawa alias, ikon launcher, gambar sheet, dan semua gambar logo). `AppIcons.selected` bertipe `AppIcon` (sebelumnya `AppIconColor`), `AppIcons.variant` dihapus, dan ada `choose` serta `commit`. `AppIconSheet.kt`, `AppearancePage.kt`, `LaunchSplash.kt`, teks bantuan Olyuno AI, dan `EnglishStrings.kt` disesuaikan (nama ikon dan kalimat baru ada terjemahannya, teks warna lama dihapus).
+- **Resource**: 15 ikon adaptif baru `mipmap-anydpi-v26/ic_launcher_<id>.xml` (latar di `colors.xml`, gambar depan PNG 432 px; lingkaran logo 256 px, sama seperti ikon asli, jadi Bawaan dan ikon lain tampak sama besar di launcher). Dihapus 110 file yang tidak terpakai: 9 set logo dan gambar depan launcher lama (63 PNG: Ungu, Pink, Merah, Oranye, Hijau, Mono, Kuning, Tosca, Indigo), 16 gambar depan vector Terang, Solid, Garis, 6 gradien latar Solid, 25 ikon adaptif lama, dan warna latar lama. Ikon tema (monochrome) tetap satu untuk semua. Ukuran seluruh folder `res` turun dari 2,9 MB ke 2,2 MB.
+- **Beda dengan pratinjau**: di pratinjau logo digambar 62% dari kotak ikon, sedangkan di launcher memakai proporsi ikon asli (kira-kira 89% dari area yang terlihat), jadi ikon baru tampak lebih besar daripada di pratinjau dan setara Bawaan. Gambar Bawaan di pratinjau perkiraan gradien; di app memakai PNG asli.
+- Perlu diperhatikan: **belum diuji build di sini** (tidak ada akses jaringan untuk Gradle, jadi kompilasi Kotlin belum dicoba). Hanya yang bisa dicek tanpa build yang sudah dicek: semua referensi resource (`R.drawable`, `R.mipmap`, manifest, warna) ada, manifest valid XML, dan 15 ikon sudah dilihat langsung dalam lembar gambar. Cek di HP: (1) update dari versi sebelumnya yang memakai ikon lama, buka app, pastikan ikon launcher berganti ke ikon baru terdekat tanpa hilang; (2) buka sheet, pastikan 4 ikon per baris, bingkai terlihat jelas di tampilan putih dan hitam (terutama Pualam, Pasir, Kaca, Es), daftar bisa digulir, Batal terpisah; (3) pilih ikon, konfirmasi Ganti, pastikan sheet tetap terbuka, nilai di Tampilan dan logo di Informasi/Tentang langsung berubah, penutup jadi Tutup; (4) tutup sheet, pastikan ikon di launcher berganti dan tidak menyisakan dua ikon, pintasan tekan-lama masih ada; (5) pilih beberapa ikon lalu tutup dan buka app lagi: animasi pembuka (bar terbaca di latar putih, teks Olyuno terbaca), Informasi, Tentang, watermark Bagikan video, dan widget memakai logo ikon itu, terutama Kaca, Es, Pualam, Sakura, Pasir, Tinta (kontras di permukaan gelap dan terang); (6) kembali ke Bawaan dan pastikan semuanya seperti semula.
+
+## Penambahan: Ikon aplikasi jadi sheet Olyuno dengan 26 pilihan ikon
+
+- **Sebelumnya** Ikon aplikasi (Pengaturan > Tampilan > Ikon aplikasi) membuka halaman penuh berisi tujuh warna.
+- **Sekarang** ketuk **Ikon aplikasi** membuka sheet gaya Olyuno (`IosSheet`: kartu melayang dengan tombol Batal terpisah, sama seperti sheet lain), berisi 26 ikon dalam empat bagian: **Warna** (10: Default, Ungu, Pink, Merah, Oranye, Kuning, Hijau, Tosca, Indigo, Mono; "Default" = ikon asli, sebelumnya bernama Biru), **Terang** (6), **Solid** (6), dan **Garis** (4). Ikon aktif ditandai latar abu-abu, nama tebal, dan centang bulat. Ketuk satu ikon, konfirmasi "Ganti ikon ke ...?", lalu ikon di launcher berganti dan sheet menutup. Sheet tidak memenuhi layar: daftar ikon digulir di dalam kartu setinggi paling banyak 52% layar, sedangkan judul, kalimat pengantar, dan tombol Batal tetap terlihat. Nilai di kanan baris Ikon aplikasi ikut berubah (mis. "Terang Biru").
+- **Cara kerja**: file baru `AppIconSheet.kt` menggantikan `AppIconPage.kt` (dihapus; halaman `andaPage == 20` dan parameter `onOpenAppIcon` ikut dihapus dari `OlyunoRoot.kt` dan `AppearancePage.kt`). `AppIcons.kt` kini punya `AppIconVariant` (26 pilihan, tiap satu = satu `activity-alias` di `AndroidManifest.xml`) dan `IconGroup`. `AppIconColor` (tujuh warna) tetap dipakai untuk semua logo di dalam app lewat `AppIconVariant.base`; `AppIcons.selected` tetap bertipe `AppIconColor`, `AppIcons.variant` baru menyimpan pilihan ikon launcher, dan `AppIcons.current` kini mengembalikan `AppIconVariant`.
+- **Resource baru**: 19 ikon adaptif di `mipmap-anydpi-v26/ic_launcher_<id>.xml`. Kuning, Tosca, dan Indigo dibuat dengan geser rona dari gambar asli (cara yang sama dengan Ungu, Pink, dst.), jadi bentuk dan kilapnya sama persis dengan tujuh warna lama, dan masing-masing punya set logo sendiri (`ic_olyuno_logo_<warna>.png`, `ic_olyuno_{ring,play,bar1,bar2,bar3}_open_<warna>.png`, `ic_launcher_fg_<warna>.png`; 21 file). Gaya Terang, Solid, dan Garis (16 ikon) digambar sebagai vector (`drawable/ic_launcher_fg_<id>.xml`) dari bentuk logo asli: cakram, segitiga play, tiga bar. Latar ada di `colors.xml` (`ic_launcher_bg_<id>`) dan, untuk gaya Solid, gradien di `drawable/ic_launcher_bgg_<id>.xml`. Pratinjau di sheet digambar dari lapisan yang sama dengan ikon launcher. Ikon tema (monochrome) tetap sama di semua pilihan. `ic_icon_preview_<warna>.png` (7 file) dihapus karena tidak terpakai lagi.
+- **Logo di dalam app** (Informasi, Tentang, pembuka, watermark, widget) mengikuti warna ikon yang dipilih, bukan gayanya: Default = Biru, gaya Terang, Solid, dan Garis memakai logo warna yang sama, Hitam dan Putih memakai Mono. Gaya hanya mengubah ikon di launcher.
+- **Penyempurnaan**: setelah ikon diganti, sheet menutup dengan animasi turun (sebelumnya langsung hilang). Tinggi daftar minimal 220 dp supaya tetap bisa dipakai di layar pendek. Saat ikon diganti, hanya alias yang sedang aktif yang dimatikan (sebelumnya 25 alias dimatikan satu per satu), jadi launcher memuat ulang lebih sedikit.
+- Teks baru di `EnglishStrings.kt`: Kuning, Tosca, Indigo, Solid, Garis, dan kalimat pengantar sheet.
+- Perlu diperhatikan: belum diuji build di sini (tidak ada akses jaringan untuk Gradle). Cek: buka sheet dari Tampilan, ganti ke satu ikon tiap gaya dan pastikan ikon di launcher berganti, nilai baris Ikon aplikasi ikut berubah, pratinjau di sheet mirip ikon di launcher (terutama gradien gaya Solid dan cincin gaya Garis), lalu kembali ke Warna Biru. Alias lama tetap dipakai, jadi pengguna yang sudah memilih warna lama tidak berubah.
+
+## Perbaikan: Semua logo Olyuno di dalam app ikut warna ikon yang dipilih
+
+- **Sebelumnya** ganti warna di Pengaturan > Tampilan > Ikon aplikasi hanya mengubah ikon di launcher; logo di dalam app tetap biru.
+- **Sekarang ikut warna pilihan**: logo di halaman Informasi dan Tentang, watermark logo "Olyuno" di video Bagikan video, animasi pembuka (bunderan, tombol play, tiga garis gelombang, dan warna teks "Olyuno"), serta gambar cadangan widget 4x1 dan 1x1 (saat belum ada sampul lagu). Widget langsung diperbarui begitu warna diganti.
+- **Cara kerja**: `AppIconColor` (`AppIcons.kt`) kini membawa semua gambar per warna (`logo`, `ring`, `play`, `bars`, `launcher`, `dark`), dan `AppIcons.selected` adalah state Compose yang diisi dari alias aktif saat app mulai (`OlyunoApp.onCreate`) lalu diperbarui `AppIcons.apply`. Halaman Informasi, Tentang, dan pembuka langsung membacanya; Bagikan video memuat ulang bitmap logo saat warna berubah.
+- **Gambar baru** di `drawable-nodpi/`: `ic_olyuno_logo_<warna>.png` dan `ic_olyuno_{ring,play,bar1,bar2,bar3}_open_<warna>.png` untuk Ungu, Pink, Merah, Oranye, Hijau, Mono (36 file). Dibuat dengan geser rona yang sama persis dengan `ic_launcher_fg_<warna>.png` (selisih maksimal 1 dari 255), jadi cakram gelap di tengah logo juga sama dengan latar ikon launcher. Biru tetap memakai gambar asli.
+- **Tidak berubah**: ikon kecil notifikasi (monokrom, diwarnai sistem), ikon pintasan tekan-lama, pratinjau widget di pemilih widget Android (gambar statis biru), serta ikon app di menu Bagikan, Pengaturan Android, dan Terbaru (Android memakai ikon bawaan manifest, tidak bisa diganti saat app berjalan).
+- Perlu diperhatikan: belum diuji build di sini (tidak ada akses jaringan untuk Gradle). Cek: ganti ke tiap warna lalu buka Informasi, Tentang, tutup dan buka app lagi (animasi pembuka), buat video Bagikan video (watermark), dan lihat widget di layar utama; terakhir kembali ke Biru dan pastikan semuanya biru lagi.
+
+## Penambahan: Ganti warna ikon aplikasi (Pengaturan > Tampilan > Ikon aplikasi)
+
+- Menu baru **Ikon aplikasi** di Tampilan > Tampilan aplikasi (nilai kanan = warna aktif), membuka halaman `AppIconPage.kt` (`andaPage == 20`) berisi tujuh warna: Biru (asli), Ungu, Pink, Merah, Oranye, Hijau, Mono. Ketuk satu warna, konfirmasi "Ganti ikon ke ...?", lalu ikon di launcher berganti. Hanya mengubah ikon di launcher, bukan warna di dalam aplikasi.
+- Cara kerja: tiap warna = satu `activity-alias` di `AndroidManifest.xml` (`IconBiru`, `IconUngu`, dst.), dengan ikon adaptif sendiri (`mipmap-anydpi-v26/ic_launcher_<warna>.xml`, latar `ic_launcher_bg_<warna>` di `colors.xml`, gambar depan hasil geser rona dari ikon asli di `drawable-nodpi/ic_launcher_fg_<warna>.png`). Tepat satu alias aktif; Biru bawaan. `AppIcons.kt` mengaktifkan alias baru dulu baru mematikan yang lain, jadi launcher tidak pernah kehilangan pintu masuk app. Ikon tema (monochrome) tetap sama di semua warna.
+- **Pintu launcher pindah**: `MainActivity` tidak lagi punya filter LAUNCHER, pindah ke alias. Pintasan tekan-lama (Putar Disukai, Acak Disukai, Cari) ditaruh di tiap alias. Intent yang menunjuk `MainActivity` (notifikasi, widget, tautan YouTube, Bagikan) tidak berubah.
+- Pratinjau tiap warna di halaman memakai gambar jadi (`ic_icon_preview_<warna>.png`). Nama warna dan teks halaman sudah ada terjemahan Inggrisnya; teks bantuan Olyuno AI ikut diperbarui.
+- **Perlu diperhatikan**: belum diuji build di sini. (1) Pada update pertama yang membawa perubahan ini, ikon yang sudah dipasang di layar utama bisa hilang di sebagian launcher karena pintu launchernya pindah ke alias; ikon di daftar aplikasi tetap ada. Begitu juga saat ganti warna, launcher bisa butuh beberapa detik dan sebagian menutup app sebentar. (2) Widget masih memakai ikon Biru sebagai gambar cadangan. (3) Cek ikon berubah di daftar aplikasi dan layar utama, pintasan tekan-lama masih ada, dan ganti-ganti warna berulang tidak menyisakan dua ikon.
+
+## Penambahan: Tombol Edit profil dan sheet Ubah foto di Profil Anda
+
+- **Tombol Edit profil** di bawah penanda "Terhubung ke YouTube Music" (`ProfilePage.kt`), dan **ketukan di foto profil** (ada lencana kamera kecil di pojok foto), sama-sama membuka sheet foto bergaya sheet Olyuno (`IosSheet`: kartu melayang dengan kepala foto + nama, tombol Batal terpisah).
+- Isi sheet: **Ubah foto** membuka pemilih gambar bawaan Android (tanpa izin penyimpanan). **Pakai foto asli** hanya muncul kalau foto sudah pernah diganti, untuk kembali ke foto akun Google (sejalan dengan "Pakai nama asli").
+- Foto pilihan dipotong persegi di tengah, diputar sesuai EXIF, dikecilkan maksimal 512 px, lalu disimpan di penyimpanan internal app (`MainViewModel.setAccountPhoto`, `AccountStore.customPhoto`). Hanya berlaku di Olyuno; foto akun Google tidak berubah. Foto baru langsung ikut tampil di tempat lain yang memakai foto akun (tab Anda, Pengaturan, Beranda) karena lewat `shownAccount`.
+- Foto kustom dihapus saat Keluar dan tidak ikut cadangan Ekspor data. Kalau gambar gagal dibaca, muncul pesan singkat dan foto lama tetap.
+- Perlu diperhatikan: belum diuji build di sini; cek tombol Edit profil dan ketuk foto membuka sheet yang sama, Ubah foto dengan foto berbeda (termasuk foto miring dari kamera), Pakai foto asli, foto ikut berubah di tab Anda dan Pengaturan, serta foto hilang setelah Keluar.
+
+## Penambahan: Halaman Profil Anda, Keluar dihapus dari Pengaturan
+
+- **Halaman baru Profil Anda** (`ProfilePage.kt`, `andaPage == 19` di `OlyunoRoot.kt`), mengikuti pratinjau HTML. Isi: foto, nama, email (kalau terbaca), penanda "Terhubung ke YouTube Music"; tiga angka (Hari streak, Lagu diputar, Waktu dengar, dihitung dari seluruh riwayat putar); kartu Akun berisi Nama Olyuno (ketuk untuk ganti nama, ikon pensil), Akun Google, dan saklar Sinkronisasi; lalu **Keluar** di kartu merah sendiri di bawah.
+- **Cara membuka**: ketuk baris nama akun di tab Anda atau di Pengaturan. Baris itu kini berpanah dan tidak lagi membuka modal ganti nama; ganti nama pindah ke Profil Anda. Tombol kembali dari Profil mengikuti asalnya (tab Anda atau Pengaturan, lewat `profileBackTo`).
+- **Keluar dihapus dari Pengaturan** (`SettingsPage.kt`, parameter `onLogout` ikut dihapus). Keluar sekarang ada di Profil Anda; dialog "Keluar dari akun?" dan alur ekspor dulu tidak berubah. Baris Keluar di tab Anda tidak diubah (sesuai pratinjau, grup Akun Anda masih memuatnya).
+- **Email akun** (`AccountInfo.email`, `Account.kt`, `AccountStore.kt`): dibaca dari header akun saat login dan disimpan. Pengguna yang sudah login sebelum update belum punya email tersimpan sampai masuk ulang; selama itu subjudul email disembunyikan dan baris Akun Google menampilkan nama akun Google asli.
+- Teks bantuan Olyuno AI (`LyricsAnalyzer.kt`) ikut diperbarui: Keluar tidak lagi disebut di Pengaturan, Profil Anda disebut di bagian Anda. Terjemahan Inggris ditambah di `EnglishStrings.kt`.
+- Perlu diperhatikan: belum diuji build di sini; cek ketuk nama akun dari tab Anda dan Pengaturan, tombol kembali dari Profil, ganti nama dan "Pakai nama asli", saklar Sinkronisasi, Keluar (dengan dan tanpa ekspor), serta angka statistik. Pembacaan email dari server belum bisa dicoba di sini, jadi cek apakah email muncul setelah masuk ulang.
+
+## Penambahan: Gaya UI (pilih satu gaya, tampilan langsung berubah)
+
+- Menu baru **Gaya UI** di paling atas Pengaturan > Tampilan > Tampilan aplikasi, membuka halaman `StylePage.kt` berisi enam kartu pratinjau: iOS Kaca, Solid Klasik, AMOLED Hemat, Material You, Minimal Putih, Neon. Nilai di kolom kanan menu menunjukkan gaya aktif, atau "Kustom" kalau pengaturannya sudah diubah satu per satu.
+- Satu gaya = paket pengaturan yang diterapkan sekaligus (`UiPreset` di `AppearanceStore.kt`): Warna tampilan, warna latar kustom, aksen, Gaya tampilan (Kaca/Biasa), Font, dan kilau skeleton. Ketuk kartu untuk menerapkan; tidak ada tombol simpan.
+- Aksen baru (`accent` di `AppearanceStore.kt`) dipakai tema hanya pada mode Kustom (`Theme.kt`); mengganti Warna tampilan atau warna Kustom secara manual melepas aksen itu.
+- Saat Penghemat baterai menyala, kartu diredupkan dan diketuk memunculkan pesan "Matikan Penghemat baterai".
+- Cara pakai: Anda > Pengaturan > Tampilan > Gaya UI, pilih kartu. Pengaturan Warna tampilan, Gaya tampilan, dan Font masih bisa diubah sendiri sesudahnya.
+- Perlu diperhatikan: belum diuji build di sini; cek tiap gaya di HP (terutama Material You dan Neon pada halaman putih/gelap), dan bahwa sudut bentuk serta bilah navigasi melayang/menempel dari pratinjau HTML belum dibuat karena banyak komponen memakai sudut tetap.
+
+## Perubahan: Notifikasi Unduhan selesai nyala bawaan, baris Progres unduhan dihapus
+
+- **Unduhan selesai** kini nyala secara bawaan (`NotificationPrefsStore.kt`, bawaan `downloadDone` dari mati jadi nyala). Pengguna yang belum pernah mengubah saklar ini ikut nyala setelah update; yang sudah pernah mengubahnya tetap memakai pilihannya.
+- **Progres unduhan** dihapus dari halaman Notifikasi (`NotificationsPage.kt`). Baris itu hanya keterangan tanpa saklar karena notifikasi progres memang selalu tampil selama mengunduh; perilaku notifikasinya tidak berubah. Teks keterangannya dihapus dari `EnglishStrings.kt`.
+- Perlu diperhatikan: belum diuji build di sini; cek halaman Notifikasi (bagian Unduhan hanya berisi Unduhan gagal dan Unduhan selesai) dan unduh satu playlist untuk melihat notifikasi selesai.
+
+## Perbaikan: Terakhir dilihat dan Lanjutkan langsung memuat lagu baru saat sudah login
+
+- **Penyebab**: kalau sudah login akun YouTube Music, daftar `recent` di `MainViewModel.kt` memakai riwayat akun saja. Daftar itu dipakai bagian Lanjutkan di Beranda, halaman **Terakhir dilihat**, dan kartu Tanya Olyuno AI. Riwayat akun terlambat memuat lagu yang baru diputar, atau tidak memuatnya sama sekali, jadi lagu yang kamu putar tidak pernah muncul dan tidak menggeser lagu terlama.
+- **Perbaikan**: `recent` kini menaruh lagu yang diputar di perangkat dalam 24 jam terakhir (`RECENT_LOCAL_WINDOW_MS`) di depan riwayat akun, lalu membuang duplikat. Lagu terbaru selalu paling depan, riwayat akun tetap mengisi sisanya dan riwayat dari perangkat lain. Lanjutkan tetap maksimal 20 lagu.
+- Tanpa login, atau riwayat akun kosong / gagal dimuat: tetap memakai riwayat lokal seperti sebelumnya. Mode privat tetap tidak mencatat lagu.
+- **Sudah dicek, tidak ada yang serupa**: tempat lain yang memilih antara data akun dan data lokal (Disukai, jumlah putar, Mix, Streak, Riwayat lagu) memakai satu sumber saja atau sudah menggabung perubahan lokal yang masih antre, jadi tidak ikut diubah.
+- Perlu diperhatikan: belum diuji build di sini; cek di Beranda dan Terakhir dilihat: putar lagu baru lalu buka lagi, lagu itu harus paling atas, juga setelah beberapa kali buka ulang halaman.
+
+## Penambahan: Tombol Putar jadi Jeda / Lanjutkan
+
+- **Halaman daftar lagu** (Album, Playlist, Artis, Mix, Genre, Suasana, hasil kata kunci di `CollectionScreen.kt`, dan isi Playlist lokal di `PlaylistUi.kt`): tombol utama kini punya tiga keadaan. **Putar** (lagu aktif bukan dari daftar ini) memutar daftar dari awal seperti sebelumnya; **Jeda** (lagu aktif ada di daftar ini dan sedang diputar) menjeda; **Lanjutkan** (lagu aktif ada di daftar ini tapi sedang dijeda) melanjutkan dari posisi terakhir.
+- Keadaan ditentukan oleh `rememberPlayButtonMode` (`Components.kt`): lagu yang sedang aktif dicocokkan dengan `videoId` lagu di daftar. Jeda dan Lanjutkan memakai `vm.togglePlay()`, jadi tidak mengulang antrean.
+- Ikon dan label (`PlayButtonContent`) bergantian memudar 180 ms, dan lebar tombol tetap. Mati bersama pengaturan Animasi smooth. Tombol Acak, Ikuti, dan menu titik tiga tidak berubah.
+- Label baru memakai teks yang sudah ada ("Jeda", "Lanjutkan"), jadi terjemahan Inggris tetap muncul (Pause, Continue).
+- Perlu diperhatikan: belum diuji build di sini; cek di Album, Playlist, dan Artis: putar, jeda, lanjutkan, lalu ganti ke daftar lain dan pastikan tombol kembali jadi Putar.
+
+## Perbaikan: Logo halaman Informasi
+
+- Penutup pesan "Olyuno / Dibuat di Indonesia" kini memakai logo aplikasi Olyuno (`ic_olyuno_logo`, lingkaran yang sama dengan halaman Tentang) di sampingnya, bukan huruf "O" di lingkaran polos. Ukuran 40 dp.
+
+## Perbaikan: Toggle dan kotak ikon fitur di tampilan Hitam
+
+- **Toggle**: di tampilan Hitam aksen adalah putih, jadi toggle menyala berjalur putih dengan jempol putih sehingga jempolnya tidak terlihat. `IosSwitch` (`SmoothSwitch.kt`) kini memilih warna jempol dari terang-gelapnya jalur: jalur terang (luminance di atas 0,6) memakai jempol gelap (`#1C1C1E`), selain itu tetap putih. Warna jempol ikut beranimasi bersama jalur. Tampilan Putih, Ikuti sistem terang, dan Kustom tidak berubah tampilannya.
+- **Kotak ikon fitur** (`MenuBadge` di `AndaScreen.kt`): di tampilan Hitam latarnya putih asli (`#FFFFFF`) dengan ikon hitam asli. Pengecekan lewat `isHitamTheme()` (latar hitam pekat dan aksen putih). Warna di tampilan lain tidak diubah.
+- **Baris yang diredupkan** (mis. "Kustom warna background" saat toggle di atasnya nyala): di tampilan Hitam kotak ikon tetap putih penuh, hanya teks dan sisi kanan yang diredupkan (`MenuRow`). Di tampilan lain seluruh baris tetap diredupkan seperti sebelumnya.
+- Perlu diperhatikan: belum diuji build di sini; cek toggle menyala dan mati di tampilan Hitam, Putih, dan Kustom, serta baris yang diredupkan di halaman Tampilan.
+
 ## Perbaikan: Salah ketik "Olyners" di pesan Selamat Datang
 
 - Salam di pesan bawaan halaman Informasi tertulis "Halo, Olyners!"; kini "Halo, Olyuners!" (`InfoStore.kt`). Kunci terjemahan Inggris di `EnglishStrings.kt` ikut disamakan ("Hello, Olyuners!") supaya terjemahannya tetap muncul.
@@ -42,6 +611,7 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ## Perbaikan: Error kompilasi build
 
+- `NowPlayingScreen.kt` kurang import `collectIsDraggedAsState` (dipakai di `SeekSection`).
 - `PlaylistMenuSheet.kt` kurang import `Modifier`.
 - `ToggleRow`: parameter `ios` dipindah sebelum `onChange` supaya lambda di akhir tetap masuk ke `onChange` (sebelumnya masuk ke `ios` dan memecah `ShareVideoPage` dan `WidgetConfigActivity`). Pemanggil yang memakai `ios = true` kini menulis `onChange =` bernama.
 

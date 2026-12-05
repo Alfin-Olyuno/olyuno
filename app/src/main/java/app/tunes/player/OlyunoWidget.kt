@@ -208,7 +208,7 @@ class OlyunoWidget : AppWidgetProvider() {
             if (hasSong && prefs.getBoolean("cover_ready", false) && cover.exists()) {
                 BitmapFactory.decodeFile(cover.path)?.let { views.setImageViewBitmap(R.id.widget_cover, it) }
             } else {
-                views.setImageViewResource(R.id.widget_cover, R.mipmap.ic_launcher)
+                views.setImageViewResource(R.id.widget_cover, app.tunes.data.AppIcons.current(ctx).launcher)
             }
 
             views.setOnClickPendingIntent(R.id.widget_play, broadcast(ctx, ACTION_PLAY_PAUSE))
@@ -284,7 +284,7 @@ class OlyunoWidget : AppWidgetProvider() {
             if (hasCover) {
                 BitmapFactory.decodeFile(cover.path)?.let { views.setImageViewBitmap(R.id.widget_sq_cover, it) }
             }
-            views.setImageViewResource(R.id.widget_sq_icon, R.mipmap.ic_launcher)
+            views.setImageViewResource(R.id.widget_sq_icon, app.tunes.data.AppIcons.current(ctx).launcher)
             views.setInt(R.id.widget_sq_bg, "setImageAlpha", opacity * 255 / 100)
             views.setFloat(R.id.widget_sq_cover, "setAlpha", opacity / 100f)
             views.setViewVisibility(R.id.widget_sq_cover, if (hasCover) View.VISIBLE else View.GONE)

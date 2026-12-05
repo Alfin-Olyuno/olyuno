@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Notifications
@@ -35,21 +34,19 @@ import app.tunes.player.PlayerState
 import app.tunes.i18n.t
 
 /**
- * Halaman Pengaturan. Keluar = logout akun; toggle = Otomatis sinkronisasi dengan akun (tersimpan);
+ * Halaman Pengaturan. Baris akun membuka Profil Anda (Keluar ada di sana); toggle = Otomatis sinkronisasi dengan akun (tersimpan);
  * Tampilan membuka halaman Warna tampilan / Gaya tampilan; Lirik membuka halaman Warna teks lirik.
  *
  * Semua baris memakai [MenuRow] seperti menu di tab Anda, jadi tinggi, jarak, dan posisi label seragam.
- * Ikon memakai ulang yang sudah ada di aplikasi: Sync & Logout (halaman Anda), LyricsBubbleIcon (tombol lirik
+ * Ikon memakai ulang yang sudah ada di aplikasi: Sync (halaman Anda), LyricsBubbleIcon (tombol lirik
  * di pemutar), foto akun (Artwork).
  */
 @Composable
 fun SettingsPage(
     account: AccountInfo?,
-    hasCustomName: Boolean,
-    onRenameAccount: (String) -> Unit,
+    onOpenProfile: () -> Unit,
     autoSync: Boolean,
     onAutoSyncChange: (Boolean) -> Unit,
-    onLogout: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenPlayback: () -> Unit,
@@ -74,7 +71,7 @@ fun SettingsPage(
             // dengan jarak (dari padding atas MenuGroup).
             if (account != null) {
                 MenuGroup {
-                    AccountNameRow(account, hasCustomName, onRenameAccount)
+                    AccountNameRow(account, onOpenProfile)
                     MenuDivider()
                     SwitchMenuRow(
                         leading = { MenuBadge(Icons.Rounded.Sync) },
@@ -82,8 +79,6 @@ fun SettingsPage(
                         checked = autoSync,
                         onChange = onAutoSyncChange,
                     )
-                    MenuDivider()
-                    MenuItem(Icons.AutoMirrored.Rounded.Logout, t("Keluar"), onLogout)
                 }
             }
             // Umum: tampilan & bahasa aplikasi.

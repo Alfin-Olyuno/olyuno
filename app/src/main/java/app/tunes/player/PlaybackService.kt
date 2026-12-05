@@ -589,11 +589,23 @@ class PlaybackService : MediaSessionService() {
             container.islandPrefs.showButtons,
             container.islandPrefs.showArtist,
             container.islandPrefs.showTitle,
+            container.islandPrefs.showLyrics,
             container.islandPrefs.onlyWhenPlaying,
             container.islandPrefs.collapseSec,
             container.islandPrefs.pauseHideSec,
             container.islandPrefs.swipeToSkip,
             audioLevels = container.audioLevels,
+            loadLyrics = { item -> container.lyrics.load(item.toSongItem(), container.lyricsSource.source.value) },
+            lyricsOffsetMs = { id -> container.lyricsOffsets.all.value[id] ?: 0 },
+            isLikedFlow = { id -> container.songs.isLiked(id) },
+            // Sama dengan tombol love di mini player (MainViewModel.toggleLike) dan widget: balik status suka lalu sinkron ke akun.
+            toggleLike = { item ->
+                val song = item.toSongItem()
+                mainScope.launch(Dispatchers.IO) {
+                    val nowLiked = container.songs.toggleLike(song)
+                    runCatching { container.sync.pushLike(song.videoId, nowLiked) }
+                }
+            },
             isDark = {
                 val sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
                 when (container.appearance.mode.value) {

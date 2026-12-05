@@ -99,6 +99,7 @@ internal fun DeviceVolumeSlider(
         GuardedSlider(
             value = value,
             onValueChange = volume::set,
+            thumbWidth = 14.dp,
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 8.dp),

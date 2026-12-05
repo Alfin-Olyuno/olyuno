@@ -190,6 +190,7 @@ fun LocalPlaylistsPage(
                     onBack = onBack,
                     search = search,
                     canSearch = playlists.isNotEmpty(),
+                    hintWords = playlistSearchWords(playlists.size),
                 )
             },
             bars = bars,
@@ -338,6 +339,7 @@ fun LocalPlaylistDetailPage(
     // Playlist dihapus saat halaman ini terbuka: kembali ke daftar.
     LaunchedEffect(playlist == null) { if (playlist == null) onBack() }
     val songs: List<SongItem> = playlist?.songs.orEmpty()
+    val playMode = rememberPlayButtonMode(player, songs)
     val sortState = rememberSortState(vm, "playlist", t("Urutan playlist"))
     sortState.Sheet()
     val listState = rememberLazyListState()
@@ -358,6 +360,7 @@ fun LocalPlaylistDetailPage(
                     search = search,
                     canSearch = songs.isNotEmpty(),
                     sort = sortState.takeIf { songs.size > 1 },
+                    hintWords = songSearchWords(songs.size),
                 )
             },
             bars = bars,
@@ -382,17 +385,18 @@ fun LocalPlaylistDetailPage(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Button(
-                                onClick = { vm.playList(ordered, 0) },
+                                onClick = { if (playMode == PlayButtonMode.Play) vm.playList(ordered, 0) else vm.togglePlay() },
                                 shape = RoundedCornerShape(50),
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    t("Putar"),
-                                    color = lightFillInk(MaterialTheme.colorScheme.primary),
-                                    fontWeight = lightFillWeight(MaterialTheme.colorScheme.primary),
-                                )
+                                // Putar → Jeda saat lagu dari playlist ini sedang diputar → Lanjutkan saat dijeda.
+                                PlayButtonContent(playMode, iconSize = 20.dp) { label ->
+                                    Text(
+                                        label,
+                                        color = lightFillInk(MaterialTheme.colorScheme.primary),
+                                        fontWeight = lightFillWeight(MaterialTheme.colorScheme.primary),
+                                    )
+                                }
                             }
                             FilledTonalButton(
                                 onClick = { vm.playList(ordered.shuffled(), 0) },

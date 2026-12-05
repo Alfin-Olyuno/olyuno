@@ -56,14 +56,13 @@ import app.tunes.innertube.AccountInfo
 import app.tunes.i18n.t
 
 /**
- * Halaman tab Anda. Paling atas bagian "Akun Anda": "Masuk dengan Google" (belum login) atau nama akun + "Keluar".
- * Di bawahnya: menu dalam tiga kartu (Riwayat+Statistik & Rekap+Streak+Ekualiser, Ekspor+Impor, Pengaturan+Informasi). Keluar juga ada di Pengaturan.
+ * Halaman tab Anda. Paling atas bagian "Akun Anda": "Masuk dengan Google" (belum login) atau nama akun (ketuk = Profil Anda) + "Keluar".
+ * Di bawahnya: menu dalam tiga kartu (Riwayat+Statistik+Streak+Ekualiser, Ekspor+Impor, Pengaturan+Informasi). Keluar juga ada di Pengaturan.
  */
 @Composable
 fun AndaScreen(
     account: AccountInfo?,
-    hasCustomName: Boolean,
-    onRenameAccount: (String) -> Unit,
+    onOpenProfile: () -> Unit,
     onLogin: () -> Unit,
     onLogout: () -> Unit,
     onExport: () -> Unit,
@@ -96,7 +95,7 @@ fun AndaScreen(
                     description = t("Sinkronkan lagu disukai, riwayat, dan playlist dengan YouTube Music."),
                 )
             } else {
-                AccountNameRow(account, hasCustomName, onRenameAccount)
+                AccountNameRow(account, onOpenProfile)
                 MenuDivider()
                 MenuItem(Icons.AutoMirrored.Rounded.Logout, t("Keluar"), onLogout)
             }
@@ -109,7 +108,7 @@ fun AndaScreen(
             MenuDivider()
             MenuItem(Icons.Rounded.History, t("Riwayat lagu"), onOpenHistory)
             MenuDivider()
-            MenuItem(Icons.Rounded.Insights, t("Statistik & Rekap"), onOpenStats)
+            MenuItem(Icons.Rounded.Insights, t("Statistik & Recap"), onOpenStats)
             MenuDivider()
             MenuItem(Icons.Rounded.LocalFireDepartment, t("Streak"), onOpenStreak)
             MenuDivider()
@@ -149,9 +148,7 @@ internal fun MenuGroup(top: androidx.compose.ui.unit.Dp = 16.dp, content: @Compo
         Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = top)
-            .clip(RoundedCornerShape(20.dp))
-            // Gaya Kaca: kartu agak tembus dengan garis tipis di tepinya; gaya Biasa: solid seperti semula.
-            .background(glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh)),
+            .glassCard(RoundedCornerShape(20.dp)),
         content = content,
     )
 }
@@ -193,51 +190,80 @@ internal fun MenuRow(
             dimmed = dimmed,
         )
     } else {
+        // Di tampilan Hitam, kotak ikon fitur tetap putih asli walau baris diredupkan; hanya teks dan sisi kanan yang redup.
+        val keepBadgeSolid = dimmed && isHitamTheme()
         Row(
             Modifier
                 .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .then(if (dimmed) Modifier.alpha(0.38f) else Modifier)
+                .then(if (onClick != null) Modifier.softClickable(onClick = onClick) else Modifier)
+                .then(if (dimmed && !keepBadgeSolid) Modifier.alpha(0.38f) else Modifier)
                 .heightIn(min = 54.dp)
                 .padding(horizontal = 20.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Slot ikon tetap 30dp supaya label semua baris sejajar (ikon polos, foto, atau lencana).
             Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { leading() }
-            Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (bold) FontWeight.SemiBold else null,
-                )
-                if (description != null) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .then(if (keepBadgeSolid) Modifier.alpha(0.38f) else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(
-                        description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        label,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (bold) FontWeight.SemiBold else null,
                     )
+                    if (description != null) {
+                        Text(
+                            description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
+                trailing()
             }
-            trailing()
         }
     }
+}
+
+/** Tampilan Hitam: latar hitam pekat dan aksen putih asli (bukan Kustom, bukan terang). */
+@Composable
+internal fun isHitamTheme(): Boolean {
+    val cs = MaterialTheme.colorScheme
+    return cs.background == androidx.compose.ui.graphics.Color.Black &&
+        cs.primary == androidx.compose.ui.graphics.Color.White
 }
 
 /** Ikon di dalam kotak kecil berwarna aksen (gaya Pengaturan iOS); dipakai sebagai `leading` baris menu. */
 @Composable
 internal fun MenuBadge(icon: ImageVector, destructive: Boolean = false) {
+    // Di tampilan Hitam kotak ikon putih asli dengan ikon hitam.
+    val hitam = !destructive && isHitamTheme()
     Box(
         Modifier
             .size(30.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary),
+            .background(
+                when {
+                    destructive -> MaterialTheme.colorScheme.error
+                    hitam -> androidx.compose.ui.graphics.Color.White
+                    else -> MaterialTheme.colorScheme.primary
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
             contentDescription = null,
             modifier = Modifier.size(18.dp),
-            tint = if (destructive) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
+            tint = when {
+                destructive -> MaterialTheme.colorScheme.onError
+                hitam -> androidx.compose.ui.graphics.Color.Black
+                else -> MaterialTheme.colorScheme.onPrimary
+            },
         )
     }
 }
@@ -263,12 +289,11 @@ internal fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit, bad
 }
 
 /**
- * Baris nama akun. Ketuk barisnya (nama + ikon pensil) untuk membuka modal ganti nama. Nama hanya berubah di
- * Olyuno; akun Google tetap sama. Dipakai di tab Anda dan halaman Pengaturan.
+ * Baris akun: foto + nama + panah. Ketuk membuka halaman Profil Anda (ganti nama ada di sana).
+ * Dipakai di tab Anda dan halaman Pengaturan.
  */
 @Composable
-internal fun AccountNameRow(account: AccountInfo, hasCustomName: Boolean, onRename: (String) -> Unit) {
-    var editing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+internal fun AccountNameRow(account: AccountInfo, onOpenProfile: () -> Unit) {
     MenuRow(
         // Foto 32dp di slot 24dp (requiredSize) supaya label sejajar dengan baris di bawahnya.
         leading = {
@@ -277,42 +302,20 @@ internal fun AccountNameRow(account: AccountInfo, hasCustomName: Boolean, onRena
             }
         },
         label = account.name,
-        onClick = { editing = true },
+        onClick = onOpenProfile,
         bold = true,
-        trailing = {
-            // Pensil di dalam lingkaran tipis: terbaca sebagai tombol, tidak ramai.
-            Box(
-                Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Edit,
-                    contentDescription = t("Ganti nama"),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-        },
-    )
-    if (editing) {
-        RenameAccountDialog(
-            current = account.name,
-            canReset = hasCustomName,
-            onSave = {
-                onRename(it)
-                editing = false
-            },
-            onDismiss = { editing = false },
+    ) {
+        Icon(
+            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
 /** Modal ganti nama akun: satu kolom teks (maks. 30 karakter), Simpan, Batal, dan Atur ulang ke nama asli. */
 @Composable
-private fun RenameAccountDialog(current: String, canReset: Boolean, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun RenameAccountDialog(current: String, canReset: Boolean, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(current) }
     val clean = text.trim()
     IosDialog(

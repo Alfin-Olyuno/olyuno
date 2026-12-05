@@ -1,5 +1,6 @@
 package app.tunes.ui
 
+import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,7 +64,7 @@ fun ThemePage(
         ) {
             // ---- Kilau memuat
             ThemeCard {
-                CardTitle(t("Kilau memuat"))
+                CardTitle(t("Loading skeleton"))
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ShimmerLevel.entries.forEach { level ->
@@ -111,11 +112,18 @@ fun ThemePage(
                     )
                 }
                 // 9 posisi (0..8); tengah = Default.
-                GuardedSlider(
+                CleanSlider(
                     value = weight.toFloat(),
-                    onValueChange = { vm.setFontWeight(it.toInt()) },
+                    onValueChange = { vm.setFontWeight(it.roundToInt()) },
                     valueRange = 0f..8f,
                     steps = 7,
+                    valueLabel = {
+                        when {
+                            it < 3.5f -> t("Tipis")
+                            it > 4.5f -> t("Tebal")
+                            else -> t("Default")
+                        }
+                    },
                 )
                 Row(Modifier.fillMaxWidth()) {
                     Text(
@@ -208,19 +216,23 @@ private fun ShimmerPreview(level: ShimmerLevel, selected: Boolean) {
     }
 }
 
-/** Pilihan font berbentuk pil; yang dipilih diberi bingkai tebal. */
+/** Pilihan font berbentuk pil; yang dipilih berisian hitam/putih (solidColors), yang lain abu-abu. */
 @Composable
 private fun FontChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val ink = MaterialTheme.colorScheme.onSurface
+    val solid = solidColors()
     Box(
         Modifier
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .then(if (selected) Modifier.border(BorderStroke(2.dp, ink), CircleShape) else Modifier)
+            .background(if (selected) solid.container else MaterialTheme.colorScheme.surfaceContainerHighest)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (selected) solid.content else MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (selected) FontWeight.Bold else null,
+        )
     }
 }

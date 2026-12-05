@@ -54,14 +54,14 @@ import app.tunes.MainViewModel
 import app.tunes.player.PlayerState
 import app.tunes.i18n.t
 
-private val AudioPermission: String =
+internal val AudioPermission: String =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
     else Manifest.permission.READ_EXTERNAL_STORAGE
 
-private fun hasAudioPermission(context: Context): Boolean =
+internal fun hasAudioPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, AudioPermission) == PackageManager.PERMISSION_GRANTED
 
-private fun Context.findActivity(): Activity? {
+internal fun Context.findActivity(): Activity? {
     var c: Context = this
     while (c is ContextWrapper) {
         if (c is Activity) return c
@@ -125,6 +125,7 @@ fun DeviceSongsPage(
                     search = search,
                     canSearch = granted && state is DeviceSongsState.Loaded && state.songs.isNotEmpty(),
                     sort = sortState.takeIf { granted && state is DeviceSongsState.Loaded && state.songs.size > 1 },
+                    hintWords = songSearchWords((state as? DeviceSongsState.Loaded)?.songs?.size ?: 0),
                 )
             },
             bars = bars,

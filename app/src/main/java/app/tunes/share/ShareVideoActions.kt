@@ -1,5 +1,6 @@
 package app.tunes.share
 
+import app.tunes.ui.TopMessages
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
@@ -31,7 +32,7 @@ internal fun shareVideoFile(context: Context, file: File, song: SongItem) {
     runCatching {
         context.startActivity(shareVideoChooser(context, file, song))
     }.onFailure {
-        Toast.makeText(context, t("Tidak ada aplikasi untuk berbagi"), Toast.LENGTH_SHORT).show()
+        TopMessages.show(t("Tidak ada aplikasi untuk berbagi"))
     }
 }
 

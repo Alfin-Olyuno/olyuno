@@ -81,6 +81,25 @@ class AccountStore(context: Context) {
      */
     val customName: StateFlow<String?> = _customName.asStateFlow()
 
+    private val _customPhoto = MutableStateFlow(
+        prefs.getString(KEY_CUSTOM_PHOTO, null)?.takeIf { java.io.File(it).exists() },
+    )
+
+    /**
+     * Path file foto profil buatan pengguna (hanya di Olyuno; foto akun Google tidak berubah). null = pakai foto
+     * asli akun. Filenya dihapus saat keluar.
+     */
+    val customPhoto: StateFlow<String?> = _customPhoto.asStateFlow()
+
+    /** Atur foto tampilan; null = kembali ke foto asli akun. File foto lama dihapus. */
+    @Synchronized
+    fun setCustomPhoto(path: String?) {
+        val old = _customPhoto.value
+        prefs.edit().apply { if (path == null) remove(KEY_CUSTOM_PHOTO) else putString(KEY_CUSTOM_PHOTO, path) }.apply()
+        _customPhoto.value = path
+        if (old != null && old != path) runCatching { java.io.File(old).delete() }
+    }
+
     /** Atur nama tampilan; kosong / spasi saja = kembali ke nama asli akun. */
     @Synchronized
     fun setCustomName(name: String) {
@@ -91,7 +110,7 @@ class AccountStore(context: Context) {
 
     private fun load(): AccountInfo? {
         val name = prefs.getString("name", null) ?: return null
-        return AccountInfo(name, prefs.getString("photo", null))
+        return AccountInfo(name, prefs.getString("photo", null), prefs.getString("email", null))
     }
 
     @Synchronized
@@ -102,8 +121,18 @@ class AccountStore(context: Context) {
         if (enc != null) e.putString(KEY_COOKIE_ENC, enc).remove(KEY_COOKIE) else e.putString(KEY_COOKIE, cookie).remove(KEY_COOKIE_ENC)
         e.putString("name", info.name)
             .putString("photo", info.photoUrl)
+            .putString("email", info.email)
             .apply()
         _account.value = info
+    }
+
+    /** Simpan email yang baru terbaca (akun lama yang masuk sebelum email dibaca). */
+    @Synchronized
+    fun updateEmail(email: String) {
+        val cur = _account.value ?: return
+        if (cur.email == email) return
+        prefs.edit().putString("email", email).apply()
+        _account.value = cur.copy(email = email)
     }
 
     /**
@@ -183,8 +212,10 @@ class AccountStore(context: Context) {
     @Synchronized
     fun clear() {
         // Pilihan sinkronisasi otomatis adalah pengaturan aplikasi, jadi tidak ikut terhapus saat keluar.
+        _customPhoto.value?.let { runCatching { java.io.File(it).delete() } }
         prefs.edit().clear().putBoolean("autoSync", _autoSync.value).apply()
         _customName.value = null
+        _customPhoto.value = null
         _account.value = null
     }
 
@@ -192,6 +223,7 @@ class AccountStore(context: Context) {
         const val KEY_COOKIE = "cookie"
         const val KEY_COOKIE_ENC = "cookie_enc"
         const val KEY_CUSTOM_NAME = "custom_name"
+        const val KEY_CUSTOM_PHOTO = "custom_photo"
         const val MAX_NAME = 30
     }
 }
