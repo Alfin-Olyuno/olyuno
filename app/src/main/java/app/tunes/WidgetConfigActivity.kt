@@ -1,6 +1,5 @@
 package app.tunes
 
-import kotlin.math.roundToInt
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -147,11 +146,10 @@ class WidgetConfigActivity : ComponentActivity() {
                                 Text(t("Kepekatan latar"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                                 Text("${look.opacity}%", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            app.tunes.ui.CleanSlider(
+                            Slider(
                                 value = look.opacity.toFloat(),
-                                onValueChange = { look = look.copy(opacity = it.roundToInt()) },
+                                onValueChange = { look = look.copy(opacity = it.toInt()) },
                                 valueRange = 30f..100f,
-                                valueLabel = { "${it.roundToInt()}%" },
                             )
                         }
                         Button(

@@ -7,11 +7,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material.icons.rounded.Search
@@ -42,7 +38,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,11 +57,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -82,7 +74,6 @@ import app.tunes.i18n.t
 /** Jumlah riwayat pencarian yang tampil saat kolom cari tidak sedang difokus. */
 private const val COLLAPSED_SEARCH_HISTORY = 5
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(vm: MainViewModel, currentId: String?) {
     val query by vm.query.collectAsStateWithLifecycle()
@@ -90,7 +81,6 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
     val history by vm.history.collectAsStateWithLifecycle()
     val searchHistory by vm.searchHistory.collectAsStateWithLifecycle()
     val suggestions by vm.suggestions.collectAsStateWithLifecycle()
-    val moods by vm.moods.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
     var confirmClear by remember { mutableStateOf(false) }
     var pendingRemove by remember { mutableStateOf<SongItem?>(null) }
@@ -112,15 +102,6 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
         vm.onQueryChange(filled)
         fieldFocus.requestFocus()
         keyboard?.show()
-    }
-
-    // Dikte suara (STT) ke kolom cari: hasil yang dikenali langsung dicari. Bahasa mengikuti pilihan di halaman Cari lagu.
-    val dictation = rememberDictation { text, _ ->
-        val heard = text.trim()
-        field = TextFieldValue(heard, TextRange(heard.length))
-        vm.onQueryChange(heard)
-        focus.clearFocus()
-        vm.submitSearch()
     }
 
     // Tombol kembali setelah keyboard tertutup: lepas fokus supaya "Terakhir diputar" muncul lagi.
@@ -151,52 +132,35 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
     }
 
     Column(Modifier.fillMaxSize().padding(top = LocalTabTopInset.current)) {
-        if (dictation.listening) {
-            // Sedang mendengarkan: batal, gelombang suara + teks sementara, selesai.
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-            ) {
-                VoiceRow(dictation, canSend = false)
-            }
-        } else {
-        OlyunoSearchField(
-                value = field,
-                onValueChange = { new ->
-                    val textChanged = new.text != field.text
-                    field = new
-                    if (textChanged) vm.onQueryChange(new.text)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                fieldModifier = Modifier
-                    .focusRequester(fieldFocus)
-                    .onFocusChanged { focused = it.isFocused },
-                placeholder = {
-                    SearchPlaceholder(
-                        lead = t("Cari"),
-                        words = listOf(t("lagu"), t("artis"), t("album"), t("playlist"), t("potongan lirik")),
-                    )
-                },
-                leading = { SearchFieldIcon(Icons.Rounded.Search) },
-                trailing = if (query.isNotEmpty()) {
-                    { SearchFieldIconButton(Icons.Rounded.Close, t("Hapus")) { vm.onQueryChange("") } }
-                } else if (dictation.available) {
-                    { SearchFieldIconButton(Icons.Rounded.Mic, t("Cari lewat suara")) { focus.clearFocus(); dictation.start() } }
-                } else null,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    focus.clearFocus()
-                    vm.submitSearch()
-                }),
-            )
-        }
+        OutlinedTextField(
+            value = field,
+            onValueChange = { new ->
+                val textChanged = new.text != field.text
+                field = new
+                if (textChanged) vm.onQueryChange(new.text)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .focusRequester(fieldFocus)
+                .onFocusChanged { focused = it.isFocused },
+            placeholder = { Text("Cari lagu, artis…") },
+            singleLine = true,
+            shape = RoundedCornerShape(28.dp),
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { vm.onQueryChange("") }) {
+                        Icon(Icons.Rounded.Close, contentDescription = t("Hapus"))
+                    }
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = {
+                focus.clearFocus()
+                vm.submitSearch()
+            }),
+        )
 
         val typing = focused && query.isNotBlank()
         // Sudah mulai mengetik: tampilkan saran pencarian (maks. 5). Gagal / offline: cocokkan dengan riwayat pencarian.
@@ -258,26 +222,9 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                     }
                 }
 
+                searchHistory.isEmpty() && history.isEmpty() -> CenterMessage(t("Cari musik apa saja"))
+
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomInset.current)) {
-                    // Jelajahi genre: chip cepat yang membuka halaman genre (sama seperti di Beranda).
-                    if (moods.isNotEmpty()) {
-                        item(key = "genre_header") {
-                            Text(
-                                text = t("Jelajahi genre"),
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
-                            )
-                        }
-                        item(key = "genre_chips") {
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                moods.forEach { g -> SearchGenreChip(g) { vm.openCollection(g) } }
-                            }
-                        }
-                    }
                     if (searchHistory.isNotEmpty()) {
                         searchHistorySection(
                             entries = searchHistory.take(COLLAPSED_SEARCH_HISTORY),
@@ -326,7 +273,6 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
             }
             SearchState.Loading -> SongListSkeleton()
             is SearchState.Error -> CenterMessage(s.message)
-            is SearchState.Empty -> EmptySearchResult(s.query)
             is SearchState.Results -> {
                 val r = s.results
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomInset.current)) {
@@ -381,65 +327,6 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SearchGenreChip(genre: app.tunes.innertube.CollectionRef, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(t(genre.title), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-    }
-}
-
-/** Hasil kosong: ikon cari dalam lingkaran, judul dengan kata yang dicari, dan satu baris penjelasan. */
-@Composable
-private fun EmptySearchResult(query: String) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxWidth().padding(top = 120.dp, start = 28.dp, end = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier
-                .size(62.dp)
-                .clip(CircleShape)
-                .background(scheme.surfaceContainerHigh)
-                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.7f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Search,
-                contentDescription = null,
-                tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(28.dp),
-            )
-        }
-        Spacer(Modifier.size(14.dp))
-        Text(
-            text = buildAnnotatedString {
-                append(t("Tidak ada hasil untuk "))
-                withStyle(SpanStyle(color = scheme.onSurfaceVariant, fontWeight = FontWeight.Normal)) {
-                    append("\"$query\"")
-                }
-            },
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.size(6.dp))
-        Text(
-            text = t("Belum ketemu yang cocok."),
-            style = MaterialTheme.typography.bodyMedium,
-            color = scheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 

@@ -37,6 +37,8 @@ import kotlinx.coroutines.launch
 
 /** Latar splash putih; sama dengan windowSplashScreenBackground di themes.xml supaya menyambung dengan splash sistem. */
 private val SplashBackground = Color.White
+/** Warna teks "Olyuno": biru tua yang sama dengan latar ikon aplikasi. */
+private val SplashText = Color(0xFF010D2D)
 
 private const val APP_NAME = "Olyuno"
 
@@ -47,17 +49,17 @@ private const val ART = 264f
  * Satu batang gelombang: gambarnya serta kotak batangnya (x0..x1 dan y0..y1, pecahan dari sisi gambar)
  * yang dipakai untuk menggambarnya dari atas ke bawah.
  */
-private class WaveBar(val x0: Float, val x1: Float, val y0: Float, val y1: Float)
+private class WaveBar(val res: Int, val x0: Float, val x1: Float, val y0: Float, val y1: Float)
 
 private val WaveBars = listOf(
-    WaveBar(131f / ART, 147f / ART, 107f / ART, 163f / ART),
-    WaveBar(151f / ART, 170f / ART, 94f / ART, 174f / ART),
-    WaveBar(174f / ART, 191f / ART, 117f / ART, 155f / ART),
+    WaveBar(R.drawable.ic_olyuno_bar1_open, 131f / ART, 147f / ART, 107f / ART, 163f / ART),
+    WaveBar(R.drawable.ic_olyuno_bar2_open, 151f / ART, 170f / ART, 94f / ART, 174f / ART),
+    WaveBar(R.drawable.ic_olyuno_bar3_open, 174f / ART, 191f / ART, 117f / ART, 155f / ART),
 )
 
 /**
  * Animasi logo Olyuno saat aplikasi baru dibuka (hanya dari awal, bukan saat layar diputar):
- * 1) bunderan logo langsung muncul (memudar masuk cepat, tanpa animasi menggambar), tanpa cahaya (memakai gambar *_open; Bawaan transparan di tengah, ikon lain sudah membawa cakram gelapnya supaya tiga garis tetap terbaca di latar putih);
+ * 1) bunderan logo langsung muncul (memudar masuk cepat, tanpa animasi menggambar), tanpa cahaya maupun cakram biru tua di dalamnya (memakai gambar *_open yang transparan);
  * 2) tombol play muncul dengan lembut (memudar masuk sambil membesar sedikit);
  * 3) tiga garis gelombang suara digambar satu per satu dari atas ke bawah;
  * 4) teks "Olyuno" tersingkap dari kiri ke kanan dengan tepi lembut sambil meluncur masuk dan memudar, sampai terlihat penuh;
@@ -67,9 +69,6 @@ private val WaveBars = listOf(
  */
 @Composable
 fun LaunchSplash(onFinished: () -> Unit) {
-    // Gambar logo dan warna teks mengikuti ikon aplikasi yang dipilih (Pengaturan > Tampilan > Ikon aplikasi).
-    val icon = remember { app.tunes.data.AppIcons.selected }
-    val splashText = Color(icon.dark)
     val ringAlpha = remember { Animatable(0f) }
     val groupScale = remember { Animatable(0.9f) }
     val playAlpha = remember { Animatable(0f) }
@@ -125,7 +124,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
         ) {
             // Bunderan: langsung muncul penuh (memudar masuk cepat), tanpa animasi menggambar.
             Image(
-                painter = painterResource(icon.ring),
+                painter = painterResource(R.drawable.ic_olyuno_ring_open),
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
@@ -133,7 +132,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
             )
             // Tombol play: memudar masuk dengan lembut.
             Image(
-                painter = painterResource(icon.play),
+                painter = painterResource(R.drawable.ic_olyuno_play_open),
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
@@ -146,7 +145,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
             // Gelombang: tiap garis digambar dari atas ke bawah, satu per satu (tanpa gerak membal).
             WaveBars.forEachIndexed { i, bar ->
                 Image(
-                    painter = painterResource(icon.bars[i]),
+                    painter = painterResource(bar.res),
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
@@ -182,7 +181,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
         // sambil meluncur dari kiri dan memudar masuk, sampai terlihat penuh.
         Text(
             text = APP_NAME,
-            color = splashText,
+            color = SplashText,
             fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier

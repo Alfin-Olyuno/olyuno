@@ -173,9 +173,7 @@ fun ShareVideoPage(
     // ---- bahan gambar
     var cover by remember(song.thumbnail) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(song.thumbnail) { cover = loadCover(context, song.thumbnail) }
-    // Watermark memakai logo sesuai ikon aplikasi yang dipilih pengguna.
-    val iconColor = app.tunes.data.AppIcons.selected
-    val logo = remember(iconColor) { BitmapFactory.decodeResource(context.resources, iconColor.logo) }
+    val logo = remember { BitmapFactory.decodeResource(context.resources, R.drawable.ic_olyuno_logo) }
     // Font yang sama dengan halaman Lirik: diselesaikan lewat resolver Compose dari font aplikasi.
     val fontResolver = LocalFontFamilyResolver.current
     val fontFamily = MaterialTheme.typography.bodyLarge.fontFamily
@@ -306,9 +304,8 @@ fun ShareVideoPage(
             TopMessages.show(t("Video lain masih dibuat"))
             return
         }
-        // Tanpa lirik tersinkron video tetap dibuat (sampul, judul, artis, latar, dan watermark); hanya tunggu kalau lirik masih dimuat.
-        if (lines.isEmpty() && lyrics is LyricsState.Loading) {
-            TopMessages.show(t("Memuat lirik…"))
+        if (lines.isEmpty()) {
+            TopMessages.show(t("Lirik tersinkron belum tersedia untuk lagu ini"))
             return
         }
         if (save && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -408,6 +405,16 @@ fun ShareVideoPage(
                                 previewPaint,
                             )
                         }
+                    }
+                    if (lines.isEmpty()) {
+                        Text(
+                            if (ready == null && lyrics is LyricsState.Loading) t("Memuat lirik…")
+                            else t("Lirik tersinkron belum tersedia untuk lagu ini"),
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(24.dp),
+                        )
                     }
                 }
 

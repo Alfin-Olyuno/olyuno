@@ -173,8 +173,7 @@ private fun ensureContrast(c: Color, bg: Color, dark: Boolean, min: Float = 3.5f
 private fun readableOn(bg: Color): Color = if (contrast(bg, Paper) >= contrast(bg, Ink)) Paper else Ink
 
 /** Aksen selaras latar: warna sama dengan latar (kalau berwarna), cukup terang / gelap supaya kontras. */
-private fun accentFor(bg: Color, dark: Boolean, fallback: Color, override: Color? = null): Color {
-    if (override != null) return ensureContrast(override, bg, dark, min = 3.5f)
+private fun accentFor(bg: Color, dark: Boolean, fallback: Color): Color {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(bg.toArgb(), hsv)
     val raw = if (hsv[1] < 0.15f) fallback
@@ -187,8 +186,8 @@ private fun accentFor(bg: Color, dark: Boolean, fallback: Color, override: Color
  * Untuk mode Hitam dan Kustom: aksen, tombol, penanda tab terpilih, toggle, teks abu-abu, garis, dan
  * snackbar ikut diturunkan dari latar yang dipilih (bukan warna wallpaper), dengan kontras teks dijaga.
  */
-private fun ColorScheme.tunedTo(bg: Color, onBg: Color, dark: Boolean, accentFallback: Color, accentOverride: Color? = null): ColorScheme {
-    val accent = accentFor(bg, dark, accentFallback, accentOverride)
+private fun ColorScheme.tunedTo(bg: Color, onBg: Color, dark: Boolean, accentFallback: Color): ColorScheme {
+    val accent = accentFor(bg, dark, accentFallback)
     val onAccent = readableOn(accent)
     val container = lerp(bg, accent, if (dark) 0.30f else 0.22f)
     val onContainer = readableOn(container)
@@ -230,13 +229,13 @@ private fun applyRefreshRate(window: Window, display: Display?, high: Boolean) {
             .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
             .maxByOrNull { it.refreshRate }
     } else null
-    val modeId = best?.modeId ?: 0
-    val rate = best?.refreshRate ?: 0f
-    // Fungsi ini dipanggil dari SideEffect (tiap rekomposisi tema). Menetapkan window.attributes memanggil
-    // WindowManager.updateViewLayout (IPC ke sistem), jadi lewati kalau nilainya sudah sama.
-    if (attrs.preferredDisplayModeId == modeId && attrs.preferredRefreshRate == rate) return
-    attrs.preferredDisplayModeId = modeId
-    attrs.preferredRefreshRate = rate
+    if (best != null) {
+        attrs.preferredDisplayModeId = best.modeId
+        attrs.preferredRefreshRate = best.refreshRate
+    } else {
+        attrs.preferredDisplayModeId = 0
+        attrs.preferredRefreshRate = 0f
+    }
     window.attributes = attrs
 }
 
@@ -251,7 +250,6 @@ fun OlyunoTheme(content: @Composable () -> Unit) {
     val mode by appearance.mode.collectAsState()
     val custom by appearance.custom.collectAsState()
     val uiStyle by appearance.style.collectAsState()
-    val accentOverride by appearance.accent.collectAsState()
     val smoothAnim by appearance.smoothAnim.collectAsState()
     val shimmer by appearance.shimmer.collectAsState()
     val appFont by appearance.font.collectAsState()
@@ -278,7 +276,7 @@ fun OlyunoTheme(content: @Composable () -> Unit) {
             val bg = Color(custom)
             val onBg = if (dark) Paper else Ink
             fixedBase.withBackground(bg, onBg, dark = dark, strength = if (dark) 1.7f else 1.3f)
-                .tunedTo(bg, onBg, dark, accentFallback = neutralAccent, accentOverride = accentOverride?.let { Color(it) })
+                .tunedTo(bg, onBg, dark, accentFallback = neutralAccent)
         }
     }
 

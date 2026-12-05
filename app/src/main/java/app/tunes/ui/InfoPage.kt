@@ -310,12 +310,12 @@ private fun InfoDetail(msg: InfoMessage) {
             Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Logo APK Olyuno (lingkaran "O" yang sama dengan halaman Tentang), bukan huruf "O" di lingkaran polos.
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(app.tunes.data.AppIcons.selected.logo),
-                contentDescription = null,
-                modifier = Modifier.size(40.dp),
-            )
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("O", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+            }
             Column(Modifier.padding(start = 12.dp)) {
                 Text("Olyuno", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(t("Dibuat di Indonesia"), style = MaterialTheme.typography.bodySmall, color = muted)

@@ -151,7 +151,6 @@ fun CollectionScreen(
 
                     is CollectionState.Loaded -> {
                         val songs = state.songs
-                        val playMode = rememberPlayButtonMode(player, songs)
                         val shown = remember(songs, query) {
                             val q = query.trim()
                             if (q.isEmpty()) songs
@@ -167,8 +166,6 @@ fun CollectionScreen(
                                     info = state.info,
                                     songs = songs,
                                     onPlay = { vm.playList(songs, 0) },
-                                    playMode = playMode,
-                                    onTogglePlay = vm::togglePlay,
                                     onShuffle = { vm.playList(songs.shuffled(), 0) },
                                     onAddAll = { vm.addAllToQueue(songs) },
                                     onDownload = {
@@ -189,7 +186,6 @@ fun CollectionScreen(
                                 SongRow(
                                     modifier = smoothItem(),
                                     song = song,
-                                    enterIndex = index,
                                     isCurrent = song.videoId == currentId,
                                     onClick = {
                                         if (!selecting) vm.playList(shown, index)
@@ -257,26 +253,32 @@ fun CollectionScreen(
                             }
                         }
                     } else if (searching) {
-                        OlyunoSearchField(
+                        TextField(
                             value = query,
                             onValueChange = { query = it },
-                            modifier = Modifier.weight(1f),
-                            fieldModifier = Modifier.focusRequester(focus),
-                            placeholder = {
-                                SearchPlaceholder(
-                                    lead = t("Cari"),
-                                    words = songSearchWords((state as? CollectionState.Loaded)?.songs?.size ?: 0),
-                                )
-                            },
-                            leading = {
-                                SearchFieldIconButton(Icons.AutoMirrored.Rounded.ArrowBack, t("Tutup pencarian")) {
-                                    searching = false
-                                    query = ""
+                            singleLine = true,
+                            placeholder = { Text("Cari di sini") },
+                            leadingIcon = {
+                                IconButton(onClick = { searching = false; query = "" }) {
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Tutup pencarian"))
                                 }
                             },
-                            trailing = if (query.isNotEmpty()) {
-                                { SearchFieldIconButton(Icons.Rounded.Close, t("Hapus")) { query = "" } }
-                            } else null,
+                            trailingIcon = {
+                                if (query.isNotEmpty()) {
+                                    IconButton(onClick = { query = "" }) {
+                                        Icon(Icons.Rounded.Close, contentDescription = t("Hapus"))
+                                    }
+                                }
+                            },
+                            shape = CircleShape,
+                            colors = TextFieldDefaults.colors(
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                                disabledIndicatorColor = Color.Transparent,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ),
+                            modifier = Modifier.weight(1f).focusRequester(focus),
                         )
                     } else {
                         HeroIconButton(Icons.AutoMirrored.Rounded.ArrowBack, t("Kembali"), vm::closeCollection)
@@ -321,8 +323,6 @@ private fun CollectionHeader(
     onDownload: () -> Unit,
     downloaded: Boolean,
     onRemoveDownload: () -> Unit,
-    playMode: PlayButtonMode = PlayButtonMode.Play,
-    onTogglePlay: () -> Unit = {},
     following: Boolean = false,
     onToggleFollow: (() -> Unit)? = null,
 ) {
@@ -424,7 +424,7 @@ private fun CollectionHeader(
             ) {
                 val playSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Button(
-                    onClick = if (playMode == PlayButtonMode.Play) onPlay else onTogglePlay,
+                    onClick = onPlay,
                     enabled = songs != null,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
@@ -434,27 +434,24 @@ private fun CollectionHeader(
                     interactionSource = playSource,
                     modifier = Modifier.weight(1f).height(56.dp).pressScale(playSource, 0.96f),
                 ) {
-                    // Putar → Jeda saat lagu dari daftar ini sedang diputar → Lanjutkan saat dijeda.
-                    PlayButtonContent(playMode, iconSize = null) { label ->
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = lightFillInk(MaterialTheme.colorScheme.onBackground),
-                            fontWeight = lightFillWeight(MaterialTheme.colorScheme.onBackground),
-                        )
-                    }
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Putar",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = lightFillInk(MaterialTheme.colorScheme.onBackground),
+                        fontWeight = lightFillWeight(MaterialTheme.colorScheme.onBackground),
+                    )
                 }
 
                 if (ref.kind == app.tunes.innertube.CollectionKind.ARTIST && onToggleFollow != null) {
                     val followSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    // Ikuti = isian hitam/putih sesuai tampilan; Mengikuti = abu-abu tenang.
-                    val solid = solidColors()
                     Button(
                         onClick = onToggleFollow,
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (following) MaterialTheme.colorScheme.surfaceContainerHigh else solid.container,
-                            contentColor = if (following) MaterialTheme.colorScheme.onSurface else solid.content,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
                         contentPadding = PaddingValues(horizontal = 18.dp),
                         interactionSource = followSource,
@@ -463,7 +460,6 @@ private fun CollectionHeader(
                         Text(
                             if (following) t("Mengikuti") else t("Ikuti"),
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                         )
                     }

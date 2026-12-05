@@ -21,7 +21,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -219,9 +218,6 @@ fun NowPlayingScreen(
     val landscape = isLandscape()
     val queueIndex = if (landscape) QUEUE_HEADER_INDEX_LANDSCAPE else QUEUE_HEADER_INDEX
 
-    androidx.compose.runtime.CompositionLocalProvider(
-        LocalPlayerBackdrop provides lerp(palette.top, palette.bottom, 0.7f),
-    ) {
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
         Surface(Modifier.fillMaxSize(), color = palette.bottom, contentColor = Color.White) {
             Box(
@@ -307,14 +303,8 @@ fun NowPlayingScreen(
                                 t("Lirik"),
                                 selected = selectedTab == NavTab.Lyrics,
                                 onClick = {
-                                    if (showLyrics) {
-                                        // Sudah di halaman lirik: ketuk lagi = kembali ke halaman pemutar (sama seperti tombol Kembali).
-                                        showLyrics = false
-                                        selectedTab = null
-                                    } else {
-                                        selectedTab = NavTab.Lyrics
-                                        showLyrics = true
-                                    }
+                                    selectedTab = NavTab.Lyrics
+                                    showLyrics = true
                                 },
                             )
                             PillButton(
@@ -350,7 +340,6 @@ fun NowPlayingScreen(
                 }
             }
         }
-    }
     }
     if (showShareVideo) {
         androidx.compose.ui.window.Dialog(
@@ -1110,23 +1099,65 @@ private fun LyricsPage(
 
 // ---------------------------------------------------------- bagian bersama
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun SeekSection(vm: MainViewModel, state: PlayerState) {
-    val position by vm.position.collectAsStateWithLifecycle()
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val duration = state.durationMs.coerceAtLeast(1L).toFloat()
     val inv = invertedIconColor()
     val accent = inv ?: MaterialTheme.colorScheme.primary
     val trackBase = inv ?: Color.White
-    // key(lagu): animasi dan posisi tertahan tidak terbawa ke lagu berikutnya.
-    androidx.compose.runtime.key(state.current?.videoId) {
-        SeekBar(
-            positionMs = position,
-            durationMs = state.durationMs,
-            isPlaying = state.isPlaying,
-            accent = accent,
-            trackBase = trackBase,
-            baseTrackAlpha = if (inv != null) 0.35f else 0.24f,
-            onSeek = { vm.seekTo(it) },
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val dragged by source.collectIsDraggedAsState()
+    val active = pressed || dragged || dragging != null
+    // Garis tipis saat diam, membesar saat ditekan atau digeser. Tanpa bulatan penanda.
+    val barHeight by androidx.compose.animation.core.animateDpAsState(
+        if (active) 12.dp else 4.dp,
+        androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 700f),
+        label = "seekBarHeight",
+    )
+    Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+        GuardedSlider(
+            value = (dragging ?: state.positionMs.toFloat()).coerceIn(0f, duration),
+            onValueChange = { dragging = it },
+            onValueChangeFinished = {
+                dragging?.let { vm.seekTo(it.toLong()) }
+                dragging = null
+            },
+            valueRange = 0f..duration,
+            interactionSource = source,
+            thumb = { androidx.compose.foundation.layout.Spacer(Modifier.size(0.dp)) },
+            track = { sliderState ->
+                val range = sliderState.valueRange
+                val fraction = if (range.endInclusive > range.start) {
+                    (sliderState.value - range.start) / (range.endInclusive - range.start)
+                } else {
+                    0f
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(barHeight)
+                        .clip(CircleShape)
+                        .background(trackBase.copy(alpha = (if (inv != null) 0.35f else 0.24f) + if (active) 0.06f else 0f)),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .background(accent),
+                    )
+                }
+            },
         )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                formatTime(dragging?.toLong() ?: state.positionMs),
+                style = MaterialTheme.typography.labelSmall,
+            )
+            Text(formatTime(state.durationMs), style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
 

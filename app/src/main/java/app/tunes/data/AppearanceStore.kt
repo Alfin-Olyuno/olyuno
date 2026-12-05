@@ -32,38 +32,6 @@ enum class AppFont(val label: String) {
     Ios("iOS"),
 }
 
-
-/**
- * Gaya UI: paket pengaturan (warna, kaca, font, aksen) yang diterapkan sekaligus.
- * [bg] = null berarti memakai [mode] biasa; kalau tidak null, mode = Kustom dengan latar [bg] dan aksen [accent].
- */
-enum class UiPreset(
-    val label: String,
-    val description: String,
-    val mode: ColorMode,
-    val style: UiStyle,
-    val font: AppFont,
-    val bg: Int? = null,
-    val accent: Int? = null,
-    val shimmerOff: Boolean = false,
-) {
-    IosGlass("iOS Kaca", "Bilah blur dan font iOS", ColorMode.System, UiStyle.Glass, AppFont.Ios),
-    ClassicSolid("Solid Klasik", "Bilah solid, ringan dan stabil", ColorMode.System, UiStyle.Normal, AppFont.System),
-    AmoledSaver("AMOLED Hemat", "Hitam pekat tanpa blur", ColorMode.Dark, UiStyle.Normal, AppFont.System, shimmerOff = true),
-    MaterialYou("Material You", "Aksen ungu lembut", ColorMode.Custom, UiStyle.Normal, AppFont.System, bg = 0xFFFEF7FF.toInt(), accent = 0xFF6750A4.toInt()),
-    MinimalWhite("Minimal Putih", "Putih bersih, font iOS", ColorMode.Light, UiStyle.Normal, AppFont.Ios),
-    Neon("Neon", "Gelap dengan aksen magenta", ColorMode.Custom, UiStyle.Glass, AppFont.System, bg = 0xFF0B0618.toInt(), accent = 0xFFFF3DF0.toInt()),
-}
-
-/** Gaya UI yang pengaturannya sedang persis berlaku; null = campuran (ditampilkan "Kustom"). */
-fun activeUiPreset(
-    mode: ColorMode, custom: Int, style: UiStyle, font: AppFont, accent: Int?, shimmer: ShimmerLevel,
-): UiPreset? = UiPreset.entries.firstOrNull { p ->
-    mode == p.mode && style == p.style && font == p.font && accent == p.accent &&
-        (p.bg == null || custom == p.bg) &&
-        shimmer == (if (p.shimmerOff) ShimmerLevel.Off else ShimmerLevel.Soft)
-}
-
 /** Menyimpan pilihan Warna tampilan: mode (Putih / Hitam / Kustom) dan warna kustomnya. */
 class AppearanceStore(context: Context) {
     private val prefs = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
@@ -211,26 +179,6 @@ class AppearanceStore(context: Context) {
         setWeight(DEFAULT_WEIGHT)
     }
 
-    /** Aksen kustom dari Gaya UI (ARGB); null = aksen bawaan (diturunkan dari warna latar). */
-    private val _accent = MutableStateFlow<Int?>(if (prefs.contains(ACCENT)) prefs.getInt(ACCENT, 0) else null)
-    val accent: StateFlow<Int?> = _accent.asStateFlow()
-
-    fun setAccent(argb: Int?) {
-        prefs.edit().apply { if (argb == null) remove(ACCENT) else putInt(ACCENT, argb) }.apply()
-        _accent.value = argb
-    }
-
-    /** Menerapkan satu Gaya UI sekaligus: warna, latar kustom, aksen, kaca, font, dan kilau skeleton. */
-    fun applyPreset(p: UiPreset) {
-        setMode(p.mode)
-        p.bg?.let { setCustom(it) }
-        setAccent(p.accent)
-        setStyle(p.style)
-        setFont(p.font)
-        setWeight(DEFAULT_WEIGHT)
-        setShimmer(if (p.shimmerOff) ShimmerLevel.Off else ShimmerLevel.Soft)
-    }
-
     fun setStyle(style: UiStyle) {
         prefs.edit().putString(STYLE, style.name).apply()
         _style.value = style
@@ -279,7 +227,6 @@ class AppearanceStore(context: Context) {
         const val MODE = "mode"
         const val CUSTOM = "custom"
         const val STYLE = "style"
-        const val ACCENT = "accent"
         const val SMOOTH_ANIM = "smooth_anim"
         const val SHIMMER = "shimmer"
         const val BG_THUMBNAIL = "bg_thumbnail"

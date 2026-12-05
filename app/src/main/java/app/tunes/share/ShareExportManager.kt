@@ -1,6 +1,5 @@
 package app.tunes.share
 
-import app.tunes.ui.TopMessages
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -240,10 +239,7 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
     }
 
     private fun toast(text: String, length: Int) {
-        // Aplikasi tampil: pakai banner Olyuno (di atas semua halaman dan sheet); di latar belakang tetap Toast sistem.
-        main.post {
-            if (uiVisible) TopMessages.show(text) else Toast.makeText(app, text, length).show()
-        }
+        main.post { Toast.makeText(app, text, length).show() }
     }
 
     // ------------------------------------------------------------- notifikasi

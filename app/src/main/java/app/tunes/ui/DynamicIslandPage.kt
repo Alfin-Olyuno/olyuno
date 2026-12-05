@@ -192,7 +192,6 @@ fun DynamicIslandPage(
     val islandSwipeToSkip by vm.islandSwipeToSkip.collectAsStateWithLifecycle()
     val islandShowArtist by vm.islandShowArtist.collectAsStateWithLifecycle()
     val islandShowTitle by vm.islandShowTitle.collectAsStateWithLifecycle()
-    val islandShowLyrics by vm.islandShowLyrics.collectAsStateWithLifecycle()
     val islandShape by vm.islandShape.collectAsStateWithLifecycle()
     val islandCardWidth by vm.islandCardWidth.collectAsStateWithLifecycle()
     val islandTextScale by vm.islandTextScale.collectAsStateWithLifecycle()
@@ -402,15 +401,6 @@ fun DynamicIslandPage(
                     checked = islandShowTitle,
                     onChange = vm::setIslandShowTitle,
                 )
-                MenuDivider()
-                // Tampilkan lirik: baris lirik tersinkron di bawah seek bar kartu besar; mati = kartu besar seperti semula.
-                SwitchMenuRow(
-                    leading = { MenuBadge(LyricsBubbleIcon) },
-                    label = t("Tampilkan lirik"),
-                    description = t("Baris lirik di bawah seek bar kartu besar, hanya untuk lagu dengan lirik tersinkron. Baris panjang bergeser sendiri dan bisa digeser manual; layanan per kata ikut menyorot per kata. Kartu jadi sedikit lebih tinggi."),
-                    checked = islandShowLyrics,
-                    onChange = vm::setIslandShowLyrics,
-                )
             }
 
             // Jarak + "Perilaku kartu": kapan kartu muncul.
@@ -484,7 +474,6 @@ fun DynamicIslandPage(
             showButtons = islandShowButtons,
             showArtist = islandShowArtist,
             showTitle = islandShowTitle,
-            showLyrics = islandShowLyrics,
             opacity = islandOpacity,
             onDismiss = { showPreview = false },
         )
@@ -493,7 +482,7 @@ fun DynamicIslandPage(
     if (showReset) {
         ConfirmDeleteDialog(
             title = t("Atur ulang tampilan?"),
-            message = t("Pengaturan Dynamic Island kembali ke bawaan. Nyala atau matinya tidak berubah."),
+            message = t("Semua pengaturan tampilan dan perilaku Dynamic Island kembali ke bawaan. Dynamic Island tetap nyala atau mati seperti sekarang."),
             confirmText = t("Atur ulang"),
             onConfirm = {
                 showReset = false
@@ -680,7 +669,7 @@ private fun IslandSliderRow(
                 }
             }
         }
-        CleanSlider(
+        GuardedSlider(
             value = value,
             onValueChange = onChange,
             valueRange = range,
@@ -760,29 +749,30 @@ private fun IslandStyleCard(current: IslandStyle, onSelect: (IslandStyle) -> Uni
     }
 }
 
-/** Satu chip pilihan: yang aktif berisian hitam/putih (solidColors), yang lain abu-abu. */
+/** Satu chip pilihan: yang aktif putih (permukaan) dengan bayangan lembut, yang lain abu-abu. */
 @Composable
 private fun StyleChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val solid = solidColors()
     val bg by animateColorAsState(
-        if (selected) solid.container else MaterialTheme.colorScheme.surfaceContainerHighest,
+        if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHighest,
         smoothSpec(tween(220)),
         label = "chipBg",
     )
     val textColor by animateColorAsState(
-        if (selected) solid.content else MaterialTheme.colorScheme.onSurfaceVariant,
+        if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
         smoothSpec(tween(220)),
         label = "chipText",
     )
+    val elevation by animateDpAsState(if (selected) 6.dp else 0.dp, smoothSpec(tween(220)), label = "chipElev")
     Box(
         Modifier
+            .shadow(elevation, CircleShape, clip = false)
             .clip(CircleShape)
             .background(bg)
             .clickable(onClick = onClick)
             .padding(horizontal = 26.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = MaterialTheme.typography.titleMedium, color = textColor, fontWeight = if (selected) FontWeight.Bold else null)
+        Text(label, style = MaterialTheme.typography.titleMedium, color = textColor)
     }
 }
 

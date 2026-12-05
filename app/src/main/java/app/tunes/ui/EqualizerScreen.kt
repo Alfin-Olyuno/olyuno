@@ -1,23 +1,6 @@
 package app.tunes.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import app.tunes.player.CustomEqPreset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,8 +51,6 @@ fun EqualizerPage(
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
 ) {
-    var showSave by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf<CustomEqPreset?>(null) }
     SubPage(title = t("Ekualiser"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         Column(
             Modifier
@@ -105,7 +86,7 @@ fun EqualizerPage(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val solid = solidColors()
+                val chipInverted = playCircleColors()
                 EqPreset.values().forEach { p ->
                     FilterChip(
                         selected = state.preset == p.id,
@@ -117,34 +98,14 @@ fun EqualizerPage(
                                 fontWeight = if (state.preset == p.id) androidx.compose.ui.text.font.FontWeight.Bold else null,
                             )
                         },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = solid.container,
-                            selectedLabelColor = solid.content,
-                            selectedTrailingIconColor = solid.content,
-                        ),
-                    )
-                }
-                state.customPresets.forEach { cp ->
-                    val selected = state.preset == cp.id
-                    FilterChip(
-                        selected = selected,
-                        onClick = { vm.applyCustomEqPreset(cp.id) },
-                        enabled = state.enabled,
-                        label = {
-                            Text(cp.name, fontWeight = if (selected) FontWeight.Bold else null, maxLines = 1)
-                        },
-                        trailingIcon = {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = t("Hapus"),
-                                modifier = Modifier.size(18.dp).clickable(enabled = state.enabled) { deleting = cp },
+                        colors = if (chipInverted != null) {
+                            FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = chipInverted.circle,
+                                selectedLabelColor = if (isLightFill(chipInverted.circle)) androidx.compose.ui.graphics.Color.Black else chipInverted.icon,
                             )
+                        } else {
+                            FilterChipDefaults.filterChipColors()
                         },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = solid.container,
-                            selectedLabelColor = solid.content,
-                            selectedTrailingIconColor = solid.content,
-                        ),
                     )
                 }
             }
@@ -159,12 +120,10 @@ fun EqualizerPage(
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.width(64.dp),
                     )
-                    CleanSlider(
+                    GuardedSlider(
                         value = level.toFloat(),
                         onValueChange = { vm.setEqBand(i, it.roundToInt()) },
                         valueRange = state.minLevel.toFloat()..state.maxLevel.toFloat(),
-                        center = 0f,
-                        valueLabel = { dbLabel(it.roundToInt()) },
                         enabled = state.enabled,
                         modifier = Modifier.weight(1f),
                     )
@@ -187,11 +146,10 @@ fun EqualizerPage(
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.width(96.dp),
                     )
-                    CleanSlider(
+                    GuardedSlider(
                         value = state.bass.toFloat(),
                         onValueChange = { vm.setEqBass(it.roundToInt()) },
                         valueRange = 0f..1000f,
-                        valueLabel = { "${it.roundToInt() / 10}%" },
                         enabled = state.enabled,
                         modifier = Modifier.weight(1f),
                     )
@@ -204,76 +162,9 @@ fun EqualizerPage(
                     )
                 }
             }
-            // Atur ulang di kiri, tombol "Simpan sebagai preset" mengisi sisa lebar. Warna dari solidColors():
-            // hitam di tampilan terang, putih di gelap, aksen di Kustom, jadi tidak menyatu dengan latar.
-            val solidBtn = solidColors()
-            Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TextButton(onClick = vm::resetEq, enabled = state.enabled) {
-                    Text(t("Atur ulang"))
-                }
-                Button(
-                    onClick = { showSave = true },
-                    enabled = state.enabled,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = solidBtn.container,
-                        contentColor = solidBtn.content,
-                        disabledContainerColor = solidBtn.container.copy(alpha = 0.18f),
-                        disabledContentColor = solidBtn.content.copy(alpha = 0.5f),
-                    ),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) {
-                    Text(t("Simpan sebagai preset"), fontWeight = FontWeight.Bold, maxLines = 1)
-                }
+            TextButton(onClick = vm::resetEq, enabled = state.enabled) {
+                Text("Atur ulang")
             }
-        }
-    }
-
-    if (showSave) {
-        SavePresetDialog(
-            existing = state.customPresets.map { it.name },
-            onSave = { name ->
-                vm.saveEqPreset(name)
-                showSave = false
-            },
-            onDismiss = { showSave = false },
-        )
-    }
-    deleting?.let { cp ->
-        ConfirmDeleteDialog(
-            title = t("Hapus preset?"),
-            message = t("Preset \"%s\" akan dihapus.", cp.name),
-            onConfirm = {
-                vm.deleteCustomEqPreset(cp.id)
-                deleting = null
-            },
-            onDismiss = { deleting = null },
-            confirmText = t("Hapus"),
-        )
-    }
-}
-
-/** Modal khas Olyuno untuk menamai preset ekualiser baru (satu kolom "Nama preset", maks. 24 karakter). */
-@Composable
-private fun SavePresetDialog(existing: List<String>, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf("") }
-    val clean = name.trim()
-    val replacing = existing.any { it.equals(clean, ignoreCase = true) }
-    IosDialog(
-        onDismiss = onDismiss,
-        title = t("Simpan preset"),
-        message = if (replacing && clean.isNotEmpty()) t("Preset dengan nama ini akan ditimpa.") else null,
-        actions = listOf(
-            IosAction(t("Batal"), onDismiss, tone = IosTone.Plain),
-            IosAction(t("Simpan"), { onSave(clean) }, bold = true, enabled = clean.isNotEmpty()),
-        ),
-    ) {
-        Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 16.dp)) {
-            IosTextField(value = name, onValueChange = { name = it.take(24) }, placeholder = t("Nama preset"))
         }
     }
 }

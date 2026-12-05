@@ -98,17 +98,6 @@ class InnerTube(
         }
     }
 
-    /** GET sederhana, mengembalikan isi respons sebagai teks (kosong kalau gagal). */
-    internal suspend fun getText(url: String, headers: Map<String, String>, userAgent: String): String =
-        withContext(Dispatchers.IO) {
-            val req = Request.Builder()
-                .url(url)
-                .header("User-Agent", userAgent)
-                .apply { headers.forEach { (k, v) -> header(k, v) } }
-                .build()
-            http.newCall(req).execute().use { if (it.isSuccessful) it.body?.string().orEmpty() else "" }
-        }
-
     /** GET sederhana, mengembalikan kode HTTP-nya (dipakai untuk mencatat riwayat putar ke akun). */
     internal suspend fun getStatus(url: String, headers: Map<String, String>, userAgent: String): Int =
         withContext(Dispatchers.IO) {

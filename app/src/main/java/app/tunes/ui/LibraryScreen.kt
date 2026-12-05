@@ -167,7 +167,6 @@ fun SongListPage(
                     search = search,
                     canSearch = songs.isNotEmpty(),
                     sort = sortState.takeIf { songs.size > 1 },
-                    hintWords = songSearchWords(songs.size),
                 )
             },
             bars = bars,
@@ -191,7 +190,6 @@ fun SongListPage(
                                 song = song,
                                 isCurrent = song.videoId == currentId,
                                 onClick = { vm.playList(shown, index) },
-                                enterIndex = index,
                                 menu = { dismiss -> SongMenu(vm, song, dismiss) },
                             )
                         }

@@ -147,7 +147,7 @@ object StreakReminder {
 
     /** Pengingat terakhir menjelang pergantian hari. */
     internal fun lastChanceMessage(s: StreakState): Pair<String, String> =
-        t("Nyalakan streak hari ini") to t("Putar satu lagu supaya streak %d harimu tidak putus.", s.current)
+        t("Nyalakan streak hari ini") to t("Hari hampir berganti. Putar satu lagu sekarang supaya streak %d harimu tidak putus.", s.current)
 
     /**
      * Teks notifikasi. Prioritas: hampir mencapai kelipatan 7 hari > sudah mulai mendengar hari ini >
@@ -161,10 +161,10 @@ object StreakReminder {
                 t("Sedikit lagi %d hari beruntun", next) to t("Dengarkan musik hari ini untuk mencapai %d hari.", next)
             s.todayMs >= 60_000L -> {
                 val left = ((FULL_MS - s.todayMs + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
-                t("Tinggal sedikit lagi") to t("Dengarkan %d menit lagi untuk menjaga streak %d harimu.", left, n)
+                t("Tinggal sedikit lagi") to t("Kurang sekitar %d menit lagi untuk menjaga streak %d harimu.", left, n)
             }
             s.freezes > 0 && s.todayEpochDay % 2L == 0L ->
-                t("Streak %d hari belum aman", n) to t("Freeze-mu masih ada, sebaiknya jangan dipakai. Putar satu lagu.")
+                t("Streak %d hari belum aman", n) to t("Freeze-mu siaga, tapi lebih seru kalau tidak perlu dipakai. Putar satu lagu sekarang.")
             else -> when ((s.todayEpochDay % 3L).toInt()) {
                 0 -> t("Streak %d hari menunggumu", n) to t("Putar satu lagu sampai habis supaya apinya tidak padam.")
                 1 -> t("Jangan biarkan apinya padam") to t("Dengarkan musik 5 menit hari ini untuk menjaga streak %d harimu.", n)

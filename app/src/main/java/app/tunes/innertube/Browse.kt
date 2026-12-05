@@ -157,24 +157,7 @@ suspend fun InnerTube.searchAll(query: String): SearchResults {
     // Tanpa kartu: hasil pertama dianggap yang teratas.
     if (topList.isEmpty()) topList = all.values.take(1)
     val used = topList.map { it.key }.toSet()
-    // Lagu yang sama bisa punya beberapa videoId (versi audio / video). Judul + artis yang sama dianggap satu:
-    // yang di Teratas atau yang muncul lebih dulu dipertahankan, sisanya disembunyikan dari "Lainnya".
-    // Tanda versi yang tidak mengubah lagunya, mis. "(Official)", "(Official Video)", "[Lyrics]", "(Audio)",
-    // dibuang saat membandingkan. Versi lain seperti "Live", "Remix", "Slowed", "Indonesia Version" tetap dianggap berbeda.
-    val noiseTag = Regex(
-        "\\s*[(\\[](?:official|video|audio|lyrics?|lirik|visuali[sz]er|music video|mv|hd|hq|4k|remastered)[^)\\]]*[)\\]]",
-        RegexOption.IGNORE_CASE,
-    )
-    fun songSig(s: SongItem): String {
-        val title = s.title.replace(noiseTag, "").trim().lowercase()
-        val artist = s.artist.replace(Regex("\\s*-\\s*topic$", RegexOption.IGNORE_CASE), "").trim().lowercase()
-        return "$title|$artist"
-    }
-    val seenSongs = HashSet<String>()
-    topList.filterIsInstance<SearchHit.Track>().forEach { seenSongs.add(songSig(it.song)) }
-    val rest = all.values.filter { it.key !in used }.filter { hit ->
-        hit !is SearchHit.Track || seenSongs.add(songSig(hit.song))
-    }
+    val rest = all.values.filter { it.key !in used }
 
     val entities = rest.filterIsInstance<SearchHit.Entity>().map { it.ref }
     return SearchResults(

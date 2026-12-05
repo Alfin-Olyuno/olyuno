@@ -22,8 +22,8 @@ class NotificationPrefsStore(context: Context) {
         _downloadFailed.value = on
     }
 
-    /** Beri tahu saat unduhan selesai ("12 lagu siap offline"). Bawaan nyala. */
-    private val _downloadDone = MutableStateFlow(prefs.getBoolean(DOWNLOAD_DONE, true))
+    /** Beri tahu saat unduhan selesai ("12 lagu siap offline"). Bawaan mati. */
+    private val _downloadDone = MutableStateFlow(prefs.getBoolean(DOWNLOAD_DONE, false))
     val downloadDone: StateFlow<Boolean> = _downloadDone.asStateFlow()
 
     fun setDownloadDone(on: Boolean) {
