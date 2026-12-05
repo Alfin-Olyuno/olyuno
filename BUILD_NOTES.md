@@ -18,6 +18,11 @@ Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal kar
 - Push ke branch `main`, build APK jalan lewat workflow `Build APK` di tab Actions.
 
 ### 2026-12-05
+perbaikan: Riwayat pencarian kini punya animasi saat ditekan.
+penambahan: Pemutar kini punya pil Audio | Video, video 16:9 di halaman pemutar dan layar penuh.
+perbaikan: Tombol putar dan berikutnya di pemutar mini kini lebih tebal, ukuran love disamakan.
+perbaikan: Tombol putar tidak lagi berkedip skeleton saat memuat, dan memutar lagu saat offline tidak membuat aplikasi tertutup sendiri.
+perbaikan: Hapus semua riwayat pencarian kini memakai dialog khas Olyuno.
 perbaikan: Tampilan gaya Kaca di Cari, Beranda, Koleksi, dan Anda lebih terasa seperti kaca.
 penambahan: Tab Cari kini punya filter, kartu Hasil teratas, dan cari lagu di Perangkat.
 penambahan: Koreksi salah ketik, Hapus semua riwayat pencarian, dan saran ketik lebih lengkap.

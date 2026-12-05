@@ -10,6 +10,60 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Perbaikan: riwayat pencarian punya animasi saat ditekan
+
+- **Sebelumnya:** mengetuk baris riwayat pencarian, ikon × dan ↖, atau "Hapus semua" / "Lihat semua" hanya memunculkan riak bawaan; riwayat yang dihapus langsung hilang.
+- **Sekarang:** baris riwayat mengecil sedikit saat ditekan dengan lapisan tipis yang memudar pelan, lalu kembali dengan pegas lembut. Ikon × dan ↖ mengecil dan memantul halus. "Hapus semua" dan "Lihat semua" ikut gerak tekan. Riwayat yang dihapus membuat baris di bawahnya bergeser halus. Semua ikut **Animasi smooth** (mati = riak biasa, tanpa gerak).
+- **Tidak diubah:** logika riwayat (simpan, hapus, isi kolom cari), dialog Hapus semua, saran ketik.
+- File: `ui/SearchScreen.kt` (`searchHistorySection`). Pakai `softClickable`, `SmoothIconButton`, `smoothItem`. Preview: `Preview__Riwayat_pencarian_animasi_tekan.html`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: tekan-tahan baris riwayat, ×, ↖, Hapus semua, Lihat semua; hapus satu riwayat (baris bawah bergeser); matikan Animasi smooth (tanpa gerak).
+
+---
+
+## Fitur baru: Audio | Video di halaman pemutar (video 16:9, layar penuh)
+
+- **Sebelumnya:** halaman pemutar hanya menampilkan sampul lagu; tidak ada video.
+- **Sekarang:** (1) Pil **Audio | Video** menggantikan tulisan "Sedang diputar" di baris atas (thumb putih meluncur halus). (2) Ketuk Video: sampul berubah mulus (rasio, sudut, jarak samping beranimasi) jadi video 16:9; judul, slider, kontrol, dan Antrean ikut bergeser. (3) Audio tetap dari pemutar utama (Ekualiser, latar belakang, notifikasi, Dynamic Island tidak berubah); gambar dari pemutar kedua yang dibisukan dan diikutkan ke posisi audio (geser, jeda, ganti lagu searah; selisih >0,7 detik dikoreksi). (4) Di atas video ada tombol kaca putar/jeda dan layar penuh; saat baru pindah ke Video tombolnya belum muncul. Ketuk video = kontrol muncul, ketuk lagi = langsung hilang tanpa menunggu; kalau dibiarkan hilang sendiri setelah 3 detik. (5) Layar penuh: miring otomatis, bilah sistem disembunyikan, ada Tutup, sebelumnya/putar/berikutnya, slider, dan lirik yang sedang jalan jadi subtitle. (6) Tidak ada teks resolusi di mana pun.
+- **Lagu tanpa video:** ketuk Video = cek dulu (thumb pil pindah, spinner Olyuno kecil di pil) sebelum layout berubah. Ada video: sampul membesar jadi video. Tidak ada video (YouTube tidak punya format video): thumb balik ke Audio, pesan "Lagu ini tidak punya video", pil Video redup untuk lagu itu sampai app ditutup (ketuk lagi = hanya pesan). Gagal karena jaringan: kotak video tampil dengan "coba lagi" dan spinner Olyuno. Ganti lagu saat mode Video: lagu baru dicek, kalau tidak punya video otomatis ke Audio. File tambahan: `innertube/Models.kt` (`NoVideoException`, `VideoCheck`).
+- **Pengaman:** lagu dari Perangkat tidak punya video, pil Video redup dan tidak bisa diketuk. Video gagal dimuat (offline, ditolak YouTube) = tulisan "Video tidak bisa dimuat, ketuk untuk coba lagi" dan audio tetap jalan. Video berhenti saat app di latar atau halaman lirik dibuka (hemat data), dan dibuat ulang saat kembali.
+- **Spinner:** saat video memuat dan saat "coba lagi" dipakai spinner khas Olyuno (`OlyunoSpinner`: cincin tipis + busur berujung bulat yang berputar dan memanjang-memendek pelan), bukan spinner Material bawaan.
+- **Catatan data:** mode Video memakai stream video progresif YouTube (hanya format yang lolos tanpa PO token), jadi lebih boros data daripada audio saja. Tidak disimpan di cache disk.
+- **Tidak diubah:** halaman lirik, mini player, Dynamic Island, widget, unduhan.
+- File: `ui/VideoPlayer.kt` (baru: `VideoHolder`, `rememberVideoHolder`, `VideoSyncEffect`, `VideoSurface`, `VideoStage`, `VideoFullscreen`, `AudioVideoPill`), `ui/NowPlayingScreen.kt`, `MainViewModel.kt` (`videoDataSourceFactory`), `innertube/InnerTube.kt` (`resolveStream(video = true)`), `innertube/StreamResolver.kt` (`resolveVideo`, cache video), `player/ChunkedYoutubeDataSource.kt` (param `video`), `player/MediaCaches.kt` (`videoFactory`), `i18n/EnglishStrings.kt`. Preview: `Preview__Audio_Video_halaman_player_v2.html`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: putar lagu YouTube > Video (video muncul, suara tidak dobel); geser slider, jeda, next saat Video; ketuk video dua kali berturut-turut (kontrol muncul lalu langsung hilang); layar penuh (miring, subtitle lirik, Tutup, tombol back); buka Lirik lalu kembali; lagu Perangkat (pil Video redup); matikan internet (pesan gagal, audio jalan); tampilan landscape; Animasi smooth mati (tanpa transisi).
+
+---
+
+## Perbaikan: tombol putar dan berikutnya di pemutar mini lebih tebal, ukuran love disamakan
+
+- **Sebelumnya:** ikon putar/jeda, berikutnya, dan love di pemutar mini memakai ikon Material standar; love tampak lebih besar daripada play dan skip.
+- **Sekarang:** putar/jeda dan berikutnya memakai ikon tebal buatan sendiri (bentuk isi penuh, lebih besar dan gemuk, sudut membulat). Love kembali ke ikon Material aslinya (garis tepi saat belum disukai, isi saat disukai), hanya ukurannya diperkecil jadi 21dp supaya sejajar dengan play dan skip.
+- **Tidak diubah:** ikon di layar pemutar penuh, Dynamic Island, widget, dan tombol Putar di halaman daftar lagu. Animasi pop love dan pergantian putar/jeda tetap.
+- File: `ui/BoldIcons.kt` (baru: Play, Pause, SkipNext), `ui/Components.kt` (`PlayPauseIcon` punya parameter `bold`, `LikedIcon` punya parameter `iconSize`, `MiniPlayerBody`, `MiniLikeButton`). Preview: `Preview__Mini_player_tombol_tebal.html`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: mini player di tampilan Putih, Hitam, Kustom, dan Kaca; ketuk love (suka dan batal), play/jeda, dan next; pastikan love sejajar dengan play dan skip.
+
+---
+
+## Perbaikan: tombol putar tanpa skeleton, dan app tidak force close saat memutar lagu offline
+
+- **Sebelumnya:** (1) saat lagu memuat (buffering), ikon putar/jeda di mini player dan layar pemutar diganti kotak skeleton shimmer (bulatan abu-abu berkilau). (2) saat Offline lalu memutar lagu streaming, lagu memuat lalu beberapa saat kemudian aplikasi tertutup sendiri; offline tanpa memutar lagu tidak bermasalah.
+- **Sekarang:** (1) ikon putar/jeda selalu tampil, tanpa skeleton. (2) pengaman di jalur putar offline: error tak terduga saat mengambil stream diubah jadi error biasa yang ditangani pemutar; penanganan error pemutar dan cek macet dibungkus supaya tidak melempar error; pekerjaan latar di service punya penangkap error; error jaringan yang lolos di thread latar tidak lagi menutup aplikasi (error lain tetap diteruskan seperti biasa).
+- **Tidak diubah:** skeleton di kartu, daftar, dan sampul; perpindahan otomatis ke lagu unduhan saat offline.
+- File: `ui/Components.kt` (`PlayPauseButton`), `ui/NowPlayingScreen.kt`, `player/ChunkedYoutubeDataSource.kt`, `player/PlaybackService.kt`, `OlyunoApp.kt`, `i18n/EnglishStrings.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Penyebab pasti force close belum dikonfirmasi lewat logcat, jadi ini pengaman berlapis. Cek: matikan internet, putar lagu streaming, tunggu 1-2 menit (app tidak boleh tertutup); lalu putar lagu unduhan offline; nyalakan internet lagi dan putar lagu. Kalau masih tertutup, kirim logcat (`adb logcat -b crash`).
+
+---
+
+## Perbaikan: Hapus semua riwayat pencarian memakai dialog khas Olyuno
+
+- **Sebelumnya:** ketuk "Hapus semua" di Riwayat pencarian memunculkan baris konfirmasi kecil di tempat ("Hapus semua riwayat?" + Batal / Hapus) yang beda dengan konfirmasi hapus di bagian lain app.
+- **Sekarang:** muncul dialog khas Olyuno (`ConfirmDeleteDialog`, gaya iOS: kartu bulat di tengah, judul "Hapus semua riwayat?", keterangan "Semua kata kunci di Riwayat pencarian akan dihapus.", tombol Batal dan Hapus merah) sama seperti konfirmasi hapus Terakhir diputar. Baris konfirmasi di tempat dihapus.
+- **Tidak diubah:** isi riwayat, tombol X per kata, panah isi kolom, "Lihat semua".
+- File: `ui/SearchScreen.kt` (dialog dipasang di `SearchScreen`; param `confirmClear` dan `onCancelClear` di `searchHistorySection` dibuang), `i18n/EnglishStrings.kt` (teks keterangan baru).
+- Catatan: belum dibuild dan diuji di perangkat. Cek: Cari > Hapus semua > dialog muncul; Batal menutup tanpa menghapus; Hapus mengosongkan riwayat; ulangi di tampilan terang dan gelap.
+
+---
+
 ## Poles: tampilan gaya Kaca lebih terasa di Cari, Beranda, Koleksi, dan Anda
 
 - **Sebelumnya:** gaya Kaca hampir sama dengan Biasa: kartu, chip, dan kolom cari tetap solid datar, dan semua judul bagian berukuran sama.

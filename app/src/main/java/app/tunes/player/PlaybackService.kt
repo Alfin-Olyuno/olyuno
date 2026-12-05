@@ -38,9 +38,11 @@ class PlaybackService : MediaSessionService() {
 
     private var session: MediaSession? = null
     private var island: IslandOverlay? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Error tak terduga (mis. jaringan putus) di pekerjaan latar tidak boleh menutup aplikasi.
+    private val safeHandler = kotlinx.coroutines.CoroutineExceptionHandler { _, _ -> }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + safeHandler)
     // Timer tidur: dijalankan di thread utama karena memegang pemutar.
-    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main + safeHandler)
     // true setelah timer tidur "Akhir lagu" menjeda pemutar, supaya autoplay tidak melanjutkan lagi.
     private var sleepStopped = false
 
@@ -394,6 +396,10 @@ class PlaybackService : MediaSessionService() {
 
         stallCheck = object : Runnable {
             override fun run() {
+                runCatching { runStallCheck() }
+            }
+
+            private fun runStallCheck() {
                 if (player.playbackState != Player.STATE_BUFFERING || !player.playWhenReady) return
                 val id = player.currentMediaItem?.mediaId
                 if (id != null && isOffline() && !isPlayableOffline(id, downloadedIds(container.downloads))) {
@@ -473,6 +479,10 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                runCatching { handlePlayerError(player) }
+            }
+
+            private fun handlePlayerError(player: Player) {
                 val id = player.currentMediaItem?.mediaId ?: return
                 if (isOffline() && !isPlayableOffline(id, downloadedIds(container.downloads))) {
                     // Lagu streaming terputus karena offline: percuma di-retry, pindah ke lagu unduhan.

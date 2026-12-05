@@ -2405,6 +2405,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearUpcomingQueue() = connection.clearUpcoming()
 
     fun togglePlay() = connection.togglePlay()
+
+    /** Sumber data video untuk mode Video di halaman pemutar. */
+    fun videoDataSourceFactory() = container.caches.videoFactory()
+
+    /** Cek dulu apakah lagu punya video sebelum layout berubah. Hasil stream disimpan di cache untuk pemutar video. */
+    suspend fun checkVideo(videoId: String): app.tunes.innertube.VideoCheck = try {
+        container.streamResolver.resolveVideo(videoId)
+        app.tunes.innertube.VideoCheck.Available
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: app.tunes.innertube.NoVideoException) {
+        app.tunes.innertube.VideoCheck.None
+    } catch (e: Exception) {
+        app.tunes.innertube.VideoCheck.Error
+    }
     fun next() = connection.next()
     fun previous() = connection.previous()
     fun previousItem() = connection.previousItem()

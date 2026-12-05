@@ -178,6 +178,19 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
         )
     }
 
+    if (confirmClearSearch) {
+        ConfirmDeleteDialog(
+            title = t("Hapus semua riwayat?"),
+            message = t("Semua kata kunci di Riwayat pencarian akan dihapus."),
+            confirmText = t("Hapus"),
+            onConfirm = {
+                confirmClearSearch = false
+                vm.clearAllSearchHistory()
+            },
+            onDismiss = { confirmClearSearch = false },
+        )
+    }
+
     pendingRemove?.let { song ->
         ConfirmDeleteDialog(
             title = t("Hapus riwayat ini?"),
@@ -348,11 +361,8 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                         searchHistorySection(
                             entries = searchHistory,
                             expanded = historyAll,
-                            confirmClear = confirmClearSearch,
                             onToggleExpanded = { historyAll = !historyAll },
                             onAskClear = { confirmClearSearch = true },
-                            onCancelClear = { confirmClearSearch = false },
-                            onClear = { confirmClearSearch = false; vm.clearAllSearchHistory() },
                             onClick = { q ->
                                 focus.clearFocus()
                                 vm.searchFromHistory(q)
@@ -387,11 +397,8 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                         searchHistorySection(
                             entries = searchHistory,
                             expanded = historyAll,
-                            confirmClear = confirmClearSearch,
                             onToggleExpanded = { historyAll = !historyAll },
                             onAskClear = { confirmClearSearch = true },
-                            onCancelClear = { confirmClearSearch = false },
-                            onClear = { confirmClearSearch = false; vm.clearAllSearchHistory() },
                             onClick = vm::searchFromHistory,
                             onRemove = vm::removeSearchHistory,
                             onFill = fillQuery,
@@ -880,17 +887,14 @@ private fun EmptySearchResult(query: String, message: String = t("Belum ketemu y
 }
 
 /**
- * Header "Riwayat pencarian" (+ Hapus semua dengan konfirmasi di tempat) dan daftar kata kunci,
+ * Header "Riwayat pencarian" (+ Hapus semua, konfirmasi lewat dialog Olyuno) dan daftar kata kunci,
  * terbaru di atas. Awalnya 5 teratas; "Lihat semua" membuka sisanya.
  */
 private fun androidx.compose.foundation.lazy.LazyListScope.searchHistorySection(
     entries: List<String>,
     expanded: Boolean,
-    confirmClear: Boolean,
     onToggleExpanded: () -> Unit,
     onAskClear: () -> Unit,
-    onCancelClear: () -> Unit,
-    onClear: () -> Unit,
     onClick: (String) -> Unit,
     onRemove: (String) -> Unit,
     onFill: (String) -> Unit,
@@ -912,21 +916,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchHistorySection(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = glassLinkColor(),
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onAskClear).padding(horizontal = 6.dp, vertical = 4.dp),
+                modifier = Modifier.softClickable(pressedScale = 0.94f, shape = RoundedCornerShape(8.dp), onClick = onAskClear).clip(RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
             )
-        }
-    }
-    if (confirmClear) {
-        item(key = "search_confirm") {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(t("Hapus semua riwayat?"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                TextButton(onClick = onCancelClear) { Text(t("Batal")) }
-                TextButton(onClick = onClear) { Text(t("Hapus")) }
-            }
         }
     }
     val shown = if (expanded) entries else entries.take(COLLAPSED_SEARCH_HISTORY)
@@ -934,7 +925,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchHistorySection(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable { onClick(q) }
+                .then(smoothItem())
+                .softClickable(pressedScale = 0.985f) { onClick(q) }
                 .padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -951,11 +943,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchHistorySection(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { onRemove(q) }) {
+            SmoothIconButton(onClick = { onRemove(q) }) {
                 Icon(Icons.Rounded.Close, contentDescription = t("Hapus dari riwayat"))
             }
             // Panah: isi kolom cari dengan kata ini (tanpa mencari), kursor di paling akhir.
-            IconButton(onClick = { onFill(q) }) {
+            SmoothIconButton(onClick = { onFill(q) }) {
                 Icon(Icons.Rounded.NorthWest, contentDescription = t("Pakai riwayat ini"))
             }
         }
@@ -967,7 +959,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchHistorySection(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onToggleExpanded).padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier.fillMaxWidth().softClickable(onClick = onToggleExpanded).padding(horizontal = 16.dp, vertical = 14.dp),
             )
         }
     }

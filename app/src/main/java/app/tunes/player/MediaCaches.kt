@@ -69,6 +69,9 @@ class MediaCaches(context: Context, private val resolver: StreamResolver, playba
 
     private val upstream = DataSource.Factory { ChunkedYoutubeDataSource(okHttp, resolver) }
 
+    /** Sumber data untuk pemutar video (mode Video): stream progresif, tanpa cache disk. */
+    fun videoFactory(): DataSource.Factory = DataSource.Factory { ChunkedYoutubeDataSource(okHttp, resolver, video = true) }
+
     /**
      * Untuk pemutar: cek unduhan dulu (hanya baca), lalu cache streaming, lalu jaringan.
      * Unduhan tidak ikut terisi saat streaming biasa.

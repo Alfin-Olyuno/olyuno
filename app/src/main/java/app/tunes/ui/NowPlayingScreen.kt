@@ -106,6 +106,7 @@ import androidx.media3.common.Player
 import app.tunes.MainViewModel
 import app.tunes.innertube.SongItem
 import app.tunes.innertube.isLocal
+import app.tunes.innertube.isLocalId
 import app.tunes.player.PlayerState
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -132,6 +133,50 @@ fun NowPlayingScreen(
         songPalette.copy(top = top, bottom = bottom, extra1 = top, extra2 = top, extra3 = top)
     } ?: songPalette
     var showLyrics by rememberSaveable { mutableStateOf(false) }
+    // Mode Video (Audio | Video di halaman pemutar). Lagu perangkat tidak punya video, jadi otomatis balik ke Audio.
+    var videoMode by rememberSaveable { mutableStateOf(false) }
+    var videoFullscreen by remember { mutableStateOf(false) }
+    var videoRetry by remember { mutableStateOf(0) }
+    // Lagu yang sudah ketahuan tidak punya video (diingat sampai app ditutup).
+    val noVideo = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    var videoChecking by remember { mutableStateOf(false) }
+    var checkJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val videoScope = androidx.compose.runtime.rememberCoroutineScope()
+    val videoAvailable = !song.videoId.isLocalId() && song.videoId !in noVideo
+    val noVideoMsg = t("Lagu ini tidak punya video")
+    LaunchedEffect(song.videoId) {
+        checkJob?.cancel()
+        videoChecking = false
+        if (!videoAvailable) {
+            videoMode = false; videoFullscreen = false
+        } else if (videoMode) {
+            // Ganti lagu saat mode Video: cek lagu baru; kalau tidak punya video, balik ke Audio.
+            if (vm.checkVideo(song.videoId) == app.tunes.innertube.VideoCheck.None) {
+                noVideo.add(song.videoId); videoMode = false; videoFullscreen = false
+                TopMessages.show(noVideoMsg)
+            }
+        }
+    }
+    // Ketuk Video: cek dulu (spinner di pil), baru layout berubah. Tidak ada video = pesan dan tetap Audio.
+    val onVideoPick: (Boolean) -> Unit = { want ->
+        if (!want) {
+            checkJob?.cancel(); videoChecking = false; videoMode = false; videoFullscreen = false
+        } else if (!videoMode && !videoChecking) {
+            val id = song.videoId
+            videoChecking = true
+            checkJob = videoScope.launch {
+                val r = vm.checkVideo(id)
+                videoChecking = false
+                if (r == app.tunes.innertube.VideoCheck.None) {
+                    noVideo.add(id); TopMessages.show(noVideoMsg)
+                } else {
+                    videoMode = true // Available atau Error (kotak video + coba lagi)
+                }
+            }
+        }
+    }
+    val videoHolder = rememberVideoHolder(vm, song, active = videoAvailable && videoMode && (!showLyrics || videoFullscreen), retryKey = videoRetry)
+    VideoSyncEffect(vm, videoHolder, state.isPlaying)
     // Halaman "Bagikan video" (dibuka dari menu lirik > Bagikan > Bagikan video).
     var showShareVideo by remember { mutableStateOf(false) }
     // Background tampilan lirik: nyala = tanpa panel; mati = panel warna di sekitar teks lirik (thumbnail tetap ada).
@@ -258,6 +303,15 @@ fun NowPlayingScreen(
                         onClose = onClose,
                         listState = listState,
                         navBottom = navBottom,
+                        videoMode = videoMode,
+                        videoAvailable = videoAvailable,
+                        videoChecking = videoChecking,
+                        onVideoMode = onVideoPick,
+                        onVideoDisabled = { TopMessages.show(noVideoMsg) },
+                        videoHolder = videoHolder,
+                        videoFullscreen = videoFullscreen,
+                        onVideoFullscreen = { videoFullscreen = true },
+                        onVideoRetry = { videoRetry++ },
                     )
                 }
 
@@ -351,6 +405,16 @@ fun NowPlayingScreen(
             }
         }
     }
+    }
+    if (videoFullscreen && videoHolder != null) {
+        VideoFullscreen(
+            vm = vm,
+            holder = videoHolder,
+            song = song,
+            state = state,
+            onClose = { videoFullscreen = false },
+            onRetry = { videoRetry++ },
+        )
     }
     if (showShareVideo) {
         androidx.compose.ui.window.Dialog(
@@ -478,6 +542,15 @@ private fun PlayerPage(
     onClose: () -> Unit,
     listState: androidx.compose.foundation.lazy.LazyListState,
     navBottom: androidx.compose.ui.unit.Dp,
+    videoMode: Boolean,
+    videoAvailable: Boolean,
+    videoChecking: Boolean,
+    onVideoMode: (Boolean) -> Unit,
+    onVideoDisabled: () -> Unit,
+    videoHolder: VideoHolder?,
+    videoFullscreen: Boolean,
+    onVideoFullscreen: () -> Unit,
+    onVideoRetry: () -> Unit,
 ) {
     // Animasi smooth nyala: cover mengecil sedikit saat dijeda dan kembali penuh saat diputar. Mati: ukuran tetap.
     val smoothAnim = LocalSmoothAnim.current
@@ -513,28 +586,54 @@ private fun PlayerPage(
                 IconButton(onClick = onClose) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = t("Tutup"), tint = invertedIconColor() ?: LocalContentColor.current)
                 }
-                Text("Sedang diputar", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    AudioVideoPill(
+                        video = videoMode, enabled = videoAvailable, checking = videoChecking,
+                        onChange = onVideoMode, onDisabledClick = onVideoDisabled,
+                    )
+                }
                 IconButton(onClick = { showPlayerMenu = true }) {
                     Icon(Icons.Rounded.MoreHoriz, contentDescription = t("Pemutaran"), tint = invertedIconColor() ?: LocalContentColor.current)
                 }
             }
         }
 
-        // Portrait: sampul selebar layar di dalam daftar. Landscape: sampul pindah ke kolom kiri (di bawah).
+        // Portrait: sampul selebar layar di dalam daftar; mode Video: berubah mulus jadi video 16:9.
         if (!landscape) item {
-            Artwork(
-                url = song.thumbnail,
-                modifier = Modifier
+            val showVideo = videoMode && videoHolder != null
+            val aspect by animateFloatAsState(if (showVideo) 16f / 9f else 1f, smoothSpec(tween(550)), label = "stageAspect")
+            val sidePad by androidx.compose.animation.core.animateDpAsState(if (showVideo) 16.dp else 28.dp, smoothSpec(tween(550)), label = "stagePad")
+            val corner by androidx.compose.animation.core.animateDpAsState(if (showVideo) 20.dp else 28.dp, smoothSpec(tween(550)), label = "stageCorner")
+            val shape = RoundedCornerShape(corner)
+            Box(
+                Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 28.dp, vertical = 16.dp)
-                    .aspectRatio(1f)
+                    .padding(horizontal = sidePad, vertical = 16.dp)
+                    .aspectRatio(aspect)
                     .graphicsLayer {
                         scaleX = coverScale.value
                         scaleY = coverScale.value
                     }
-                    .shadow(14.dp, RoundedCornerShape(28.dp)),
-                shape = RoundedCornerShape(28.dp),
-            )
+                    .shadow(14.dp, shape)
+                    .clip(shape),
+            ) {
+                Artwork(url = song.thumbnail, modifier = Modifier.fillMaxSize(), shape = shape)
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showVideo,
+                    enter = smoothEnter(fadeIn(tween(450))),
+                    exit = smoothExit(fadeOut(tween(300))),
+                ) {
+                    VideoStage(
+                        vm = vm,
+                        holder = videoHolder!!,
+                        isPlaying = state.isPlaying,
+                        surfaceEnabled = !videoFullscreen,
+                        onFullscreen = onVideoFullscreen,
+                        onRetry = onVideoRetry,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
         }
 
         item {
@@ -651,17 +750,33 @@ private fun PlayerPage(
                     .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 92.dp + navBottom),
                 contentAlignment = Alignment.Center,
             ) {
-                Artwork(
-                    url = song.thumbnail,
-                    modifier = Modifier
-                        .aspectRatio(1f)
-                        .graphicsLayer {
-                            scaleX = coverScale.value
-                            scaleY = coverScale.value
-                        }
-                        .shadow(14.dp, RoundedCornerShape(24.dp)),
-                    shape = RoundedCornerShape(24.dp),
-                )
+                if (videoMode && videoHolder != null) {
+                    VideoStage(
+                        vm = vm,
+                        holder = videoHolder,
+                        isPlaying = state.isPlaying,
+                        surfaceEnabled = !videoFullscreen,
+                        onFullscreen = onVideoFullscreen,
+                        onRetry = onVideoRetry,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .shadow(14.dp, RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(20.dp)),
+                    )
+                } else {
+                    Artwork(
+                        url = song.thumbnail,
+                        modifier = Modifier
+                            .aspectRatio(1f)
+                            .graphicsLayer {
+                                scaleX = coverScale.value
+                                scaleY = coverScale.value
+                            }
+                            .shadow(14.dp, RoundedCornerShape(24.dp)),
+                        shape = RoundedCornerShape(24.dp),
+                    )
+                }
             }
             LazyColumn(
                 state = listState,
@@ -1170,11 +1285,7 @@ private fun ControlsRow(vm: MainViewModel, state: PlayerState) {
                 .pressScale(playSource, 0.92f)
                 .background(base.copy(alpha = pressGlow), CircleShape),
         ) {
-            if (state.isBuffering) {
-                ShimmerBox(Modifier.size(34.dp), CircleShape, base)
-            } else {
-                PlayPauseIcon(state.isPlaying, Modifier.size(48.dp), tint = base)
-            }
+            PlayPauseIcon(state.isPlaying, Modifier.size(48.dp), tint = base)
         }
         SmoothIconButton(onClick = vm::next, enabled = state.hasNext) {
             Icon(
