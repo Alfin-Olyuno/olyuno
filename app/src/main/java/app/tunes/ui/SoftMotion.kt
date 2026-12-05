@@ -18,10 +18,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 
@@ -63,7 +67,7 @@ fun Modifier.softClickable(
             drawContent()
             if (glow > 0.001f) {
                 if (shape === RectangleShape) drawRect(tint.copy(alpha = glow))
-                else drawOutline(shape.createOutline(size, layoutDirection, this), tint.copy(alpha = glow))
+                else drawShapeOverlay(shape.createOutline(size, layoutDirection, this), tint.copy(alpha = glow))
             }
         }
 }
@@ -88,5 +92,18 @@ fun Modifier.staggerIn(index: Int): Modifier {
     return this.graphicsLayer {
         alpha = progress.value
         translationY = (1f - progress.value) * 10f * density
+    }
+}
+
+/** Menggambar lapisan tekan mengikuti bentuk [outline] (persegi, sudut bulat, atau jalur bebas). */
+private fun DrawScope.drawShapeOverlay(outline: Outline, color: Color) {
+    when (outline) {
+        is Outline.Rectangle -> drawRect(
+            color = color,
+            topLeft = Offset(outline.rect.left, outline.rect.top),
+            size = outline.rect.size,
+        )
+        is Outline.Rounded -> drawPath(Path().apply { addRoundRect(outline.roundRect) }, color)
+        is Outline.Generic -> drawPath(outline.path, color)
     }
 }
