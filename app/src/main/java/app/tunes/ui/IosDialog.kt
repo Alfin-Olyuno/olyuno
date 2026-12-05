@@ -147,7 +147,7 @@ internal fun IosButton(action: IosAction, modifier: Modifier) {
         IosTone.Destructive -> scheme.error
     }
     Box(
-        modifier.then(if (action.enabled) Modifier.clickable(onClick = action.onClick) else Modifier),
+        modifier.then(if (action.enabled) Modifier.softClickable(onClick = action.onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -175,7 +175,7 @@ fun IosChoiceRow(
             Modifier
                 .fillMaxWidth()
                 .background(if (selected) scheme.onSurface.copy(alpha = 0.08f) else Color.Transparent)
-                .clickable(onClick = onClick)
+                .softClickable(onClick = onClick)
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 22.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

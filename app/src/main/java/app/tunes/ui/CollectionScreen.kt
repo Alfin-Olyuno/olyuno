@@ -189,6 +189,7 @@ fun CollectionScreen(
                                 SongRow(
                                     modifier = smoothItem(),
                                     song = song,
+                                    enterIndex = index,
                                     isCurrent = song.videoId == currentId,
                                     onClick = {
                                         if (!selecting) vm.playList(shown, index)

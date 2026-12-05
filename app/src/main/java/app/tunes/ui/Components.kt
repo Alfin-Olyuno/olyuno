@@ -153,17 +153,20 @@ fun SongRow(
     menu: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
     /** null = mode biasa; true/false = mode pilih manual (centang menggantikan menu titik tiga). */
     selected: Boolean? = null,
+    /** Urutan baris untuk gerak masuk berurutan (0..9); -1 = tanpa gerak masuk. */
+    enterIndex: Int = -1,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
+            .staggerIn(enterIndex)
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(
                 if (isCurrent && highlightCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.Transparent,
             )
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.985f, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

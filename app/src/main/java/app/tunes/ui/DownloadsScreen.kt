@@ -147,6 +147,7 @@ fun DownloadsPage(
                                 song = song,
                                 isCurrent = song.videoId == currentId,
                                 onClick = { vm.playList(done, index) },
+                                enterIndex = index,
                                 menu = { dismiss -> SongMenu(vm, song, dismiss) },
                             )
                         }

@@ -17,6 +17,9 @@ Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal kar
 - URL remote: `https://github.com/Alfin-Olyuno/olyuno.git`
 - Push ke branch `main`, build APK jalan lewat workflow `Build APK` di tab Actions.
 
+### 2026-12-05
+penambahan: Animasi halus di menu dan daftar lagu, bisa dimatikan lewat Animasi smooth.
+penambahan: Panah > di kartu Periksa pembaruan.
 ### 2026-12-04
 perbaikan: Pemutar kini langsung muncul saat dibuka dari kartu Dynamic Island, tidak perlu diketuk dulu.
 penambahan: Placeholder semua kolom cari kini hidup dan berganti pelan (judul, artis, jumlah lagu, dan lainnya).
