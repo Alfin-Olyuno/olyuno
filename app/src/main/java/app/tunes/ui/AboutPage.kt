@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import app.tunes.data.UpdateChecker
 import app.tunes.data.UpdateResult
@@ -53,6 +54,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -462,16 +464,37 @@ private fun UpdateSection(versionName: String) {
             if (notes.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainer).padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainer),
                 ) {
-                    Text(t("Yang baru"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = scheme.onSurfaceVariant)
-                    notes.forEachIndexed { i, n ->
-                        // Catatan muncul berurutan, 90 ms antar baris.
-                        val a = remember { Animatable(0f) }
-                        LaunchedEffect(Unit) { delay(120L + i * 90L); a.animateTo(1f, tween(350)) }
-                        Text("• $n", style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.alpha(a.value).padding(top = ((1f - a.value) * 6).dp))
+                    Text(
+                        t("Yang baru"),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 6.dp),
+                    )
+                    // Daftar catatan bisa digulir sendiri (tinggi maksimal 190 dp); judul tetap di atas.
+                    val noteScroll = rememberScrollState()
+                    Box(Modifier.fillMaxWidth().heightIn(max = 190.dp)) {
+                        Column(
+                            Modifier.verticalScroll(noteScroll).padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            notes.forEachIndexed { i, n ->
+                                // Catatan muncul berurutan, 90 ms antar baris.
+                                val a = remember { Animatable(0f) }
+                                LaunchedEffect(Unit) { delay(120L + i * 90L); a.animateTo(1f, tween(350)) }
+                                Text("• $n", style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.alpha(a.value).padding(top = ((1f - a.value) * 6).dp))
+                            }
+                        }
+                        // Pudar tipis di bawah selama masih ada isi yang bisa digulir.
+                        if (noteScroll.canScrollForward) {
+                            Box(
+                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
+                                    .background(Brush.verticalGradient(listOf(Color.Transparent, scheme.surfaceContainer))),
+                            )
+                        }
                     }
                 }
             }
