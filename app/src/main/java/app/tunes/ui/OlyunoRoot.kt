@@ -608,7 +608,6 @@ fun OlyunoRoot(
                 onOpenRecap = { showRecap = true },
             )
         }
-        if (showRecap) RecapDialog(vm = vm, onDismiss = { showRecap = false })
 
         // Streak: dibuka dari kartu di Beranda atau menu di tab Anda.
         PageTransition(visible = andaPage == 14) {
@@ -880,6 +879,9 @@ fun OlyunoRoot(
                 )
             }
         }
+
+        // Recap layar penuh: di atas semua halaman, mini player, dan layar pemutar; di bawah pesan singkat.
+        if (showRecap) RecapDialog(vm = vm, onDismiss = { showRecap = false })
 
         // Pesan singkat di atas layar; paling akhir supaya berada di atas halaman dan layar pemutar.
         TopMessageHost(topMessage, Modifier.align(androidx.compose.ui.Alignment.TopCenter))

@@ -341,7 +341,7 @@ private fun UpdateSection(versionName: String) {
             }
             when (res) {
                 UpdateResult.Latest -> TopMessages.show(t("Olyuno kamu sudah versi terbaru."))
-                UpdateResult.Failed -> TopMessages.show(t("Tidak bisa memeriksa pembaruan. Periksa internetmu lalu coba lagi."))
+                UpdateResult.Failed -> TopMessages.show(t("Gagal memeriksa pembaruan. Periksa koneksi lalu coba lagi."))
                 else -> {}
             }
         }

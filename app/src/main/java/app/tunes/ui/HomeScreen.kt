@@ -387,7 +387,7 @@ fun HomeScreen(
             when {
                 refreshing || list == null -> TrendingSkeleton()
                 list.isEmpty() -> HomeRetry(
-                    text = t("Sedang trending gagal dimuat. Ketuk untuk coba lagi."),
+                    text = t("Trending gagal dimuat. Ketuk untuk coba lagi."),
                     onClick = { vm.loadTrending(force = true) },
                 )
                 else -> LazyHorizontalGrid(

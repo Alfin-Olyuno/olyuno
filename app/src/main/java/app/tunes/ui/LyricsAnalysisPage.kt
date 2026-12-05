@@ -401,46 +401,15 @@ fun LyricsAnalysisPage(
 
 }
 
-/** Beberapa kalimat per jenis galat supaya tidak selalu sama; isinya sengaja umum dan tidak menyebut hal teknis. */
+/** Satu kalimat tetap per jenis galat: singkat, jelas, tanpa detail teknis. */
 private fun aiErrorVariants(kind: AiErrorKind): List<String> = when (kind) {
-    AiErrorKind.NoKey, AiErrorKind.BadKey -> listOf(
-        t("Olyuno AI belum tersedia saat ini"),
-        t("Olyuno AI sedang istirahat sebentar, coba lagi nanti"),
-        t("Fitur belum bisa dipakai, coba lagi nanti"),
-        t("AI-nya belum siap menjawab, coba lagi nanti"),
-    )
-    AiErrorKind.ModelNotFound -> listOf(
-        t("Model AI ini sedang tidak tersedia, coba pilih model lain"),
-        t("Model yang dipilih belum bisa menjawab, ganti model di kanan atas"),
-        t("Model ini sedang tidak bisa dipakai, pilih model lain dulu"),
-    )
-    AiErrorKind.Quota -> listOf(
-        t("Batas pemakaian gratis habis, coba lagi nanti"),
-        t("Sedang ramai yang bertanya, coba lagi sebentar lagi"),
-        t("Jatah bertanya untuk saat ini sudah habis, coba lagi nanti"),
-        t("Terlalu banyak pertanyaan, tunggu sebentar"),
-    )
-    AiErrorKind.Network -> listOf(
-        t("Tidak ada koneksi internet"),
-        t("Koneksi terputus, periksa jaringan lalu coba lagi"),
-        t("Tidak bisa terhubung, cek jaringan internet"),
-        t("Sinyal sepertinya hilang, coba lagi setelah tersambung"),
-    )
-    AiErrorKind.Blocked -> listOf(
-        t("AI tidak bisa membahas lagu ini"),
-        t("Yang satu ini tidak bisa dibahas AI, coba tanyakan hal lain"),
-        t("Pertanyaan tidak bisa dijawab, coba kata lain"),
-    )
-    AiErrorKind.Server -> listOf(
-        t("Terjadi gangguan pada AI, coba lagi"),
-        t("AI-nya sedang bermasalah, coba kirim ulang"),
-        t("Ada yang tidak beres di sisi AI, coba sekali lagi"),
-    )
-    AiErrorKind.Parse -> listOf(
-        t("Jawaban AI tidak terbaca dengan baik, coba lagi"),
-        t("Jawabannya tidak sampai utuh, coba kirim ulang"),
-        t("Jawaban kali ini berantakan, coba tanyakan lagi"),
-    )
+    AiErrorKind.NoKey, AiErrorKind.BadKey -> listOf(t("Olyuno AI belum tersedia. Coba lagi nanti."))
+    AiErrorKind.ModelNotFound -> listOf(t("Model ini tidak tersedia. Pilih model lain."))
+    AiErrorKind.Quota -> listOf(t("Batas pemakaian tercapai. Coba lagi nanti."))
+    AiErrorKind.Network -> listOf(t("Tidak ada koneksi internet"))
+    AiErrorKind.Blocked -> listOf(t("AI tidak bisa membahas ini. Coba pertanyaan lain."))
+    AiErrorKind.Server -> listOf(t("Server AI bermasalah. Coba lagi."))
+    AiErrorKind.Parse -> listOf(t("Jawaban AI tidak lengkap. Coba kirim ulang."))
 }
 
 private var lastErrorPick = -1

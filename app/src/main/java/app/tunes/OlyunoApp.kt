@@ -52,7 +52,12 @@ class AppContainer(context: Context) {
     val islandPrefs = app.tunes.data.IslandPrefsStore(context)
     val storagePrefs = app.tunes.data.StoragePrefsStore(context)
     val notificationPrefs = app.tunes.data.NotificationPrefsStore(context)
-    val translations = TranslationRepository(context.cacheDir)
+    val translations = TranslationRepository(
+        context.cacheDir,
+        gemini = { system, user ->
+            lyricsAnalyzer.generate(aiPrefs.deviceId, aiPrefs.idOf(app.tunes.data.AiModel.Olyuno35), system, user)
+        },
+    )
     val info = InfoStore(context)
     val searchHistory = SearchHistoryStore(context)
     val artistPhotos = app.tunes.data.ArtistPhotoStore(context)

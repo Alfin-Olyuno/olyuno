@@ -9,6 +9,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -45,9 +46,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
@@ -78,9 +79,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tunes.MainViewModel
@@ -330,41 +328,29 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
 
     val rc = rememberRecapColors()
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        // Ikon status bar dan bilah navigasi mengikuti terang / gelapnya Recap (jendela dialog punya pengaturan sendiri).
-        val dialogView = LocalView.current
-        SideEffect {
-            val window = (dialogView.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-            val controller = WindowCompat.getInsetsController(window, dialogView)
+    // Digambar langsung di dalam layar utama (bukan jendela dialog), seperti layar pemutar: jendela dialog tidak
+    // mau menembus status bar dan bilah bawah di sebagian HP, sehingga mini player dan halaman di belakang terlihat.
+    BackHandler(onBack = onDismiss)
+    // Ikon status bar dan bilah navigasi mengikuti terang / gelapnya Recap; dikembalikan saat Recap ditutup.
+    val hostView = LocalView.current
+    DisposableEffect(rc.dark) {
+        val window = generateSequence(hostView.context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .filterIsInstance<android.app.Activity>().firstOrNull()?.window
+        if (window == null) {
+            onDispose { }
+        } else {
+            val controller = WindowCompat.getInsetsController(window, hostView)
+            val oldStatus = controller.isAppearanceLightStatusBars
+            val oldNav = controller.isAppearanceLightNavigationBars
             controller.isAppearanceLightStatusBars = !rc.dark
             controller.isAppearanceLightNavigationBars = !rc.dark
-            // Jendela dialog digambar sampai ke tepi layar (di bawah status bar dan bilah navigasi), tanpa peredup,
-            // supaya tidak ada celah yang menampakkan halaman di belakang Recap.
-            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            window.setDimAmount(0f)
-            window.addFlags(
-                android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                    android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            )
-            window.setLayout(
-                android.view.WindowManager.LayoutParams.MATCH_PARENT,
-                android.view.WindowManager.LayoutParams.MATCH_PARENT,
-            )
-            window.statusBarColor = android.graphics.Color.TRANSPARENT
-            window.navigationBarColor = android.graphics.Color.TRANSPARENT
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                window.isNavigationBarContrastEnforced = false
-            }
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-                window.attributes = window.attributes.apply {
-                    layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                }
+            onDispose {
+                controller.isAppearanceLightStatusBars = oldStatus
+                controller.isAppearanceLightNavigationBars = oldNav
             }
         }
+    }
+    run {
         CompositionLocalProvider(LocalRecap provides rc) {
         val s = stats
         val pager = rememberPagerState(pageCount = { SLIDES })

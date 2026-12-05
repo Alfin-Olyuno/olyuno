@@ -236,12 +236,15 @@ fun IosTextField(
     trailingIcon: (@Composable () -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /** Isian beberapa baris (mis. prompt terjemahan). Bawaan satu baris. */
+    minLines: Int = 1,
 ) {
     val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     TextField(
         value = value,
         onValueChange = onValueChange,
-        singleLine = true,
+        singleLine = minLines <= 1,
+        minLines = minLines,
         placeholder = placeholderContent ?: { Text(placeholder) },
         trailingIcon = trailingIcon,
         keyboardOptions = keyboardOptions,

@@ -601,6 +601,9 @@ private fun PlayerPage(
         // Portrait: sampul selebar layar di dalam daftar; mode Video: berubah mulus jadi video 16:9.
         if (!landscape) item {
             val showVideo = videoMode && videoHolder != null
+            // Simpan holder terakhir selama animasi keluar (balik ke Audio): videoHolder sudah null saat itu.
+            var lastHolder by remember { mutableStateOf<VideoHolder?>(null) }
+            if (videoHolder != null) lastHolder = videoHolder
             val aspect by animateFloatAsState(if (showVideo) 16f / 9f else 1f, smoothSpec(tween(550)), label = "stageAspect")
             val sidePad by androidx.compose.animation.core.animateDpAsState(if (showVideo) 16.dp else 28.dp, smoothSpec(tween(550)), label = "stagePad")
             val corner by androidx.compose.animation.core.animateDpAsState(if (showVideo) 20.dp else 28.dp, smoothSpec(tween(550)), label = "stageCorner")
@@ -623,15 +626,17 @@ private fun PlayerPage(
                     enter = smoothEnter(fadeIn(tween(450))),
                     exit = smoothExit(fadeOut(tween(300))),
                 ) {
-                    VideoStage(
-                        vm = vm,
-                        holder = videoHolder!!,
-                        isPlaying = state.isPlaying,
-                        surfaceEnabled = !videoFullscreen,
-                        onFullscreen = onVideoFullscreen,
-                        onRetry = onVideoRetry,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    lastHolder?.let { h ->
+                        VideoStage(
+                            vm = vm,
+                            holder = h,
+                            isPlaying = state.isPlaying,
+                            surfaceEnabled = !videoFullscreen,
+                            onFullscreen = onVideoFullscreen,
+                            onRetry = onVideoRetry,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
         }

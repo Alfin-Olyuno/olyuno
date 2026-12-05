@@ -51,6 +51,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -567,7 +569,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionHeader(key: St
     }
 }
 
-/** Kartu \"Hasil teratas\": sampul besar, nama, info, dan tombol putar bulat. */
+/** Kartu \"Hasil teratas\": sampul besar, nama, info, dan tombol putar/jeda bulat (hidup untuk lagu). */
 @Composable
 private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
     val scheme = MaterialTheme.colorScheme
@@ -586,6 +588,14 @@ private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
         )
     }
     val open = { when (hit) { is SearchHit.Track -> vm.playSong(hit.song); is SearchHit.Entity -> vm.openCollection(hit.ref) } }
+    // Tombol bulat ikut keadaan pemutar: lagu hasil teratas sedang diputar -> Jeda, dijeda -> Putar (lanjut).
+    val trackId = (hit as? SearchHit.Track)?.song?.videoId
+    val isThisTrack by remember(trackId) { vm.player.map { trackId != null && it.current?.videoId == trackId }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = false)
+    val isPlayingNow by remember { vm.player.map { it.isPlaying }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = false)
+    val showPause = isThisTrack && isPlayingNow
+    val onRound = { if (isThisTrack) vm.togglePlay() else open() }
     Row(
         Modifier
             .fillMaxWidth()
@@ -603,9 +613,9 @@ private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
             Text(meta, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Box(
-            Modifier.size(52.dp).glassChip(CircleShape, selected = true).clickable { open() },
+            Modifier.size(52.dp).glassChip(CircleShape, selected = true).clickable { onRound() },
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.PlayArrow, contentDescription = t("Putar"), tint = scheme.onPrimary, modifier = Modifier.size(28.dp)) }
+        ) { PlayPauseIcon(showPause, tint = scheme.onPrimary, modifier = Modifier.size(28.dp)) }
     }
 }
 

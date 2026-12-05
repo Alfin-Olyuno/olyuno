@@ -147,7 +147,7 @@ fun DeviceSongsPage(
                     if (!canAskAgain) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            t("Izin ditolak. Ketuk tombol di bawah untuk membuka pengaturan aplikasi."),
+                            t("Izin ditolak. Buka pengaturan untuk mengizinkan."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,

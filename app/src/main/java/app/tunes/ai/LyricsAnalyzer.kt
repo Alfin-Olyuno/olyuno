@@ -160,6 +160,17 @@ class LyricsAnalyzer(cacheDir: File) {
         withRetry { call(deviceId, modelId, body).trim() }
     }
 
+    /** Satu permintaan teks biasa ke Gemini lewat ai-proxy, tanpa ulangan (dipakai terjemahan lirik). */
+    suspend fun generate(deviceId: String, modelId: String, system: String, user: String): String =
+        withContext(Dispatchers.IO) {
+            if (deviceId.isBlank()) throw AiException(AiErrorKind.NoKey)
+            val body = JSONObject()
+                .put("systemInstruction", textContent(null, system))
+                .put("contents", JSONArray().put(textContent("user", user)))
+                .put("generationConfig", JSONObject().put("temperature", 0.3))
+            call(deviceId, modelId, body)
+        }
+
     /**
      * Obrolan bebas tentang musik (lagu, artis, makna lirik, rekomendasi). [history] = pasangan (dariPengguna, teks)
      * sebelum [question]; jawaban berupa teks biasa dengan format markdown ringan.

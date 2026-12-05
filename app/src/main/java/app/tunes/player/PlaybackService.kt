@@ -405,10 +405,14 @@ class PlaybackService : MediaSessionService() {
                 if (id != null && isOffline() && !isPlayableOffline(id, downloadedIds(container.downloads))) {
                     // Lagu streaming sudah berhenti sendiri karena offline: baru sekarang pindah ke unduhan.
                     switchToDownloadedAfterCurrent(player, container.downloads, includeCurrent = true)
-                    if (player.hasNextMediaItem()) {
+                    if (nextPlayableOffline(player, container.downloads)) {
                         player.seekToNextMediaItem()
                         player.prepare()
                         player.play()
+                    } else {
+                        // Tidak ada lagu unduhan lain: jangan loncat ke lagu streaming berikutnya (macet lagi lalu
+                        // ganti lagi terus). Jeda saja; lanjut lewat tombol putar setelah online.
+                        player.pause()
                     }
                 } else {
                     // Masih macet tapi jaringan ada / lagunya unduhan: cek lagi nanti, mungkin jaringan putus belakangan.
@@ -487,11 +491,14 @@ class PlaybackService : MediaSessionService() {
                 if (isOffline() && !isPlayableOffline(id, downloadedIds(container.downloads))) {
                     // Lagu streaming terputus karena offline: percuma di-retry, pindah ke lagu unduhan.
                     switchToDownloadedAfterCurrent(player, container.downloads, includeCurrent = true)
-                    if (player.hasNextMediaItem()) {
+                    if (nextPlayableOffline(player, container.downloads)) {
                         retryCount = 0
                         player.seekToNextMediaItem()
                         player.prepare()
                         player.play()
+                    } else {
+                        // Tidak ada lagu unduhan lain: jangan loncat antar lagu streaming, jeda saja.
+                        player.pause()
                     }
                     return
                 }
@@ -914,6 +921,14 @@ class PlaybackService : MediaSessionService() {
 
     private fun isPlayableOffline(id: String, done: Set<String>): Boolean =
         id.startsWith(app.tunes.innertube.LOCAL_ID_PREFIX) || id in done
+
+    /** Lagu berikutnya di antrean bisa diputar tanpa internet (unduhan / lagu perangkat)? */
+    private fun nextPlayableOffline(player: Player, downloads: SongDownloads): Boolean {
+        if (!player.hasNextMediaItem()) return false
+        val i = player.nextMediaItemIndex
+        if (i == androidx.media3.common.C.INDEX_UNSET) return false
+        return isPlayableOffline(player.getMediaItemAt(i).mediaId, downloadedIds(downloads))
+    }
 
     /**
      * Dipanggil hanya setelah lagu streaming benar-benar berhenti sendiri karena offline (macet melewati

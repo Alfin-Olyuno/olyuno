@@ -50,6 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import app.tunes.data.AppIcon
+import app.tunes.data.AppIcons
 import androidx.core.graphics.drawable.toBitmap
 import app.tunes.i18n.t
 import coil.imageLoader
@@ -146,6 +148,35 @@ private fun Canvas.drawCover(bmp: Bitmap?, rect: RectF, circle: Boolean, radius:
         drawRect(rect, Paint().apply { color = AColor.argb(40, 128, 128, 128) })
     }
     restore()
+}
+
+/**
+ * Ikon launcher yang dipilih, digambar dari lapisan yang sama dengan ikon adaptif (latar + gambar depan, diperbesar
+ * 1,5x karena kanvas adaptif 108dp hanya menampilkan 72dp), dipotong squircle, dengan garis tepi tipis.
+ */
+private fun Canvas.drawAppIcon(context: Context, icon: AppIcon, rect: RectF, strokeColor: Int) {
+    val radius = rect.width() * 0.3f
+    val path = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+    save()
+    clipPath(path)
+    drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = icon.bg.toInt() })
+    androidx.core.content.ContextCompat.getDrawable(context, icon.fg)?.mutate()?.let { d ->
+        val grow = rect.width() * 0.25f
+        d.setBounds(
+            (rect.left - grow).toInt(), (rect.top - grow).toInt(),
+            (rect.right + grow).toInt(), (rect.bottom + grow).toInt(),
+        )
+        d.draw(this)
+    }
+    restore()
+    drawPath(
+        path,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            color = strokeColor
+        },
+    )
 }
 
 private suspend fun renderRekap(context: Context, data: RekapData): Bitmap {
@@ -245,8 +276,11 @@ private suspend fun renderRekap(context: Context, data: RekapData): Bitmap {
         }
     }
 
-    // Penutup
-    c.drawText("Olyuno", PAD, H - 110f, paint(white, 44f, bold = true))
-    c.drawText(t("Pemutar musik Android"), PAD, H - 62f, paint(white, 30f, alpha = 190))
+    // Penutup: logo ikon aplikasi yang dipilih (sama dengan logo di dalam app) di kiri nama Olyuno.
+    val logo = RectF(PAD, H - 142f, PAD + 88f, H - 54f)
+    c.drawAppIcon(context, AppIcons.selected, logo, tileStroke)
+    val footX = logo.right + 24f
+    c.drawText("Olyuno", footX, H - 110f, paint(white, 44f, bold = true))
+    c.drawText(t("Pemutar musik Android"), footX, H - 62f, paint(white, 30f, alpha = 190))
     return bmp
 }

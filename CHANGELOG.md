@@ -10,6 +10,94 @@ Catatan singkat per build APK di GitHub (bukan Release) ada di `BUILD_NOTES.md`,
 
 ---
 
+## Penambahan: mesin terjemahan lirik Gemini
+
+- **Sekarang:** Pengaturan > Lirik, di bawah "Pilih bahasa" (muncul saat Terjemahkan lirik nyala), ada baris "Mesin terjemahan" (Google Terjemahan / Gemini, bawaan Google Terjemahan). Kalau Gemini dipilih, muncul baris "Prompt terjemahan" (Bawaan / Kustom) yang membuka `IosDialog` dengan tombol Simpan, Bawaan, Batal. Tampilan mengikuti `Pratinjau_Pengaturan_Lirik.html`.
+- Isi dialog hanya gaya terjemahan, maksimal 500 karakter. Kosong atau sama dengan teks bawaan disimpan sebagai Bawaan.
+- Aturan inti ada di kode (`TranslationRepository.geminiSystem`), tidak tampil di UI: bahasa tujuan, satu baris masuk satu baris keluar, nama artis dan judul tidak diterjemahkan, tidak mengarang, keluaran hanya daftar baris. Teks pengguna ditambahkan sesudahnya dengan catatan tidak boleh menimpa aturan inti.
+- Gemini lewat ai-proxy yang sama dengan Olyuno AI (`LyricsAnalyzer.generate`, model Gemini 3.5 Flash). Kalau gagal, jumlah baris beda, atau ada baris kosong di hasil, otomatis memakai Google Terjemahan tanpa pesan error, dan hasilnya tidak disimpan di cache Gemini.
+- Cache dipisah per mesin; Gemini juga per hash prompt dan bahasa. Kunci cache Google tidak berubah, jadi cache lama tetap terpakai.
+- Terjemahan English ditambahkan di `EnglishStrings.kt`. Versi tetap V1.0.3.
+- File: `Translation.kt`, `LyricsPrefsStore.kt`, `LyricsAnalyzer.kt`, `OlyunoApp.kt`, `MainViewModel.kt`, `LyricsSettingsPage.kt`, `IosDialog.kt` (IosTextField dapat `minLines`), `EnglishStrings.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: pilih Gemini lalu putar lagu berlirik (terjemahan harus tampil), ubah prompt lalu cek terjemahan berubah, matikan internet atau pakai mode pesawat (harus jatuh ke Google tanpa error), dan ganti bahasa ke English untuk cek teks.
+
+---
+
+## Perbaikan: teks error dipersingkat dan dijelaskan
+
+- **Sebelumnya:** error Olyuno AI memakai 22 kalimat acak yang santai dan kurang jelas (mis. "Jawaban kali ini berantakan", "Ada yang tidak beres di sisi AI"). Gagal ekspor, impor, radio, buka tautan, dan buat video menampilkan "Gagal ...: kesalahan tidak dikenal".
+- **Sekarang:** satu kalimat tetap per jenis error AI (belum tersedia, model, kuota, jaringan, diblokir, server, jawaban rusak). Pesan gagal lain memakai bentuk "Ekspor gagal. Coba lagi."; alasan hanya ditambahkan kalau dikenali (mis. "Ekspor gagal. Tidak ada koneksi internet"). Fungsi baru `failMessage` dan `userMessageOrNull` di `ErrorText.kt`.
+- Teks kecil dirapikan: "Trending gagal dimuat", "Gagal memeriksa pembaruan. Periksa koneksi lalu coba lagi.", "Izin ditolak. Buka pengaturan untuk mengizinkan.", "Foto tidak bisa dipakai."
+- Terjemahan English ikut diperbarui di `EnglishStrings.kt`; kalimat lama yang tidak terpakai dihapus.
+- **Tidak diubah:** kata "Anda" di "tab Anda" (itu nama tab), pesan "Server lirik membalas HTTP ...", dan prompt AI.
+- File: `LyricsAnalysisPage.kt`, `ErrorText.kt`, `MainViewModel.kt`, `ShareExportManager.kt`, `HomeScreen.kt`, `AboutPage.kt`, `DeviceSongsPage.kt`, `EnglishStrings.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: putuskan internet lalu ekspor cadangan (harus "Ekspor gagal. Tidak ada koneksi internet"), dan buka pengaturan Olyuno AI untuk memicu tiap jenis error.
+
+---
+
+## Perbaikan: pesan error mentah tidak lagi ditampilkan
+
+- **Sebelumnya:** dua tempat menampilkan teks teknis apa adanya. (1) Gagal membuat video bagikan: toast dan notifikasi memakai `e.message` atau nama class (mis. `OutOfMemoryError`, `Unable to resolve host ...`, `MediaCodec$CodecException ...`). Pesan buatan `VideoExporter` juga tidak ada di kamus sehingga tidak diterjemahkan, dan satu pesan memuat angka kanal audio. (2) Alat Obrolan AI (`AiTools.run`) mengembalikan `e.message` ke model, yang bisa dikutip ke pengguna.
+- **Sekarang:** kedua tempat memakai `userMessage(...)` (jaringan putus jadi "Tidak ada koneksi internet", error teknis jadi "kesalahan tidak dikenal"). Detail teknis hanya ke log (`ShareExport`, `AiTools`). Semua pesan `VideoExporter` didaftarkan di `EnglishStrings.kt`, dan pesan kanal audio tidak lagi memuat angka.
+- **Tidak diubah:** pesan "Server lirik membalas HTTP ..." (kode HTTP sengaja ditampilkan), error AI di chat (sudah berdasarkan jenis error), dan semua tempat lain yang sudah memakai `userMessage`.
+- File: `ShareExportManager.kt`, `VideoExporter.kt`, `AiTools.kt`, `EnglishStrings.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: putuskan internet saat bagikan video (harus "Tidak ada koneksi internet"), dan tanya AI yang butuh alat (Wikipedia) saat offline.
+
+---
+
+## Perbaikan: lagu ganti-ganti sendiri saat offline dan tombol play tidak lagi langsung menyala
+
+- **Sebelumnya (lagu ganti sendiri):** offline lalu memutar lagu streaming yang belum diunduh, lagu macet memuat. Setelah jeda 10 detik (`STALL_GRACE_MS`) atau saat error, `PlaybackService` mencoba pindah ke lagu unduhan, tapi kalau tidak ada unduhan lain di antrean ia tetap memanggil `seekToNextMediaItem()` ke lagu streaming berikutnya. Lagu itu macet lagi, lalu pindah lagi, berulang sendiri.
+- **Sekarang:** pindah ke lagu berikutnya hanya kalau lagu berikutnya itu bisa diputar offline (unduhan / lagu perangkat), dicek lewat `nextPlayableOffline`. Kalau tidak ada, pemutar dijeda di lagu itu dan lanjut lewat tombol putar setelah online. Berlaku di pemeriksaan macet (`stallCheck`) dan di penanganan error pemutar.
+- **Sebelumnya (tombol play):** offline lalu ketuk lagu streaming, tombol langsung berubah jadi Jeda (menyala) padahal belum bisa bunyi, karena status "memutar" ikut dihitung saat buffering.
+- **Sekarang:** `PlayerConnection` memakai `playableOffline` (diisi dari `MainViewModel`: lagu perangkat atau unduhan selesai). Saat offline, buffering, dan lagunya tidak bisa diputar offline, `isPlaying` dan `isBuffering` tetap false, jadi tombol tetap Putar. Status disinkronkan ulang saat jaringan putus / kembali. `togglePlay` memakai status yang sama supaya ketukan pertama tidak malah menjeda. Lagu unduhan dan keadaan online tidak berubah.
+- **Tidak diubah:** peralihan ke lagu unduhan saat ada unduhan, lanjut antrean asli saat online lagi (`resumeOriginalQueue`), toast offline.
+- File: `PlaybackService.kt`, `PlayerConnection.kt`, `MainViewModel.kt`. Pratinjau tombol sebelum dan sesudah: `Preview__Tombol_play_offline.html`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek dengan mode pesawat: (1) ketuk lagu streaming yang belum diunduh, tombol tetap Putar dan lagu tidak loncat-loncat; (2) ketuk lagu unduhan, tombol langsung Jeda dan bunyi; (3) ada beberapa lagu unduhan di antrean, pindah ke lagu unduhan setelah macet; (4) nyalakan internet lagi lalu ketuk Putar, lagu lanjut.
+
+---
+
+## Perbaikan: crash saat pindah dari mode Video kembali ke Audio
+
+- **Sebelumnya:** di halaman pemutar, tap Video lalu tap Audio membuat app crash (`NullPointerException`). Saat `videoMode` jadi false, `videoHolder` langsung `null` dan player dilepas, padahal `AnimatedVisibility` masih menampilkan `VideoStage` selama animasi keluar (300 ms) dan memakai `videoHolder!!`.
+- **Sekarang:** `NowPlayingScreen` menyimpan holder terakhir (`lastHolder`) selama animasi keluar dan `VideoStage` memakainya, tanpa `!!`. Player tetap dilepas seperti biasa; `VideoStage` tidak memanggil player pada fase itu.
+- **Tidak diubah:** cabang landscape (sudah aman, pakai `if` tanpa animasi), logika cek video, layar penuh.
+- File: `NowPlayingScreen.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek: Video lalu Audio berkali-kali cepat di portrait, ganti lagu saat mode Video, dan Video lalu Audio saat lagu tanpa video.
+
+---
+
+## Penambahan: logo ikon aplikasi di gambar bagikan Recap
+
+- **Sekarang:** di pojok kiri bawah gambar Recap (`olyuno-recap.png`), tepat di kiri tulisan "Olyuno" dan "Pemutar musik Android", ada logo aplikasi 88px berbentuk squircle. Logonya mengikuti pilihan Ikon aplikasi di Tampilan (`AppIcons.selected`), sama dengan logo di dalam app. Teks digeser ke kanan mengikuti logo.
+- Digambar dari lapisan yang sama dengan ikon launcher (latar `bg` + gambar depan `fg` diperbesar 1,5x, dipotong squircle) lewat `drawAppIcon` di `RekapCard.kt`, dengan garis tepi tipis supaya ikon berlatar terang tetap terlihat di gambar putih.
+- **Tidak diubah:** isi dan susunan gambar lainnya, tema terang / gelap gambar, dan menu berbagi.
+- File: `RekapCard.kt`.
+- Catatan: belum dibuild dan diuji di perangkat. Cek gambar bagikan dengan beberapa ikon (Bawaan, Kaca yang berlatar terang, dan satu ikon gelap) di tema terang dan gelap: logo tidak terpotong, sejajar dengan dua baris teks, dan tidak menabrak nama artis di atasnya.
+
+---
+
+## Perbaikan: Recap tidak lagi bolong di bawah dan atas
+
+- **Sebelumnya:** di HP tertentu, Recap berhenti di atas bilah navigasi dan di bawah status bar. Di bawahnya terlihat mini player dan halaman Olyuno di belakang, di atasnya strip hitam. Perbaikan lewat pengaturan jendela dialog sebelumnya tidak berhasil di perangkat ini.
+- **Penyebab:** Recap dibuka lewat jendela `Dialog` terpisah, dan sistem HP menaruh jendela itu di dalam batas status bar dan bilah navigasi walau sudah diminta penuh.
+- **Sekarang:** Recap digambar langsung di dalam layar utama Olyuno (di atas semua halaman, mini player, dan layar pemutar), cara yang sama dengan layar pemutar penuh yang sudah sampai ke tepi layar. Tombol Kembali menutup Recap. Ikon status bar dan bilah navigasi tetap mengikuti terang / gelapnya Recap, lalu dikembalikan seperti semula saat Recap ditutup.
+- **Tidak diubah:** isi slide, animasi, ketuk kiri / kanan, geser, periode, tombol Bagikan Recap, dan tombol tutup.
+- File: `RecapPage.kt` (hapus `Dialog`, tambah `BackHandler` dan pengaturan ikon bilah lewat jendela aplikasi), `OlyunoRoot.kt` (panggilan `RecapDialog` dipindah ke lapisan paling atas, di bawah pesan singkat).
+- Catatan: belum dibuild dan diuji di perangkat. Cek di Recap: bawah dan atas penuh tanpa strip, ikon jam dan baterai terbaca di mode terang dan gelap, tombol Kembali menutup Recap lalu ikon bilah kembali normal, ketuk kiri / kanan dan tombol Bagikan Recap masih jalan, mini player tidak bisa diketuk saat Recap terbuka.
+
+---
+
+## Perbaikan: tombol bulat Hasil teratas ikut keadaan pemutar
+
+- **Sebelumnya:** tombol bulat di kartu Hasil teratas (tab Cari) selalu berikon Putar, meski lagunya sedang diputar, dan mengetuknya memutar ulang lagu dari awal.
+- **Sekarang:** kalau Hasil teratas adalah lagu yang sedang aktif, ikon jadi Jeda saat diputar dan Putar saat dijeda, dan ketukan di tombol itu menjeda atau melanjutkan tanpa mengulang. Lagu lain tetap diputar dari awal seperti biasa. Ikon berganti dengan animasi yang sama seperti tombol di pemutar (ikut Animasi smooth).
+- **Hasil teratas berupa Artis, Album, atau Playlist:** tidak berubah, tombolnya tetap membuka halamannya.
+- Kode: `TopResultCard` di `ui/SearchScreen.kt` membaca `vm.player` lewat flow turunan (`videoId` aktif dan `isPlaying`), jadi kartu tidak ikut tergambar ulang tiap kemajuan lagu. Memakai `PlayPauseIcon` dan `vm.togglePlay()` yang sudah ada.
+- Belum diuji build dan dijalankan di perangkat dari sini.
+
+---
+
 ## Perbaikan: mode Video tidak lagi salah menyebut semua lagu tanpa video
 
 - **Sebelumnya:** ketuk Video di pemutar untuk lagu apa pun (mis. "bad guy") menampilkan "Lagu ini tidak punya video". Penyebab: mode Video hanya memakai format progresif, dan client VISIONOS, ANDROID_VR, dan IOS sekarang hampir tidak memberi format itu. Daftar format kosong dianggap "tidak punya video".

@@ -81,6 +81,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import app.tunes.i18n.t
+import app.tunes.i18n.failMessage
 import app.tunes.i18n.userMessage
 
 sealed interface DeviceSongsState {
@@ -144,7 +145,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val innerTube = container.innerTube
     private val repo = container.songs
 
-    private val connection = PlayerConnection(app, viewModelScope)
+    private val connection = PlayerConnection(app, viewModelScope) { id ->
+        id.isLocalId() ||
+            container.downloads.entries.value.any { it.done && it.song.videoId == id }
+    }
     val player: StateFlow<PlayerState> = connection.state
 
     /** Posisi lagu (ms), dipisah dari [player] supaya tick 500 ms tidak merekomposisi seluruh layar. */
@@ -1474,7 +1478,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 null
             }
-            if (saved != null) container.account.setCustomPhoto(saved) else _messages.tryEmit(t("Gagal memakai foto ini."))
+            if (saved != null) container.account.setCustomPhoto(saved) else _messages.tryEmit(t("Foto tidak bisa dipakai."))
         }
     }
 
@@ -1808,7 +1812,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                t("Gagal mengekspor: %s", e.userMessage("kesalahan tidak dikenal"))
+                e.failMessage("Ekspor gagal", "Ekspor gagal. Coba lagi.")
             }
             _messages.tryEmit(msg)
             onDone(ok)
@@ -1862,9 +1866,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackupFormatException) {
-                t("Gagal mengimpor: %s", e.userMessage("file tidak bisa dibaca"))
+                e.failMessage("Impor gagal", "Impor gagal. File tidak terbaca.")
             } catch (e: Exception) {
-                t("Gagal mengimpor: file tidak bisa dibaca")
+                t("Impor gagal. File tidak terbaca.")
             }
             _messages.tryEmit(msg)
         }
@@ -2085,6 +2089,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val lyricsFollowLine: StateFlow<Boolean> = container.lyricsPrefs.followLine
     val lyricsTranslate: StateFlow<Boolean> = container.lyricsPrefs.translate
     val lyricsTargetLang: StateFlow<String> = container.lyricsPrefs.target
+    val lyricsEngine: StateFlow<app.tunes.lyrics.TranslationEngine> = container.lyricsPrefs.engine
+    val lyricsPrompt: StateFlow<String> = container.lyricsPrefs.prompt
 
     /** Geseran waktu lirik lagu yang sedang diputar (ms); positif = lirik tampil lebih cepat. */
     val lyricsOffsetMs: StateFlow<Int> = combine(
@@ -2257,6 +2263,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setLyricsTranslate(on: Boolean) = container.lyricsPrefs.setTranslate(on)
     fun setLyricsTargetLang(code: String) = container.lyricsPrefs.setTarget(code)
+    fun setLyricsEngine(e: app.tunes.lyrics.TranslationEngine) = container.lyricsPrefs.setEngine(e)
+    fun setLyricsPrompt(text: String) = container.lyricsPrefs.setPrompt(text)
 
     private val translateRetry = MutableStateFlow(0)
     fun retryTranslation() {
@@ -2266,14 +2274,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val lyricsTranslation: StateFlow<TranslationState> = combine(
         lyrics, lyricsTranslate, lyricsTargetLang, translateRetry, dataSaver,
     ) { ly, on, lang, _, saver -> Triple(ly, on && !saver, lang) }
-        .flatMapLatest { (ly, on, lang) ->
+        .combine(lyricsEngine) { t3, engine -> Pair(t3, engine) }
+        .combine(lyricsPrompt) { (t3, engine), prompt -> Triple(t3, engine, prompt) }
+        .flatMapLatest { (t3, engine, prompt) ->
+            val (ly, on, lang) = t3
             if (!on || ly !is LyricsState.Ready) {
                 flowOf<TranslationState>(TranslationState.Off)
             } else {
                 flow<TranslationState> {
                     emit(TranslationState.Loading)
                     try {
-                        emit(TranslationState.Done(container.translations.translate(ly.lines.map { it.text }, lang)))
+                        emit(TranslationState.Done(container.translations.translate(ly.lines.map { it.text }, lang, engine, prompt)))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -2325,7 +2336,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.tryEmit(t("Gagal memulai radio: %s", e.userMessage("kesalahan tidak dikenal")))
+                _messages.tryEmit(e.failMessage("Radio gagal dimulai", "Radio gagal dimulai. Coba lagi."))
                 return@launch
             }
             if (radio.isEmpty()) {
@@ -2385,7 +2396,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.tryEmit(t("Gagal membuka tautan: %s", e.userMessage("kesalahan tidak dikenal")))
+                _messages.tryEmit(e.failMessage("Tautan gagal dibuka", "Tautan tidak bisa dibuka."))
             }
         }
     }

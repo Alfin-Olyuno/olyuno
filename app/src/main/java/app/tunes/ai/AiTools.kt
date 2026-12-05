@@ -1,5 +1,6 @@
 package app.tunes.ai
 
+import app.tunes.i18n.userMessage
 import app.tunes.data.PlaylistRepository
 import app.tunes.data.YtSync
 import app.tunes.innertube.CollectionKind
@@ -222,7 +223,8 @@ class AiTools(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        JSONObject().put("error", "gagal: " + (e.message ?: e.javaClass.simpleName))
+        android.util.Log.w("AiTools", "alat gagal: $name", e)
+        JSONObject().put("error", "gagal: " + e.userMessage("kesalahan tidak dikenal"))
     }
 
     // ------------------------------------------------------------------ pengetahuan musik (Wikipedia)

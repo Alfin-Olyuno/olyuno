@@ -18,6 +18,14 @@ Kalau build GAGAL (error kompilasi, error Gradle, error workflow, atau gagal kar
 - Push ke branch `main`, build APK jalan lewat workflow `Build APK` di tab Actions.
 
 ### 2026-12-05
+penambahan: Terjemahan lirik kini bisa memakai Gemini, lengkap dengan prompt gaya terjemahan sendiri.
+perbaikan: Pesan error Olyuno AI, ekspor, impor, radio, tautan, dan video kini singkat dan jelas, tanpa "kesalahan tidak dikenal".
+perbaikan: Pesan gagal membuat video dan error alat AI kini ramah dibaca, tidak lagi menampilkan teks teknis.
+perbaikan: Saat offline, lagu tidak lagi ganti-ganti sendiri dan tombol putar tidak langsung menyala sebelum lagunya bisa bunyi.
+perbaikan: Pindah dari mode Video kembali ke Audio di pemutar tidak lagi membuat aplikasi tertutup sendiri.
+penambahan: Gambar bagikan Recap kini punya logo Olyuno sesuai ikon pilihan di kiri nama Olyuno.
+perbaikan: Recap kini menutupi seluruh layar, tidak ada lagi bagian bawah yang bolong.
+perbaikan: Tombol bulat di Hasil teratas kini berubah jadi Jeda saat lagunya diputar.
 perbaikan: Video di pemutar kini dicoba lewat lebih banyak jalur, dan lagu yang punya video tidak lagi salah disebut tanpa video.
 perbaikan: Riwayat pencarian kini punya animasi saat ditekan.
 penambahan: Pemutar kini punya pil Audio | Video, video 16:9 di halaman pemutar dan layar penuh.
