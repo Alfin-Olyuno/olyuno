@@ -41,6 +41,12 @@ data class AudioStream(
 /** Turunan IOException supaya ExoPlayer memperlakukannya sebagai error sumber yang bisa di-retry. */
 class InnerTubeException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
+/** Lagu ini memang tidak punya format video (bukan gagal jaringan). */
+class NoVideoException(message: String) : IOException(message)
+
+/** Hasil cek video sebelum mode Video dibuka. */
+enum class VideoCheck { Available, None, Error }
+
 enum class CollectionKind { ARTIST, ALBUM, PLAYLIST, GENRE, QUERY, MOOD, MIX }
 
 /**

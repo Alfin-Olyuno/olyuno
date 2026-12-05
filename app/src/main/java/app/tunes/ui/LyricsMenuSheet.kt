@@ -72,6 +72,8 @@ fun LyricsMenuSheet(
     onFollowLineChange: (Boolean) -> Unit,
     translate: Boolean,
     onTranslateChange: (Boolean) -> Unit,
+    romanize: Boolean,
+    onRomanizeChange: (Boolean) -> Unit,
     targetLang: String,
     onTargetLangChange: (String) -> Unit,
     sourceLabel: String,
@@ -102,6 +104,7 @@ fun LyricsMenuSheet(
             SmoothVisibility(visible = translate) {
                 LanguagePicker(targetLang, onTargetLangChange, ios = true)
             }
+            ToggleRow(t("Romanisasi lirik"), romanize, ios = true, onChange = onRomanizeChange)
             SourceButton(t(sourceLabel), onOpenSource, ios = true)
             OffsetRow(offsetMs, onNudgeOffset, onResetOffset, ios = true)
             ToggleRow(t("Jaga layar tetap hidup"), keepAwake, ios = true, onChange = onKeepAwakeChange)
@@ -210,8 +213,8 @@ private fun SourceButton(label: String, onClick: () -> Unit, ios: Boolean = fals
         Row(
             Modifier
                 .fillMaxWidth()
+                .softClickable(pressedScale = 0.985f, shape = RoundedCornerShape(16.dp), onClick = onClick)
                 .clip(RoundedCornerShape(16.dp))
-                .clickable(onClick = onClick)
                 .heightIn(min = 56.dp)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -243,8 +246,8 @@ internal fun SleepTimerButton(label: String, onClick: () -> Unit, ios: Boolean =
         Row(
             Modifier
                 .fillMaxWidth()
+                .softClickable(pressedScale = 0.985f, shape = RoundedCornerShape(16.dp), onClick = onClick)
                 .clip(RoundedCornerShape(16.dp))
-                .clickable(onClick = onClick)
                 .heightIn(min = 56.dp)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -376,8 +379,8 @@ internal fun ToggleRow(label: String, checked: Boolean, ios: Boolean = false, on
         Row(
             Modifier
                 .fillMaxWidth()
+                .softClickable(pressedScale = 0.985f, shape = RoundedCornerShape(16.dp), onClick = toggle::flip)
                 .clip(RoundedCornerShape(16.dp))
-                .clickable(onClick = toggle::flip)
                 .padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = body,
@@ -431,8 +434,8 @@ internal fun SearchLyricsButton(onClick: () -> Unit, ios: Boolean = false) {
         Row(
             Modifier
                 .fillMaxWidth()
+                .softClickable(pressedScale = 0.985f, shape = RoundedCornerShape(16.dp), onClick = onClick)
                 .clip(RoundedCornerShape(16.dp))
-                .clickable(onClick = onClick)
                 .heightIn(min = 56.dp)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -497,8 +500,8 @@ internal fun OffsetResetLink(offsetMs: Int, onReset: () -> Unit) {
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier
+                .softClickable(pressedScale = 0.96f, shape = RoundedCornerShape(12.dp), onClick = onReset)
                 .clip(RoundedCornerShape(12.dp))
-                .clickable(onClick = onReset)
                 .padding(vertical = 8.dp, horizontal = 4.dp),
         )
     }

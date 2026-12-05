@@ -51,7 +51,7 @@ fun LoginScreen(onCookie: (String) -> Unit, onBack: () -> Unit) {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("Masuk") },
+                    title = { Text(t("Masuk")) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Kembali"))

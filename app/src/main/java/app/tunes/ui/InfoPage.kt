@@ -196,7 +196,7 @@ private fun InfoRow(msg: InfoMessage, unread: Boolean, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .then(if (unread) Modifier else Modifier.alpha(0.62f))
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.985f, onClick = onClick)
             .heightIn(min = 72.dp)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

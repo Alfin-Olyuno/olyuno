@@ -75,7 +75,7 @@ private fun LanguageRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.985f, onClick = onClick)
             .heightIn(min = 60.dp)
             .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

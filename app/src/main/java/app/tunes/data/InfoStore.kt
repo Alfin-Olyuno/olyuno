@@ -35,8 +35,8 @@ data class InfoMessage(
     val createdAtMs: Long = 0L,
 ) {
     private val en get() = I18n.effective == AppLanguage.English
-    fun shownTitle(): String = if (en && !titleEn.isNullOrBlank()) titleEn else title
-    fun shownPreview(): String = if (en && !previewEn.isNullOrBlank()) previewEn else preview
+    fun shownTitle(): String = if (en && !titleEn.isNullOrBlank()) titleEn else app.tunes.i18n.t(title)
+    fun shownPreview(): String = if (en && !previewEn.isNullOrBlank()) previewEn else app.tunes.i18n.t(preview)
     fun shownBlocks(): List<InfoBlock> = if (en && !blocksEn.isNullOrEmpty()) blocksEn else blocks
 }
 

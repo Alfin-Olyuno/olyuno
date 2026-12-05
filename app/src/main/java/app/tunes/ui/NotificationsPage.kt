@@ -102,7 +102,7 @@ private fun NotificationPermissionRow(granted: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.985f, onClick = onClick)
             .heightIn(min = 60.dp)
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

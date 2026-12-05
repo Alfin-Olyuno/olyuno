@@ -56,6 +56,9 @@ import app.tunes.data.IslandButtonStyle
 import app.tunes.data.IslandColor
 import app.tunes.data.IslandShape
 import app.tunes.data.IslandStyle
+import app.tunes.lyrics.LrcParser
+import app.tunes.lyrics.LyricLine
+import app.tunes.lyrics.LyricsState
 import app.tunes.ui.PaletteExtractor
 import app.tunes.ui.SongPalette
 import coil.imageLoader
@@ -124,6 +127,8 @@ class IslandOverlay(
     private val showArtist: StateFlow<Boolean>,
     /** Tampilkan nama lagu di kartu kecil dan besar. */
     private val showTitle: StateFlow<Boolean>,
+    /** Tampilkan baris lirik yang sedang dinyanyikan di bawah seek bar kartu besar (kartu +24dp saat ada lirik tersinkron). */
+    private val showLyrics: StateFlow<Boolean>,
     /** Kartu hanya tampil saat lagu diputar; disembunyikan begitu dijeda. */
     private val onlyWhenPlaying: StateFlow<Boolean>,
     /** Detik sampai kartu besar mengecil sendiri (bawaan 5). */
@@ -140,6 +145,10 @@ class IslandOverlay(
     private val isLikedFlow: (String) -> Flow<Boolean>,
     /** Balik status suka lagu (sama dengan tombol love di mini player, termasuk sinkron ke akun). */
     private val toggleLike: (MediaItem) -> Unit,
+    /** Muat lirik lagu (cache, disk, atau jaringan). Hanya dipanggil saat kartu besar terbuka dan [showLyrics] nyala. */
+    private val loadLyrics: suspend (MediaItem) -> LyricsState,
+    /** Geseran waktu lirik per lagu (ms) yang diatur di layar lirik; dipakai sama persis di sini. */
+    private val lyricsOffsetMs: (String) -> Int,
 ) {
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val handler = Handler(Looper.getMainLooper())
@@ -163,7 +172,9 @@ class IslandOverlay(
     private val sE = Spring(320f, 0.86f, 0f, 0.0008f, 0.02f)
     private val sX = Spring(430f, 0.74f, 0f, 0.3f, 8f)
     private val sP = Spring(400f, 0.82f, 0f, 0.3f, 8f)
-    private val springs = listOf(sF, sE, sX, sP)
+    /** L: baris lirik (0 = tanpa baris, 1 = baris tampil; kartu besar +[LYRIC_ROW_DP]dp, tombol turun sebesar itu). */
+    private val sL = Spring(420f, 0.95f, 0f, 0.0008f, 0.02f)
+    private val springs = listOf(sF, sE, sX, sP, sL)
     private val fraction get() = sF.x
 
     private var looping = false
@@ -203,6 +214,9 @@ class IslandOverlay(
     private var holders: List<View> = emptyList()
     private var controls: LinearLayout? = null
     private var handle: View? = null
+    private var lyric: IslandLyricView? = null
+    /** Ukuran font judul yang terakhir dipasang (sp); diganti hanya kalau pengaturan skala teks berubah. */
+    private var titleSizeSp = -1f
     private var look: Look = Look.IPhone(0f, 0f)
     private var miniR = 0f
     private var bigR = 0f
@@ -221,6 +235,17 @@ class IslandOverlay(
     // ----------------------------------------------------------------- Love
     private var likeJob: Job? = null
     private var likeId: String? = null
+
+    // ----------------------------------------------------------------- lirik
+    /** Id lagu yang liriknya sedang / sudah dimuat untuk kartu ini. */
+    private var lyricsId: String? = null
+    /** Baris lirik tersinkron lagu ini; null = belum dimuat, tidak ada, atau tidak tersinkron (baris tidak tampil). */
+    private var lyricLines: List<LyricLine>? = null
+    private var lyricIdx = -2
+    private var lyricsJob: Job? = null
+    /** Animasi ganti baris: 0 -> 1 (geser naik 7dp sambil muncul). */
+    private var lyricA = 1f
+    private var lyricAnim: ValueAnimator? = null
 
     /**
      * Semua kode island berjalan di thread utama proses yang SAMA dengan aplikasi, jadi satu exception di sini
@@ -272,6 +297,8 @@ class IslandOverlay(
             if (!expanded || !attached) return
             safe {
                 updateProgress()
+                updateLyric()
+                lyric?.kick() // lanjutkan geser / sorotan lirik kalau lagu baru diputar lagi
                 handler.postDelayed(this, 250)
             }
         }
@@ -306,6 +333,8 @@ class IslandOverlay(
         }
         // Pengaturan "hanya saat diputar" berubah: pasang / lepas kartu langsung.
         scope.launch { onlyWhenPlaying.collect { safe { refresh() } } }
+        // "Tampilkan lirik" nyala / mati: muat lirik lagu ini (kalau kartu terbuka) atau tutup barisnya.
+        scope.launch { showLyrics.collect { safe { onLyricsPrefChanged() } } }
         // Lama jeda diubah: hitung ulang dari awal.
         scope.launch {
             pauseHideSec.collect {
@@ -417,6 +446,7 @@ class IslandOverlay(
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             y = topOffset - dp(TOP_PAD_DP)
         }
+        noMoveAnimation(lp)
         // Awal: kartu belum terlihat (E = 0), lalu pegas masuk (skala 0.8 -> 1, turun 10dp, alpha cepat).
         expanded = false
         shownPlaying = null
@@ -428,6 +458,7 @@ class IslandOverlay(
         sP.set(0f)
         sX.set(0f)
         sE.set(0f)
+        sL.set(0f)
         renderAll()
         try {
             wm.addView(r, lp)
@@ -461,6 +492,14 @@ class IslandOverlay(
         likeJob?.cancel()
         likeJob = null
         likeId = null
+        lyricsJob?.cancel()
+        lyricsJob = null
+        lyricAnim?.cancel()
+        lyricAnim = null
+        lyricLines = null
+        lyricsId = null
+        lyricIdx = -2
+        lyricA = 1f
         heart?.cancelAnims()
         curtainL?.cancelAnims()
         curtainR?.cancelAnims()
@@ -472,6 +511,7 @@ class IslandOverlay(
         ex = null
         art = null
         title = null
+        titleSizeSp = -1f
         artist = null
         eq = null
         heart = null
@@ -486,6 +526,7 @@ class IslandOverlay(
         prevBtn = null
         nextBtn = null
         handle = null
+        lyric = null
         layerOn = false
         draggingH = false
         holdBind = false
@@ -545,6 +586,23 @@ class IslandOverlay(
             tt,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.RIGHT)
                 .apply { rightMargin = dp(16); topMargin = dp(98) },
+        )
+
+        // Baris lirik: satu baris di bawah waktu seek, di atas tombol. Tidak terlihat (alpha 0) dan tidak memakai tinggi
+        // sampai lagu punya lirik tersinkron; lebarnya diatur di applySizes, tingginya ditambah ke kartu oleh pegas sL.
+        // Baris panjang tidak dipotong "...": bergeser sendiri mengikuti nyanyian dan bisa digeser manual; kalau
+        // layanan lirik membawa waktu per kata, sorotan menyapu per huruf (lihat IslandLyricView).
+        val ly = IslandLyricView(c).apply {
+            alpha = 0f
+            positionMs = {
+                val id = lyricsId
+                player.currentPosition.coerceAtLeast(0L) + (if (id != null) lyricsOffsetMs(id) else 0) + LYRIC_LEAD_MS
+            }
+            isPlaying = { player.isPlaying }
+        }
+        exl.addView(
+            ly,
+            FrameLayout.LayoutParams(0, dp(LYRIC_ROW_DP), Gravity.TOP or Gravity.LEFT).apply { topMargin = dp(LYRIC_TOP_DP) },
         )
 
         val ctl = LinearLayout(c).apply {
@@ -730,6 +788,7 @@ class IslandOverlay(
         holders = listOf(hPrev, hPlay, hNext)
         controls = ctl
         handle = hd
+        lyric = ly
         applySizes()
         applyMiniShape()
         applyContentVisibility()
@@ -743,6 +802,7 @@ class IslandOverlay(
         artist?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * s)
         elapsed?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * textScale.value)
         total?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * textScale.value)
+        lyric?.setTextSizeSp(14f * textScale.value)
     }
 
     /** Ikon putar / jeda sesuai gaya tombol aktif. */
@@ -784,6 +844,13 @@ class IslandOverlay(
             lp.width = baseW - dp(32)
             lp.leftMargin = dp(16)
             lp.topMargin = dp(74)
+            it.layoutParams = lp
+        }
+        lyric?.let {
+            val lp = it.layoutParams as FrameLayout.LayoutParams
+            lp.width = baseW - dp(32)
+            lp.leftMargin = dp(16)
+            lp.topMargin = dp(LYRIC_TOP_DP)
             it.layoutParams = lp
         }
         artist?.let {
@@ -891,7 +958,21 @@ class IslandOverlay(
         (if (big) maxOf(expW, miniW) else miniW) + dp(SWIPE_PAD_DP) * 2
 
     private fun windowH(big: Boolean): Int =
-        dp(TOP_PAD_DP) + if (big) maxOf(expH, miniH) + dp(70) + dp(16) else miniH + dp(16)
+        dp(TOP_PAD_DP) + if (big) maxOf(expH, miniH) + dp(LYRIC_ROW_DP) + dp(70) + dp(16) else miniH + dp(16)
+
+    /**
+     * Beberapa ROM (mis. MIUI) menganimasikan perubahan ukuran/posisi jendela overlay: saat jendela mengecil di akhir
+     * penutupan kartu, isinya terlihat meluncur ke kiri sesaat lalu kembali ke tengah. Animasi itu dimatikan lewat
+     * flag PRIVATE_FLAG_NO_MOVE_ANIMATION (0x40) dan windowAnimations = 0. Flag tersembunyi: kalau tidak bisa dipasang
+     * di ROM tertentu, diabaikan tanpa efek lain.
+     */
+    private fun noMoveAnimation(lp: WindowManager.LayoutParams) {
+        lp.windowAnimations = 0
+        runCatching {
+            val f = WindowManager.LayoutParams::class.java.getField("privateFlags")
+            f.setInt(lp, f.getInt(lp) or 0x00000040)
+        }
+    }
 
     private fun syncWindow() {
         val r = root ?: return
@@ -902,6 +983,7 @@ class IslandOverlay(
         windowBig = big
         lp.width = windowW(big)
         lp.height = windowH(big)
+        noMoveAnimation(lp)
         runCatching { wm.updateViewLayout(r, lp) }
     }
 
@@ -946,7 +1028,7 @@ class IslandOverlay(
         val s = sizeScale
         val circle = isCircle()
         lp.width = lerp(miniW.toFloat(), expW.toFloat(), f).toInt().coerceAtLeast(dp(40))
-        lp.height = (lerp(miniH.toFloat(), expH.toFloat(), f) + sP.x * fc).toInt().coerceAtLeast(dp(24))
+        lp.height = (lerp(miniH.toFloat(), expH + lyricExtra(), f) + sP.x * fc).toInt().coerceAtLeast(dp(24))
         cd.layoutParams = lp
         cd.radius = lerp(miniR, bigR, fc)
 
@@ -969,13 +1051,28 @@ class IslandOverlay(
             }
         }
         // Judul: font 12 -> 16sp, x 40 -> 80, y 13 -> 23, lebar 120 -> (lebar kartu - 168).
+        // Ukuran font judul tetap di ukuran besar; mengecil ke ukuran mini lewat skala (bukan ganti font tiap frame),
+        // jadi huruf tidak bergetar saat kartu membesar / mengecil. Lebar tata letak dibagi skala supaya lebar yang
+        // terlihat tetap 120dp (mini) -> lebar kartu - 168dp (besar).
         title?.let { t ->
+            val bigSp = 16f * textScale.value * s
+            if (abs(bigSp - titleSizeSp) > 0.001f) {
+                titleSizeSp = bigSp
+                t.setTextSize(TypedValue.COMPLEX_UNIT_SP, bigSp)
+            }
+            val k = lerp(0.75f / s, 1f, f).coerceAtLeast(0.1f)
+            val hb = t.lineHeight.toFloat()
+            val visTop = lerp(dp(13).toFloat(), dp(23) * s, f)
+            val visW = lerp(dp(120).toFloat(), (baseW - dp(168)) * s, f)
             val tlp = t.layoutParams as FrameLayout.LayoutParams
             tlp.leftMargin = lerp(dp(40).toFloat(), dp(80) * s, f).toInt()
-            tlp.topMargin = lerp(dp(13).toFloat(), dp(23) * s, f).toInt()
-            tlp.width = lerp(dp(120).toFloat(), (baseW - dp(168)) * s, f).toInt().coerceAtLeast(dp(40))
+            tlp.topMargin = (visTop - hb * (1f - k) / 2f).toInt()
+            tlp.width = (visW / k).toInt().coerceAtLeast(dp(40))
             t.layoutParams = tlp
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, lerp(12f * textScale.value, 16f * textScale.value * s, f))
+            t.pivotX = 0f
+            t.pivotY = hb / 2f
+            t.scaleX = k
+            t.scaleY = k
         }
         // Equalizer: pindah ke kanan dan membesar sampai 1.25x (berpusat di sisi kanan).
         eq?.let { e ->
@@ -987,7 +1084,32 @@ class IslandOverlay(
             e.scaleX = k
             e.scaleY = k
         }
+        applyLyricRow()
         applyAlphas(f)
+    }
+
+    /** Tambahan tinggi kartu besar (px, sudah diskalakan) saat baris lirik tampil. */
+    private fun lyricExtra(): Float = dp(LYRIC_ROW_DP) * sL.x.coerceIn(0f, 1f) * sizeScale
+
+    /** Baris lirik muncul: isi besar dan tombol turun sebesar tinggi baris (tinggi kartu: [lyricExtra]). Hanya menyentuh tata letak saat nilainya berubah. */
+    private fun applyLyricRow() {
+        val extra = (dp(LYRIC_ROW_DP) * sL.x.coerceIn(0f, 1f)).toInt()
+        ex?.let { e ->
+            val elp = e.layoutParams as? FrameLayout.LayoutParams ?: return@let
+            val h = baseH + extra
+            if (elp.height != h) {
+                elp.height = h
+                e.layoutParams = elp
+            }
+        }
+        controls?.let { c ->
+            val clp = c.layoutParams as? FrameLayout.LayoutParams ?: return@let
+            val top = dp(118) + extra
+            if (clp.topMargin != top) {
+                clp.topMargin = top
+                c.layoutParams = clp
+            }
+        }
     }
 
     /** Alpha / skala bertahap per segmen (easeOutCubic) dan efek ganti lagu. Murah: tidak mengubah tata letak. */
@@ -1014,6 +1136,7 @@ class IslandOverlay(
         seek?.apply { alpha = g2; scaleX = lerp(0.9f, 1f, g2) }
         elapsed?.alpha = g2
         total?.alpha = g2
+        lyric?.alpha = g2 * lyricA * sL.x.coerceIn(0f, 1f)
         heart?.alpha = g2
         holders.forEachIndexed { i, h ->
             val o = seg(f, BTN_FROM[i], BTN_TO[i])
@@ -1047,6 +1170,10 @@ class IslandOverlay(
         scheduleCollapse()
         handler.removeCallbacks(ticker)
         handler.postDelayed(ticker, 250)
+        // Lirik hanya dimuat saat kartu besar dibuka. Gagal / belum ada sebelumnya: coba lagi di pembukaan berikutnya.
+        if (lyricLines == null && lyricsJob?.isActive != true) lyricsId = null
+        ensureLyrics()
+        updateLyric()
     }
 
     private fun collapse(animate: Boolean = true) {
@@ -1199,6 +1326,113 @@ class IslandOverlay(
             playBtn?.let { it.scaleX = 0.8f; it.scaleY = 0.8f; it.animate().scaleX(1f).scaleY(1f).setDuration(140).start() }
         }
         if (expanded) updateProgress() else total?.text = fmt(durationMs())
+        if (expanded) ensureLyrics()
+    }
+
+    // =================================================================== lirik
+
+    /**
+     * Muat lirik lagu yang sedang diputar, hanya saat kartu besar terbuka dan "Tampilkan lirik" nyala (kartu kecil tidak
+     * mengunduh apa pun). Aman dipanggil berulang: lagu yang sama tidak dimuat dua kali. Ganti lagu = lirik lama ditutup dulu.
+     */
+    private fun ensureLyrics() {
+        val item = player.currentMediaItem
+        if (!showLyrics.value || !expanded || item == null || root == null) return
+        val id = item.mediaId
+        if (lyricsId == id) return
+        clearLyrics()
+        lyricsId = id
+        lyricsJob = scope.launch {
+            val state = try {
+                loadLyrics(item)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            safe { if (lyricsId == id && root != null) applyLyrics(state) }
+        }
+    }
+
+    /** Hanya lirik tersinkron yang punya teks yang menampilkan baris; selain itu kartu tetap setinggi semula. */
+    private fun applyLyrics(state: LyricsState?) {
+        val ready = (state as? LyricsState.Ready)?.takeIf { s ->
+            s.synced && s.lines.any { it.timeMs >= 0L && it.text.isNotBlank() }
+        }
+        lyricLines = ready?.lines
+        lyricIdx = -2
+        if (ready != null) {
+            updateLyric()
+            sL.go(1f)
+        } else {
+            sL.go(0f)
+        }
+        kick()
+    }
+
+    /** Buang lirik lagu sebelumnya: pekerjaan muat dibatalkan, baris ditutup (kartu kembali setinggi semula). */
+    private fun clearLyrics() {
+        lyricsJob?.cancel()
+        lyricsJob = null
+        lyricAnim?.cancel()
+        lyricAnim = null
+        lyricLines = null
+        lyricsId = null
+        lyricIdx = -2
+        lyricA = 1f
+        lyric?.clear()
+        if (sL.t != 0f) {
+            sL.go(0f)
+            kick()
+        }
+    }
+
+    private fun onLyricsPrefChanged() {
+        if (root == null) return
+        if (showLyrics.value) ensureLyrics() else clearLyrics()
+    }
+
+    /** Baris aktif untuk posisi sekarang; rumus sama dengan layar lirik (geseran per lagu + dianggap aktif 250 ms lebih awal). */
+    private fun updateLyric() {
+        val lines = lyricLines ?: return
+        val item = player.currentMediaItem ?: return
+        if (item.mediaId != lyricsId) return
+        val pos = player.currentPosition.coerceAtLeast(0L) + lyricsOffsetMs(item.mediaId) + LYRIC_LEAD_MS
+        val i = LrcParser.activeIndex(lines, pos)
+        if (i == lyricIdx) return
+        lyricIdx = i
+        if (i < 0) {
+            showLyricLine("", emptyList(), 0L, 0L)
+        } else {
+            val l = lines[i]
+            // Akhir baris = awal baris berikutnya (dipakai geser otomatis untuk baris tanpa waktu per kata).
+            val end = lines.getOrNull(i + 1)?.timeMs?.takeIf { it > l.timeMs } ?: (l.timeMs + 5000L)
+            showLyricLine(l.text, l.words, l.timeMs, end)
+        }
+    }
+
+    /** Ganti teks baris: baris baru naik 7dp sambil muncul (~320 ms). Baris jeda / instrumental tampil sebagai nada. */
+    private fun showLyricLine(text: String, words: List<app.tunes.lyrics.LyricWord>, startMs: Long, endMs: Long) {
+        val tv = lyric ?: return
+        val shown = text.trim().ifBlank { "♪" }
+        val same = tv.currentText == shown
+        // Selalu dipasang ulang (baris sama berurutan punya waktu kata sendiri); animasi naik hanya kalau teksnya berubah.
+        tv.show(text, words, startMs, endMs)
+        if (same) return
+        lyricAnim?.cancel()
+        lyricAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 320
+            interpolator = DecelerateInterpolator(2f)
+            addUpdateListener {
+                safe {
+                    val t = it.animatedValue as Float
+                    lyricA = t
+                    tv.translationY = (1f - t) * dp(7f)
+                    applyAlphas(sF.x)
+                }
+            }
+            start()
+        }
     }
 
     /** Status Love mengikuti lagu yang sedang diputar (berganti lagu: status baru diambil, tanpa animasi). */
@@ -1271,6 +1505,7 @@ class IslandOverlay(
         bigR = l.bigR
         title?.setTextColor(l.main)
         artist?.setTextColor(l.sub)
+        lyric?.setTextColor(l.main)
         elapsed?.setTextColor(l.time)
         total?.setTextColor(l.time)
         val outline = buttonStyle.value == IslandButtonStyle.Outline
@@ -1357,6 +1592,11 @@ class IslandOverlay(
 
         /** Ruang kosong di atas jendela untuk kartu yang bergeser naik 10dp saat masuk/keluar. */
         const val TOP_PAD_DP = 12
+
+        /** Baris lirik kartu besar: tinggi baris (dp, ditambahkan ke tinggi kartu), jarak dari atas isi, dan lead waktu (sama dengan layar lirik). */
+        const val LYRIC_ROW_DP = 24
+        const val LYRIC_TOP_DP = 114
+        const val LYRIC_LEAD_MS = 250L
 
         /** Rentang f muncul tombol sebelumnya / putar / berikutnya (bertahap). */
         val BTN_FROM = floatArrayOf(0.5f, 0.56f, 0.62f)

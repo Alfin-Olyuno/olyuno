@@ -38,9 +38,11 @@ class PlaybackService : MediaSessionService() {
 
     private var session: MediaSession? = null
     private var island: IslandOverlay? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Error tak terduga (mis. jaringan putus) di pekerjaan latar tidak boleh menutup aplikasi.
+    private val safeHandler = kotlinx.coroutines.CoroutineExceptionHandler { _, _ -> }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + safeHandler)
     // Timer tidur: dijalankan di thread utama karena memegang pemutar.
-    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main + safeHandler)
     // true setelah timer tidur "Akhir lagu" menjeda pemutar, supaya autoplay tidak melanjutkan lagi.
     private var sleepStopped = false
 
@@ -394,15 +396,23 @@ class PlaybackService : MediaSessionService() {
 
         stallCheck = object : Runnable {
             override fun run() {
+                runCatching { runStallCheck() }
+            }
+
+            private fun runStallCheck() {
                 if (player.playbackState != Player.STATE_BUFFERING || !player.playWhenReady) return
                 val id = player.currentMediaItem?.mediaId
                 if (id != null && isOffline() && !isPlayableOffline(id, downloadedIds(container.downloads))) {
                     // Lagu streaming sudah berhenti sendiri karena offline: baru sekarang pindah ke unduhan.
                     switchToDownloadedAfterCurrent(player, container.downloads, includeCurrent = true)
-                    if (player.hasNextMediaItem()) {
+                    if (nextPlayableOffline(player, container.downloads)) {
                         player.seekToNextMediaItem()
                         player.prepare()
                         player.play()
+                    } else {
+                        // Tidak ada lagu unduhan lain: jangan loncat ke lagu streaming berikutnya (macet lagi lalu
+                        // ganti lagi terus). Jeda saja; lanjut lewat tombol putar setelah online.
+                        player.pause()
                     }
                 } else {
                     // Masih macet tapi jaringan ada / lagunya unduhan: cek lagi nanti, mungkin jaringan putus belakangan.
@@ -473,15 +483,22 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                runCatching { handlePlayerError(player) }
+            }
+
+            private fun handlePlayerError(player: Player) {
                 val id = player.currentMediaItem?.mediaId ?: return
                 if (isOffline() && !isPlayableOffline(id, downloadedIds(container.downloads))) {
                     // Lagu streaming terputus karena offline: percuma di-retry, pindah ke lagu unduhan.
                     switchToDownloadedAfterCurrent(player, container.downloads, includeCurrent = true)
-                    if (player.hasNextMediaItem()) {
+                    if (nextPlayableOffline(player, container.downloads)) {
                         retryCount = 0
                         player.seekToNextMediaItem()
                         player.prepare()
                         player.play()
+                    } else {
+                        // Tidak ada lagu unduhan lain: jangan loncat antar lagu streaming, jeda saja.
+                        player.pause()
                     }
                     return
                 }
@@ -589,11 +606,14 @@ class PlaybackService : MediaSessionService() {
             container.islandPrefs.showButtons,
             container.islandPrefs.showArtist,
             container.islandPrefs.showTitle,
+            container.islandPrefs.showLyrics,
             container.islandPrefs.onlyWhenPlaying,
             container.islandPrefs.collapseSec,
             container.islandPrefs.pauseHideSec,
             container.islandPrefs.swipeToSkip,
             audioLevels = container.audioLevels,
+            loadLyrics = { item -> container.lyrics.load(item.toSongItem(), container.lyricsSource.source.value) },
+            lyricsOffsetMs = { id -> container.lyricsOffsets.all.value[id] ?: 0 },
             isLikedFlow = { id -> container.songs.isLiked(id) },
             // Sama dengan tombol love di mini player (MainViewModel.toggleLike) dan widget: balik status suka lalu sinkron ke akun.
             toggleLike = { item ->
@@ -901,6 +921,14 @@ class PlaybackService : MediaSessionService() {
 
     private fun isPlayableOffline(id: String, done: Set<String>): Boolean =
         id.startsWith(app.tunes.innertube.LOCAL_ID_PREFIX) || id in done
+
+    /** Lagu berikutnya di antrean bisa diputar tanpa internet (unduhan / lagu perangkat)? */
+    private fun nextPlayableOffline(player: Player, downloads: SongDownloads): Boolean {
+        if (!player.hasNextMediaItem()) return false
+        val i = player.nextMediaItemIndex
+        if (i == androidx.media3.common.C.INDEX_UNSET) return false
+        return isPlayableOffline(player.getMediaItemAt(i).mediaId, downloadedIds(downloads))
+    }
 
     /**
      * Dipanggil hanya setelah lagu streaming benar-benar berhenti sendiri karena offline (macet melewati

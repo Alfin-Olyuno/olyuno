@@ -118,6 +118,7 @@ fun LyricsView(
     modifier: Modifier = Modifier,
     follow: Boolean = true,
     translations: List<String>? = null,
+    romanization: List<String>? = null,
     textColor: Color = Color.White,
     jump: LyricsJump? = null,
     onJumpHandled: () -> Unit = {},
@@ -150,8 +151,8 @@ fun LyricsView(
                 }
             }
             is LyricsState.Ready ->
-                if (s.synced) SyncedLyrics(s.lines, songKey, isPlaying, positionProvider, onSeek, follow, translations, jump, onJumpHandled, offsetMs)
-                else PlainLyrics(s.lines, songKey, translations, jump, onJumpHandled)
+                if (s.synced) SyncedLyrics(s.lines, songKey, isPlaying, positionProvider, onSeek, follow, translations, romanization, jump, onJumpHandled, offsetMs)
+                else PlainLyrics(s.lines, songKey, translations, romanization, jump, onJumpHandled)
         }
     }
     }
@@ -168,6 +169,7 @@ private fun SyncedLyrics(
     onSeek: (Long) -> Unit,
     follow: Boolean,
     translations: List<String>?,
+    romanization: List<String>?,
     jump: LyricsJump?,
     onJumpHandled: () -> Unit,
     offsetMs: Long,
@@ -355,6 +357,7 @@ private fun SyncedLyrics(
                     line = line,
                     positionMs = { positionMs },
                     translation = translations?.getOrNull(index),
+                    roman = romanization?.getOrNull(index),
                     uniform = !follow,
                     distance = abs(index - active),
                     isActive = index == active,
@@ -376,6 +379,7 @@ private fun LyricRow(
     line: LyricLine,
     positionMs: () -> Long,
     translation: String?,
+    roman: String?,
     uniform: Boolean,
     distance: Int,
     isActive: Boolean,
@@ -449,6 +453,18 @@ private fun LyricRow(
                 fontSize = if (gap) 22.sp else 30.sp,
                 lineHeight = if (gap) 30.sp else 38.sp,
                 fontWeight = FontWeight.Bold,
+            )
+        }
+        // Cara baca huruf Latin (romanisasi) tepat di bawah baris asli, sebelum terjemahan.
+        if (!gap && !roman.isNullOrBlank()) {
+            Text(
+                text = roman,
+                color = LocalLyricsTextColor.current.copy(alpha = 0.7f),
+                fontSize = 17.sp,
+                lineHeight = 23.sp,
+                fontWeight = FontWeight.Medium,
+                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                modifier = Modifier.padding(top = 3.dp),
             )
         }
         // Terjemahan tampil tepat di bawah barisnya (seperti Spotify): lebih kecil dan sedikit redup.
@@ -600,6 +616,7 @@ private fun PlainLyrics(
     lines: List<LyricLine>,
     songKey: String,
     translations: List<String>?,
+    romanization: List<String>?,
     jump: LyricsJump?,
     onJumpHandled: () -> Unit,
 ) {
@@ -638,6 +655,17 @@ private fun PlainLyrics(
                     lineHeight = 30.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
+                val rm = romanization?.getOrNull(index)
+                if (!rm.isNullOrBlank()) {
+                    Text(
+                        rm,
+                        color = LocalLyricsTextColor.current.copy(alpha = 0.7f),
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
                 val tr = translations?.getOrNull(index)
                 if (!tr.isNullOrBlank()) {
                     Text(

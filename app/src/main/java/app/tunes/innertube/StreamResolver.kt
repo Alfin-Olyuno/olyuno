@@ -15,6 +15,18 @@ class StreamResolver(
     private val quality: () -> StreamTier = { StreamTier.Best },
 ) {
     private val cache = ConcurrentHashMap<String, AudioStream>()
+    private val videoCache = ConcurrentHashMap<String, AudioStream>()
+
+    /** Stream video progresif (gambar + suara) untuk mode Video di pemutar; suaranya tidak dipakai. */
+    suspend fun resolveVideo(videoId: String): AudioStream {
+        val now = System.currentTimeMillis()
+        videoCache[videoId]?.takeIf { it.expiresAtMs > now }?.let { return it }
+        return innerTube.resolveStream(videoId, quality(), video = true).also { videoCache[videoId] = it }
+    }
+
+    fun invalidateVideo(videoId: String) {
+        videoCache.remove(videoId)
+    }
 
     suspend fun resolve(videoId: String): AudioStream {
         val now = System.currentTimeMillis()
@@ -42,5 +54,6 @@ class StreamResolver(
     /** Buang semua stream di cache kecuali lagu [keepId] (yang sedang diputar), setelah kualitas diganti. */
     fun dropExcept(keepId: String?) {
         cache.keys.filter { it != keepId }.forEach { cache.remove(it) }
+        videoCache.keys.filter { it != keepId }.forEach { videoCache.remove(it) }
     }
 }

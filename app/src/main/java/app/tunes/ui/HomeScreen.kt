@@ -138,7 +138,7 @@ fun HomeScreen(
         item(key = "greeting") {
             Text(
                 text = greeting,
-                style = MaterialTheme.typography.headlineMedium,
+                style = glassPageTitleStyle(MaterialTheme.typography.headlineMedium),
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp),
             )
@@ -387,7 +387,7 @@ fun HomeScreen(
             when {
                 refreshing || list == null -> TrendingSkeleton()
                 list.isEmpty() -> HomeRetry(
-                    text = t("Sedang trending gagal dimuat. Ketuk untuk coba lagi."),
+                    text = t("Trending gagal dimuat. Ketuk untuk coba lagi."),
                     onClick = { vm.loadTrending(force = true) },
                 )
                 else -> LazyHorizontalGrid(
@@ -453,7 +453,7 @@ private val GENRE_CHIP_WIDTH = 132.dp
 private fun HomeSectionTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleMedium,
+        style = glassSectionStyle(),
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
     )
 }
@@ -700,9 +700,8 @@ private fun GenreChip(genre: CollectionRef, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .size(width = GENRE_CHIP_WIDTH, height = GENRE_CHIP_HEIGHT)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClick = onClick),
+            .softClickable(pressedScale = 0.94f, shape = RoundedCornerShape(14.dp), onClick = onClick)
+            .glassCard(RoundedCornerShape(14.dp)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -722,9 +721,8 @@ private fun GenreChip(genre: CollectionRef, onClick: () -> Unit) {
 private fun MoodChip(genre: CollectionRef, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.94f, shape = RoundedCornerShape(12.dp), onClick = onClick)
+            .glassCard(RoundedCornerShape(12.dp))
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -800,9 +798,7 @@ private fun AiHomeCard(now: Long, lastSong: SongItem?, seed: Int, onOpenAi: (Str
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(shape)
-            .background(glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh))
-,
+            .glassCard(shape),
     ) {
         Row(
             Modifier.fillMaxWidth().clickable { onOpenAi(null) }.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
@@ -851,8 +847,7 @@ private fun AiHomeCard(now: Long, lastSong: SongItem?, seed: Int, onOpenAi: (Str
             items(suggestions, key = { it.label }) { sug ->
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .glassCard(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.surfaceContainerHighest)
                         .clickable { onOpenAi(sug.prompt) }
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                     contentAlignment = Alignment.Center,

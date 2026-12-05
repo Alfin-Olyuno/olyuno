@@ -89,6 +89,7 @@ internal fun IslandPreviewDialog(
     showButtons: Boolean = true,
     showArtist: Boolean = true,
     showTitle: Boolean = true,
+    showLyrics: Boolean = false,
     opacity: Float = 1f,
     onDismiss: () -> Unit,
 ) {
@@ -127,6 +128,7 @@ internal fun IslandPreviewDialog(
         showButtons = showButtons,
         showArtist = showArtist,
         showTitle = showTitle,
+        showLyrics = showLyrics,
     )
 
     AlertDialog(
@@ -177,6 +179,7 @@ private class PreviewData(
     val showButtons: Boolean = true,
     val showArtist: Boolean = true,
     val showTitle: Boolean = true,
+    val showLyrics: Boolean = false,
 )
 
 /**
@@ -262,7 +265,8 @@ private fun IslandBig(d: PreviewData) {
             .graphicsLayer(scaleX = d.bigScale, scaleY = d.bigScale)
             .widthIn(max = 400.dp)
             .fillMaxWidth()
-            .height(if (d.showButtons) 184.dp else 132.dp)
+            // Baris lirik menambah 24dp (sama dengan kartu asli).
+            .height((if (d.showButtons) 184.dp else 132.dp) + (if (d.showLyrics) 24.dp else 0.dp))
             .then(islandSurface(d, d.look.bigR))
             .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
     ) {
@@ -294,6 +298,16 @@ private fun IslandBig(d: PreviewData) {
             Text(fmt((d.progress * d.durationMs).toLong()), color = timeColor, fontSize = (11f * d.textScale).sp)
             Spacer(Modifier.weight(1f))
             Text(fmt(d.durationMs), color = timeColor, fontSize = (11f * d.textScale).sp)
+        }
+        if (d.showLyrics) Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
+            Text(
+                t("Baris lirik yang sedang dinyanyikan"),
+                color = main,
+                fontSize = (14f * d.textScale).sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         if (d.showButtons) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             val o = d.outlineButtons

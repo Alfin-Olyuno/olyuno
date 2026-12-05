@@ -65,6 +65,7 @@ class InnerTube(
                     if (vd != null) put("visitorData", vd)
                     client.extra.forEach { (k, v) -> put(k, v) }
                 })
+                client.embedUrl?.let { u -> put("thirdParty", buildJsonObject { put("embedUrl", u) }) }
             })
             body()
         }
@@ -222,11 +223,14 @@ class InnerTube(
      * format progresif (mis. itag 18: mp4 360p + AAC) yang masih lolos tanpa token. Jadi tiap kandidat
      * URL dites dulu dengan request kecil, dan kalau ditolak dipakai kandidat berikutnya.
      */
-    suspend fun resolveStream(videoId: String, quality: StreamTier = StreamTier.Best): AudioStream {
+    suspend fun resolveStream(videoId: String, quality: StreamTier = StreamTier.Best, video: Boolean = false): AudioStream {
         // Kumpulkan hasil tiap client supaya pesan error menunjukkan semuanya, bukan hanya yang terakhir.
         val report = ArrayList<String>()
         var lastError: Throwable? = null
-        for (client in Clients.PLAYER_CHAIN) {
+        var noVideo = false // ada client yang menjawab OK tapi tanpa format video
+        var hard = false    // ada kegagalan jaringan / URL ditolak (bukan sekadar tidak ada video)
+        var sawVideo = false // ada client yang memang menyebut format video (progresif atau adaptif)
+        for (client in if (video) Clients.VIDEO_CHAIN else Clients.PLAYER_CHAIN) {
             try {
                 val root = post(client, "player") {
                     put("videoId", videoId)
@@ -239,24 +243,39 @@ class InnerTube(
                     report += "${client.name}: $status ${reason.take(40)}".trim()
                     continue
                 }
-                val candidates = audioCandidates(root, client, quality)
+                val candidates = audioCandidates(root, client, quality, video)
+                if (video && hasAnyVideo(root)) sawVideo = true
                 if (candidates.isEmpty()) {
-                    report += "${client.name}: tanpa URL"
+                    if (video) noVideo = true
+                    report += "${client.name}: " + if (video && hasAnyVideo(root)) "video ada tapi bukan progresif" else "tanpa URL"
                     continue
                 }
                 for (c in candidates) {
                     val code = probe(c)
                     if (code in 200..299) return c
+                    hard = true
                     report += "${client.name}/${c.itag}: HTTP $code"
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 lastError = e
+                hard = true
                 report += "${client.name}: ${e.message?.take(50)}"
             }
         }
+        // Tidak punya video hanya kalau tak satu pun client menyebut format video. Kalau ada format video
+        // tapi tak ada yang progresif, itu kegagalan biasa (bisa dicoba lagi), bukan "tidak punya video".
+        if (video) android.util.Log.w("InnerTube", "video $videoId gagal: " + report.joinToString("; "))
+        if (video && noVideo && !sawVideo && !hard) throw NoVideoException(t("Lagu ini tidak punya video"))
         throw InnerTubeException(t("Semua client ditolak -> %s", report.joinToString("; ")), lastError)
+    }
+
+    /** Ada format bergambar (progresif atau adaptif) di respons player, walau URL-nya belum bisa dipakai. */
+    private fun hasAnyVideo(root: JsonObject): Boolean {
+        val sd = root["streamingData"] as? JsonObject ?: return false
+        return (sd["formats"].objects() + sd["adaptiveFormats"].objects())
+            .any { it["mimeType"].text?.startsWith("video/") == true }
     }
 
     /** Request 2 byte pertama untuk memastikan URL benar-benar bisa diputar (bukan 403). */
@@ -276,7 +295,7 @@ class InnerTube(
     }
 
     /** Urutan: audio-only dengan bitrate tertinggi dulu (atau terendah dulu untuk kualitas Rendah), lalu format progresif (audio+video) sebagai cadangan. */
-    private fun audioCandidates(root: JsonObject, client: ClientConfig, quality: StreamTier): List<AudioStream> {
+    private fun audioCandidates(root: JsonObject, client: ClientConfig, quality: StreamTier, video: Boolean = false): List<AudioStream> {
         val sd = root["streamingData"] as? JsonObject ?: return emptyList()
         val ttlSec = sd["expiresInSeconds"].text?.toLongOrNull() ?: 21_000L
         val expiresAt = System.currentTimeMillis() + (ttlSec - 120).coerceAtLeast(60) * 1000
@@ -324,6 +343,13 @@ class InnerTube(
             .filter { it["url"].text != null }
             .sortedBy { it["bitrate"].int ?: 0 }
             .map(::toStream)
+
+        // Mode video: hanya format progresif (ada gambarnya, lolos tanpa PO token), resolusi/bitrate tertinggi dulu.
+        if (video) return sd["formats"].objects()
+            .filter { it["url"].text != null && it["mimeType"].text?.startsWith("video/") == true }
+            .sortedByDescending { it["bitrate"].int ?: 0 }
+            .map(::toStream)
+            .take(2)
 
         // Probe hanya audio terbaik (kalau 403, yang lain di grup yang sama hampir pasti ikut 403).
         return adaptive.take(2) + progressive

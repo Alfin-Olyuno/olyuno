@@ -21,7 +21,10 @@ import app.tunes.i18n.userMessage
 
 data class PlayerState(
     val current: SongItem? = null,
-    /** true saat "ingin memutar" (termasuk sedang buffering). Dipakai untuk ikon play/pause. */
+    /**
+     * true saat "ingin memutar" (termasuk sedang buffering). Dipakai untuk ikon play/pause.
+     * Offline dan lagunya tidak bisa diputar tanpa internet: tetap false (tombol tidak langsung menyala).
+     */
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
     val durationMs: Long = 0L,
@@ -38,6 +41,8 @@ data class PlayerState(
 class PlayerConnection(
     private val context: Context,
     scope: CoroutineScope,
+    /** true kalau lagu [id] bisa diputar tanpa internet (unduhan / lagu perangkat). */
+    private val playableOffline: (String) -> Boolean = { true },
 ) {
     private var controller: MediaController? = null
     private val pending = ArrayDeque<(MediaController) -> Unit>()
@@ -74,6 +79,16 @@ class PlayerConnection(
             },
             ContextCompat.getMainExecutor(context),
         )
+
+        // Jaringan putus / kembali tidak memicu event pemutar: sinkronkan ulang supaya ikon putar ikut benar.
+        runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val handler = android.os.Handler(android.os.Looper.getMainLooper())
+            cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) { sync() }
+                override fun onLost(network: android.net.Network) { sync() }
+            }, handler)
+        }
 
         // Posisi tidak punya event sendiri; poll ringan saat sedang bermain.
         scope.launch {
@@ -112,10 +127,12 @@ class PlayerConnection(
         val duration = c.duration.takeIf { it != C.TIME_UNSET && it > 0 }
             ?: ((current?.durationSec ?: 0) * 1000L)
         val state = c.playbackState
+        // Offline + lagu streaming yang belum bisa jalan: tombol putar jangan langsung berubah jadi "sedang diputar".
+        val offlineStuck = current != null && state == Player.STATE_BUFFERING && isOffline() && !playableOffline(current.videoId)
         _state.value = PlayerState(
             current = current,
-            isPlaying = c.playWhenReady && state != Player.STATE_IDLE && state != Player.STATE_ENDED,
-            isBuffering = c.playWhenReady && state == Player.STATE_BUFFERING,
+            isPlaying = c.playWhenReady && state != Player.STATE_IDLE && state != Player.STATE_ENDED && !offlineStuck,
+            isBuffering = c.playWhenReady && state == Player.STATE_BUFFERING && !offlineStuck,
             durationMs = duration,
             hasNext = c.hasNextMediaItem(),
             hasPrevious = c.hasPreviousMediaItem(),
@@ -126,6 +143,14 @@ class PlayerConnection(
             error = c.playerError?.let { describeError(it) },
         )
         _position.value = c.currentPosition.coerceAtLeast(0L)
+    }
+
+    private fun isOffline(): Boolean = try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        caps == null || !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    } catch (e: Exception) {
+        false
     }
 
     private fun withController(block: (MediaController) -> Unit) {
@@ -183,8 +208,7 @@ class PlayerConnection(
     }
 
     fun togglePlay() = withController { c ->
-        val active = c.playWhenReady &&
-            c.playbackState != Player.STATE_IDLE && c.playbackState != Player.STATE_ENDED
+        val active = _state.value.isPlaying
         if (active) {
             c.pause()
         } else {

@@ -153,13 +153,49 @@ suspend fun InnerTube.searchAll(query: String): SearchResults {
     val all = LinkedHashMap<String, SearchHit>()
     root.findAll("musicResponsiveListItemRenderer").forEach { all.add(parseHit(it)) }
 
-    var topList = top.values.take(4)
+    var topList: List<SearchHit> = top.values.take(4)
     // Tanpa kartu: hasil pertama dianggap yang teratas.
     if (topList.isEmpty()) topList = all.values.take(1)
-    val used = topList.map { it.key }.toSet()
     // Lagu yang sama bisa punya beberapa videoId (versi audio / video). Judul + artis yang sama dianggap satu:
     // yang di Teratas atau yang muncul lebih dulu dipertahankan, sisanya disembunyikan dari "Lainnya".
-    fun songSig(s: SongItem) = "${s.title.trim().lowercase()}|${s.artist.trim().lowercase()}"
+    // Tanda versi yang tidak mengubah lagunya, mis. "(Official)", "(Official Video)", "[Lyrics]", "(Audio)",
+    // dibuang saat membandingkan. Versi lain seperti "Live", "Remix", "Slowed", "Indonesia Version" tetap dianggap berbeda.
+    val noiseTag = Regex(
+        "\\s*[(\\[](?:official|video|audio|lyrics?|lirik|visuali[sz]er|music video|mv|hd|hq|4k|remastered)[^)\\]]*[)\\]]",
+        RegexOption.IGNORE_CASE,
+    )
+    fun cleanArtist(s: SongItem) =
+        s.artist.replace(Regex("\\s*-\\s*topic$", RegexOption.IGNORE_CASE), "").trim().lowercase()
+    fun songSig(s: SongItem): String {
+        val title = s.title.replace(noiseTag, "").trim().lowercase()
+        return "$title|${cleanArtist(s)}"
+    }
+    // Teratas untuk pencarian judul lagu: hanya 1 lagu, yaitu versi aslinya (judul + artis sama dengan hasil
+    // teratas, bukan live / remix / slowed / dll kecuali memang diketik) dengan durasi paling pendek.
+    // Kalau teratasnya artis / album / playlist, daftar Teratas tidak diubah.
+    (topList.firstOrNull() as? SearchHit.Track)?.song?.let { head ->
+        val q = query.lowercase()
+        val markers = listOf(
+            "live", "remix", "slowed", "sped up", "speed up", "nightcore", "acoustic", "instrumental",
+            "karaoke", "cover", "reverb", "8d", "radio edit", "version", "mix", "demo", "edit", "piano",
+            "unplugged", "mashup", "ver\\.",
+        ).filter { it !in q }
+        val markerRe = markers.takeIf { it.isNotEmpty() }
+            ?.let { Regex("\\b(" + it.joinToString("|") + ")(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE) }
+        // "Album Version" / "Single Version" tetap versi asli, jadi tidak dihitung sebagai tanda versi lain.
+        val plainVersion = Regex("(album|single) version", RegexOption.IGNORE_CASE)
+        fun baseTitle(s: SongItem) = s.title.replace(noiseTag, "").trim().lowercase()
+        val pool = (topList.filterIsInstance<SearchHit.Track>() + all.values.filterIsInstance<SearchHit.Track>())
+            .map { it.song }
+            .distinctBy { it.videoId }
+        val best = pool
+            .filter { baseTitle(it) == baseTitle(head) && cleanArtist(it) == cleanArtist(head) }
+            .filter { markerRe == null || !markerRe.containsMatchIn(it.title.replace(plainVersion, "")) }
+            .filter { it.durationSec >= 60 }
+            .minByOrNull { it.durationSec }
+        topList = listOf(SearchHit.Track(best ?: head))
+    }
+    val used = topList.map { it.key }.toSet()
     val seenSongs = HashSet<String>()
     topList.filterIsInstance<SearchHit.Track>().forEach { seenSongs.add(songSig(it.song)) }
     val rest = all.values.filter { it.key !in used }.filter { hit ->

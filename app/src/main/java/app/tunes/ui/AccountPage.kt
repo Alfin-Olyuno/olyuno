@@ -134,8 +134,8 @@ private fun LikedRow(count: Int, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
+            .softClickable(pressedScale = 0.985f, shape = RoundedCornerShape(18.dp), onClick = onClick)
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -221,7 +221,7 @@ fun ActionSheetFooterRow(
     emphasized: Boolean = false,
     chevron: Boolean = false,
 ) {
-    Box(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Box(Modifier.fillMaxWidth().softClickable(onClick = onClick)) {
         Text(
             label,
             style = MaterialTheme.typography.titleMedium,

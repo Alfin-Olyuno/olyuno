@@ -81,6 +81,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import app.tunes.i18n.t
+import app.tunes.i18n.failMessage
 import app.tunes.i18n.userMessage
 
 sealed interface DeviceSongsState {
@@ -103,7 +104,18 @@ sealed interface SearchState {
     data object Idle : SearchState
     data object Loading : SearchState
     data class Error(val message: String) : SearchState
-    data class Results(val results: SearchResults) : SearchState
+    /** Pencarian selesai tapi tidak ada yang cocok untuk [query]. */
+    data class Empty(val query: String) : SearchState
+    /**
+     * [fixed] != null: hasil untuk kata hasil koreksi, [original] = yang diketik user.
+     * [fromCache]: hasil diambil dari cache sesi ini (tanpa permintaan jaringan).
+     */
+    data class Results(
+        val results: SearchResults,
+        val fixed: String? = null,
+        val original: String? = null,
+        val fromCache: Boolean = false,
+    ) : SearchState
 }
 
 // Cari lagu: berapa kandidat teratas yang dicocokkan ke lirik asli, dari sumber mana saja, dan batasnya.
@@ -133,7 +145,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val innerTube = container.innerTube
     private val repo = container.songs
 
-    private val connection = PlayerConnection(app, viewModelScope)
+    private val connection = PlayerConnection(app, viewModelScope) { id ->
+        id.isLocalId() ||
+            container.downloads.entries.value.any { it.done && it.song.videoId == id }
+    }
     val player: StateFlow<PlayerState> = connection.state
 
     /** Posisi lagu (ms), dipisah dari [player] supaya tick 500 ms tidak merekomposisi seluruh layar. */
@@ -197,16 +212,114 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         runSearch(q)
     }
 
-    private fun runSearch(q: String) {
+    // Cache hasil cari selama sesi (kata kunci huruf kecil -> hasil), supaya cari ulang langsung tampil.
+    private val searchCache = HashMap<String, SearchResults>()
+
+    // Lagu tambahan untuk filter "Lagu" (gulir sampai bawah = muat lagi).
+    private val _moreSongs = MutableStateFlow<List<SongItem>>(emptyList())
+    val moreSongs: StateFlow<List<SongItem>> = _moreSongs.asStateFlow()
+    private val _moreLoading = MutableStateFlow(false)
+    val moreLoading: StateFlow<Boolean> = _moreLoading.asStateFlow()
+    private val _moreDone = MutableStateFlow(false)
+    val moreDone: StateFlow<Boolean> = _moreDone.asStateFlow()
+    private var morePage = 0
+    private var moreJob: Job? = null
+
+    private fun resetMoreSongs() {
+        moreJob?.cancel()
+        _moreSongs.value = emptyList()
+        _moreLoading.value = false
+        _moreDone.value = false
+        morePage = 0
+    }
+
+    /** Muat lagi untuk filter Lagu: tiap panggilan satu halaman tambahan, maksimal 3 halaman. */
+    fun loadMoreSongs() {
+        val s = _search.value as? SearchState.Results ?: return
+        if (_moreLoading.value || _moreDone.value) return
+        val base = s.fixed ?: s.original ?: _query.value.trim()
+        if (base.isEmpty()) return
+        val suffixes = listOf("lagu", "terbaik", "official")
+        if (morePage >= suffixes.size) { _moreDone.value = true; return }
+        val suffix = suffixes[morePage]
+        moreJob = viewModelScope.launch {
+            _moreLoading.value = true
+            try {
+                val known = (s.results.top.filterIsInstance<app.tunes.innertube.SearchHit.Track>().map { it.song } + s.results.songs + _moreSongs.value)
+                    .map { it.videoId }.toHashSet()
+                val extra = innerTube.search("$base $suffix").filter { known.add(it.videoId) }
+                _moreSongs.value = _moreSongs.value + extra
+                morePage++
+                if (extra.isEmpty() || morePage >= suffixes.size) _moreDone.value = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _moreDone.value = true
+            } finally {
+                _moreLoading.value = false
+            }
+        }
+    }
+
+    private fun lev(a: String, b: String): Int {
+        val d = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            var prev = d[0]; d[0] = i
+            for (j in 1..b.length) {
+                val tmp = d[j]
+                d[j] = minOf(d[j] + 1, d[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1)
+                prev = tmp
+            }
+        }
+        return d[b.length]
+    }
+
+    /** Salah ketik: cari kandidat terdekat dari saran YouTube Music + riwayat pencarian. Null kalau tidak ada yang mirip. */
+    private suspend fun correctionFor(q: String): String? {
+        val n = q.lowercase().trim()
+        val pool = try { innerTube.searchSuggestions(q) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() } +
+            container.searchHistory.items.value
+        val limit = maxOf(1, n.length / 4)
+        var best: String? = null
+        var bd = Int.MAX_VALUE
+        for (cand in pool) {
+            val c = cand.lowercase().trim()
+            // Bandingkan dengan seluruh saran dan dengan tiap kata di dalamnya.
+            for (part in listOf(c) + c.split(' ')) {
+                if (part.length < 3 || part == n) continue
+                val d = lev(n, part)
+                if (d < bd) { bd = d; best = cand.trim() }
+            }
+        }
+        return if (bd in 1..limit) best else null
+    }
+
+    private fun runSearch(q: String, correct: Boolean = true) {
         suggestJob?.cancel()
         _suggestions.value = emptyList()
         searchJob?.cancel()
+        resetMoreSongs()
         searchJob = viewModelScope.launch {
+            val key = (if (correct) "" else "!") + q.lowercase()
+            val cached = searchCache[key]
+            if (cached != null) {
+                _search.value = SearchState.Results(cached, fromCache = true)
+                return@launch
+            }
             _search.value = SearchState.Loading
             _search.value = try {
                 val results = innerTube.searchAll(q)
-                if (results.isEmpty) SearchState.Error(t("Tidak ada hasil untuk \"%s\"", q))
-                else SearchState.Results(results)
+                if (!results.isEmpty) {
+                    searchCache[key] = results
+                    SearchState.Results(results)
+                } else {
+                    val fixed = if (correct) correctionFor(q) else null
+                    val fixedResults = fixed?.let { innerTube.searchAll(it) }
+                    if (fixed != null && fixedResults != null && !fixedResults.isEmpty) {
+                        searchCache[key] = fixedResults
+                        SearchState.Results(fixedResults, fixed = fixed, original = q)
+                    } else SearchState.Empty(q)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -214,6 +327,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** "Cari '<kata>' saja": cari persis yang diketik, tanpa koreksi. */
+    fun searchLiteral(q: String) {
+        _query.value = q
+        runSearch(q.trim(), correct = false)
+    }
+
+    /** Hapus semua riwayat pencarian (tombol Hapus semua di tab Cari). */
+    fun clearAllSearchHistory() = container.searchHistory.clear()
 
     /** Riwayat kata kunci pencarian, terbaru di depan. */
     val searchHistory: StateFlow<List<String>> = container.searchHistory.items
@@ -1356,7 +1478,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 null
             }
-            if (saved != null) container.account.setCustomPhoto(saved) else _messages.tryEmit(t("Gagal memakai foto ini."))
+            if (saved != null) container.account.setCustomPhoto(saved) else _messages.tryEmit(t("Foto tidak bisa dipakai."))
         }
     }
 
@@ -1690,7 +1812,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                t("Gagal mengekspor: %s", e.userMessage("kesalahan tidak dikenal"))
+                e.failMessage("Ekspor gagal", "Ekspor gagal. Coba lagi.")
             }
             _messages.tryEmit(msg)
             onDone(ok)
@@ -1744,9 +1866,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackupFormatException) {
-                t("Gagal mengimpor: %s", e.userMessage("file tidak bisa dibaca"))
+                e.failMessage("Impor gagal", "Impor gagal. File tidak terbaca.")
             } catch (e: Exception) {
-                t("Gagal mengimpor: file tidak bisa dibaca")
+                t("Impor gagal. File tidak terbaca.")
             }
             _messages.tryEmit(msg)
         }
@@ -1883,6 +2005,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun resetEq() = container.equalizer.reset()
     fun applyEqPreset(preset: app.tunes.player.EqPreset) = container.equalizer.applyPreset(preset)
     fun setEqBass(strength: Int) = container.equalizer.setBass(strength)
+    fun saveEqPreset(name: String) = container.equalizer.saveCustomPreset(name)
+    fun applyCustomEqPreset(id: String) = container.equalizer.applyCustomPreset(id)
+    fun deleteCustomEqPreset(id: String) = container.equalizer.deleteCustomPreset(id)
 
     // ------------------------------------------------------------ informasi
     /** Id pesan informasi yang sudah dibuka pengguna. */
@@ -1964,6 +2089,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val lyricsFollowLine: StateFlow<Boolean> = container.lyricsPrefs.followLine
     val lyricsTranslate: StateFlow<Boolean> = container.lyricsPrefs.translate
     val lyricsTargetLang: StateFlow<String> = container.lyricsPrefs.target
+    val lyricsRomanize: StateFlow<Boolean> = container.lyricsPrefs.romanize
+    val lyricsEngine: StateFlow<app.tunes.lyrics.TranslationEngine> = container.lyricsPrefs.engine
+    val lyricsPrompt: StateFlow<String> = container.lyricsPrefs.prompt
 
     /** Geseran waktu lirik lagu yang sedang diputar (ms); positif = lirik tampil lebih cepat. */
     val lyricsOffsetMs: StateFlow<Int> = combine(
@@ -2105,6 +2233,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setIslandShowArtist(on: Boolean) = container.islandPrefs.setShowArtist(on)
     val islandShowTitle: StateFlow<Boolean> = container.islandPrefs.showTitle
     fun setIslandShowTitle(on: Boolean) = container.islandPrefs.setShowTitle(on)
+    val islandShowLyrics: StateFlow<Boolean> = container.islandPrefs.showLyrics
+    fun setIslandShowLyrics(on: Boolean) = container.islandPrefs.setShowLyrics(on)
     val islandOnlyWhenPlaying: StateFlow<Boolean> = container.islandPrefs.onlyWhenPlaying
     fun setIslandOnlyWhenPlaying(on: Boolean) = container.islandPrefs.setOnlyWhenPlaying(on)
     val islandSwipeToSkip: StateFlow<Boolean> = container.islandPrefs.swipeToSkip
@@ -2133,7 +2263,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelSleepTimer() = container.sleepTimer.cancel()
 
     fun setLyricsTranslate(on: Boolean) = container.lyricsPrefs.setTranslate(on)
+    fun setLyricsRomanize(on: Boolean) = container.lyricsPrefs.setRomanize(on)
     fun setLyricsTargetLang(code: String) = container.lyricsPrefs.setTarget(code)
+    fun setLyricsEngine(e: app.tunes.lyrics.TranslationEngine) = container.lyricsPrefs.setEngine(e)
+    fun setLyricsPrompt(text: String) = container.lyricsPrefs.setPrompt(text)
 
     private val translateRetry = MutableStateFlow(0)
     fun retryTranslation() {
@@ -2143,14 +2276,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val lyricsTranslation: StateFlow<TranslationState> = combine(
         lyrics, lyricsTranslate, lyricsTargetLang, translateRetry, dataSaver,
     ) { ly, on, lang, _, saver -> Triple(ly, on && !saver, lang) }
-        .flatMapLatest { (ly, on, lang) ->
+        .combine(lyricsEngine) { t3, engine -> Pair(t3, engine) }
+        .combine(lyricsPrompt) { (t3, engine), prompt -> Triple(t3, engine, prompt) }
+        .flatMapLatest { (t3, engine, prompt) ->
+            val (ly, on, lang) = t3
             if (!on || ly !is LyricsState.Ready) {
                 flowOf<TranslationState>(TranslationState.Off)
             } else {
                 flow<TranslationState> {
                     emit(TranslationState.Loading)
                     try {
-                        emit(TranslationState.Done(container.translations.translate(ly.lines.map { it.text }, lang)))
+                        emit(TranslationState.Done(container.translations.translate(ly.lines.map { it.text }, lang, engine, prompt)))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        emit(TranslationState.Error)
+                    }
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(60_000), TranslationState.Off)
+
+    /** Romanisasi lirik (Gemini). Pakai penghitung coba-lagi yang sama dengan terjemahan. */
+    val lyricsRomanization: StateFlow<TranslationState> = combine(
+        lyrics, lyricsRomanize, translateRetry, dataSaver,
+    ) { ly, on, _, saver -> Pair(ly, on && !saver) }
+        .flatMapLatest { (ly, on) ->
+            if (!on || ly !is LyricsState.Ready) {
+                flowOf<TranslationState>(TranslationState.Off)
+            } else {
+                flow<TranslationState> {
+                    emit(TranslationState.Loading)
+                    try {
+                        emit(TranslationState.Done(container.translations.romanize(ly.lines.map { it.text })))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -2202,7 +2360,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.tryEmit(t("Gagal memulai radio: %s", e.userMessage("kesalahan tidak dikenal")))
+                _messages.tryEmit(e.failMessage("Radio gagal dimulai", "Radio gagal dimulai. Coba lagi."))
                 return@launch
             }
             if (radio.isEmpty()) {
@@ -2262,7 +2420,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.tryEmit(t("Gagal membuka tautan: %s", e.userMessage("kesalahan tidak dikenal")))
+                _messages.tryEmit(e.failMessage("Tautan gagal dibuka", "Tautan tidak bisa dibuka."))
             }
         }
     }
@@ -2282,6 +2440,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearUpcomingQueue() = connection.clearUpcoming()
 
     fun togglePlay() = connection.togglePlay()
+
+    /** Sumber data video untuk mode Video di halaman pemutar. */
+    fun videoDataSourceFactory() = container.caches.videoFactory()
+
+    /** Cek dulu apakah lagu punya video sebelum layout berubah. Hasil stream disimpan di cache untuk pemutar video. */
+    suspend fun checkVideo(videoId: String): app.tunes.innertube.VideoCheck = try {
+        container.streamResolver.resolveVideo(videoId)
+        app.tunes.innertube.VideoCheck.Available
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: app.tunes.innertube.NoVideoException) {
+        app.tunes.innertube.VideoCheck.None
+    } catch (e: Exception) {
+        app.tunes.innertube.VideoCheck.Error
+    }
     fun next() = connection.next()
     fun previous() = connection.previous()
     fun previousItem() = connection.previousItem()

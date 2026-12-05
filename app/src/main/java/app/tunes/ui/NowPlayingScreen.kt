@@ -106,6 +106,7 @@ import androidx.media3.common.Player
 import app.tunes.MainViewModel
 import app.tunes.innertube.SongItem
 import app.tunes.innertube.isLocal
+import app.tunes.innertube.isLocalId
 import app.tunes.player.PlayerState
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -132,6 +133,50 @@ fun NowPlayingScreen(
         songPalette.copy(top = top, bottom = bottom, extra1 = top, extra2 = top, extra3 = top)
     } ?: songPalette
     var showLyrics by rememberSaveable { mutableStateOf(false) }
+    // Mode Video (Audio | Video di halaman pemutar). Lagu perangkat tidak punya video, jadi otomatis balik ke Audio.
+    var videoMode by rememberSaveable { mutableStateOf(false) }
+    var videoFullscreen by remember { mutableStateOf(false) }
+    var videoRetry by remember { mutableStateOf(0) }
+    // Lagu yang sudah ketahuan tidak punya video (diingat sampai app ditutup).
+    val noVideo = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    var videoChecking by remember { mutableStateOf(false) }
+    var checkJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val videoScope = androidx.compose.runtime.rememberCoroutineScope()
+    val videoAvailable = !song.videoId.isLocalId() && song.videoId !in noVideo
+    val noVideoMsg = t("Lagu ini tidak punya video")
+    LaunchedEffect(song.videoId) {
+        checkJob?.cancel()
+        videoChecking = false
+        if (!videoAvailable) {
+            videoMode = false; videoFullscreen = false
+        } else if (videoMode) {
+            // Ganti lagu saat mode Video: cek lagu baru; kalau tidak punya video, balik ke Audio.
+            if (vm.checkVideo(song.videoId) == app.tunes.innertube.VideoCheck.None) {
+                noVideo.add(song.videoId); videoMode = false; videoFullscreen = false
+                TopMessages.show(noVideoMsg)
+            }
+        }
+    }
+    // Ketuk Video: cek dulu (spinner di pil), baru layout berubah. Tidak ada video = pesan dan tetap Audio.
+    val onVideoPick: (Boolean) -> Unit = { want ->
+        if (!want) {
+            checkJob?.cancel(); videoChecking = false; videoMode = false; videoFullscreen = false
+        } else if (!videoMode && !videoChecking) {
+            val id = song.videoId
+            videoChecking = true
+            checkJob = videoScope.launch {
+                val r = vm.checkVideo(id)
+                videoChecking = false
+                if (r == app.tunes.innertube.VideoCheck.None) {
+                    noVideo.add(id); TopMessages.show(noVideoMsg)
+                } else {
+                    videoMode = true // Available atau Error (kotak video + coba lagi)
+                }
+            }
+        }
+    }
+    val videoHolder = rememberVideoHolder(vm, song, active = videoAvailable && videoMode && (!showLyrics || videoFullscreen), retryKey = videoRetry)
+    VideoSyncEffect(vm, videoHolder, state.isPlaying)
     // Halaman "Bagikan video" (dibuka dari menu lirik > Bagikan > Bagikan video).
     var showShareVideo by remember { mutableStateOf(false) }
     // Background tampilan lirik: nyala = tanpa panel; mati = panel warna di sekitar teks lirik (thumbnail tetap ada).
@@ -258,6 +303,15 @@ fun NowPlayingScreen(
                         onClose = onClose,
                         listState = listState,
                         navBottom = navBottom,
+                        videoMode = videoMode,
+                        videoAvailable = videoAvailable,
+                        videoChecking = videoChecking,
+                        onVideoMode = onVideoPick,
+                        onVideoDisabled = { TopMessages.show(noVideoMsg) },
+                        videoHolder = videoHolder,
+                        videoFullscreen = videoFullscreen,
+                        onVideoFullscreen = { videoFullscreen = true },
+                        onVideoRetry = { videoRetry++ },
                     )
                 }
 
@@ -307,8 +361,14 @@ fun NowPlayingScreen(
                                 t("Lirik"),
                                 selected = selectedTab == NavTab.Lyrics,
                                 onClick = {
-                                    selectedTab = NavTab.Lyrics
-                                    showLyrics = true
+                                    if (showLyrics) {
+                                        // Sudah di halaman lirik: ketuk lagi = kembali ke halaman pemutar (sama seperti tombol Kembali).
+                                        showLyrics = false
+                                        selectedTab = null
+                                    } else {
+                                        selectedTab = NavTab.Lyrics
+                                        showLyrics = true
+                                    }
                                 },
                             )
                             PillButton(
@@ -345,6 +405,16 @@ fun NowPlayingScreen(
             }
         }
     }
+    }
+    if (videoFullscreen && videoHolder != null) {
+        VideoFullscreen(
+            vm = vm,
+            holder = videoHolder,
+            song = song,
+            state = state,
+            onClose = { videoFullscreen = false },
+            onRetry = { videoRetry++ },
+        )
     }
     if (showShareVideo) {
         androidx.compose.ui.window.Dialog(
@@ -472,6 +542,15 @@ private fun PlayerPage(
     onClose: () -> Unit,
     listState: androidx.compose.foundation.lazy.LazyListState,
     navBottom: androidx.compose.ui.unit.Dp,
+    videoMode: Boolean,
+    videoAvailable: Boolean,
+    videoChecking: Boolean,
+    onVideoMode: (Boolean) -> Unit,
+    onVideoDisabled: () -> Unit,
+    videoHolder: VideoHolder?,
+    videoFullscreen: Boolean,
+    onVideoFullscreen: () -> Unit,
+    onVideoRetry: () -> Unit,
 ) {
     // Animasi smooth nyala: cover mengecil sedikit saat dijeda dan kembali penuh saat diputar. Mati: ukuran tetap.
     val smoothAnim = LocalSmoothAnim.current
@@ -507,28 +586,59 @@ private fun PlayerPage(
                 IconButton(onClick = onClose) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = t("Tutup"), tint = invertedIconColor() ?: LocalContentColor.current)
                 }
-                Text("Sedang diputar", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    AudioVideoPill(
+                        video = videoMode, enabled = videoAvailable, checking = videoChecking,
+                        onChange = onVideoMode, onDisabledClick = onVideoDisabled,
+                    )
+                }
                 IconButton(onClick = { showPlayerMenu = true }) {
                     Icon(Icons.Rounded.MoreHoriz, contentDescription = t("Pemutaran"), tint = invertedIconColor() ?: LocalContentColor.current)
                 }
             }
         }
 
-        // Portrait: sampul selebar layar di dalam daftar. Landscape: sampul pindah ke kolom kiri (di bawah).
+        // Portrait: sampul selebar layar di dalam daftar; mode Video: berubah mulus jadi video 16:9.
         if (!landscape) item {
-            Artwork(
-                url = song.thumbnail,
-                modifier = Modifier
+            val showVideo = videoMode && videoHolder != null
+            // Simpan holder terakhir selama animasi keluar (balik ke Audio): videoHolder sudah null saat itu.
+            var lastHolder by remember { mutableStateOf<VideoHolder?>(null) }
+            if (videoHolder != null) lastHolder = videoHolder
+            val aspect by animateFloatAsState(if (showVideo) 16f / 9f else 1f, smoothSpec(tween(550)), label = "stageAspect")
+            val sidePad by androidx.compose.animation.core.animateDpAsState(if (showVideo) 16.dp else 28.dp, smoothSpec(tween(550)), label = "stagePad")
+            val corner by androidx.compose.animation.core.animateDpAsState(if (showVideo) 20.dp else 28.dp, smoothSpec(tween(550)), label = "stageCorner")
+            val shape = RoundedCornerShape(corner)
+            Box(
+                Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 28.dp, vertical = 16.dp)
-                    .aspectRatio(1f)
+                    .padding(horizontal = sidePad, vertical = 16.dp)
+                    .aspectRatio(aspect)
                     .graphicsLayer {
                         scaleX = coverScale.value
                         scaleY = coverScale.value
                     }
-                    .shadow(14.dp, RoundedCornerShape(28.dp)),
-                shape = RoundedCornerShape(28.dp),
-            )
+                    .shadow(14.dp, shape)
+                    .clip(shape),
+            ) {
+                Artwork(url = song.thumbnail, modifier = Modifier.fillMaxSize(), shape = shape)
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showVideo,
+                    enter = smoothEnter(fadeIn(tween(450))),
+                    exit = smoothExit(fadeOut(tween(300))),
+                ) {
+                    lastHolder?.let { h ->
+                        VideoStage(
+                            vm = vm,
+                            holder = h,
+                            isPlaying = state.isPlaying,
+                            surfaceEnabled = !videoFullscreen,
+                            onFullscreen = onVideoFullscreen,
+                            onRetry = onVideoRetry,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
         }
 
         item {
@@ -645,17 +755,33 @@ private fun PlayerPage(
                     .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 92.dp + navBottom),
                 contentAlignment = Alignment.Center,
             ) {
-                Artwork(
-                    url = song.thumbnail,
-                    modifier = Modifier
-                        .aspectRatio(1f)
-                        .graphicsLayer {
-                            scaleX = coverScale.value
-                            scaleY = coverScale.value
-                        }
-                        .shadow(14.dp, RoundedCornerShape(24.dp)),
-                    shape = RoundedCornerShape(24.dp),
-                )
+                if (videoMode && videoHolder != null) {
+                    VideoStage(
+                        vm = vm,
+                        holder = videoHolder,
+                        isPlaying = state.isPlaying,
+                        surfaceEnabled = !videoFullscreen,
+                        onFullscreen = onVideoFullscreen,
+                        onRetry = onVideoRetry,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .shadow(14.dp, RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(20.dp)),
+                    )
+                } else {
+                    Artwork(
+                        url = song.thumbnail,
+                        modifier = Modifier
+                            .aspectRatio(1f)
+                            .graphicsLayer {
+                                scaleX = coverScale.value
+                                scaleY = coverScale.value
+                            }
+                            .shadow(14.dp, RoundedCornerShape(24.dp)),
+                        shape = RoundedCornerShape(24.dp),
+                    )
+                }
             }
             LazyColumn(
                 state = listState,
@@ -802,6 +928,9 @@ private fun LyricsPage(
     val targetLang by vm.lyricsTargetLang.collectAsStateWithLifecycle()
     val translation by vm.lyricsTranslation.collectAsStateWithLifecycle()
     val translatedLines = (translation as? app.tunes.lyrics.TranslationState.Done)?.lines
+    val romanizeOn by vm.lyricsRomanize.collectAsStateWithLifecycle()
+    val romanization by vm.lyricsRomanization.collectAsStateWithLifecycle()
+    val romanLines = (romanization as? app.tunes.lyrics.TranslationState.Done)?.lines
     val lyricsContext = LocalContext.current
     // Teks lirik (+ terjemahan) untuk disalin / dibagikan; null kalau lirik belum siap.
     val readyText = {
@@ -817,6 +946,8 @@ private fun LyricsPage(
             onFollowLineChange = vm::setLyricsFollowLine,
             translate = translateOn,
             onTranslateChange = vm::setLyricsTranslate,
+            romanize = romanizeOn,
+            onRomanizeChange = vm::setLyricsRomanize,
             targetLang = targetLang,
             onTargetLangChange = vm::setLyricsTargetLang,
             sourceLabel = sourceName ?: source.label,
@@ -1001,9 +1132,11 @@ private fun LyricsPage(
     // Status terjemahan: kapsul di atas layar (di bawah bilah status), tidak menggeser isi layar.
     // Pil gagal bisa ditutup dengan X (hanya untuk lagu ini); coba lagi mengembalikannya kalau masih gagal.
     var errorDismissedFor by remember { mutableStateOf<String?>(null) }
-    val translationFailed = translation is app.tunes.lyrics.TranslationState.Error
+    val translationFailed = translation is app.tunes.lyrics.TranslationState.Error ||
+        romanization is app.tunes.lyrics.TranslationState.Error
     val pillKind = when {
-        translation is app.tunes.lyrics.TranslationState.Loading -> TranslationPillKind.Loading
+        translation is app.tunes.lyrics.TranslationState.Loading ||
+            romanization is app.tunes.lyrics.TranslationState.Loading -> TranslationPillKind.Loading
         translationFailed && errorDismissedFor != song.videoId -> TranslationPillKind.Error
         else -> null
     }
@@ -1031,6 +1164,7 @@ private fun LyricsPage(
                 modifier = Modifier.fillMaxSize(),
                 follow = followLine,
                 translations = translatedLines,
+                romanization = romanLines,
                 textColor = lyricsTextColor,
                 jump = lyricsJump,
                 onJumpHandled = { lyricsJump = null },
@@ -1104,66 +1238,23 @@ private fun LyricsPage(
 
 // ---------------------------------------------------------- bagian bersama
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun SeekSection(vm: MainViewModel, state: PlayerState) {
-    var dragging by remember { mutableStateOf<Float?>(null) }
     val position by vm.position.collectAsStateWithLifecycle()
-    val duration = state.durationMs.coerceAtLeast(1L).toFloat()
     val inv = invertedIconColor()
     val accent = inv ?: MaterialTheme.colorScheme.primary
     val trackBase = inv ?: Color.White
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val dragged by source.collectIsDraggedAsState()
-    val active = pressed || dragged || dragging != null
-    // Garis tipis saat diam, membesar saat ditekan atau digeser. Tanpa bulatan penanda.
-    val barHeight by androidx.compose.animation.core.animateDpAsState(
-        if (active) 12.dp else 4.dp,
-        androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 700f),
-        label = "seekBarHeight",
-    )
-    Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
-        GuardedSlider(
-            value = (dragging ?: position.toFloat()).coerceIn(0f, duration),
-            onValueChange = { dragging = it },
-            onValueChangeFinished = {
-                dragging?.let { vm.seekTo(it.toLong()) }
-                dragging = null
-            },
-            valueRange = 0f..duration,
-            interactionSource = source,
-            thumb = { androidx.compose.foundation.layout.Spacer(Modifier.size(0.dp)) },
-            track = { sliderState ->
-                val range = sliderState.valueRange
-                val fraction = if (range.endInclusive > range.start) {
-                    (sliderState.value - range.start) / (range.endInclusive - range.start)
-                } else {
-                    0f
-                }
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(barHeight)
-                        .clip(CircleShape)
-                        .background(trackBase.copy(alpha = (if (inv != null) 0.35f else 0.24f) + if (active) 0.06f else 0f)),
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                            .fillMaxHeight()
-                            .background(accent),
-                    )
-                }
-            },
+    // key(lagu): animasi dan posisi tertahan tidak terbawa ke lagu berikutnya.
+    androidx.compose.runtime.key(state.current?.videoId) {
+        SeekBar(
+            positionMs = position,
+            durationMs = state.durationMs,
+            isPlaying = state.isPlaying,
+            accent = accent,
+            trackBase = trackBase,
+            baseTrackAlpha = if (inv != null) 0.35f else 0.24f,
+            onSeek = { vm.seekTo(it) },
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                formatTime(dragging?.toLong() ?: position),
-                style = MaterialTheme.typography.labelSmall,
-            )
-            Text(formatTime(state.durationMs), style = MaterialTheme.typography.labelSmall)
-        }
     }
 }
 
@@ -1207,11 +1298,7 @@ private fun ControlsRow(vm: MainViewModel, state: PlayerState) {
                 .pressScale(playSource, 0.92f)
                 .background(base.copy(alpha = pressGlow), CircleShape),
         ) {
-            if (state.isBuffering) {
-                ShimmerBox(Modifier.size(34.dp), CircleShape, base)
-            } else {
-                PlayPauseIcon(state.isPlaying, Modifier.size(48.dp), tint = base)
-            }
+            PlayPauseIcon(state.isPlaying, Modifier.size(48.dp), tint = base)
         }
         SmoothIconButton(onClick = vm::next, enabled = state.hasNext) {
             Icon(
@@ -1294,10 +1381,4 @@ private fun LightSystemBarIcons() {
             }
         }
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

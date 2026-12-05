@@ -34,6 +34,8 @@ import app.tunes.i18n.t
 class ChunkedYoutubeDataSource(
     private val client: OkHttpClient,
     private val resolver: StreamResolver,
+    /** true = ambil stream video progresif (mode Video), bukan audio. */
+    private val video: Boolean = false,
 ) : BaseDataSource(/* isNetwork = */ true) {
 
     private var spec: DataSpec? = null
@@ -91,7 +93,7 @@ class ChunkedYoutubeDataSource(
 
             val want = if (chunkEnd >= 0) minOf(length.toLong(), chunkEnd - position).toInt() else length
             val n = try {
-                input!!.read(buffer, offset, want)
+                (input ?: throw IOException(t("koneksi belum terbuka"))).read(buffer, offset, want)
             } catch (e: InterruptedIOException) {
                 throw e
             } catch (e: IOException) {
@@ -188,8 +190,18 @@ class ChunkedYoutubeDataSource(
     // ----------------------------------------------------------- URL & retry
 
     private fun resolve(refresh: Boolean): AudioStream {
-        if (refresh) resolver.invalidate(videoId)
-        return runBlocking { resolver.resolve(videoId) }
+        if (refresh) { if (video) resolver.invalidateVideo(videoId) else resolver.invalidate(videoId) }
+        return try {
+            runBlocking { if (video) resolver.resolveVideo(videoId) else resolver.resolve(videoId) }
+        } catch (e: IOException) {
+            throw e
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw InterruptedIOException(t("dibatalkan"))
+        } catch (e: Exception) {
+            // Error tak terduga (mis. saat offline) dijadikan IOException supaya ditangani pemutar, bukan menutup app.
+            throw InnerTubeException(t("Gagal mengambil stream"), e)
+        }
     }
 
     /** Minta URL baru. Kegagalan resolve diabaikan (URL lama dicoba lagi); format berubah = menyerah. */
