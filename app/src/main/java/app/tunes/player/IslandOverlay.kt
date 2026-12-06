@@ -570,10 +570,17 @@ class IslandOverlay(
             onDrag = { f -> elapsed?.text = fmt((f * durationMs()).toLong()) }
             onSeek = { f ->
                 val d = durationMs()
-                if (d > 0) player.seekTo((f * d).toLong())
+                if (d > 0) {
+                    val ms = (f * d).toLong()
+                    elapsed?.text = fmt(ms)
+                    // Pindah posisi tidak butuh play: pemutar yang belum disiapkan disiapkan dulu tanpa memutar.
+                    if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                    player.seekTo(ms)
+                    scheduleCollapse()
+                }
             }
         }
-        exl.addView(sk, FrameLayout.LayoutParams(0, dp(22), Gravity.TOP or Gravity.LEFT))
+        exl.addView(sk, FrameLayout.LayoutParams(0, dp(32), Gravity.TOP or Gravity.LEFT))
 
         val el = TextView(c).apply { styleTime() }
         val tt = TextView(c).apply { styleTime() }
@@ -843,7 +850,7 @@ class IslandOverlay(
             val lp = it.layoutParams as FrameLayout.LayoutParams
             lp.width = baseW - dp(32)
             lp.leftMargin = dp(16)
-            lp.topMargin = dp(74)
+            lp.topMargin = dp(69)
             it.layoutParams = lp
         }
         lyric?.let {
@@ -1456,9 +1463,13 @@ class IslandOverlay(
         val dur = durationMs()
         val pos = player.currentPosition.coerceAtLeast(0L).let { if (dur > 0) it.coerceAtMost(dur) else it }
         val sk = seek ?: return
+        sk.hasDuration = dur > 0
         if (!sk.dragging) {
-            sk.progress = if (dur > 0) pos.toFloat() / dur else 0f
-            elapsed?.text = fmt(pos)
+            val tgt = if (dur > 0) pos.toFloat() / dur else 0f
+            if (!sk.holding(tgt, dur)) {
+                sk.progress = tgt
+                elapsed?.text = fmt(pos)
+            }
         }
         total?.text = fmt(dur)
     }
@@ -2327,7 +2338,16 @@ private class CurtainView(ctx: Context, private val right: Boolean, iconRes: Int
     }
 }
 
-/** Seek bar tipis yang bisa digeser; titik muncul saat disentuh. */
+/**
+ * Garis durasi kartu besar, perilakunya sama dengan garis durasi di halaman pemutar (`ui/SeekBar.kt`):
+ *  - ketuk di mana saja: langsung loncat ke titik itu (hanya ketukan murni: satu jari, tidak bergeser lebih dari
+ *    ambang sentuh, dilepas sebelum batas tekan lama);
+ *  - geser mendatar dari mana saja: loncat ke jari lalu mengikutinya, nilai dikirim sekali saat dilepas;
+ *  - gerakan menegak lebih dulu (tarik kartu) dan sentuhan dua jari tidak mengubah posisi;
+ *  - garis membesar 4dp ke 12dp saat ditekan atau digeser, tanpa bulatan; ujung isian selalu bulat;
+ *  - setelah dilepas, posisi ditahan sampai pemutar benar-benar pindah, jadi garis tidak kedip mundur;
+ *  - lagu tanpa durasi: tidak bisa disentuh.
+ */
 private class SeekBarView(ctx: Context) : View(ctx) {
     var progress: Float = 0f
         set(v) {
@@ -2341,82 +2361,146 @@ private class SeekBarView(ctx: Context) : View(ctx) {
         }
     var dragging = false
         private set
+    var hasDuration = false
     var onSeek: ((Float) -> Unit)? = null
     var onDrag: ((Float) -> Unit)? = null
 
     private val d = ctx.resources.displayMetrics.density
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+    private val tapTimeout = ViewConfiguration.getLongPressTimeout().toLong()
     private var downX = 0f
     private var downY = 0f
     private var grabbed = false
+    private var tapOk = false
+    private var pressed = false
+    private var held: Float? = null
+    private var heldAt = 0L
+    private var thick = 4f
+    private var thickAnim: ValueAnimator? = null
     var track: Int = 0x38FFFFFF
         set(v) {
             field = v
-            trackPaint.color = v
             invalidate()
         }
-    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x38FFFFFF }
+    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
-    override fun onDraw(canvas: Canvas) {
-        val h = (if (dragging) 6f else 4f) * d
-        val cy = height / 2f
-        rect.set(0f, cy - h / 2, width.toFloat(), cy + h / 2)
-        canvas.drawRoundRect(rect, h / 2, h / 2, trackPaint)
-        fill.color = accent
-        val x = width * progress
-        rect.set(0f, cy - h / 2, x, cy + h / 2)
-        canvas.drawRoundRect(rect, h / 2, h / 2, fill)
-        if (dragging) canvas.drawCircle(x, cy, 6f * d, fill)
-    }
-
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        when (e.actionMasked) {
-            // Sentuhan yang mulai di seek bar milik seek bar: kartu besar tidak boleh ikut menangkap geseran
-            // mendatar dan mengecil (itu hanya untuk geseran di luar seek bar). Ketukan biasa tetap tidak
-            // memindahkan lagu; harus digeser mendatar.
-            MotionEvent.ACTION_DOWN -> {
-                downX = e.x
-                downY = e.y
-                grabbed = true
-                parent?.requestDisallowInterceptTouchEvent(true)
-            }
-            MotionEvent.ACTION_MOVE -> {
-                if (!dragging && grabbed) {
-                    val dx = kotlin.math.abs(e.x - downX)
-                    val dy = kotlin.math.abs(e.y - downY)
-                    if (dy > slop && dy >= dx) {
-                        // Gerakan menegak lebih dulu: bukan geseran seek. Serahkan ke kartu (tarik ke bawah / ke atas).
-                        grabbed = false
-                        parent?.requestDisallowInterceptTouchEvent(false)
-                    } else if (dx > slop && dx > dy) {
-                        dragging = true
-                        invalidate()
-                    }
-                }
-                if (dragging) move(e.x)
-            }
-            MotionEvent.ACTION_UP -> {
-                if (dragging) {
-                    dragging = false
-                    progress = (e.x / width).coerceIn(0f, 1f)
-                    onSeek?.invoke(progress)
-                }
-                grabbed = false
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                dragging = false
-                grabbed = false
-                invalidate()
-            }
+    /**
+     * Dipanggil tiap tick dengan posisi pemutar [target] (0..1). true = masih menahan posisi hasil geser/ketuk
+     * (jangan timpa progress). Tahanan lepas begitu pemutar dekat dengan tujuan (1 detik) atau lewat 1,5 detik.
+     */
+    fun holding(target: Float, durationMs: Long): Boolean {
+        val h = held ?: return false
+        val timeout = android.os.SystemClock.uptimeMillis() - heldAt > 1500L
+        if (timeout || kotlin.math.abs(target - h) * durationMs <= 1000f) {
+            held = null
+            return false
         }
         return true
     }
 
-    private fun move(x: Float) {
-        if (width <= 0) return
-        progress = (x / width).coerceIn(0f, 1f)
-        onDrag?.invoke(progress)
+    private fun setActive(on: Boolean) {
+        if (pressed == on) return
+        pressed = on
+        thickAnim?.cancel()
+        thickAnim = ValueAnimator.ofFloat(thick, if (on) 12f else 4f).apply {
+            duration = 180
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                thick = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val h = thick * d
+        val cy = height / 2f
+        val a = ((track ushr 24) + (if (pressed) 15 else 0)).coerceAtMost(255)
+        trackPaint.color = (a shl 24) or (track and 0xFFFFFF)
+        rect.set(0f, cy - h / 2, width.toFloat(), cy + h / 2)
+        canvas.drawRoundRect(rect, h / 2, h / 2, trackPaint)
+        if (progress > 0f) {
+            fill.color = accent
+            // Lebar minimal setebal garis supaya ujung tetap bulat di awal lagu.
+            val x = maxOf(width * progress, h).coerceAtMost(width.toFloat())
+            rect.set(0f, cy - h / 2, x, cy + h / 2)
+            canvas.drawRoundRect(rect, h / 2, h / 2, fill)
+        }
+    }
+
+    private fun finish(x: Float) {
+        val f = (x / width.coerceAtLeast(1)).coerceIn(0f, 1f)
+        progress = f
+        held = f
+        heldAt = android.os.SystemClock.uptimeMillis()
+        onSeek?.invoke(f)
+    }
+
+    private fun reset() {
+        dragging = false
+        grabbed = false
+        tapOk = false
+        setActive(false)
+        invalidate()
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                // Lagu belum punya durasi: abaikan seluruh gestur ini.
+                if (!hasDuration) return false
+                downX = e.x
+                downY = e.y
+                grabbed = true
+                tapOk = true
+                setActive(true)
+                // Sentuhan yang mulai di sini milik seek bar: kartu besar tidak boleh ikut menangkap geseran
+                // mendatar dan mengecil, kecuali gerakan menegak (diserahkan di ACTION_MOVE).
+                parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // Jari kedua: batalkan tanpa seek.
+                if (grabbed || dragging) {
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    reset()
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!grabbed) return true
+                val dx = kotlin.math.abs(e.x - downX)
+                val dy = kotlin.math.abs(e.y - downY)
+                if (!dragging) {
+                    if (dx > slop || dy > slop) tapOk = false
+                    if (dy > slop && dy >= dx) {
+                        // Gerakan menegak lebih dulu: bukan geseran seek. Serahkan ke kartu (tarik ke bawah / ke atas).
+                        parent?.requestDisallowInterceptTouchEvent(false)
+                        reset()
+                    } else if (dx > slop && dx > dy * 1.5f) {
+                        // Loncat ke jari lalu mengikutinya (bukan relatif).
+                        dragging = true
+                        held = null
+                    }
+                }
+                if (dragging && width > 0) {
+                    progress = (e.x / width).coerceIn(0f, 1f)
+                    onDrag?.invoke(progress)
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                if (dragging) {
+                    dragging = false
+                    finish(e.x)
+                } else if (grabbed && tapOk && e.eventTime - e.downTime <= tapTimeout) {
+                    // Ketukan murni: loncat ke titik yang diketuk.
+                    finish(e.x)
+                }
+                reset()
+            }
+            MotionEvent.ACTION_CANCEL -> reset()
+        }
+        return true
     }
 }
