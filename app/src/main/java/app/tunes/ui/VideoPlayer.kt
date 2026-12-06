@@ -1,9 +1,13 @@
 package app.tunes.ui
 
 import android.app.Activity
+import android.view.ViewGroup
+import android.content.ContextWrapper
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.view.TextureView
 import androidx.annotation.OptIn
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
@@ -48,6 +52,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -64,6 +70,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -291,154 +298,187 @@ fun VideoFullscreen(
     onClose: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    val activity = LocalContext.current as? Activity
+    val activity = LocalContext.current.findActivity()
     DisposableEffect(Unit) {
         val old = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose { activity?.requestedOrientation = old }
     }
-    Dialog(
-        onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    // Layar penuh digambar sebagai lapisan di atas jendela Activity (bukan Dialog), karena jendela Dialog
+    // di beberapa perangkat tetap menyisakan bingkai (tepi atas/bawah/samping bolong). Jendela Activity
+    // sudah edge-to-edge, jadi di sini cukup sembunyikan bar sistem dan izinkan layout sampai area notch.
+    DisposableEffect(activity) {
+        val act = activity ?: return@DisposableEffect onDispose {}
+        val w = act.window
+        val oldCutout = if (android.os.Build.VERSION.SDK_INT >= 28) w.attributes.layoutInDisplayCutoutMode else 0
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            w.attributes = w.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    if (android.os.Build.VERSION.SDK_INT >= 30) {
+                        android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    } else {
+                        android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+            }
+        }
+        val ctrl = WindowInsetsControllerCompat(w, w.decorView)
+        ctrl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        ctrl.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            ctrl.show(WindowInsetsCompat.Type.systemBars())
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                w.attributes = w.attributes.apply { layoutInDisplayCutoutMode = oldCutout }
+            }
+        }
+    }
+    val parent = rememberCompositionContext()
+    val songNow = rememberUpdatedState(song)
+    val stateNow = rememberUpdatedState(state)
+    val closeNow = rememberUpdatedState(onClose)
+    val retryNow = rememberUpdatedState(onRetry)
+    DisposableEffect(activity) {
+        val act = activity ?: return@DisposableEffect onDispose {}
+        val decor = act.window.decorView as? ViewGroup ?: return@DisposableEffect onDispose {}
+        val overlay = ComposeView(act).apply {
+            setParentCompositionContext(parent)
+            setContent {
+                BackHandler { closeNow.value() }
+                VideoFullscreenBody(
+                    vm = vm,
+                    holder = holder,
+                    song = songNow.value,
+                    state = stateNow.value,
+                    onClose = { closeNow.value() },
+                    onRetry = { retryNow.value() },
+                )
+            }
+        }
+        decor.addView(overlay, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        onDispose { decor.removeView(overlay) }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+@Composable
+private fun VideoFullscreenBody(
+    vm: MainViewModel,
+    holder: VideoHolder,
+    song: SongItem,
+    state: PlayerState,
+    onClose: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    var controls by remember { mutableStateOf(true) }
+    var touch by remember { mutableStateOf(0) }
+    LaunchedEffect(controls, touch) {
+        if (controls) {
+            delay(3000)
+            controls = false
+        }
+    }
+    val lyrics by vm.lyrics.collectAsStateWithLifecycle()
+    val offset by vm.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val position by vm.position.collectAsStateWithLifecycle()
+    val line = remember(lyrics, position, offset) { currentLyricLine(lyrics, position + offset) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                controls = !controls
+                touch++
+            },
     ) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        DisposableEffect(window) {
-            if (window != null) {
-                // Jendela dialog harus menutup SELURUH layar (di bawah status bar, nav bar, dan notch kamera),
-                // kalau tidak, tampilan aplikasi di belakang kelihatan di tepi video.
-                window.setLayout(
-                    android.view.WindowManager.LayoutParams.MATCH_PARENT,
-                    android.view.WindowManager.LayoutParams.MATCH_PARENT,
-                )
-                window.addFlags(
-                    android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                        android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                )
-                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
-                if (android.os.Build.VERSION.SDK_INT >= 28) {
-                    window.attributes = window.attributes.apply {
-                        layoutInDisplayCutoutMode =
-                            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                            } else {
-                                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                            }
-                    }
-                }
-                WindowCompat.setDecorFitsSystemWindows(window, false)
-                WindowInsetsControllerCompat(window, window.decorView).apply {
-                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    hide(WindowInsetsCompat.Type.systemBars())
-                }
-            }
-            onDispose {}
+        VideoSurface(holder, true, Modifier.fillMaxSize().alpha(if (holder.ready) 1f else 0f))
+        if (holder.buffering && !holder.failed) {
+            OlyunoSpinner(Modifier.align(Alignment.Center), size = 36.dp)
         }
-        var controls by remember { mutableStateOf(true) }
-        var touch by remember { mutableStateOf(0) }
-        LaunchedEffect(controls, touch) {
-            if (controls) {
-                delay(3000)
-                controls = false
-            }
-        }
-        val lyrics by vm.lyrics.collectAsStateWithLifecycle()
-        val offset by vm.lyricsOffsetMs.collectAsStateWithLifecycle()
-        val position by vm.position.collectAsStateWithLifecycle()
-        val line = remember(lyrics, position, offset) { currentLyricLine(lyrics, position + offset) }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                    controls = !controls
-                    touch++
-                },
-        ) {
-            VideoSurface(holder, true, Modifier.fillMaxSize().alpha(if (holder.ready) 1f else 0f))
-            if (holder.buffering && !holder.failed) {
-                OlyunoSpinner(Modifier.align(Alignment.Center), size = 36.dp)
-            }
-            if (holder.failed) {
-                Text(
-                    t("Ketuk untuk coba lagi"),
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.Center).clickable(onClick = onRetry).padding(16.dp),
-                )
-            }
-            // Subtitle: naik-turun halus mengikuti kontrol, dan ganti baris dengan pudar silang (ikut Animasi smooth).
-            val subtitleBottom by animateDpAsState(
-                if (controls) 72.dp else 28.dp,
-                smoothSpec(tween(250, easing = FastOutSlowInEasing)),
-                label = "fsSubtitleBottom",
+        if (holder.failed) {
+            Text(
+                t("Ketuk untuk coba lagi"),
+                color = Color.White,
+                modifier = Modifier.align(Alignment.Center).clickable(onClick = onRetry).padding(16.dp),
             )
-            Crossfade(
-                targetState = line,
-                modifier = Modifier.fillMaxSize(),
-                animationSpec = smoothSpec(tween(180)),
-                label = "fsSubtitle",
-            ) { l ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                    if (l.isNotBlank()) {
-                        Text(
-                            l,
-                            color = Color.White,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 48.dp, end = 48.dp, bottom = subtitleBottom),
-                        )
-                    }
+        }
+        // Subtitle: naik-turun halus mengikuti kontrol, dan ganti baris dengan pudar silang (ikut Animasi smooth).
+        val subtitleBottom by animateDpAsState(
+            if (controls) 72.dp else 28.dp,
+            smoothSpec(tween(250, easing = FastOutSlowInEasing)),
+            label = "fsSubtitleBottom",
+        )
+        Crossfade(
+            targetState = line,
+            modifier = Modifier.fillMaxSize(),
+            animationSpec = smoothSpec(tween(180)),
+            label = "fsSubtitle",
+        ) { l ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                if (l.isNotBlank()) {
+                    Text(
+                        l,
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 48.dp, end = 48.dp, bottom = subtitleBottom),
+                    )
                 }
             }
-            AnimatedVisibility(
-                visible = controls,
-                modifier = Modifier.fillMaxSize(),
-                enter = smoothEnter(fadeIn(tween(250))),
-                exit = smoothExit(fadeOut(tween(200))),
+        }
+        AnimatedVisibility(
+            visible = controls,
+            modifier = Modifier.fillMaxSize(),
+            enter = smoothEnter(fadeIn(tween(250))),
+            exit = smoothExit(fadeOut(tween(200))),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(0.4f), Color.Transparent, Color.Transparent, Color.Black.copy(0.5f)))),
             ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(Brush.verticalGradient(listOf(Color.Black.copy(0.4f), Color.Transparent, Color.Transparent, Color.Black.copy(0.5f)))),
+                Row(Modifier.align(Alignment.TopStart).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlassButton(Icons.Rounded.FullscreenExit, t("Tutup"), 40.dp, onClick = onClose)
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(song.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(song.artist, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.Center),
+                    horizontalArrangement = Arrangement.spacedBy(26.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(Modifier.align(Alignment.TopStart).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        GlassButton(Icons.Rounded.FullscreenExit, t("Tutup"), 40.dp, onClick = onClose)
-                        Column(Modifier.padding(start = 12.dp)) {
-                            Text(song.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(song.artist, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Row(
-                        Modifier.align(Alignment.Center),
-                        horizontalArrangement = Arrangement.spacedBy(26.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        GlassButton(Icons.Rounded.SkipPrevious, t("Sebelumnya"), 48.dp, onClick = { vm.previous(); touch++ })
-                        GlassButton(
-                            Icons.Rounded.PlayArrow,
-                            t("Putar / jeda"), 60.dp,
-                            onClick = { vm.togglePlay(); touch++ },
-                            playing = state.isPlaying,
-                        )
-                        GlassButton(Icons.Rounded.SkipNext, t("Berikutnya"), 48.dp, onClick = { vm.next(); touch++ })
-                    }
-                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
-                        SeekBar(
-                            positionMs = position,
-                            durationMs = state.durationMs,
-                            isPlaying = state.isPlaying,
-                            accent = Color.White,
-                            trackBase = Color.White,
-                            baseTrackAlpha = 0.28f,
-                            onSeek = { vm.seekTo(it); touch++ },
-                        )
-                    }
+                    GlassButton(Icons.Rounded.SkipPrevious, t("Sebelumnya"), 48.dp, onClick = { vm.previous(); touch++ })
+                    GlassButton(
+                        Icons.Rounded.PlayArrow,
+                        t("Putar / jeda"), 60.dp,
+                        onClick = { vm.togglePlay(); touch++ },
+                        playing = state.isPlaying,
+                    )
+                    GlassButton(Icons.Rounded.SkipNext, t("Berikutnya"), 48.dp, onClick = { vm.next(); touch++ })
+                }
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
+                    SeekBar(
+                        positionMs = position,
+                        durationMs = state.durationMs,
+                        isPlaying = state.isPlaying,
+                        accent = Color.White,
+                        trackBase = Color.White,
+                        baseTrackAlpha = 0.28f,
+                        onSeek = { vm.seekTo(it); touch++ },
+                    )
                 }
             }
         }
     }
+
 }
 
 /** Baris lirik yang sedang jalan di [posMs]; kosong kalau belum mulai atau lirik tidak tersinkron. */
