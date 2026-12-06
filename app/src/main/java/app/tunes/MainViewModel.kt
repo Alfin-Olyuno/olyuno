@@ -1485,6 +1485,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Kembali ke foto asli akun Google. */
     fun resetAccountPhoto() = container.account.setCustomPhoto(null)
 
+    // ------------------------------------------------------------ akun Olyuno (login Google lewat Supabase)
+    /** Akun Olyuno yang sedang masuk; null = belum. Terpisah dari akun YouTube Music di atas. */
+    val olyunoUser: StateFlow<app.tunes.data.OlyunoUser?> = container.olyunoAuth.user
+
+    /** Masuk ke akun Olyuno dengan Google. [activityContext] harus Context Activity; [done] dipanggil di thread utama. */
+    fun signInOlyuno(activityContext: android.content.Context, done: (app.tunes.data.SignInOutcome) -> Unit) {
+        viewModelScope.launch { done(container.olyunoAuth.signIn(activityContext)) }
+    }
+
+    fun signOutOlyuno(activityContext: android.content.Context) {
+        viewModelScope.launch { container.olyunoAuth.signOut(activityContext) }
+    }
+
     /** Dipanggil setelah login di WebView selesai; [done] menerima true kalau akun berhasil dibaca. */
     fun completeLogin(cookie: String, done: (Boolean) -> Unit) {
         viewModelScope.launch {
@@ -1748,7 +1761,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun pushPlaylistToYt(playlist: app.tunes.data.LocalPlaylist) {
         if (container.account.cookie() == null) {
-            _messages.tryEmit(t("Masuk dengan Google dulu lewat tab Anda"))
+            _messages.tryEmit(t("Hubungkan YouTube Music dulu lewat tab Anda"))
             return
         }
         viewModelScope.launch {
@@ -1757,7 +1770,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val r = container.sync.pushPlaylist(pl)
                 when {
-                    r == null -> _messages.tryEmit(t("Masuk dengan Google dulu lewat tab Anda"))
+                    r == null -> _messages.tryEmit(t("Hubungkan YouTube Music dulu lewat tab Anda"))
                     r.sent == 0 -> _messages.tryEmit(t("Tidak ada lagu YouTube Music di playlist ini untuk dikirim"))
                     else -> {
                         val base = if (r.created) {

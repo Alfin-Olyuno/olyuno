@@ -19,8 +19,8 @@ android {
         applicationId = "com.oyluno.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.1.1"
+        versionCode = 5
+        versionName = "1.2.0"
     }
 
     // Keystore release tetap (dari environment / GitHub Secrets) supaya setiap APK bisa dipasang sebagai
@@ -99,4 +99,8 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    // Login akun Olyuno: Google lewat Credential Manager, ID token ditukar ke sesi Supabase.
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play)
+    implementation(libs.googleid)
 }

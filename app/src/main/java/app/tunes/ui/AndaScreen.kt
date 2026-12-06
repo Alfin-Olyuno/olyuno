@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.Mic
@@ -52,15 +53,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.tunes.data.OlyunoUser
 import app.tunes.innertube.AccountInfo
 import app.tunes.i18n.t
 
 /**
- * Halaman tab Anda. Paling atas bagian "Akun Anda": "Masuk dengan Google" (belum login) atau nama akun (ketuk = Profil Anda) + "Keluar".
+ * Halaman tab Anda. Paling atas "Akun Olyuno": masuk dengan Google (atau Google + YouTube Music) atau nama akun + keluar.
+ * Lalu bagian "YouTube Music": "Hubungkan YouTube Music" (belum) atau nama akun (ketuk = Profil Anda) + "Keluar".
  * Di bawahnya: menu dalam tiga kartu (Riwayat+Statistik+Streak+Ekualiser, Ekspor+Impor, Pengaturan+Informasi). Keluar juga ada di Pengaturan.
  */
 @Composable
 fun AndaScreen(
+    olyunoUser: OlyunoUser?,
+    onOlyunoSignIn: () -> Unit,
+    onOlyunoSignInWithYt: () -> Unit,
+    onOlyunoSignOut: () -> Unit,
     account: AccountInfo?,
     onOpenProfile: () -> Unit,
     onLogin: () -> Unit,
@@ -84,13 +91,36 @@ fun AndaScreen(
             .verticalScroll(rememberScrollState())
             .padding(top = LocalTabTopInset.current, bottom = LocalBottomInset.current),
     ) {
-        // Akun Anda: belum login = "Masuk dengan Google"; sudah login = nama akun + "Keluar".
-        SectionTitle(t("Akun Anda"))
+        // Akun Olyuno (login Google lewat Supabase), terpisah dari akun YouTube Music di bawahnya.
+        SectionTitle(t("Akun Olyuno"))
         MenuGroup {
-            if (account == null) {
+            if (olyunoUser == null) {
                 MenuItem(
                     Icons.Rounded.AccountCircle,
                     t("Masuk dengan Google"),
+                    onOlyunoSignIn,
+                    description = t("Masuk ke akun Olyuno dengan akun Google kamu."),
+                )
+                MenuDivider()
+                MenuItem(
+                    Icons.Rounded.LibraryMusic,
+                    t("Masuk dengan Google + YouTube Music"),
+                    onOlyunoSignInWithYt,
+                    description = t("Masuk ke Olyuno, lalu hubungkan YouTube Music."),
+                )
+            } else {
+                OlyunoUserRow(olyunoUser)
+                MenuDivider()
+                MenuItem(Icons.AutoMirrored.Rounded.Logout, t("Keluar dari akun Olyuno"), onOlyunoSignOut)
+            }
+        }
+        // YouTube Music: belum terhubung = "Hubungkan YouTube Music"; sudah = nama akun + "Keluar".
+        SectionTitle("YouTube Music")
+        MenuGroup {
+            if (account == null) {
+                MenuItem(
+                    Icons.Rounded.LibraryMusic,
+                    t("Hubungkan YouTube Music"),
                     onLogin,
                     description = t("Sinkronkan lagu disukai, riwayat, dan playlist dengan YouTube Music."),
                 )
@@ -286,6 +316,21 @@ internal fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit, bad
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/** Baris akun Olyuno: foto + nama + email. Hanya informasi (tidak bisa diketuk). */
+@Composable
+internal fun OlyunoUserRow(user: OlyunoUser) {
+    MenuRow(
+        leading = {
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                Artwork(url = user.photoUrl, modifier = Modifier.requiredSize(32.dp), shape = CircleShape)
+            }
+        },
+        label = user.name,
+        bold = true,
+        description = user.email,
+    )
 }
 
 /**

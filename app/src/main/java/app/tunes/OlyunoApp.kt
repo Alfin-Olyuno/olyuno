@@ -64,6 +64,7 @@ class AppContainer(context: Context) {
     val followedArtists = app.tunes.data.FollowedArtistStore(context)
     val shareExport = app.tunes.share.ShareExportManager(context, notificationPrefs)
     val account = AccountStore(context)
+    val olyunoAuth = app.tunes.data.OlyunoAuth(context)
     val appearance = AppearanceStore(context)
     val playlistLinks = app.tunes.data.PlaylistLinkStore(context)
     val sync = YtSync(innerTube, account, songs, playlistLinks)

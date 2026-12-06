@@ -93,6 +93,7 @@ fun OlyunoRoot(
     val hasCustomPhoto = vm.customAccountPhoto.collectAsStateWithLifecycle().value != null
     // Akun apa adanya (nama asli Google), untuk baris "Akun Google" di Profil Anda.
     val rawAccount by vm.account.collectAsStateWithLifecycle()
+    val olyunoUser by vm.olyunoUser.collectAsStateWithLifecycle()
     val autoSync by vm.autoSync.collectAsStateWithLifecycle()
     val historyEntries by vm.historyEntries.collectAsStateWithLifecycle()
     val eqState by vm.equalizer.collectAsStateWithLifecycle()
@@ -168,6 +169,22 @@ fun OlyunoRoot(
         }
     }
     val topMessage = remember { TopMessageState() }
+    // Masuk akun Olyuno dengan Google. [thenYouTubeMusic] = setelah berhasil, lanjut ke login YouTube Music.
+    fun signInOlyunoWith(thenYouTubeMusic: Boolean) {
+        val activity = context.findActivity() ?: return
+        vm.signInOlyuno(activity) { outcome ->
+            when (outcome) {
+                app.tunes.data.SignInOutcome.Success -> {
+                    topMessage.show(t("Berhasil masuk"))
+                    if (thenYouTubeMusic) showLogin = true
+                }
+                app.tunes.data.SignInOutcome.Cancelled -> Unit
+                app.tunes.data.SignInOutcome.NoAccount -> topMessage.show(t("Tidak ada akun Google di perangkat ini"))
+                app.tunes.data.SignInOutcome.Offline -> topMessage.show(t("Tidak ada koneksi, coba lagi"))
+                app.tunes.data.SignInOutcome.Failed -> topMessage.show(t("Gagal masuk, coba lagi"))
+            }
+        }
+    }
     val currentId = player.current?.videoId
 
     // Dari ketukan notifikasi: buka layar pemutar begitu lagu sudah terhubung.
@@ -226,6 +243,7 @@ fun OlyunoRoot(
 
     // Cadangan: pemilih file bawaan Android (tanpa izin penyimpanan).
     var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
+    var showOlyunoSignOutConfirm by rememberSaveable { mutableStateOf(false) }
     var logoutAfterExport by rememberSaveable { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -375,6 +393,10 @@ fun OlyunoRoot(
                         onOpenSmart = { libraryPage = 7 },
                     )
                     else -> AndaScreen(
+                        olyunoUser = olyunoUser,
+                        onOlyunoSignIn = { signInOlyunoWith(false) },
+                        onOlyunoSignInWithYt = { signInOlyunoWith(true) },
+                        onOlyunoSignOut = { showOlyunoSignOutConfirm = true },
                         account = account,
                         onOpenProfile = {
                             profileBackTo = -1
@@ -848,6 +870,26 @@ fun OlyunoRoot(
                         tone = IosTone.Plain,
                     ),
                     IosAction(t("Mengerti"), closeWelcome, bold = true),
+                ),
+            )
+        }
+
+        if (showOlyunoSignOutConfirm) {
+            IosDialog(
+                onDismiss = { showOlyunoSignOutConfirm = false },
+                title = t("Keluar dari akun Olyuno?"),
+                message = t("Data di perangkat ini tetap ada. Kamu bisa masuk lagi kapan saja."),
+                actions = listOf(
+                    IosAction(
+                        t("Keluar"),
+                        {
+                            showOlyunoSignOutConfirm = false
+                            context.findActivity()?.let { vm.signOutOlyuno(it) }
+                            topMessage.show(t("Berhasil keluar dari akun Olyuno"))
+                        },
+                        tone = IosTone.Destructive,
+                    ),
+                    IosAction(t("Batal"), { showOlyunoSignOutConfirm = false }, tone = IosTone.Plain),
                 ),
             )
         }
