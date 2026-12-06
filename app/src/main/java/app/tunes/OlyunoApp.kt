@@ -34,7 +34,7 @@ class AppContainer(context: Context) {
     val streamResolver = StreamResolver(innerTube, onLoudness = playbackPrefs::saveLoudness) { effectiveQuality(context.applicationContext) }
 
     private val db = Room.databaseBuilder(context, OlyunoDatabase::class.java, "tunes.db")
-        .addMigrations(app.tunes.data.MIGRATION_1_2, app.tunes.data.MIGRATION_2_3)
+        .addMigrations(app.tunes.data.MIGRATION_1_2, app.tunes.data.MIGRATION_2_3, app.tunes.data.MIGRATION_3_4)
         .build()
     val songs = SongRepository(db.songDao())
     val playlists = app.tunes.data.PlaylistRepository(db)
@@ -65,6 +65,7 @@ class AppContainer(context: Context) {
     val shareExport = app.tunes.share.ShareExportManager(context, notificationPrefs)
     val account = AccountStore(context)
     val olyunoAuth = app.tunes.data.OlyunoAuth(context)
+    val olyunoSync = app.tunes.data.OlyunoSync(context, olyunoAuth)
     val appearance = AppearanceStore(context)
     val playlistLinks = app.tunes.data.PlaylistLinkStore(context)
     val sync = YtSync(innerTube, account, songs, playlistLinks)

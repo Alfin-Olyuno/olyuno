@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.FileDownload
@@ -26,11 +25,11 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Insights
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ColumnScope
@@ -42,6 +41,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Badge
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.res.painterResource
+import app.tunes.R
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,15 +60,17 @@ import app.tunes.innertube.AccountInfo
 import app.tunes.i18n.t
 
 /**
- * Halaman tab Anda. Paling atas "Akun Olyuno": masuk dengan Google (atau Google + YouTube Music) atau nama akun + keluar.
+ * Halaman tab Anda. Paling atas "Akun Olyuno": masuk dengan Google atau nama akun + keluar.
  * Lalu bagian "YouTube Music": "Hubungkan YouTube Music" (belum) atau nama akun (ketuk = Profil Anda) + "Keluar".
  * Di bawahnya: menu dalam tiga kartu (Riwayat+Statistik+Streak+Ekualiser, Ekspor+Impor, Pengaturan+Informasi). Keluar juga ada di Pengaturan.
  */
 @Composable
 fun AndaScreen(
     olyunoUser: OlyunoUser?,
+    olyunoPhase: Int = 0,
+    olyunoSync: app.tunes.data.OlyunoSyncStatus = app.tunes.data.OlyunoSyncStatus(),
+    onOlyunoSyncNow: () -> Unit = {},
     onOlyunoSignIn: () -> Unit,
-    onOlyunoSignInWithYt: () -> Unit,
     onOlyunoSignOut: () -> Unit,
     account: AccountInfo?,
     onOpenProfile: () -> Unit,
@@ -95,21 +99,43 @@ fun AndaScreen(
         SectionTitle(t("Akun Olyuno"))
         MenuGroup {
             if (olyunoUser == null) {
-                MenuItem(
-                    Icons.Rounded.AccountCircle,
-                    t("Masuk dengan Google"),
-                    onOlyunoSignIn,
-                    description = t("Masuk ke akun Olyuno dengan akun Google kamu."),
-                )
-                MenuDivider()
-                MenuItem(
-                    Icons.Rounded.LibraryMusic,
-                    t("Masuk dengan Google + YouTube Music"),
-                    onOlyunoSignInWithYt,
-                    description = t("Masuk ke Olyuno, lalu hubungkan YouTube Music."),
-                )
+                // Satu baris yang berganti sesuai tahap: siap masuk, pemilih akun terbuka, menghubungkan.
+                androidx.compose.animation.Crossfade(targetState = olyunoPhase, label = "olyunoLogin") { phase ->
+                    if (phase == 0) {
+                        MenuRow(
+                            leading = { GoogleBadge() },
+                            label = t("Masuk dengan Google"),
+                            onClick = onOlyunoSignIn,
+                            description = t("Pakai akun Google kamu."),
+                        )
+                    } else {
+                        MenuRow(
+                            leading = {
+                                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                                }
+                            },
+                            label = if (phase == 1) t("Membuka pilihan akun…") else t("Menghubungkan ke Olyuno…"),
+                        )
+                    }
+                }
             } else {
                 OlyunoUserRow(olyunoUser)
+                MenuDivider()
+                MenuRow(
+                    leading = {
+                        if (olyunoSync.running) {
+                            Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                            }
+                        } else {
+                            MenuBadge(Icons.Rounded.Sync)
+                        }
+                    },
+                    label = t("Sinkronkan sekarang"),
+                    description = if (olyunoSync.running) t("Menyinkronkan…") else t("Terakhir: %s", olyunoSyncAgo(olyunoSync.lastOkMs)),
+                    onClick = if (olyunoSync.running) null else onOlyunoSyncNow,
+                )
                 MenuDivider()
                 MenuItem(Icons.AutoMirrored.Rounded.Logout, t("Keluar dari akun Olyuno"), onOlyunoSignOut)
             }
@@ -118,12 +144,7 @@ fun AndaScreen(
         SectionTitle("YouTube Music")
         MenuGroup {
             if (account == null) {
-                MenuItem(
-                    Icons.Rounded.LibraryMusic,
-                    t("Hubungkan YouTube Music"),
-                    onLogin,
-                    description = t("Sinkronkan lagu disukai, riwayat, dan playlist dengan YouTube Music."),
-                )
+                YouTubeConnectCard(onLogin)
             } else {
                 AccountNameRow(account, onOpenProfile)
                 MenuDivider()
@@ -155,6 +176,80 @@ fun AndaScreen(
             MenuItem(Icons.Rounded.Mail, t("Informasi"), onOpenInfo, badge = infoUnread)
             MenuDivider()
             MenuItem(Icons.Rounded.Info, t("Tentang Olyuno"), onOpenAbout)
+        }
+    }
+}
+
+/** Teks singkat "kapan terakhir berhasil" untuk baris Sinkronkan sekarang. */
+private fun olyunoSyncAgo(lastOkMs: Long): String {
+    if (lastOkMs <= 0L) return t("Belum pernah")
+    val min = ((System.currentTimeMillis() - lastOkMs) / 60_000L).coerceAtLeast(0L)
+    return when {
+        min < 1 -> t("baru saja")
+        min < 60 -> t("%d menit lalu", min.toInt())
+        min < 1440 -> t("%d jam lalu", (min / 60).toInt())
+        else -> t("%d hari lalu", (min / 1440).toInt())
+    }
+}
+
+/** Kotak putih berlogo G Google untuk baris "Masuk dengan Google". */
+@Composable
+private fun GoogleBadge() {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier
+            .size(30.dp)
+            .clip(shape)
+            .background(androidx.compose.ui.graphics.Color.White)
+            .border(0.5.dp, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Image(
+            painterResource(R.drawable.ic_google_g),
+            contentDescription = null,
+            modifier = Modifier.size(17.dp),
+        )
+    }
+}
+
+/** Kartu "Hubungkan ke YouTube Music": logo, judul, satu kalimat, dan tombol Hubungkan. */
+@Composable
+private fun YouTubeConnectCard(onConnect: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        Row(
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.foundation.Image(
+                painterResource(R.drawable.ic_ytm),
+                contentDescription = null,
+                modifier = Modifier.size(46.dp),
+            )
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text(t("Hubungkan ke YouTube Music"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    t("Bawa musikmu ke Olyuno."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Box(
+            Modifier
+                .padding(horizontal = 16.dp)
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.primary)
+                .softClickable(onClick = onConnect),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                t("Hubungkan"),
+                color = MaterialTheme.colorScheme.onPrimary,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
     }
 }

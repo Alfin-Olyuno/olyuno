@@ -94,6 +94,8 @@ fun OlyunoRoot(
     // Akun apa adanya (nama asli Google), untuk baris "Akun Google" di Profil Anda.
     val rawAccount by vm.account.collectAsStateWithLifecycle()
     val olyunoUser by vm.olyunoUser.collectAsStateWithLifecycle()
+    val olyunoSyncStatus by vm.olyunoSyncStatus.collectAsStateWithLifecycle()
+    val olyunoSwitchPrompt by vm.olyunoSwitchPrompt.collectAsStateWithLifecycle()
     val autoSync by vm.autoSync.collectAsStateWithLifecycle()
     val historyEntries by vm.historyEntries.collectAsStateWithLifecycle()
     val eqState by vm.equalizer.collectAsStateWithLifecycle()
@@ -169,14 +171,19 @@ fun OlyunoRoot(
         }
     }
     val topMessage = remember { TopMessageState() }
-    // Masuk akun Olyuno dengan Google. [thenYouTubeMusic] = setelah berhasil, lanjut ke login YouTube Music.
-    fun signInOlyunoWith(thenYouTubeMusic: Boolean) {
+    // Masuk akun Olyuno dengan Google.
+    // 0 = diam, 1 = pemilih akun terbuka, 2 = menghubungkan ke Olyuno (dipakai baris login di tab Anda).
+    var olyunoPhase by remember { mutableStateOf(0) }
+    fun signInOlyunoWith() {
+        if (olyunoPhase != 0) return
         val activity = context.findActivity() ?: return
-        vm.signInOlyuno(activity) { outcome ->
+        olyunoPhase = 1
+        vm.signInOlyuno(activity, onPicked = { olyunoPhase = 2 }) { outcome ->
+            olyunoPhase = 0
             when (outcome) {
                 app.tunes.data.SignInOutcome.Success -> {
-                    topMessage.show(t("Berhasil masuk"))
-                    if (thenYouTubeMusic) showLogin = true
+                    val first = vm.olyunoUser.value?.name?.trim()?.substringBefore(' ').orEmpty()
+                    topMessage.show(if (first.isBlank()) t("Berhasil masuk") else t("Halo, %s", first))
                 }
                 app.tunes.data.SignInOutcome.Cancelled -> Unit
                 app.tunes.data.SignInOutcome.NoAccount -> topMessage.show(t("Tidak ada akun Google di perangkat ini"))
@@ -394,8 +401,10 @@ fun OlyunoRoot(
                     )
                     else -> AndaScreen(
                         olyunoUser = olyunoUser,
-                        onOlyunoSignIn = { signInOlyunoWith(false) },
-                        onOlyunoSignInWithYt = { signInOlyunoWith(true) },
+                        olyunoPhase = olyunoPhase,
+                        olyunoSync = olyunoSyncStatus,
+                        onOlyunoSyncNow = { vm.syncOlyuno(pull = true, announce = true) },
+                        onOlyunoSignIn = { signInOlyunoWith() },
                         onOlyunoSignOut = { showOlyunoSignOutConfirm = true },
                         account = account,
                         onOpenProfile = {
@@ -890,6 +899,23 @@ fun OlyunoRoot(
                         tone = IosTone.Destructive,
                     ),
                     IosAction(t("Batal"), { showOlyunoSignOutConfirm = false }, tone = IosTone.Plain),
+                ),
+            )
+        }
+
+        if (olyunoSwitchPrompt) {
+            // Wajib memilih: tidak bisa ditutup dengan ketuk di luar, supaya tidak ada data terkirim tanpa sengaja.
+            IosDialog(
+                onDismiss = {},
+                title = t("Ganti akun Olyuno?"),
+                message = t("Data di perangkat ini milik akun sebelumnya. Kalau digabung, data itu ikut tersimpan ke akun ini."),
+                actions = listOf(
+                    IosAction(t("Gabungkan"), { vm.resolveOlyunoSwitch(merge = true) }, bold = true),
+                    IosAction(
+                        t("Keluar dari akun ini"),
+                        { vm.resolveOlyunoSwitch(merge = false, activityContext = context.findActivity()) },
+                        tone = IosTone.Plain,
+                    ),
                 ),
             )
         }

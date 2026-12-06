@@ -48,6 +48,8 @@ class MainActivity : ComponentActivity() {
      */
     override fun onStop() {
         super.onStop()
+        // Simpan data penting ke akun Olyuno kalau ada yang berubah (diam-diam, hanya bila sudah masuk).
+        runCatching { vm.syncOlyuno(pull = false) }
         runCatching {
             if (app.tunes.data.AppIcons.commit(applicationContext) == true) {
                 app.tunes.player.OlyunoWidget.refresh(applicationContext)

@@ -152,7 +152,7 @@ class OlyunoAuth(context: Context) {
      * Tampilkan pemilih akun Google, lalu masuk ke Olyuno. [activityContext] harus Context Activity (jendela
      * pemilih akun butuh itu). Aman dipanggil dari thread utama.
      */
-    suspend fun signIn(activityContext: Context): SignInOutcome {
+    suspend fun signIn(activityContext: Context, onPicked: () -> Unit = {}): SignInOutcome {
         val idToken = try {
             val request = GetCredentialRequest.Builder()
                 .addCredentialOption(GetSignInWithGoogleOption.Builder(GOOGLE_WEB_CLIENT_ID).build())
@@ -174,6 +174,7 @@ class OlyunoAuth(context: Context) {
         } catch (e: Exception) {
             return SignInOutcome.Failed
         }
+        onPicked()
         return withContext(Dispatchers.IO) {
             try {
                 val body = JSONObject().put("provider", "google").put("id_token", idToken).toString()

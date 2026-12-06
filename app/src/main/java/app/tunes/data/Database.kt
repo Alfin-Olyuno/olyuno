@@ -33,6 +33,8 @@ data class SongEntity(
     val likedAt: Long = 0,
     val lastPlayedAt: Long = 0,
     val playCount: Int = 0,
+    /** Kapan status suka terakhir berubah (suka ATAU batal suka); dipakai saat menggabung antar perangkat. 0 = data lama. */
+    val likedChangedAt: Long = 0,
 )
 
 /**
@@ -96,6 +98,15 @@ data class PlaylistEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val createdAt: Long,
+    /** Kapan playlist terakhir diubah (dibuat, ganti nama, tambah/hapus/geser lagu). */
+    val updatedAt: Long = 0,
+)
+
+/** Catatan \"sudah dihapus\": playlist bernama [nameKey] (huruf kecil) dihapus pada [deletedAt]. Ikut tersimpan di cadangan. */
+@Entity(tableName = "deleted_playlists")
+data class DeletedPlaylistEntity(
+    @PrimaryKey val nameKey: String,
+    val deletedAt: Long,
 )
 
 /**
@@ -127,6 +138,22 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
                 "`position` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`playlistId`, `videoId`))",
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_songs_playlistId` ON `playlist_songs` (`playlistId`)")
+    }
+}
+
+/**
+ * Versi 3 -> 4: waktu ubah suka di lagu, waktu ubah di playlist, dan tabel catatan playlist terhapus.
+ * Data lama dibawa: waktu ubah suka = waktu suka (yang sedang disukai), waktu ubah playlist = waktu dibuat.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `songs` ADD COLUMN `likedChangedAt` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE `songs` SET `likedChangedAt` = `likedAt` WHERE `liked` = 1")
+        db.execSQL("ALTER TABLE `playlists` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE `playlists` SET `updatedAt` = `createdAt`")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `deleted_playlists` (`nameKey` TEXT NOT NULL, `deletedAt` INTEGER NOT NULL, PRIMARY KEY(`nameKey`))",
+        )
     }
 }
 
@@ -213,8 +240,9 @@ interface SongDao {
     @Query("UPDATE songs SET lastPlayedAt = 0, playCount = 0 WHERE videoId = :id")
     suspend fun removeFromHistory(id: String)
 
-    @Query("UPDATE songs SET liked = :liked, likedAt = :at WHERE videoId = :id")
-    suspend fun setLiked(id: String, liked: Boolean, at: Long)
+    /** [at] = waktu suka (0 kalau batal suka); [changedAt] = kapan perubahan ini terjadi. */
+    @Query("UPDATE songs SET liked = :liked, likedAt = :at, likedChangedAt = :changedAt WHERE videoId = :id")
+    suspend fun setLiked(id: String, liked: Boolean, at: Long, changedAt: Long)
 
     @Insert
     suspend fun insertPlay(play: PlayEntity)
@@ -256,8 +284,23 @@ interface PlaylistDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSongs(items: List<PlaylistSongEntity>): List<Long>
 
-    @Query("UPDATE playlists SET name = :name WHERE id = :id")
-    suspend fun rename(id: Long, name: String)
+    @Query("UPDATE playlists SET name = :name, updatedAt = :at WHERE id = :id")
+    suspend fun rename(id: Long, name: String, at: Long)
+
+    @Query("UPDATE playlists SET updatedAt = :at WHERE id = :id")
+    suspend fun touch(id: Long, at: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDeleted(d: DeletedPlaylistEntity)
+
+    @Query("SELECT * FROM deleted_playlists")
+    suspend fun allDeleted(): List<DeletedPlaylistEntity>
+
+    @Query("DELETE FROM deleted_playlists WHERE nameKey = :key")
+    suspend fun clearDeleted(key: String)
+
+    @Query("DELETE FROM deleted_playlists WHERE nameKey NOT IN (SELECT nameKey FROM deleted_playlists ORDER BY deletedAt DESC LIMIT :keep)")
+    suspend fun pruneDeleted(keep: Int)
 
     @Query("DELETE FROM playlists WHERE id = :id")
     suspend fun deletePlaylist(id: Long)
@@ -285,8 +328,8 @@ interface PlaylistDao {
 }
 
 @Database(
-    entities = [SongEntity::class, PlayEntity::class, PlaylistEntity::class, PlaylistSongEntity::class],
-    version = 3,
+    entities = [SongEntity::class, PlayEntity::class, PlaylistEntity::class, PlaylistSongEntity::class, DeletedPlaylistEntity::class],
+    version = 4,
     exportSchema = false,
 )
 abstract class OlyunoDatabase : RoomDatabase() {
@@ -429,11 +472,11 @@ class SongRepository(private val dao: SongDao) {
         val now = System.currentTimeMillis()
         val old = dao.get(song.videoId)
         return if (old == null) {
-            dao.upsert(song.toEntity().copy(liked = true, likedAt = now))
+            dao.upsert(song.toEntity().copy(liked = true, likedAt = now, likedChangedAt = now))
             true
         } else {
             val newLiked = !old.liked
-            dao.setLiked(song.videoId, newLiked, if (newLiked) now else 0L)
+            dao.setLiked(song.videoId, newLiked, if (newLiked) now else 0L, now)
             newLiked
         }
     }
@@ -441,8 +484,9 @@ class SongRepository(private val dao: SongDao) {
     suspend fun exportAll(): List<SongEntity> = dao.all()
 
     /**
-     * Gabungkan lagu dari file cadangan. Tidak ada yang ditimpa begitu saja: suka kalau salah satunya suka,
-     * waktu dan hitungan putar diambil yang terbesar, info lagu yang sudah ada dipertahankan.
+     * Gabungkan lagu dari file cadangan. Status suka: yang perubahannya paling baru menang (jadi batal suka di satu
+     * perangkat ikut terbawa). Data lama tanpa waktu ubah (0 di kedua sisi) memakai aturan lama: suka kalau salah
+     * satunya suka. Waktu dan hitungan putar diambil yang terbesar, info lagu yang sudah ada dipertahankan.
      */
     suspend fun mergeImported(items: List<SongEntity>) {
         for (n in items) {
@@ -450,14 +494,20 @@ class SongRepository(private val dao: SongDao) {
             if (old == null) {
                 dao.upsert(n)
             } else {
+                val (liked, likedAt, changedAt) = when {
+                    n.likedChangedAt > old.likedChangedAt -> Triple(n.liked, if (!n.liked) 0L else if (n.likedAt > 0) n.likedAt else n.likedChangedAt, n.likedChangedAt)
+                    n.likedChangedAt < old.likedChangedAt -> Triple(old.liked, old.likedAt, old.likedChangedAt)
+                    else -> Triple(old.liked || n.liked, maxOf(old.likedAt, n.likedAt), old.likedChangedAt)
+                }
                 dao.upsert(
                     old.copy(
                         title = old.title.ifBlank { n.title },
                         artist = old.artist.ifBlank { n.artist },
                         durationSec = if (old.durationSec > 0) old.durationSec else n.durationSec,
                         thumbnail = old.thumbnail ?: n.thumbnail,
-                        liked = old.liked || n.liked,
-                        likedAt = maxOf(old.likedAt, n.likedAt),
+                        liked = liked,
+                        likedAt = likedAt,
+                        likedChangedAt = changedAt,
                         lastPlayedAt = maxOf(old.lastPlayedAt, n.lastPlayedAt),
                         playCount = maxOf(old.playCount, n.playCount),
                     ),
@@ -477,11 +527,11 @@ class SongRepository(private val dao: SongDao) {
         remote.forEachIndexed { i, song ->
             val at = base - i * 1000L
             if (dao.get(song.videoId) == null) {
-                dao.upsert(song.toEntity().copy(liked = true, likedAt = at))
+                dao.upsert(song.toEntity().copy(liked = true, likedAt = at, likedChangedAt = base))
             } else {
-                dao.setLiked(song.videoId, true, at)
+                dao.setLiked(song.videoId, true, at, base)
             }
         }
-        unlikeIds.forEach { dao.setLiked(it, false, 0L) }
+        unlikeIds.forEach { dao.setLiked(it, false, 0L, base) }
     }
 }

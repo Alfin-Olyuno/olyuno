@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.tunes.data.Backup
+import app.tunes.data.BackupArtist
 import app.tunes.data.BackupData
 import app.tunes.data.BackupFormatException
 import app.tunes.data.DownloadEntry
@@ -78,6 +79,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import app.tunes.i18n.t
@@ -1490,12 +1492,131 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val olyunoUser: StateFlow<app.tunes.data.OlyunoUser?> = container.olyunoAuth.user
 
     /** Masuk ke akun Olyuno dengan Google. [activityContext] harus Context Activity; [done] dipanggil di thread utama. */
-    fun signInOlyuno(activityContext: android.content.Context, done: (app.tunes.data.SignInOutcome) -> Unit) {
-        viewModelScope.launch { done(container.olyunoAuth.signIn(activityContext)) }
+    fun signInOlyuno(
+        activityContext: android.content.Context,
+        onPicked: () -> Unit = {},
+        done: (app.tunes.data.SignInOutcome) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val outcome = container.olyunoAuth.signIn(activityContext, onPicked)
+            done(outcome)
+            // Baru masuk: ambil data yang tersimpan di akun (kalau ada), gabungkan, lalu simpan hasilnya.
+            if (outcome == app.tunes.data.SignInOutcome.Success) syncOlyuno(pull = true)
+        }
     }
 
     fun signOutOlyuno(activityContext: android.content.Context) {
-        viewModelScope.launch { container.olyunoAuth.signOut(activityContext) }
+        viewModelScope.launch {
+            container.olyunoAuth.signOut(activityContext)
+            container.olyunoSync.reset()
+            _olyunoSyncStatus.value = app.tunes.data.OlyunoSyncStatus()
+        }
+    }
+
+    private val olyunoSyncLock = kotlinx.coroutines.sync.Mutex()
+    private val _olyunoSyncStatus = MutableStateFlow(app.tunes.data.OlyunoSyncStatus(false, container.olyunoSync.lastOk()))
+
+    /** Dipakai baris "Sinkronkan sekarang": sedang jalan atau tidak, dan kapan terakhir berhasil. */
+    val olyunoSyncStatus: StateFlow<app.tunes.data.OlyunoSyncStatus> = _olyunoSyncStatus.asStateFlow()
+    private val _olyunoSwitchPrompt = MutableStateFlow(false)
+
+    /** true = akun Google yang masuk berbeda dari akun yang terakhir disinkronkan di perangkat ini; tunggu pilihan pengguna. */
+    val olyunoSwitchPrompt: StateFlow<Boolean> = _olyunoSwitchPrompt.asStateFlow()
+
+    /** Jawaban dialog ganti akun: [merge] true = gabungkan data perangkat ke akun ini; false = keluar dari akun ini. */
+    fun resolveOlyunoSwitch(merge: Boolean, activityContext: android.content.Context? = null) {
+        _olyunoSwitchPrompt.value = false
+        if (merge) {
+            val uid = container.olyunoAuth.user.value?.id ?: return
+            container.olyunoSync.reset()
+            container.olyunoSync.setLastUid(uid)
+            syncOlyuno(pull = true, announce = true)
+        } else if (activityContext != null) {
+            signOutOlyuno(activityContext)
+        }
+    }
+    private val EXPORTED_AT = Regex("\"exportedAt\":\\d+")
+
+    /**
+     * Simpan data penting ke akun Olyuno (masuk dengan Google). [pull] = ambil dulu data akun dan gabungkan ke data
+     * lokal (saat baru masuk dan saat aplikasi dibuka); lalu kirim data lokal kalau isinya berubah sejak terakhir.
+     * Tanpa akun Olyuno tidak melakukan apa-apa. Gagal (offline, dll.) = diam, dicoba lagi lain waktu.
+     */
+    fun syncOlyuno(pull: Boolean, announce: Boolean = false) {
+        val uid = container.olyunoAuth.user.value?.id ?: return
+        // Akun berbeda dari yang terakhir disinkronkan di perangkat ini: jangan kirim apa pun sebelum pengguna memilih.
+        val known = container.olyunoSync.lastUid()
+        if (known == null) {
+            container.olyunoSync.setLastUid(uid)
+        } else if (known != uid) {
+            _olyunoSwitchPrompt.value = true
+            return
+        }
+        viewModelScope.launch {
+            olyunoSyncLock.withLock {
+                if (container.olyunoAuth.user.value == null) return@withLock
+                _olyunoSyncStatus.value = _olyunoSyncStatus.value.copy(running = true)
+                var failure: String? = null
+                try {
+                    if (pull) container.olyunoSync.fetch()?.let { applyOlyunoBackup(Backup.parse(it)) }
+                    val json = buildOlyunoBackupJson()
+                    val hash = json.replace(EXPORTED_AT, "").let { "${it.length}:${it.hashCode()}" }
+                    if (hash != container.olyunoSync.lastHash()) {
+                        container.olyunoSync.upload(json)
+                        container.olyunoSync.setLastHash(hash)
+                    }
+                    val now = System.currentTimeMillis()
+                    container.olyunoSync.setLastOk(now)
+                    _olyunoSyncStatus.value = _olyunoSyncStatus.value.copy(lastOkMs = now)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: java.io.IOException) {
+                    // "fetch 404" / "upload 401" = server menolak; selain itu jaringan atau sesi.
+                    val m = e.message.orEmpty()
+                    failure = if (m.startsWith("fetch ") || m.startsWith("upload ")) {
+                        t("Gagal menyimpan ke akun. Coba lagi.")
+                    } else {
+                        t("Tidak ada koneksi")
+                    }
+                } catch (e: Exception) {
+                    failure = t("Gagal menyimpan ke akun. Coba lagi.")
+                } finally {
+                    _olyunoSyncStatus.value = _olyunoSyncStatus.value.copy(running = false)
+                }
+                // Otomatis (buka/tinggalkan aplikasi) diam; hanya ketukan "Sinkronkan sekarang" dan jawaban dialog yang memberi kabar.
+                if (announce) _messages.tryEmit(failure ?: t("Tersimpan ke akun"))
+            }
+        }
+    }
+
+    /** Data yang disimpan ke akun Olyuno: format cadangan yang sama dengan Ekspor, log putaran dibatasi 20 ribu terbaru. */
+    private suspend fun buildOlyunoBackupJson(): String = withContext(Dispatchers.Default) {
+        val data = BackupData(
+            repo.exportAll(),
+            container.searchHistory.items.value,
+            repo.exportPlays().sortedByDescending { it.playedAt }.take(20_000),
+            container.playlists.exportAll(),
+            container.streak.toBackup(),
+            lyricsOffsets = container.lyricsOffsets.all.value,
+            followedArtists = container.followedArtists.artists.value.map { BackupArtist(it.title, it.browseId, it.thumbnail) },
+            deletedPlaylists = container.playlists.exportDeleted(),
+        )
+        Backup.toJson(data)
+    }
+
+    /** Gabungkan data dari akun ke data lokal (tidak ada yang ditimpa; suka dan riwayat digabung). */
+    private suspend fun applyOlyunoBackup(data: BackupData) {
+        repo.mergeImported(data.songs)
+        repo.mergePlays(data.plays)
+        container.playlists.mergeImported(data.playlists, data.deletedPlaylists)
+        container.searchHistory.mergeIn(data.searches)
+        container.lyricsOffsets.mergeImported(data.lyricsOffsets)
+        data.followedArtists.forEach { a ->
+            container.followedArtists.add(
+                app.tunes.innertube.CollectionRef(app.tunes.innertube.CollectionKind.ARTIST, a.title, a.browseId, thumbnail = a.thumbnail),
+            )
+        }
+        if (!data.streakRejected) data.streak?.let { container.streak.importBackup(it) }
     }
 
     /** Dipanggil setelah login di WebView selesai; [done] menerima true kalau akun berhasil dibaca. */
@@ -1813,7 +1934,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             var ok = false
             val msg = try {
-                val data = BackupData(repo.exportAll(), container.searchHistory.items.value, repo.exportPlays(), container.playlists.exportAll(), container.streak.toBackup(), lyricsOffsets = container.lyricsOffsets.all.value)
+                val data = BackupData(repo.exportAll(), container.searchHistory.items.value, repo.exportPlays(), container.playlists.exportAll(), container.streak.toBackup(), lyricsOffsets = container.lyricsOffsets.all.value, deletedPlaylists = container.playlists.exportDeleted())
                 val json = Backup.toJson(data)
                 withContext(Dispatchers.IO) {
                     val out = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
@@ -1857,7 +1978,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val data = Backup.parse(text)
                 repo.mergeImported(data.songs)
                 repo.mergePlays(data.plays)
-                container.playlists.mergeImported(data.playlists)
+                container.playlists.mergeImported(data.playlists, data.deletedPlaylists)
                 container.searchHistory.mergeIn(data.searches)
                 container.lyricsOffsets.mergeImported(data.lyricsOffsets)
                 // Streak: hanya diterima kalau streak lokal hampir kosong (pemulihan), dan tanda tangannya cocok.
@@ -2485,6 +2606,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadNewReleases()
         autoSyncNow()
         refreshAccountEmail()
+        syncOlyuno(pull = true)
         container.downloadNotifier
         container.downloads.resumePending()
         // Halaman paket unduhan yang sedang terbuka ikut diperbarui saat lagunya selesai diunduh / dihapus.
