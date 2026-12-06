@@ -234,14 +234,17 @@ private fun YouTubeConnectCard(onConnect: () -> Unit) {
                 )
             }
         }
+        // Gerak tekan sama seperti tombol love: mengecil saat ditekan, kembali dengan pegas lembut.
+        val connectSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         Box(
             Modifier
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
                 .height(48.dp)
+                .pressScale(connectSource, 0.94f)
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.primary)
-                .softClickable(onClick = onConnect),
+                .pressClickable(connectSource, onClick = onConnect),
             contentAlignment = Alignment.Center,
         ) {
             Text(

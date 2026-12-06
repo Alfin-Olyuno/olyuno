@@ -28,6 +28,12 @@ class LyricsOffsetStore(context: Context) {
         }
     }
 
+    /** Hapus semua geseran (pindah ke akun Olyuno lain). */
+    fun clear() {
+        prefs.edit().clear().apply()
+        _all.value = emptyMap()
+    }
+
     /** Gabungkan dari cadangan: lagu yang sudah punya geseran di perangkat ini tidak ditimpa. */
     fun mergeImported(incoming: Map<String, Int>) {
         incoming.forEach { (id, ms) -> if (id !in _all.value) set(id, ms) }

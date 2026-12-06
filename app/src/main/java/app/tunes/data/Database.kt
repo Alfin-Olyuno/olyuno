@@ -265,6 +265,9 @@ interface SongDao {
     @Query("DELETE FROM plays")
     suspend fun clearPlays()
 
+    @Query("DELETE FROM songs")
+    suspend fun clearSongs()
+
     @Query("DELETE FROM plays WHERE videoId = :id")
     suspend fun removePlays(id: String)
 }
@@ -325,6 +328,15 @@ interface PlaylistDao {
 
     @Query("SELECT * FROM playlist_songs ORDER BY playlistId, position")
     suspend fun allEntries(): List<PlaylistSongEntity>
+
+    @Query("DELETE FROM playlist_songs")
+    suspend fun clearAllEntries()
+
+    @Query("DELETE FROM playlists")
+    suspend fun clearAllPlaylists()
+
+    @Query("DELETE FROM deleted_playlists")
+    suspend fun clearAllDeleted()
 }
 
 @Database(
@@ -459,6 +471,12 @@ class SongRepository(private val dao: SongDao) {
     }
 
     suspend fun exportPlays(): List<PlayEntity> = dao.allPlays()
+
+    /** Kosongkan semua lagu (suka, riwayat, hitungan putar) dan log putaran. Dipakai saat pindah ke akun Olyuno lain. */
+    suspend fun clearAll() {
+        dao.clearSongs()
+        dao.clearPlays()
+    }
 
     /** Gabungkan log putaran dari cadangan; putaran yang sama persis (lagu + waktu) tidak ditambah dua kali. */
     suspend fun mergePlays(items: List<PlayEntity>) {

@@ -95,7 +95,6 @@ fun OlyunoRoot(
     val rawAccount by vm.account.collectAsStateWithLifecycle()
     val olyunoUser by vm.olyunoUser.collectAsStateWithLifecycle()
     val olyunoSyncStatus by vm.olyunoSyncStatus.collectAsStateWithLifecycle()
-    val olyunoSwitchPrompt by vm.olyunoSwitchPrompt.collectAsStateWithLifecycle()
     val autoSync by vm.autoSync.collectAsStateWithLifecycle()
     val historyEntries by vm.historyEntries.collectAsStateWithLifecycle()
     val eqState by vm.equalizer.collectAsStateWithLifecycle()
@@ -889,6 +888,7 @@ fun OlyunoRoot(
                 title = t("Keluar dari akun Olyuno?"),
                 message = t("Data di perangkat ini tetap ada. Kamu bisa masuk lagi kapan saja."),
                 actions = listOf(
+                    IosAction(t("Batal"), { showOlyunoSignOutConfirm = false }, tone = IosTone.Plain),
                     IosAction(
                         t("Keluar"),
                         {
@@ -897,24 +897,6 @@ fun OlyunoRoot(
                             topMessage.show(t("Berhasil keluar dari akun Olyuno"))
                         },
                         tone = IosTone.Destructive,
-                    ),
-                    IosAction(t("Batal"), { showOlyunoSignOutConfirm = false }, tone = IosTone.Plain),
-                ),
-            )
-        }
-
-        if (olyunoSwitchPrompt) {
-            // Wajib memilih: tidak bisa ditutup dengan ketuk di luar, supaya tidak ada data terkirim tanpa sengaja.
-            IosDialog(
-                onDismiss = {},
-                title = t("Ganti akun Olyuno?"),
-                message = t("Data di perangkat ini milik akun sebelumnya. Kalau digabung, data itu ikut tersimpan ke akun ini."),
-                actions = listOf(
-                    IosAction(t("Gabungkan"), { vm.resolveOlyunoSwitch(merge = true) }, bold = true),
-                    IosAction(
-                        t("Keluar dari akun ini"),
-                        { vm.resolveOlyunoSwitch(merge = false, activityContext = context.findActivity()) },
-                        tone = IosTone.Plain,
                     ),
                 ),
             )

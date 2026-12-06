@@ -260,6 +260,19 @@ class StreakStore(context: Context) {
 
     // ---------------------------------------------------------------- cadangan
 
+    /** Kosongkan streak (pindah ke akun Olyuno lain); jangkar jam tidak disentuh. */
+    @Synchronized
+    fun clearData() {
+        days.clear()
+        saved.clear()
+        freezes = 0
+        longest = 0
+        todayMs = 0L
+        songMs = 0L
+        persistAll()
+        publish(System.currentTimeMillis())
+    }
+
     /** Isi bagian streak untuk file cadangan; null kalau belum ada hari terhitung. */
     @Synchronized
     fun toBackup(): StreakBackup? =

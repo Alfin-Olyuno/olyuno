@@ -112,6 +112,13 @@ class PlaylistRepository(private val db: OlyunoDatabase) {
         dao.touch(id, System.currentTimeMillis())
     }
 
+    /** Kosongkan semua playlist beserta catatan terhapusnya. Dipakai saat pindah ke akun Olyuno lain. */
+    suspend fun clearAll() = db.withTransaction {
+        dao.clearAllEntries()
+        dao.clearAllPlaylists()
+        dao.clearAllDeleted()
+    }
+
     // ------------------------------------------------ cadangan
 
     suspend fun exportAll(): List<BackupPlaylist> {

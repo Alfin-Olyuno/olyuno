@@ -1508,9 +1508,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signOutOlyuno(activityContext: android.content.Context) {
         viewModelScope.launch {
+            // Simpan dulu data akun ini ke server. Gagal (offline dll.) tidak menghalangi keluar: data tetap di perangkat
+            // dan diamankan lagi saat pindah ke akun lain.
+            runCatching {
+                kotlinx.coroutines.withTimeout(15_000) {
+                    olyunoSyncLock.withLock {
+                        val uid = container.olyunoAuth.user.value?.id
+                        // Hanya kalau data lokal memang milik akun ini dan sudah lengkap diambil dari server.
+                        if (uid != null && container.olyunoSync.lastUid() == uid && !container.olyunoSync.needPull()) {
+                            uploadOlyunoIfChanged()
+                        }
+                    }
+                }
+            }
             container.olyunoAuth.signOut(activityContext)
             container.olyunoSync.reset()
-            _olyunoSyncStatus.value = app.tunes.data.OlyunoSyncStatus()
+            _olyunoSyncStatus.value = OlyunoSyncStatus()
         }
     }
 
@@ -1519,55 +1532,54 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Dipakai baris "Sinkronkan sekarang": sedang jalan atau tidak, dan kapan terakhir berhasil. */
     val olyunoSyncStatus: StateFlow<app.tunes.data.OlyunoSyncStatus> = _olyunoSyncStatus.asStateFlow()
-    private val _olyunoSwitchPrompt = MutableStateFlow(false)
-
-    /** true = akun Google yang masuk berbeda dari akun yang terakhir disinkronkan di perangkat ini; tunggu pilihan pengguna. */
-    val olyunoSwitchPrompt: StateFlow<Boolean> = _olyunoSwitchPrompt.asStateFlow()
-
-    /** Jawaban dialog ganti akun: [merge] true = gabungkan data perangkat ke akun ini; false = keluar dari akun ini. */
-    fun resolveOlyunoSwitch(merge: Boolean, activityContext: android.content.Context? = null) {
-        _olyunoSwitchPrompt.value = false
-        if (merge) {
-            val uid = container.olyunoAuth.user.value?.id ?: return
-            container.olyunoSync.reset()
-            container.olyunoSync.setLastUid(uid)
-            syncOlyuno(pull = true, announce = true)
-        } else if (activityContext != null) {
-            signOutOlyuno(activityContext)
-        }
-    }
     private val EXPORTED_AT = Regex("\"exportedAt\":\\d+")
 
     /**
      * Simpan data penting ke akun Olyuno (masuk dengan Google). [pull] = ambil dulu data akun dan gabungkan ke data
      * lokal (saat baru masuk dan saat aplikasi dibuka); lalu kirim data lokal kalau isinya berubah sejak terakhir.
      * Tanpa akun Olyuno tidak melakukan apa-apa. Gagal (offline, dll.) = diam, dicoba lagi lain waktu.
+     *
+     * Ganti akun = benar-benar ganti: masuk ke akun yang berbeda dari yang terakhir disinkronkan di perangkat ini
+     * menyimpan data lokal akun lama sebagai cadangan di perangkat, mengosongkan data musik, lalu mengisinya dari akun
+     * baru. Masuk lagi ke akun lama mengembalikan datanya dari server (digabung dengan cadangan perangkat).
      */
     fun syncOlyuno(pull: Boolean, announce: Boolean = false) {
-        val uid = container.olyunoAuth.user.value?.id ?: return
-        // Akun berbeda dari yang terakhir disinkronkan di perangkat ini: jangan kirim apa pun sebelum pengguna memilih.
-        val known = container.olyunoSync.lastUid()
-        if (known == null) {
-            container.olyunoSync.setLastUid(uid)
-        } else if (known != uid) {
-            _olyunoSwitchPrompt.value = true
-            return
-        }
+        if (container.olyunoAuth.user.value == null) return
         viewModelScope.launch {
             olyunoSyncLock.withLock {
-                if (container.olyunoAuth.user.value == null) return@withLock
+                val uid = container.olyunoAuth.user.value?.id ?: return@withLock
+                val sync = container.olyunoSync
+                val known = sync.lastUid()
+                val switching = known != null && known != uid
+                if (known == null) sync.setLastUid(uid)
                 _olyunoSyncStatus.value = _olyunoSyncStatus.value.copy(running = true)
                 var failure: String? = null
                 try {
-                    if (pull) container.olyunoSync.fetch()?.let { applyOlyunoBackup(Backup.parse(it)) }
-                    val json = buildOlyunoBackupJson()
-                    val hash = json.replace(EXPORTED_AT, "").let { "${it.length}:${it.hashCode()}" }
-                    if (hash != container.olyunoSync.lastHash()) {
-                        container.olyunoSync.upload(json)
-                        container.olyunoSync.setLastHash(hash)
+                    var remote: String? = null
+                    var haveRemote = false
+                    if (switching) {
+                        // Ambil dan periksa data akun baru dulu; gagal di sini = belum ada yang diubah.
+                        remote = sync.fetch()
+                        haveRemote = true
+                        remote?.let { Backup.parse(it) }
+                        sync.pending(uid)?.let { Backup.parse(it) }
+                        // Simpan data akun lama di perangkat sebelum data musik dikosongkan.
+                        sync.savePending(known!!, buildOlyunoBackupJson())
+                        clearLocalMusicData()
+                        sync.setLastUid(uid)
+                        sync.reset()
+                        sync.setNeedPull(true)
                     }
+                    if (pull || switching || sync.needPull()) {
+                        val json = if (haveRemote) remote else sync.fetch()
+                        json?.let { applyOlyunoBackup(Backup.parse(it)) }
+                        sync.pending(uid)?.let { applyOlyunoBackup(Backup.parse(it)) }
+                    }
+                    uploadOlyunoIfChanged()
+                    sync.clearPending(uid)
+                    sync.setNeedPull(false)
                     val now = System.currentTimeMillis()
-                    container.olyunoSync.setLastOk(now)
+                    sync.setLastOk(now)
                     _olyunoSyncStatus.value = _olyunoSyncStatus.value.copy(lastOkMs = now)
                 } catch (e: CancellationException) {
                     throw e
@@ -1584,10 +1596,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } finally {
                     _olyunoSyncStatus.value = _olyunoSyncStatus.value.copy(running = false)
                 }
-                // Otomatis (buka/tinggalkan aplikasi) diam; hanya ketukan "Sinkronkan sekarang" dan jawaban dialog yang memberi kabar.
-                if (announce) _messages.tryEmit(failure ?: t("Tersimpan ke akun"))
+                // Otomatis (buka/tinggalkan aplikasi) diam; yang memberi kabar: ketukan "Sinkronkan sekarang" dan ganti akun yang gagal.
+                val f = failure
+                if (f != null) {
+                    if (announce || switching) _messages.tryEmit(f)
+                } else if (announce) {
+                    _messages.tryEmit(t("Tersimpan ke akun"))
+                }
             }
         }
+    }
+
+    /** Kirim data lokal ke akun kalau isinya berubah sejak pengiriman terakhir. Melempar IOException kalau gagal. */
+    private suspend fun uploadOlyunoIfChanged() {
+        val json = buildOlyunoBackupJson()
+        val hash = json.replace(EXPORTED_AT, "").let { "${it.length}:${it.hashCode()}" }
+        if (hash != container.olyunoSync.lastHash()) {
+            container.olyunoSync.upload(json)
+            container.olyunoSync.setLastHash(hash)
+        }
+    }
+
+    /** Kosongkan semua data musik yang ikut sinkron (pengaturan, unduhan, dan akun YouTube Music tidak disentuh). */
+    private suspend fun clearLocalMusicData() {
+        repo.clearAll()
+        container.playlists.clearAll()
+        container.searchHistory.clear()
+        container.followedArtists.replaceAll(emptyList())
+        container.lyricsOffsets.clear()
+        container.streak.clearData()
     }
 
     /** Data yang disimpan ke akun Olyuno: format cadangan yang sama dengan Ekspor, log putaran dibatasi 20 ribu terbaru. */
