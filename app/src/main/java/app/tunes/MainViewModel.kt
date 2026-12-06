@@ -11,6 +11,7 @@ import app.tunes.data.DownloadEntry
 import app.tunes.data.ArtistPhotoStore
 import app.tunes.data.DownloadedCollection
 import app.tunes.data.HistoryEntry
+import app.tunes.data.OlyunoSyncStatus
 import app.tunes.data.StatArtist
 import app.tunes.data.toStats
 import app.tunes.innertube.AccountInfo
@@ -1514,7 +1515,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private val olyunoSyncLock = kotlinx.coroutines.sync.Mutex()
-    private val _olyunoSyncStatus = MutableStateFlow(app.tunes.data.OlyunoSyncStatus(false, container.olyunoSync.lastOk()))
+    private val _olyunoSyncStatus = MutableStateFlow(OlyunoSyncStatus(false, container.olyunoSync.lastOk()))
 
     /** Dipakai baris "Sinkronkan sekarang": sedang jalan atau tidak, dan kapan terakhir berhasil. */
     val olyunoSyncStatus: StateFlow<app.tunes.data.OlyunoSyncStatus> = _olyunoSyncStatus.asStateFlow()
