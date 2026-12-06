@@ -1,5 +1,6 @@
 package app.tunes.ui
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.FileDownload
@@ -57,6 +59,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tunes.data.OlyunoUser
 import app.tunes.innertube.AccountInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import app.tunes.i18n.t
 
 /**
@@ -68,8 +72,6 @@ import app.tunes.i18n.t
 fun AndaScreen(
     olyunoUser: OlyunoUser?,
     olyunoPhase: Int = 0,
-    olyunoSync: app.tunes.data.OlyunoSyncStatus = app.tunes.data.OlyunoSyncStatus(),
-    onOlyunoSyncNow: () -> Unit = {},
     onOlyunoSignIn: () -> Unit,
     onOlyunoSignOut: () -> Unit,
     account: AccountInfo?,
@@ -109,33 +111,11 @@ fun AndaScreen(
                             description = t("Pakai akun Google kamu."),
                         )
                     } else {
-                        MenuRow(
-                            leading = {
-                                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
-                                }
-                            },
-                            label = if (phase == 1) t("Membuka pilihan akun…") else t("Menghubungkan ke Olyuno…"),
-                        )
+                        OlyunoLoginSkeleton()
                     }
                 }
             } else {
                 OlyunoUserRow(olyunoUser)
-                MenuDivider()
-                MenuRow(
-                    leading = {
-                        if (olyunoSync.running) {
-                            Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
-                            }
-                        } else {
-                            MenuBadge(Icons.Rounded.Sync)
-                        }
-                    },
-                    label = t("Sinkronkan sekarang"),
-                    description = if (olyunoSync.running) t("Menyinkronkan…") else t("Terakhir: %s", olyunoSyncAgo(olyunoSync.lastOkMs)),
-                    onClick = if (olyunoSync.running) null else onOlyunoSyncNow,
-                )
                 MenuDivider()
                 MenuItem(Icons.AutoMirrored.Rounded.Logout, t("Keluar dari akun Olyuno"), onOlyunoSignOut)
             }
@@ -180,15 +160,39 @@ fun AndaScreen(
     }
 }
 
-/** Teks singkat "kapan terakhir berhasil" untuk baris Sinkronkan sekarang. */
-private fun olyunoSyncAgo(lastOkMs: Long): String {
-    if (lastOkMs <= 0L) return t("Belum pernah")
-    val min = ((System.currentTimeMillis() - lastOkMs) / 60_000L).coerceAtLeast(0L)
-    return when {
-        min < 1 -> t("baru saja")
-        min < 60 -> t("%d menit lalu", min.toInt())
-        min < 1440 -> t("%d jam lalu", (min / 60).toInt())
-        else -> t("%d hari lalu", (min / 1440).toInt())
+/**
+ * Loading masuk Olyuno: kartu akun berkerangka kilau (foto 32dp, nama, email) dengan spinner di kanan, tanpa teks.
+ * Ukuran sama dengan [OlyunoUserRow] supaya tidak ada loncatan saat akun muncul. [phase] 1 (pemilih akun) dan 2
+ * (menghubungkan) tampil sama. Kilau diam kalau "Animasi smooth" mati.
+ */
+@Composable
+private fun OlyunoLoginSkeleton() {
+    ProvideShimmer {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .semantics { contentDescription = t("Memuat") },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShimmerBox(Modifier.size(32.dp), CircleShape)
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                SkeletonText(MaterialTheme.typography.bodyLarge, widths = listOf(0.45f))
+                SkeletonText(MaterialTheme.typography.bodySmall, widths = listOf(0.7f))
+            }
+            Spacer(Modifier.size(12.dp))
+            if (LocalSmoothAnim.current) {
+                CircularProgressIndicator(
+                    Modifier.size(22.dp),
+                    strokeWidth = 2.5.dp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            } else {
+                // Animasi smooth mati: lingkaran diam, tanpa gerak.
+                Box(Modifier.size(22.dp).border(2.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
+            }
+        }
     }
 }
 

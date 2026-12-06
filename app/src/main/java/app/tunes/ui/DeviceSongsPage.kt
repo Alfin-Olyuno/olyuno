@@ -201,7 +201,7 @@ fun DeviceSongsPage(
                     is DeviceSongsState.Loaded -> {
                         val songs = sortState.sorted(state.songs).filterBySearch(search.query)
                         if (state.songs.isEmpty()) {
-                            CenterMessage(t("Tidak ada lagu di perangkat"))
+                            EmptyState(EmptyKind.DeviceSongs)
                         } else if (songs.isEmpty()) {
                             CenterMessage(t("Tidak ada hasil"))
                         } else {

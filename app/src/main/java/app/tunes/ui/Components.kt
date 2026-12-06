@@ -157,6 +157,8 @@ fun SongRow(
     selected: Boolean? = null,
     /** Urutan baris untuk gerak masuk berurutan (0..9); -1 = tanpa gerak masuk. */
     enterIndex: Int = -1,
+    /** Jeda antarbaris untuk [enterIndex] (ms). Hasil Cari memakai 70. */
+    enterStepMs: Long = 40L,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     // Penanda lagu aktif memudar halus saat berpindah (Animasi smooth mati: langsung berganti).
@@ -168,7 +170,7 @@ fun SongRow(
     )
     Row(
         modifier = modifier
-            .staggerIn(enterIndex)
+            .staggerIn(enterIndex, enterStepMs)
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .clip(RoundedCornerShape(18.dp))

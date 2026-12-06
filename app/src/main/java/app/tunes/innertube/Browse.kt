@@ -135,6 +135,24 @@ suspend fun InnerTube.searchSuggestions(query: String): List<String> {
         .take(SEARCH_SUGGESTION_COUNT)
 }
 
+/** Hasil filter "Lagu" (rilisan studio) untuk [query]; kosong kalau gagal atau lebih dari 4 detik. Tidak jatuh ke pencarian biasa. */
+private suspend fun InnerTube.studioSongs(query: String): List<SongItem> =
+    try {
+        kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+            val root = post(Clients.WEB_REMIX, "search") {
+                put("query", query)
+                put("params", SONGS_FILTER_PARAMS)
+            }
+            root.findAll("musicResponsiveListItemRenderer")
+                .mapNotNull { (parseHit(it) as? SearchHit.Track)?.song }
+                .distinctBy { it.videoId }
+        }.orEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        emptyList()
+    }
+
 /** Cari lalu kelompokkan: Teratas, Lainnya (lagu), Artis, Playlist, Album. */
 suspend fun InnerTube.searchAll(query: String): SearchResults {
     val root = post(Clients.WEB_REMIX, "search") { put("query", query) }
@@ -173,6 +191,9 @@ suspend fun InnerTube.searchAll(query: String): SearchResults {
     // Teratas untuk pencarian judul lagu: hanya 1 lagu, yaitu versi aslinya (judul + artis sama dengan hasil
     // teratas, bukan live / remix / slowed / dll kecuali memang diketik) dengan durasi paling pendek.
     // Kalau teratasnya artis / album / playlist, daftar Teratas tidak diubah.
+    // Hasil teratas dari YouTube Music sering berupa video klip (durasi lebih panjang, ada intro), bukan rilisan studio,
+    // sehingga lirik tidak sinkron. Ambil juga hasil filter "Lagu" (rilisan studio) dan pilih dari situ lebih dulu.
+    val studio: List<SongItem> = if (topList.firstOrNull() is SearchHit.Track) studioSongs(query) else emptyList()
     (topList.firstOrNull() as? SearchHit.Track)?.song?.let { head ->
         val q = query.lowercase()
         val markers = listOf(
@@ -188,17 +209,22 @@ suspend fun InnerTube.searchAll(query: String): SearchResults {
         val pool = (topList.filterIsInstance<SearchHit.Track>() + all.values.filterIsInstance<SearchHit.Track>())
             .map { it.song }
             .distinctBy { it.videoId }
-        val best = pool
-            .filter { baseTitle(it) == baseTitle(head) && cleanArtist(it) == cleanArtist(head) }
-            .filter { markerRe == null || !markerRe.containsMatchIn(it.title.replace(plainVersion, "")) }
-            .filter { it.durationSec >= 60 }
-            .minByOrNull { it.durationSec }
+        fun sameSong(it: SongItem) =
+            baseTitle(it) == baseTitle(head) && cleanArtist(it) == cleanArtist(head) &&
+                (markerRe == null || !markerRe.containsMatchIn(it.title.replace(plainVersion, ""))) &&
+                it.durationSec >= 60
+        // Rilisan studio dulu (urutan dari YouTube Music); kalau tidak ada, aturan lama: durasi paling pendek.
+        val best = studio.firstOrNull { sameSong(it) } ?: pool.filter { sameSong(it) }.minByOrNull { it.durationSec }
         topList = listOf(SearchHit.Track(best ?: head))
     }
     val used = topList.map { it.key }.toSet()
     val seenSongs = HashSet<String>()
     topList.filterIsInstance<SearchHit.Track>().forEach { seenSongs.add(songSig(it.song)) }
-    val rest = all.values.filter { it.key !in used }.filter { hit ->
+    // Lagu rilisan studio (hasil filter "Lagu") ditaruh di depan daftar Lagu, lalu sisanya seperti semula.
+    val ordered = LinkedHashMap<String, SearchHit>()
+    studio.forEach { ordered.putIfAbsent("s_${it.videoId}", SearchHit.Track(it)) }
+    all.forEach { (k, v) -> ordered.putIfAbsent(k, v) }
+    val rest = ordered.values.filter { it.key !in used }.filter { hit ->
         hit !is SearchHit.Track || seenSongs.add(songSig(hit.song))
     }
 

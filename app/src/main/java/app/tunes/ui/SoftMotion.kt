@@ -73,18 +73,18 @@ fun Modifier.softClickable(
 }
 
 /**
- * Masuk berurutan untuk daftar: memudar + naik 10dp dengan jeda kecil per baris (hanya [index] 0..9;
+ * Masuk berurutan untuk daftar: memudar + naik 10dp dengan jeda [stepMs] per baris (hanya [index] 0..9;
  * lainnya langsung tampil). Diputar sekali per item (ingatan ikut item, tidak mengulang saat digulir kembali).
  * Mati / [index] di luar 0..9 = tanpa gerak.
  */
 @Composable
-fun Modifier.staggerIn(index: Int): Modifier {
+fun Modifier.staggerIn(index: Int, stepMs: Long = 40L): Modifier {
     if (!LocalSmoothAnim.current || index < 0 || index > 9) return this
     var played by rememberSaveable { mutableStateOf(false) }
     val progress = remember { Animatable(if (played) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (!played) {
-            delay(index * 40L)
+            delay(index * stepMs)
             progress.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
             played = true
         }

@@ -66,6 +66,7 @@ fun SongHistoryPage(
     player: PlayerState,
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
+    onGoTab: (Int) -> Unit = {},
 ) {
     val now = player.current
     val currentId = now?.videoId
@@ -85,7 +86,7 @@ fun SongHistoryPage(
 
     SubPage(title = t("Riwayat lagu"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         if (flat.isEmpty()) {
-            CenterMessage(t("Belum ada riwayat putar"))
+            EmptyState(EmptyKind.History, onAction = { onGoTab(EmptyKind.History.tab) })
         } else {
             LazyColumn(
                 Modifier.fillMaxSize(),

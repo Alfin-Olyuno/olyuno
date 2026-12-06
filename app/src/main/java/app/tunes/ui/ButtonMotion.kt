@@ -116,7 +116,7 @@ fun SmoothVisibility(visible: Boolean, content: @Composable () -> Unit) {
 /**
  * Animasi dekoratif: memakai [spec] kalau "Animasi smooth" nyala, mati = langsung berganti (snap).
  * Dipakai untuk transisi yang hanya hiasan (pergantian warna, fade halaman, sorotan lirik). Animasi yang
- * fungsional (bilah progres, geser sheet pemutar, gulir otomatis lirik, kerangka shimmer loading) tidak memakainya.
+ * fungsional (bilah progres, geser sheet pemutar, gulir otomatis lirik) tidak memakainya. Kilau shimmer loading mengikuti "Animasi smooth" sendiri (lihat Shimmer.kt).
  */
 @Composable
 fun <T> smoothSpec(spec: FiniteAnimationSpec<T>): FiniteAnimationSpec<T> =

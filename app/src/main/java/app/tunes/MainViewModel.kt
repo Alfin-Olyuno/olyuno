@@ -1530,7 +1530,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val olyunoSyncLock = kotlinx.coroutines.sync.Mutex()
     private val _olyunoSyncStatus = MutableStateFlow(OlyunoSyncStatus(false, container.olyunoSync.lastOk()))
 
-    /** Dipakai baris "Sinkronkan sekarang": sedang jalan atau tidak, dan kapan terakhir berhasil. */
+    /** Status sinkron akun Olyuno: sedang jalan atau tidak, dan kapan terakhir berhasil (tidak lagi ditampilkan di tab Anda). */
     val olyunoSyncStatus: StateFlow<app.tunes.data.OlyunoSyncStatus> = _olyunoSyncStatus.asStateFlow()
     private val EXPORTED_AT = Regex("\"exportedAt\":\\d+")
 
@@ -1596,7 +1596,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } finally {
                     _olyunoSyncStatus.value = _olyunoSyncStatus.value.copy(running = false)
                 }
-                // Otomatis (buka/tinggalkan aplikasi) diam; yang memberi kabar: ketukan "Sinkronkan sekarang" dan ganti akun yang gagal.
+                // Otomatis (buka/tinggalkan aplikasi) diam; yang memberi kabar hanya ganti akun yang gagal.
                 val f = failure
                 if (f != null) {
                     if (announce || switching) _messages.tryEmit(f)

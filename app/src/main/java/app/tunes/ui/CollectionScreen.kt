@@ -539,10 +539,10 @@ private fun totalDurationText(totalSec: Long): String {
 
 /** Baris artis / album / playlist di hasil pencarian. Artis berbentuk lingkaran. */
 @Composable
-fun EntityRow(ref: CollectionRef, trailing: (@Composable () -> Unit)? = null, enterIndex: Int = -1, onClick: () -> Unit) {
+fun EntityRow(ref: CollectionRef, trailing: (@Composable () -> Unit)? = null, enterIndex: Int = -1, enterStepMs: Long = 40L, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .staggerIn(enterIndex)
+            .staggerIn(enterIndex, enterStepMs)
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .clip(RoundedCornerShape(18.dp))

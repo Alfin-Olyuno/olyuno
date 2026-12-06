@@ -49,15 +49,7 @@ fun FollowedArtistsPage(
     LaunchedEffect(Unit) { vm.refreshFollowed() }
     SubPage(title = t("Artis diikuti"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         if (list.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = t("Belum ada artis yang diikuti"),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(32.dp),
-                )
-            }
+            EmptyState(EmptyKind.Artists)
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalTopInset.current + 8.dp, bottom = LocalBottomInset.current)) {
                 items(list, key = { it.key }) { ref ->

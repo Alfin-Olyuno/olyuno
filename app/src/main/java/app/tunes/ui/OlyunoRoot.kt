@@ -94,7 +94,6 @@ fun OlyunoRoot(
     // Akun apa adanya (nama asli Google), untuk baris "Akun Google" di Profil Anda.
     val rawAccount by vm.account.collectAsStateWithLifecycle()
     val olyunoUser by vm.olyunoUser.collectAsStateWithLifecycle()
-    val olyunoSyncStatus by vm.olyunoSyncStatus.collectAsStateWithLifecycle()
     val autoSync by vm.autoSync.collectAsStateWithLifecycle()
     val historyEntries by vm.historyEntries.collectAsStateWithLifecycle()
     val eqState by vm.equalizer.collectAsStateWithLifecycle()
@@ -215,15 +214,19 @@ fun OlyunoRoot(
         }
     }
     // Pintasan ikon "Cari": tutup halaman yang terbuka, lalu ke tab Cari.
+    // Tombol di keadaan kosong (Cari lagu, Mulai memutar, Jelajahi lagu): tutup halaman yang terbuka, lalu ke tab tujuan.
+    val goTab: (Int) -> Unit = { target ->
+        showPlayer = false
+        libraryPage = -1
+        andaPage = -1
+        showLogin = false
+        accountPage = false
+        vm.closeCollection()
+        tab = target
+    }
     LaunchedEffect(openSearchRequest) {
         if (openSearchRequest) {
-            showPlayer = false
-            libraryPage = -1
-            andaPage = -1
-            showLogin = false
-            accountPage = false
-            vm.closeCollection()
-            tab = 1
+            goTab(1)
             onOpenSearchConsumed()
         }
     }
@@ -401,8 +404,6 @@ fun OlyunoRoot(
                     else -> AndaScreen(
                         olyunoUser = olyunoUser,
                         olyunoPhase = olyunoPhase,
-                        olyunoSync = olyunoSyncStatus,
-                        onOlyunoSyncNow = { vm.syncOlyuno(pull = true, announce = true) },
                         onOlyunoSignIn = { signInOlyunoWith() },
                         onOlyunoSignOut = { showOlyunoSignOutConfirm = true },
                         account = account,
@@ -490,7 +491,8 @@ fun OlyunoRoot(
             SongListPage(
                 title = if (heldLibraryPage.intValue == 0) t("Terakhir dilihat") else t("Disukai"),
                 songs = if (heldLibraryPage.intValue == 0) recent else liked,
-                emptyText = if (heldLibraryPage.intValue == 0) t("Belum ada riwayat putar") else t("Belum ada lagu yang disukai"),
+                empty = if (heldLibraryPage.intValue == 0) EmptyKind.History else EmptyKind.Liked,
+                onGoTab = goTab,
                 vm = vm,
                 player = player,
                 currentId = currentId,
@@ -512,6 +514,7 @@ fun OlyunoRoot(
                 currentId = currentId,
                 onBack = { libraryPage = -1 },
                 onOpenPlayer = { showPlayer = true },
+                onGoTab = goTab,
             )
         }
 
@@ -625,6 +628,7 @@ fun OlyunoRoot(
                 player = player,
                 onBack = { andaPage = -1 },
                 onOpenPlayer = { showPlayer = true },
+                onGoTab = goTab,
             )
         }
 

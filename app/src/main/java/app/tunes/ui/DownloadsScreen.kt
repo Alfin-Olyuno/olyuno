@@ -66,6 +66,7 @@ fun DownloadsPage(
     currentId: String?,
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
+    onGoTab: (Int) -> Unit = {},
 ) {
     PageBackHandler(onBack = onBack)
     val search = rememberListSearch()
@@ -104,7 +105,7 @@ fun DownloadsPage(
             onOpenPlayer = onOpenPlayer,
         ) {
                 if (allPending.isEmpty() && allPacks.isEmpty() && allDone.isEmpty()) {
-                    CenterMessage(t("Belum ada lagu yang diunduh"))
+                    EmptyState(EmptyKind.Downloads, onAction = { onGoTab(EmptyKind.Downloads.tab) })
                 } else if (pending.isEmpty() && packs.isEmpty() && done.isEmpty()) {
                     CenterMessage(t("Tidak ada hasil"))
                 } else {

@@ -63,20 +63,20 @@ private fun rememberShimmerProgress(): State<Float> {
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1300, easing = LinearEasing),
+            animation = tween(durationMillis = 1400, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "shimmerProgress",
     )
 }
 
-/** Pengaturan "Kilau memuat" (Tema): Mati = kotak skeleton diam tanpa kilau. */
+/** Pengaturan "Kilau memuat" (Tema): Mati = kotak skeleton diam tanpa kilau. "Animasi smooth" mati juga = diam. */
 val LocalShimmerLevel = compositionLocalOf { ShimmerLevel.Soft }
 
 @Composable
 fun ProvideShimmer(content: @Composable () -> Unit) {
-    // Mati: tidak ada animasi sama sekali, jadi tidak perlu InfiniteTransition.
-    if (LocalShimmerLevel.current == ShimmerLevel.Off) {
+    // Mati (Kilau memuat mati atau Animasi smooth mati): tidak ada animasi sama sekali, jadi tidak perlu InfiniteTransition.
+    if (LocalShimmerLevel.current == ShimmerLevel.Off || !LocalSmoothAnim.current) {
         content()
         return
     }
@@ -91,7 +91,7 @@ fun ProvideShimmer(content: @Composable () -> Unit) {
 fun Modifier.shimmer(color: Color? = null): Modifier = composed {
     val tint = color ?: MaterialTheme.colorScheme.onSurface
     val level = LocalShimmerLevel.current
-    if (level == ShimmerLevel.Off) {
+    if (level == ShimmerLevel.Off || !LocalSmoothAnim.current) {
         return@composed Modifier.drawBehind { drawRect(tint.copy(alpha = 0.14f)) }
     }
     val progress = LocalShimmerProgress.current ?: rememberShimmerProgress()
@@ -232,6 +232,30 @@ fun SongCardRowSkeleton(modifier: Modifier = Modifier, row: Int = 0) {
         userScrollEnabled = false,
     ) {
         items(10) { SongCardSkeleton(index = row * 3 + it) }
+    }
+}
+
+// ------------------------------------------------------------ hasil Cari
+
+/**
+ * Kerangka hasil Cari: baris jumlah hasil lalu baris lagu. Padding dan jarak sama dengan `ResultsBody`
+ * (jumlah hasil bodySmall, tepi 16dp, tanpa jarak atas tambahan) supaya tidak ada loncatan saat isi muncul.
+ */
+@Composable
+fun SearchResultsSkeleton(modifier: Modifier = Modifier) {
+    ProvideShimmer {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .semantics { contentDescription = t("Memuat") },
+        ) {
+            SkeletonText(
+                MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp),
+                widths = listOf(0.24f),
+            )
+            repeat(12) { SongRowSkeleton(it) }
+        }
     }
 }
 

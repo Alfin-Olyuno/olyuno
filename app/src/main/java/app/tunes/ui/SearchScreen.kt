@@ -453,7 +453,7 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                     }
                 }
             }
-            SearchState.Loading -> SongListSkeleton()
+            SearchState.Loading -> SearchResultsSkeleton()
             is SearchState.Error -> CenterMessage(s.message)
             is SearchState.Empty -> EmptySearchResult(s.query)
             is SearchState.Results -> ResultsBody(vm, s, filter, currentId) { filter = it }
@@ -692,7 +692,7 @@ private fun ResultsBody(vm: MainViewModel, s: SearchState.Results, filter: Searc
                 text = if (s.fromCache) t("%d hasil • dari cache", total) else t("%d hasil", total),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp),
+                modifier = Modifier.staggerIn(0, 70L).padding(start = 16.dp, end = 16.dp, top = 2.dp),
             )
         }
         if (filter == SearchFilter.All) {
@@ -707,7 +707,7 @@ private fun ResultsBody(vm: MainViewModel, s: SearchState.Results, filter: Searc
             if (restSongs.isNotEmpty()) {
                 sectionHeader("h_songs", t("Lagu"), if (restSongs.size > 4) ({ onFilter(SearchFilter.Songs) }) else null)
                 itemsIndexed(restSongs.take(4), key = { _, it -> "song_${it.videoId}" }) { index, song ->
-                    SongRow(song = song, isCurrent = song.videoId == currentId, onClick = { vm.playSong(song) }, menu = { dismiss -> SongMenu(vm, song, dismiss) }, enterIndex = index)
+                    SongRow(song = song, isCurrent = song.videoId == currentId, onClick = { vm.playSong(song) }, menu = { dismiss -> SongMenu(vm, song, dismiss) }, enterIndex = index, enterStepMs = 70L)
                 }
             }
             entitySection("artist", t("Artis"), restArtists, vm) { onFilter(SearchFilter.Artists) }
@@ -718,7 +718,7 @@ private fun ResultsBody(vm: MainViewModel, s: SearchState.Results, filter: Searc
                 if (songsAll.isEmpty()) item(key = "none") { NoneOfType(t("lagu")) }
                 val list = songsAll + more
                 itemsIndexed(list, key = { _, it -> "song_${it.videoId}" }) { index, song ->
-                    SongRow(song = song, isCurrent = song.videoId == currentId, onClick = { vm.playSong(song) }, menu = { dismiss -> SongMenu(vm, song, dismiss) }, enterIndex = index)
+                    SongRow(song = song, isCurrent = song.videoId == currentId, onClick = { vm.playSong(song) }, menu = { dismiss -> SongMenu(vm, song, dismiss) }, enterIndex = index, enterStepMs = 70L)
                 }
                 item(key = "more_footer") {
                     if (moreDone) {
@@ -743,14 +743,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.entitySection(
     if (list.isEmpty()) return
     sectionHeader("h_$key", title, if (list.size > 3) onSeeAll else null)
     itemsIndexed(list.take(3), key = { _, it -> "${key}_${it.key}" }) { index, ref ->
-        EntityRow(ref, enterIndex = index) { vm.openCollection(ref) }
+        EntityRow(ref, enterIndex = index, enterStepMs = 70L) { vm.openCollection(ref) }
     }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.entityList(list: List<CollectionRef>, vm: MainViewModel, word: String) {
     if (list.isEmpty()) item(key = "none") { NoneOfType(word) }
     itemsIndexed(list, key = { _, it -> "ent_${it.key}" }) { index, ref ->
-        EntityRow(ref, enterIndex = index) { vm.openCollection(ref) }
+        EntityRow(ref, enterIndex = index, enterStepMs = 70L) { vm.openCollection(ref) }
     }
 }
 

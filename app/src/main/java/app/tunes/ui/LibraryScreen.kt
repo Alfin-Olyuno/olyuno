@@ -136,7 +136,10 @@ fun LibraryMenuRow(
 fun SongListPage(
     title: String,
     songs: List<SongItem>,
-    emptyText: String,
+    /** Teks kosong sederhana (daftar pintar punya kalimat sendiri). Kalau [empty] diisi, keadaan kosong seragam dipakai. */
+    emptyText: String = "",
+    empty: EmptyKind? = null,
+    onGoTab: (Int) -> Unit = {},
     vm: MainViewModel,
     player: app.tunes.player.PlayerState,
     currentId: String?,
@@ -176,7 +179,7 @@ fun SongListPage(
             onOpenPlayer = onOpenPlayer,
         ) {
                 if (songs.isEmpty()) {
-                    CenterMessage(emptyText)
+                    if (empty != null) EmptyState(empty, onAction = { onGoTab(empty.tab) }) else CenterMessage(emptyText)
                 } else if (shown.isEmpty()) {
                     CenterMessage(t("Tidak ada hasil"))
                 } else {

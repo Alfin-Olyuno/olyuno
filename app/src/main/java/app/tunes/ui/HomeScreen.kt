@@ -152,7 +152,7 @@ fun HomeScreen(
             if (refreshing) {
                 MoodChipsSkeleton()
             } else LazyRow(
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.staggerIn(0, 70L).padding(top = 8.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -175,7 +175,7 @@ fun HomeScreen(
                 val rowCount = list.size.coerceIn(1, 2)
                 if (refreshing) TrendingSkeleton(rows = rowCount) else LazyHorizontalGrid(
                     rows = GridCells.Fixed(rowCount),
-                    modifier = Modifier.fillMaxWidth().height(gridHeight(rowCount, TRENDING_CARD_HEIGHT)),
+                    modifier = Modifier.staggerIn(1, 70L).fillMaxWidth().height(gridHeight(rowCount, TRENDING_CARD_HEIGHT)),
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -210,6 +210,7 @@ fun HomeScreen(
                     // Landscape: dibatasi 420dp supaya baris lagu tidak melebar sepanjang layar.
                     val colWidth = minOf(LocalConfiguration.current.screenWidthDp * 0.88f, 420f).dp
                     LazyRow(
+                        modifier = Modifier.staggerIn(2, 70L),
                         contentPadding = PaddingValues(horizontal = 4.dp),
                     ) {
                         items(columns.size, key = { columns[it].first().videoId }) { c ->
@@ -269,6 +270,7 @@ fun HomeScreen(
             item(key = "most_header") { HomeSectionTitle(t("Paling sering diputar")) }
             item(key = "most_row") {
                 if (refreshing) TrendingSkeleton(rows = 1) else LazyRow(
+                    modifier = Modifier.staggerIn(0, 70L),
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -292,6 +294,7 @@ fun HomeScreen(
             item(key = "replay_header") { HomeSectionTitle(t("Dengarkan lagi")) }
             item(key = "replay_row") {
                 if (refreshing) TrendingSkeleton(rows = 1) else LazyRow(
+                    modifier = Modifier.staggerIn(0, 70L),
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -315,6 +318,7 @@ fun HomeScreen(
             item(key = "anchor_header") { HomeSectionTitle(t("Andalanmu")) }
             item(key = "anchor_row") {
                 if (refreshing) ArtistRowSkeleton() else LazyRow(
+                    modifier = Modifier.staggerIn(0, 70L),
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -393,7 +397,7 @@ fun HomeScreen(
                 else -> LazyHorizontalGrid(
                     // Maks. 2 baris lagu, tumbuh ke kanan; digeser kalau tidak muat. Lagu sedikit = baris lebih sedikit.
                     rows = GridCells.Fixed(list.size.coerceIn(1, 2)),
-                    modifier = Modifier.fillMaxWidth().height(gridHeight(list.size.coerceIn(1, 2), TRENDING_CARD_HEIGHT)),
+                    modifier = Modifier.staggerIn(0, 70L).fillMaxWidth().height(gridHeight(list.size.coerceIn(1, 2), TRENDING_CARD_HEIGHT)),
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -425,7 +429,7 @@ fun HomeScreen(
                 val genreRows = list.size.coerceIn(1, 3)
                 LazyHorizontalGrid(
                     rows = GridCells.Fixed(genreRows),
-                    modifier = Modifier.fillMaxWidth().height(gridHeight(genreRows, GENRE_CHIP_HEIGHT)),
+                    modifier = Modifier.staggerIn(0, 70L).fillMaxWidth().height(gridHeight(genreRows, GENRE_CHIP_HEIGHT)),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),

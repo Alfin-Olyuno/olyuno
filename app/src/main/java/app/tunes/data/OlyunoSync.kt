@@ -12,7 +12,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** Keadaan sinkron untuk baris "Sinkronkan sekarang" di tab Anda. */
+/** Keadaan sinkron akun Olyuno. */
 data class OlyunoSyncStatus(val running: Boolean = false, val lastOkMs: Long = 0L)
 
 /**

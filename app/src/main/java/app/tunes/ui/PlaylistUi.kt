@@ -198,22 +198,12 @@ fun LocalPlaylistsPage(
             player = player,
             onOpenPlayer = onOpenPlayer,
         ) {
-            LazyColumn(
+            if (playlists.isEmpty()) EmptyState(EmptyKind.Playlists, onAction = { showCreate = true }) else LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = LocalTopInset.current, bottom = LocalBottomInset.current),
             ) {
                 item(key = "create") {
                     LibraryMenuRow(Icons.Rounded.Add, t("Playlist baru"), onClick = { showCreate = true })
-                }
-                if (playlists.isEmpty()) {
-                    item(key = "empty") {
-                        Text(
-                            t("Belum ada playlist. Buat satu dulu."),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                        )
-                    }
                 }
                 if (playlists.isNotEmpty() && shown.isEmpty()) {
                     item(key = "noresult") {
@@ -370,7 +360,7 @@ fun LocalPlaylistDetailPage(
         ) {
             if (playlist == null) return@MiniPlayerScaffold
             if (songs.isEmpty()) {
-                CenterMessage(t("Playlist ini masih kosong. Tambahkan lagu lewat menu titik tiga."))
+                EmptyState(EmptyKind.PlaylistSongs)
             } else if (shown.isEmpty()) {
                 CenterMessage(t("Tidak ada hasil"))
             } else {
