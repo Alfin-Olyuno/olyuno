@@ -156,8 +156,8 @@ internal fun MenuGroup(top: androidx.compose.ui.unit.Dp = 16.dp, content: @Compo
 @Composable
 internal fun MenuDivider() {
     HorizontalDivider(
-        // Garis mulai dari awal label (20 + 30 + 14dp) sampai tepi kartu, seperti daftar Pengaturan iOS.
-        modifier = Modifier.padding(start = 64.dp),
+        // Garis penuh dari tepi kiri sampai tepi kanan kartu (tidak lagi menyisakan bagian kiri).
+        modifier = Modifier,
         thickness = 1.dp,
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
     )

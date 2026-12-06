@@ -325,7 +325,7 @@ private fun ProfileRow(
 @Composable
 private fun ProfileDivider() {
     androidx.compose.material3.HorizontalDivider(
-        modifier = Modifier.padding(start = 20.dp),
+        modifier = Modifier,
         thickness = 1.dp,
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
     )
