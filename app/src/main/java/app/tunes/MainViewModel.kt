@@ -142,13 +142,13 @@ private val FIND_LYRIC_SOURCES = listOf(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class MainViewModel(app: Application) : AndroidViewModel(app) {
+class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
 
-    private val container = (app as OlyunoApp).container
+    private val container = (appContext as OlyunoApp).container
     private val innerTube = container.innerTube
     private val repo = container.songs
 
-    private val connection = PlayerConnection(app, viewModelScope) { id ->
+    private val connection = PlayerConnection(appContext, viewModelScope) { id ->
         id.isLocalId() ||
             container.downloads.entries.value.any { it.done && it.song.videoId == id }
     }

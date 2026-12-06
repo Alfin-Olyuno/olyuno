@@ -285,7 +285,7 @@ class PlaybackPrefsStore(context: Context) {
         edit.putFloat(videoId, db).apply()
     }
 
-    private companion object {
+    companion object {
         const val DATA_QUALITY = "data_audio_quality"
         const val WIFI_QUALITY = "wifi_audio_quality"
         const val RESUME_ON_HEADSET = "resume_on_headset"
