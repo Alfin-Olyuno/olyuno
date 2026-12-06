@@ -2,8 +2,6 @@ package app.tunes.ui
 
 import android.app.Activity
 import android.view.ViewGroup
-import android.content.ContextWrapper
-import android.content.Context
 import android.content.pm.ActivityInfo
 import android.view.TextureView
 import androidx.annotation.OptIn
@@ -356,12 +354,6 @@ fun VideoFullscreen(
         decor.addView(overlay, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         onDispose { decor.removeView(overlay) }
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }
 
 @Composable
