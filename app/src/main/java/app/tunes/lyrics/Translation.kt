@@ -125,8 +125,11 @@ class TranslationRepository(
     }
 
     /**
-     * Terjemahkan [lines]. Dengan [TranslationEngine.Gemini], kalau Gemini gagal atau jumlah baris hasilnya
-     * beda, otomatis memakai Google Terjemahan (tanpa error). Cache dipisah per mesin; Gemini juga per [style].
+     * Terjemahkan [lines]. Dua arah cadangan, tanpa error selama salah satunya berhasil:
+     *  - [TranslationEngine.Gemini]: kalau Gemini gagal atau jumlah baris hasilnya beda, memakai Google Terjemahan.
+     *  - [TranslationEngine.Google]: kalau Google Terjemahan gagal (diblokir, offline di server, respons kosong, dll.),
+     *    memakai Gemini. Kalau Gemini juga gagal atau tidak tersedia, error Google yang dilempar.
+     * Cache dipisah per mesin; Gemini juga per [style].
      */
     suspend fun translate(
         lines: List<String>,
@@ -134,24 +137,36 @@ class TranslationRepository(
         engine: TranslationEngine = TranslationEngine.Google,
         style: String = "",
     ): List<String>? {
-        if (engine == TranslationEngine.Gemini && gemini != null) {
-            val s = style.trim().take(TranslationPrompt.MAX).ifEmpty { TranslationPrompt.DEFAULT }
-            val key = sha1("gemini\u0000$target\u0000${sha1(s)}\u0000" + lines.joinToString("\n"))
-            val hit = withContext(Dispatchers.IO) { cached(key) }
-            if (hit != null) return hit.lines
-            val result = try {
-                Cached(withContext(Dispatchers.IO) { geminiTranslate(lines, target, s) })
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
-            if (result != null) {
-                withContext(Dispatchers.IO) { store(key, result.lines) }
-                return result.lines
-            }
+        if (engine == TranslationEngine.Gemini) {
+            geminiCached(lines, target, style)?.let { return it.lines }
+            return googleTranslate(lines, target)
         }
-        return googleTranslate(lines, target)
+        try {
+            return googleTranslate(lines, target)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Google gagal: coba Gemini (kalau tersedia). Hasil null di sini berarti "bahasanya sama", bukan gagal.
+            geminiCached(lines, target, style)?.let { return it.lines }
+            throw e
+        }
+    }
+
+    /** Terjemahan Gemini lewat cache. Null = Gemini tidak tersedia atau gagal; [Cached.lines] null = bahasa sama. */
+    private suspend fun geminiCached(lines: List<String>, target: String, style: String): Cached? {
+        if (gemini == null) return null
+        val s = style.trim().take(TranslationPrompt.MAX).ifEmpty { TranslationPrompt.DEFAULT }
+        val key = sha1("gemini\u0000$target\u0000${sha1(s)}\u0000" + lines.joinToString("\n"))
+        withContext(Dispatchers.IO) { cached(key) }?.let { return it }
+        val result = try {
+            Cached(withContext(Dispatchers.IO) { geminiTranslate(lines, target, s) })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return null
+        }
+        withContext(Dispatchers.IO) { store(key, result.lines) }
+        return result
     }
 
     /**

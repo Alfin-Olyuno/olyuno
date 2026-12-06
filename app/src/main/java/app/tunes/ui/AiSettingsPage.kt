@@ -87,21 +87,21 @@ fun AiSettingsPage(
             SectionTitle(t("Privasi"))
             MenuGroup {
                 Text(
-                    t("Pertanyaan, judul, artis, lirik, dan hasil pencarian lewat Olyuno AI dikirim ke server Olyuno."),
+                    t("Pesan dan data lagu yang kamu kirim ke Olyuno AI diproses di server Olyuno."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
                 )
                 MenuDivider()
                 Text(
-                    t("Data itu juga dikirim ke Google kalau kamu memakai Gemini 3.5 Flash, atau kalau Olyuno 1.0 sedang dialihkan ke Gemini. Di paket gratis, Google bisa memakainya untuk mengembangkan produknya."),
+                    t("Data itu juga dikirim ke Google saat kamu memakai Gemini 3.5 Flash atau saat Olyuno 1.0 dialihkan ke Gemini. Di paket gratis, Google dapat memakainya untuk mengembangkan produknya."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
                 )
                 MenuDivider()
                 Text(
-                    t("Server hanya memakai ID acak perangkat untuk membatasi jumlah pemakaian. ID ini tidak ikut dicadangkan."),
+                    t("ID acak perangkat dipakai server untuk membatasi pemakaian dan tidak ikut dicadangkan."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),

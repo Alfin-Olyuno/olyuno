@@ -75,6 +75,9 @@ internal fun SeekBar(
     baseTrackAlpha: Float,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    /** Awal dan akhir bagian lagu yang diulang: disorot di garis dengan dua penanda. null = tidak ada. */
+    loopStartMs: Long? = null,
+    loopEndMs: Long? = null,
 ) {
     val duration = durationMs.coerceAtLeast(0L)
     val hasDuration = duration > 0L
@@ -209,11 +212,38 @@ internal fun SeekBar(
                 val top = (size.height - h) / 2f
                 val r = CornerRadius(h / 2f)
                 drawRoundRect(trackColor, topLeft = Offset(0f, top), size = Size(size.width, h), cornerRadius = r)
+                // Bagian yang diulang disorot di bawah progres.
+                if (hasDuration && loopStartMs != null && loopEndMs != null && loopEndMs > loopStartMs) {
+                    val x0 = size.width * (loopStartMs.toFloat() / duration).coerceIn(0f, 1f)
+                    val x1 = size.width * (loopEndMs.toFloat() / duration).coerceIn(0f, 1f)
+                    drawRoundRect(
+                        accent.copy(alpha = 0.32f),
+                        topLeft = Offset(x0, top),
+                        size = Size((x1 - x0).coerceAtLeast(2f), h),
+                        cornerRadius = r,
+                    )
+                }
                 val fraction = fractionNow().coerceIn(0f, 1f)
                 if (fraction > 0f) {
                     // Lebar minimal setebal garis supaya ujung tetap bulat di awal lagu.
                     val w = max(size.width * fraction, h).coerceAtMost(size.width)
                     drawRoundRect(accent, topLeft = Offset(0f, top), size = Size(w, h), cornerRadius = r)
+                }
+                // Penanda awal dan akhir bagian: batang tipis yang lebih tinggi dari garis, jadi tetap terlihat di atas progres.
+                if (hasDuration) {
+                    val tickW = 2.dp.toPx()
+                    listOf(loopStartMs, loopEndMs).forEach { m ->
+                        if (m != null) {
+                            val x = (size.width * (m.toFloat() / duration).coerceIn(0f, 1f) - tickW / 2f)
+                                .coerceIn(0f, size.width - tickW)
+                            drawRoundRect(
+                                trackBase.copy(alpha = 0.95f),
+                                topLeft = Offset(x, 0f),
+                                size = Size(tickW, size.height),
+                                cornerRadius = CornerRadius(tickW / 2f),
+                            )
+                        }
+                    }
                 }
             }
         }

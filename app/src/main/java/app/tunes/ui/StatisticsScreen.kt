@@ -11,6 +11,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -525,47 +527,29 @@ private fun rememberAppear(delayMs: Int = 0): Float {
     return a.value
 }
 
-/** Tombol Recap di paling atas: kartu ikut tema (putih bersih di terang, arang berlapis di gelap) dengan kilau tipis yang bergeser; ketuk membuka halaman Recap. */
+/** Tombol Recap di paling atas: kartu polos ikut tema, ikon tren, judul + tahun, deskripsi, panah; ketuk membuka halaman Recap. */
 @Composable
 private fun RecapEntryCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val smooth = LocalSmoothAnim.current
-    val shift = if (smooth) {
-        rememberInfiniteTransition(label = "recapEntry").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse), label = "shift",
-        ).value
-    } else 0.3f
     val shown = rememberAppear()
     val cs = MaterialTheme.colorScheme
-    val solid = solidColors()
-    val card = glassContainer(cs.surfaceContainerHigh)
-    val sheen = androidx.compose.ui.graphics.lerp(card, cs.onSurface, 0.06f)
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(20.dp)
     Row(
         modifier
             .graphicsLayer { alpha = shown; translationY = (1f - shown) * 12.dp.toPx() }
             .fillMaxWidth()
             .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    listOf(card, sheen, card),
-                    start = Offset(-400f + 700f * shift, 0f),
-                    end = Offset(500f + 700f * shift, 300f),
-                ),
-            )
-            .border(1.dp, cs.onSurface.copy(alpha = 0.10f), shape)
+            .background(glassContainer(cs.surfaceContainerHigh))
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(42.dp).clip(CircleShape).background(solid.container),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.AutoAwesome, null, tint = solid.content, modifier = Modifier.size(22.dp)) }
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text("Recap", color = cs.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(t("Ringkasan musikmu, dalam cerita"), color = cs.onSurfaceVariant, fontSize = 13.sp)
+        Icon(Icons.Rounded.TrendingUp, null, tint = cs.onSurface, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(start = 14.dp, end = 10.dp)) {
+            Text(t("Recap kamu %d", java.time.Year.now().value), color = cs.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(t("Ringkasan musik dan artis teratas kamu"), color = cs.onSurfaceVariant, fontSize = 13.sp)
         }
-        Icon(Icons.Rounded.ChevronRight, null, tint = cs.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
     }
 }
 

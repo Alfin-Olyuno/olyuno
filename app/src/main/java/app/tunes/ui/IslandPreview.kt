@@ -342,20 +342,16 @@ private fun IslandBig(d: PreviewData) {
     }
 }
 
-/** Sampul lagu contoh buatan sendiri: gradien senja, matahari, dan not musik. */
+/** Sampul lagu contoh: kotak abu polos dengan not musik. */
 @Composable
 private fun PreviewArt(d: PreviewData, sizeDp: Int, radiusDp: Int) {
     Box(
         Modifier
             .size(sizeDp.dp)
             .clip(RoundedCornerShape(radiusDp.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF3B2A8F), Color(0xFFC2379D), Color(0xFFFF8A5B)))),
+            .background(Color(0xFF3A3A3F)),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(sizeDp.dp)) {
-            drawCircle(Color(0xFFFFD27A).copy(alpha = 0.9f), radius = size.minDimension * 0.24f, center = Offset(size.width * 0.5f, size.height * 0.62f))
-            drawRoundRect(Color(0xFF1B1038).copy(alpha = 0.55f), Offset(0f, size.height * 0.72f), Size(size.width, size.height * 0.28f))
-        }
         Icon(
             Icons.Rounded.MusicNote,
             contentDescription = null,

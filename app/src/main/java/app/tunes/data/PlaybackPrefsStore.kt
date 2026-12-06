@@ -167,6 +167,27 @@ class PlaybackPrefsStore(context: Context) {
         _wifiOnlyDownloads.value = on
     }
 
+    /** Unduh otomatis lagu Favorit (hanya Wi-Fi, hemat baterai dan ruang; lihat AutoDownloader). Bawaan MATI. */
+    private val _autoDownloadFavorites = MutableStateFlow(prefs.getBoolean(AUTO_DL, false))
+    val autoDownloadFavorites: StateFlow<Boolean> = _autoDownloadFavorites.asStateFlow()
+
+    fun setAutoDownloadFavorites(on: Boolean) {
+        prefs.edit().putBoolean(AUTO_DL, on).apply()
+        _autoDownloadFavorites.value = on
+    }
+
+    /** Berapa Favorit terbaru yang diunduh otomatis (25 / 50 / 100 / 200). Bawaan 50. */
+    private val _autoDownloadLimit = MutableStateFlow(
+        prefs.getInt(AUTO_DL_LIMIT, 50).let { if (it in AUTO_DL_OPTIONS) it else 50 },
+    )
+    val autoDownloadLimit: StateFlow<Int> = _autoDownloadLimit.asStateFlow()
+
+    fun setAutoDownloadLimit(n: Int) {
+        val v = if (n in AUTO_DL_OPTIONS) n else 50
+        prefs.edit().putInt(AUTO_DL_LIMIT, v).apply()
+        _autoDownloadLimit.value = v
+    }
+
     /** Lanjutkan terakhir diputar: saat aplikasi dibuka lagi, antrean dan posisi lagu kembali seperti tadi. Bawaan nyala. */
     private val _resumeLast = MutableStateFlow(prefs.getBoolean(RESUME_LAST, true))
     val resumeLast: StateFlow<Boolean> = _resumeLast.asStateFlow()
@@ -278,6 +299,9 @@ class PlaybackPrefsStore(context: Context) {
         const val SLEEP_FADE = "sleep_fade"
         const val PRIVATE_MODE = "private_mode"
         const val WIFI_ONLY = "wifi_only_downloads"
+        const val AUTO_DL = "auto_download_favorites"
+        const val AUTO_DL_LIMIT = "auto_download_limit"
+        val AUTO_DL_OPTIONS = listOf(25, 50, 100, 200)
         const val MIN_SPEED = 0.5f
         const val MAX_SPEED = 2f
         const val AUTOPLAY = "autoplay"

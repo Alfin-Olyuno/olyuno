@@ -80,10 +80,6 @@ fun FlameLogo(on: Boolean, size: Dp, animated: Boolean = true, modifier: Modifie
             val a = t.value * TAU
             val pulse = 0.5f + 0.5f * sin(a)
             val glowC = Offset(50f, 64f)
-            drawCircle(
-                Brush.radialGradient(listOf(Color(0x66FF8A1F), Color.Transparent), glowC, 48f),
-                radius = 48f, center = glowC, alpha = 0.78f + 0.22f * pulse,
-            )
             // Satu gerakan untuk seluruh api: ketiga lapis ikut meliuk dan berkedip bersama, jadi terlihat satu api utuh.
             val rot = 1.1f * sin(a * 2f)
             val sy = 1f + 0.018f * sin(a * 3f)
@@ -130,10 +126,6 @@ fun FreezeLogo(size: Dp, animated: Boolean = true, modifier: Modifier = Modifier
             val a = t.value * TAU
             val c = Offset(50f, 50f)
             val pulse = 0.5f + 0.5f * sin(a * 2f)
-            drawCircle(
-                Brush.radialGradient(listOf(Color(0x556CC4F2), Color.Transparent), c, 48f),
-                radius = 48f, center = c, alpha = 0.6f + 0.4f * pulse,
-            )
             val arm = Brush.verticalGradient(0f to Color(0xFFEAFBFF), 1f to Ice, startY = 10f, endY = 50f)
             val breathe = 1f + 0.04f * sin(a * 2f)
             withTransform({ rotate(10f * sin(a), c); scale(breathe, breathe, c) }) {

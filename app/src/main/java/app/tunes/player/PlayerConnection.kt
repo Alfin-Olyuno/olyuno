@@ -37,6 +37,22 @@ data class PlayerState(
     val error: String? = null,
 )
 
+/**
+ * Ulang bagian lagu. [songId] != null = mode aktif untuk lagu itu; [startMs] = awal, [endMs] = akhir bagian.
+ * [lineStart]..[lineEnd] = baris lirik yang dipilih di halaman lirik (indeks daftar lirik).
+ * Looping berjalan kalau awal dan akhir terisi. Tidak disimpan: hilang saat ganti lagu atau aplikasi ditutup.
+ */
+data class AbLoop(
+    val songId: String? = null,
+    val startMs: Long? = null,
+    val endMs: Long? = null,
+    val lineStart: Int? = null,
+    val lineEnd: Int? = null,
+) {
+    val open: Boolean get() = songId != null
+    val active: Boolean get() = startMs != null && endMs != null && endMs > startMs
+}
+
 /** Jembatan UI <-> [PlaybackService] lewat MediaController. */
 class PlayerConnection(
     private val context: Context,
@@ -49,6 +65,9 @@ class PlayerConnection(
 
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
+
+    private val _abLoop = MutableStateFlow(AbLoop())
+    val abLoop: StateFlow<AbLoop> = _abLoop.asStateFlow()
 
     // Posisi lagu dipisah dari PlayerState: berubah tiap 500 ms, jadi kalau ikut di PlayerState seluruh layar
     // yang membaca state ini ikut direkomposisi terus selama lagu diputar (patah-patah di refresh rate tinggi).
@@ -90,14 +109,29 @@ class PlayerConnection(
             }, handler)
         }
 
-        // Posisi tidak punya event sendiri; poll ringan saat sedang bermain.
+        // Posisi tidak punya event sendiri; poll ringan saat sedang bermain. Saat ulang A-B aktif, polling
+        // dirapatkan hanya menjelang titik B (paling cepat tiap 30 ms) supaya lompatan ke A tepat, dan kembali
+        // 500 ms begitu mode dimatikan, jadi tanpa A-B tidak ada beban tambahan.
         scope.launch {
             while (isActive) {
-                delay(500)
+                var wait = 500L
                 val c = controller
                 if (c != null && c.isPlaying) {
-                    _position.value = c.currentPosition.coerceAtLeast(0L)
+                    var p = c.currentPosition.coerceAtLeast(0L)
+                    val loop = _abLoop.value
+                    if (loop.active && loop.songId == c.currentMediaItem?.mediaId) {
+                        val a = loop.startMs!!
+                        val b = loop.endMs!!
+                        if (p >= b && p < b + AB_WINDOW_MS) {
+                            c.seekTo(a)
+                            p = a
+                        }
+                        // Pengguna menggeser lewat titik B: biarkan lagu jalan, loop tidak memaksa kembali.
+                        wait = if (p <= b) (b - p).coerceIn(30L, 250L) else 500L
+                    }
+                    _position.value = p
                 }
+                delay(wait)
             }
         }
     }
@@ -124,6 +158,9 @@ class PlayerConnection(
         val queue = queueCache
         val index = c.currentMediaItemIndex
         val current = if (c.currentMediaItem != null) queue.getOrNull(index) else null
+        // Ganti lagu: titik A-B milik lagu sebelumnya dibuang.
+        val loopSong = _abLoop.value.songId
+        if (loopSong != null && loopSong != current?.videoId) _abLoop.value = AbLoop()
         val duration = c.duration.takeIf { it != C.TIME_UNSET && it > 0 }
             ?: ((current?.durationSec ?: 0) * 1000L)
         val state = c.playbackState
@@ -236,8 +273,42 @@ class PlayerConnection(
         }
     }
 
+    /** Buka mode ulang untuk lagu yang sedang diputar (awal dan akhir masih kosong). */
+    fun abOpen() {
+        val id = _state.value.current?.videoId ?: return
+        _abLoop.value = AbLoop(songId = id)
+    }
+
+    /**
+     * Atur bagian yang diulang (ms lagu) dari baris lirik [lineStart]..[lineEnd]. [endMs] null = akhir lagu.
+     * Awal dipaksa di dalam lagu dan akhir minimal [AB_MIN_MS] sesudah awal.
+     */
+    fun abSetRange(startMs: Long, endMs: Long?, lineStart: Int, lineEnd: Int) {
+        if (!_abLoop.value.open) abOpen()
+        if (!_abLoop.value.open) return
+        val dur = _state.value.durationMs
+        val a = startMs.coerceAtLeast(0L)
+        var b = endMs ?: Long.MAX_VALUE
+        if (dur > 0) b = b.coerceAtMost(dur - 250L)
+        if (b == Long.MAX_VALUE) return
+        b = b.coerceAtLeast(a + AB_MIN_MS)
+        _abLoop.value = _abLoop.value.copy(startMs = a, endMs = b, lineStart = lineStart, lineEnd = lineEnd)
+    }
+
+    fun abClear() {
+        _abLoop.value = AbLoop()
+    }
+
     /** Posisi terkini (diekstrapolasi MediaController), dibaca di main thread. Untuk sinkronisasi lirik. */
     fun positionNow(): Long = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+
+    private companion object {
+        /** Akhir bagian minimal sekian ms setelah awal. */
+        const val AB_MIN_MS = 500L
+
+        /** Lompat ke A hanya kalau posisi baru melewati B kurang dari ini; lebih jauh = pengguna menggeser sendiri. */
+        const val AB_WINDOW_MS = 2_000L
+    }
 
     fun currentMediaId(): String? = controller?.currentMediaItem?.mediaId
     fun queueSize(): Int = controller?.mediaItemCount ?: 0

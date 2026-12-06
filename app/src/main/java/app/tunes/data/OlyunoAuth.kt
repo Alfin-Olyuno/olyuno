@@ -103,6 +103,34 @@ class OlyunoAuth(context: Context) {
         .callTimeout(30, TimeUnit.SECONDS)
         .build()
 
+    private val _customName = MutableStateFlow(prefs.getString(KEY_CUSTOM_NAME, null)?.takeIf { it.isNotBlank() })
+
+    /** Nama tampilan buatan pengguna (hanya di Olyuno; akun Google tidak berubah). null = nama asli. */
+    val customName: StateFlow<String?> = _customName.asStateFlow()
+
+    private val _customPhoto = MutableStateFlow(
+        prefs.getString(KEY_CUSTOM_PHOTO, null)?.takeIf { java.io.File(it).exists() },
+    )
+
+    /** Path foto profil buatan pengguna (hanya di Olyuno). null = foto asli Google. Filenya dihapus saat keluar. */
+    val customPhoto: StateFlow<String?> = _customPhoto.asStateFlow()
+
+    @Synchronized
+    fun setCustomName(name: String) {
+        val clean = name.trim().replace(Regex("\\s+"), " ").take(30).ifBlank { null }
+        prefs.edit().apply { if (clean == null) remove(KEY_CUSTOM_NAME) else putString(KEY_CUSTOM_NAME, clean) }.apply()
+        _customName.value = clean
+    }
+
+    /** Atur foto tampilan; null = kembali ke foto asli. File foto lama dihapus. */
+    @Synchronized
+    fun setCustomPhoto(path: String?) {
+        val old = _customPhoto.value
+        prefs.edit().apply { if (path == null) remove(KEY_CUSTOM_PHOTO) else putString(KEY_CUSTOM_PHOTO, path) }.apply()
+        _customPhoto.value = path
+        if (old != null && old != path) runCatching { java.io.File(old).delete() }
+    }
+
     private val _user = MutableStateFlow(loadUser())
 
     /** null = belum masuk ke akun Olyuno. */
@@ -144,6 +172,9 @@ class OlyunoAuth(context: Context) {
     }
 
     private fun clearLocal() {
+        _customPhoto.value?.let { runCatching { java.io.File(it).delete() } }
+        _customName.value = null
+        _customPhoto.value = null
         prefs.edit().clear().apply()
         _user.value = null
     }
@@ -279,6 +310,8 @@ class OlyunoAuth(context: Context) {
         const val KEY_NAME = "name"
         const val KEY_EMAIL = "email"
         const val KEY_PHOTO = "photo"
+        const val KEY_CUSTOM_NAME = "custom_name"
+        const val KEY_CUSTOM_PHOTO = "custom_photo"
         const val REFRESH_MARGIN_MS = 60_000L
     }
 }

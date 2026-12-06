@@ -110,7 +110,7 @@ fun AppIconSheet(onDismiss: () -> Unit) {
                     }
                 }
                 Text(
-                    t("Ikon berganti saat sheet ditutup. Di sebagian launcher, ikon di layar utama bisa hilang dan perlu dipasang ulang."),
+                    t("Ikon berganti setelah ditutup. Di beberapa launcher, ikon di layar utama bisa hilang; pasang ulang dari daftar aplikasi."),
                     style = MaterialTheme.typography.bodySmall,
                     color = sheetInk.copy(alpha = 0.6f),
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
@@ -124,7 +124,7 @@ fun AppIconSheet(onDismiss: () -> Unit) {
         IosDialog(
             onDismiss = { pending = null },
             title = t("Ganti ikon ke %s?", iconDisplayName(target)),
-            message = t("Ikon di layar utama berganti saat sheet ditutup. Aplikasi bisa tertutup sebentar."),
+            message = t("Ikon berganti setelah ditutup. Aplikasi bisa tertutup sebentar."),
             actions = listOf(
                 IosAction(t("Batal"), { pending = null }, tone = IosTone.Plain),
                 IosAction(

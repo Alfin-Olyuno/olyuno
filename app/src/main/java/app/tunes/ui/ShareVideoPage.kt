@@ -511,7 +511,7 @@ fun ShareVideoPage(
                     Spacer(Modifier.height(14.dp))
                     Text(t("Resolusi"), color = Color.White, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        t("Makin tinggi makin tajam, tetapi render lebih lama dan file lebih besar"),
+                        t("Lebih tajam, tapi render lebih lama dan file lebih besar"),
                         color = Color.White.copy(alpha = 0.6f),
                         style = MaterialTheme.typography.bodySmall,
                     )

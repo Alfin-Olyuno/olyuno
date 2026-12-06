@@ -170,29 +170,11 @@ fun StreakPage(
                         count.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
                     } else count.snapTo(1f)
                 }
-                val glowPulse = if (smooth && s.countedToday) {
-                    rememberInfiniteTransition(label = "heroGlow").animateFloat(
-                        0.85f, 1.1f, infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "g",
-                    ).value
-                } else 1f
                 Column(
                     Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        if (s.countedToday) {
-                            Canvas(Modifier.size(230.dp)) {
-                                val r = size.minDimension / 2f * glowPulse
-                                drawCircle(
-                                    Brush.radialGradient(
-                                        listOf(FlameOrange.copy(alpha = 0.18f), Color.Transparent),
-                                        center = Offset(size.width / 2f, size.height / 2f),
-                                        radius = r,
-                                    ),
-                                    radius = r,
-                                )
-                            }
-                        }
                         Flame(on = s.countedToday, size = 120)
                     }
                     Text(
@@ -272,7 +254,7 @@ fun StreakPage(
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        t("Dengarkan 1 lagu sampai 80% (atau 2 menit), atau total 5 menit dalam sehari."),
+                        t("Dengar 1 lagu sampai 80% atau 2 menit, atau total 5 menit per hari."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -287,7 +269,7 @@ fun StreakPage(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                t("Jam perangkat berubah tidak wajar, hari ini belum dihitung."),
+                                t("Jam perangkat berubah mendadak, jadi hari ini belum dihitung."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -302,7 +284,7 @@ fun StreakPage(
 
             item(key = "freezeInfo") {
                 Text(
-                    t("Freeze menyelamatkan streak saat 1 hari terlewat. Dapat 1 tiap 7 hari streak (maksimal 2)."),
+                    t("Freeze menjaga streak saat 1 hari terlewat. Dapat 1 setiap 7 hari streak, maksimal 2."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),

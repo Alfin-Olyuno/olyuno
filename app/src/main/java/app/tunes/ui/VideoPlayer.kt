@@ -178,7 +178,7 @@ fun VideoSurface(holder: VideoHolder, enabled: Boolean, modifier: Modifier = Mod
     AndroidView(factory = { view }, modifier = modifier)
 }
 
-/** Tombol bulat transparan di atas video. */
+/** Tombol polos di atas video: hanya ikon putih (tanpa lingkaran / bingkai). [size] = area ketuk; ikon 80% darinya. */
 @Composable
 private fun GlassButton(
     icon: ImageVector,
@@ -191,20 +191,18 @@ private fun GlassButton(
 ) {
     // Mengecil sedikit saat ditekan (ikut Animasi smooth), lalu kembali dengan pegas lembut.
     val source = remember { MutableInteractionSource() }
+    val iconSize = size * 0.8f
     Box(
         modifier
             .pressScale(source, 0.9f)
             .size(size)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.22f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.28f), CircleShape)
             .pressClickable(source, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (playing != null) {
-            PlayPauseIcon(playing, Modifier.size(size * 0.5f), tint = Color.White)
+            PlayPauseIcon(playing, Modifier.size(iconSize), tint = Color.White)
         } else {
-            Icon(icon, contentDescription = desc, tint = Color.White, modifier = Modifier.size(size * 0.5f))
+            Icon(icon, contentDescription = desc, tint = Color.White, modifier = Modifier.size(iconSize))
         }
     }
 }
@@ -267,17 +265,17 @@ fun VideoStage(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(0.22f), Color.Transparent, Color.Black.copy(0.3f)))),
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(0.28f), Color.Black.copy(0.14f), Color.Black.copy(0.36f)))),
             ) {
                 GlassButton(
                     Icons.Rounded.PlayArrow,
-                    t("Putar / jeda"), 48.dp,
+                    t("Putar / jeda"), 64.dp,
                     onClick = { vm.togglePlay(); touch++ },
                     modifier = Modifier.align(Alignment.Center),
                     playing = isPlaying,
                 )
                 GlassButton(
-                    Icons.Rounded.Fullscreen, t("Layar penuh"), 32.dp,
+                    Icons.Rounded.Fullscreen, t("Layar penuh"), 40.dp,
                     onClick = onFullscreen,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                 )
@@ -330,6 +328,7 @@ fun VideoFullscreen(
         }
     }
     val parent = rememberCompositionContext()
+    val holderNow = rememberUpdatedState(holder)
     val songNow = rememberUpdatedState(song)
     val stateNow = rememberUpdatedState(state)
     val closeNow = rememberUpdatedState(onClose)
@@ -343,7 +342,7 @@ fun VideoFullscreen(
                 BackHandler { closeNow.value() }
                 VideoFullscreenBody(
                     vm = vm,
-                    holder = holder,
+                    holder = holderNow.value,
                     song = songNow.value,
                     state = stateNow.value,
                     onClose = { closeNow.value() },
@@ -433,10 +432,10 @@ private fun VideoFullscreenBody(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(0.4f), Color.Transparent, Color.Transparent, Color.Black.copy(0.5f)))),
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(0.45f), Color.Black.copy(0.18f), Color.Black.copy(0.18f), Color.Black.copy(0.55f)))),
             ) {
                 Row(Modifier.align(Alignment.TopStart).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlassButton(Icons.Rounded.FullscreenExit, t("Tutup"), 40.dp, onClick = onClose)
+                    GlassButton(Icons.Rounded.FullscreenExit, t("Tutup"), 44.dp, onClick = onClose)
                     Column(Modifier.padding(start = 12.dp)) {
                         Text(song.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(song.artist, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -444,28 +443,32 @@ private fun VideoFullscreenBody(
                 }
                 Row(
                     Modifier.align(Alignment.Center),
-                    horizontalArrangement = Arrangement.spacedBy(26.dp),
+                    horizontalArrangement = Arrangement.spacedBy(36.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    GlassButton(Icons.Rounded.SkipPrevious, t("Sebelumnya"), 48.dp, onClick = { vm.previous(); touch++ })
+                    GlassButton(Icons.Rounded.SkipPrevious, t("Sebelumnya"), 56.dp, onClick = { vm.previous(); touch++ })
                     GlassButton(
                         Icons.Rounded.PlayArrow,
-                        t("Putar / jeda"), 60.dp,
+                        t("Putar / jeda"), 76.dp,
                         onClick = { vm.togglePlay(); touch++ },
                         playing = state.isPlaying,
                     )
-                    GlassButton(Icons.Rounded.SkipNext, t("Berikutnya"), 48.dp, onClick = { vm.next(); touch++ })
+                    GlassButton(Icons.Rounded.SkipNext, t("Berikutnya"), 56.dp, onClick = { vm.next(); touch++ })
                 }
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
-                    SeekBar(
-                        positionMs = position,
-                        durationMs = state.durationMs,
-                        isPlaying = state.isPlaying,
-                        accent = Color.White,
-                        trackBase = Color.White,
-                        baseTrackAlpha = 0.28f,
-                        onSeek = { vm.seekTo(it); touch++ },
-                    )
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.material3.LocalContentColor provides Color.White,
+                    ) {
+                        SeekBar(
+                            positionMs = position,
+                            durationMs = state.durationMs,
+                            isPlaying = state.isPlaying,
+                            accent = Color.White,
+                            trackBase = Color.White,
+                            baseTrackAlpha = 0.28f,
+                            onSeek = { vm.seekTo(it); touch++ },
+                        )
+                    }
                 }
             }
         }

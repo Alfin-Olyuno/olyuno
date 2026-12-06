@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tunes.MainViewModel
+import app.tunes.data.ImportUi
 import app.tunes.data.LocalPlaylist
 import app.tunes.i18n.t
 import app.tunes.innertube.SongItem
@@ -85,6 +88,97 @@ private fun PlaylistNameDialog(
         Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 16.dp)) {
             IosTextField(value = name, onValueChange = { name = it.take(60) }, placeholder = t("Nama playlist"))
         }
+    }
+}
+
+// ------------------------------------------------------------ dialog impor playlist
+
+/**
+ * Impor playlist: tempel link Spotify / YouTube Music / YouTube / Deezer (playlist publik) atau daftar lagu / CSV.
+ * Tiga keadaan mengikuti [MainViewModel.importUi]: isian, proses, lalu hasil (atau gagal).
+ */
+@Composable
+private fun PlaylistImportDialog(vm: MainViewModel, onClose: () -> Unit) {
+    val ui by vm.importUi.collectAsStateWithLifecycle()
+    var input by remember { mutableStateOf("") }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) {
+            val text = runCatching {
+                ctx.contentResolver.openInputStream(uri)?.reader()?.use { r ->
+                    val buf = CharArray(200_000)
+                    val n = r.read(buf)
+                    if (n > 0) String(buf, 0, n) else ""
+                }
+            }.getOrNull().orEmpty()
+            if (text.isNotBlank()) input = text
+        }
+    }
+    val hint = MaterialTheme.colorScheme.onSurfaceVariant
+
+    when (val st = ui) {
+        is ImportUi.Idle -> IosDialog(
+            onDismiss = onClose,
+            title = t("Impor playlist"),
+            actions = listOf(
+                IosAction(t("Batal"), onClose, tone = IosTone.Plain),
+                IosAction(t("Impor"), { vm.startImport(input) }, bold = true, enabled = input.isNotBlank()),
+            ),
+        ) {
+            Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 16.dp)) {
+                IosTextField(
+                    value = input,
+                    onValueChange = { input = it.take(50_000) },
+                    placeholder = t("Link playlist atau daftar lagu"),
+                    minLines = 3,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    t("Bisa dari Spotify, YouTube Music, YouTube, dan Deezer (playlist publik), atau tempel daftar lagu satu per baris."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = hint,
+                )
+                TextButton(onClick = { picker.launch("*/*") }) { Text(t("Pilih file CSV atau teks")) }
+            }
+        }
+
+        is ImportUi.Running -> IosDialog(
+            onDismiss = {},
+            title = t("Mengimpor…"),
+            message = if (st.total == 0) t("Membaca playlist…") else t("Mencocokkan lagu %d dari %d", st.done, st.total),
+            actions = listOf(IosAction(t("Batal"), { vm.cancelImport(); onClose() }, tone = IosTone.Plain)),
+        )
+
+        is ImportUi.Done -> IosDialog(
+            onDismiss = onClose,
+            title = t("Impor selesai"),
+            message = t("%d dari %d lagu masuk ke \"%s\".", st.result.matched, st.result.total, st.result.name),
+            actions = listOf(IosAction(t("Selesai"), onClose, bold = true)),
+        ) {
+            if (st.result.missed.isNotEmpty()) {
+                Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 16.dp)) {
+                    Text(t("Tidak ditemukan:"), style = MaterialTheme.typography.labelMedium, color = hint)
+                    st.result.missed.take(6).forEach {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = hint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (st.result.missed.size > 6) {
+                        Text(t("dan %d lainnya", st.result.missed.size - 6), style = MaterialTheme.typography.bodySmall, color = hint)
+                    }
+                }
+            }
+        }
+
+        is ImportUi.Failed -> IosDialog(
+            onDismiss = onClose,
+            title = t("Impor gagal"),
+            message = st.message,
+            actions = listOf(
+                IosAction(t("Tutup"), onClose, tone = IosTone.Plain),
+                IosAction(t("Coba lagi"), vm::closeImport, bold = true),
+            ),
+        )
     }
 }
 
@@ -177,6 +271,7 @@ fun LocalPlaylistsPage(
     }
     val bars = rememberBarsCollapse(countUnconsumed = true)
     var showCreate by remember { mutableStateOf(false) }
+    var showImport by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<LocalPlaylist?>(null) }
     var deleting by remember { mutableStateOf<LocalPlaylist?>(null) }
     var menuForId by remember { mutableStateOf<Long?>(null) }
@@ -198,12 +293,20 @@ fun LocalPlaylistsPage(
             player = player,
             onOpenPlayer = onOpenPlayer,
         ) {
-            if (playlists.isEmpty()) EmptyState(EmptyKind.Playlists, onAction = { showCreate = true }) else LazyColumn(
+            if (playlists.isEmpty()) Column(Modifier.fillMaxSize().padding(top = LocalTopInset.current)) {
+                LibraryMenuRow(Icons.Rounded.FileDownload, t("Impor playlist"), onClick = { showImport = true })
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) {
+                    EmptyState(EmptyKind.Playlists, onAction = { showCreate = true })
+                }
+            } else LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = LocalTopInset.current, bottom = LocalBottomInset.current),
             ) {
                 item(key = "create") {
                     LibraryMenuRow(Icons.Rounded.Add, t("Playlist baru"), onClick = { showCreate = true })
+                }
+                item(key = "import") {
+                    LibraryMenuRow(Icons.Rounded.FileDownload, t("Impor playlist"), onClick = { showImport = true })
                 }
                 if (playlists.isNotEmpty() && shown.isEmpty()) {
                     item(key = "noresult") {
@@ -239,6 +342,9 @@ fun LocalPlaylistsPage(
             onDelete = { deleting = menuPlaylist },
             onDismiss = { menuForId = null },
         )
+    }
+    if (showImport) {
+        PlaylistImportDialog(vm = vm, onClose = { showImport = false; vm.closeImport() })
     }
     if (showCreate) {
         PlaylistNameDialog(

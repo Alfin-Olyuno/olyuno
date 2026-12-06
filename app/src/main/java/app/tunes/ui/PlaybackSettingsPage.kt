@@ -81,6 +81,8 @@ fun PlaybackSettingsPage(
     val privateMode by vm.privateMode.collectAsStateWithLifecycle()
     val recordSearch by vm.recordSearchHistory.collectAsStateWithLifecycle()
     val wifiOnly by vm.wifiOnlyDownloads.collectAsStateWithLifecycle()
+    val autoDl by vm.autoDownloadFavorites.collectAsStateWithLifecycle()
+    val autoDlLimit by vm.autoDownloadLimit.collectAsStateWithLifecycle()
     var showSpeed by rememberSaveable { mutableStateOf(false) }
     var showDataQuality by rememberSaveable { mutableStateOf(false) }
     var showWifiQuality by rememberSaveable { mutableStateOf(false) }
@@ -184,7 +186,7 @@ fun PlaybackSettingsPage(
                         )
                     }
                     Text(
-                        t("Lagu berikutnya mulai sebelum lagu sekarang selesai, lalu keduanya saling memudar."),
+                        t("Lagu berganti dengan transisi saling memudar."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
@@ -255,6 +257,23 @@ fun PlaybackSettingsPage(
                     onChange = { on -> if (!dataSaver) vm.setWifiOnlyDownloads(on) },
                     dimmed = dataSaver,
                 )
+                MenuDivider()
+                SwitchMenuRow(
+                    leading = { MenuBadge(Icons.Rounded.Wifi) },
+                    label = t("Unduh Favorit otomatis"),
+                    description = t("Mengunduh lagu Favorit terbaru saat tersambung Wi-Fi. Berhenti saat baterai rendah, penghemat daya aktif, atau ruang hampir penuh."),
+                    checked = autoDl,
+                    onChange = vm::setAutoDownloadFavorites,
+                )
+                if (autoDl) {
+                    MenuDivider()
+                    MenuRow(
+                        leading = { MenuBadge(Icons.Rounded.Wifi) },
+                        label = t("Jumlah Favorit yang diunduh"),
+                        description = t("%d lagu terbaru. Ketuk untuk ganti.", autoDlLimit),
+                        onClick = vm::cycleAutoDownloadLimit,
+                    )
+                }
                 MenuDivider()
                 // Kualitas audio di Wi-Fi dan di Data berdiri sendiri: yang dipakai tergantung jaringan aktif.
                 // Saat Hemat data nyala, keduanya dikunci Rendah.
@@ -396,9 +415,9 @@ private fun wifiQualityLabel(q: WifiQuality): String = when (q) {
 }
 
 private fun wifiQualityDescription(q: WifiQuality): String = when (q) {
-    WifiQuality.High -> t("Bitrate tertinggi dari YouTube (AAC sampai 256 kbps atau Opus sampai 160 kbps). Lossy, bukan MP3/FLAC.")
+    WifiQuality.High -> t("Kualitas tertinggi dari YouTube: AAC hingga 256 kbps atau Opus hingga 160 kbps.")
     WifiQuality.Standard -> t("Sekitar 128 kbps. Data sedang.")
-    WifiQuality.Saver -> t("Bitrate terendah yang tersedia. Hemat data, kualitas suara berkurang.")
+    WifiQuality.Saver -> t("Kualitas terendah. Hemat data.")
 }
 
 /** Sheet pilihan kualitas audio (Wi-Fi atau Data): Tinggi, Standar, Hemat, tiap pilihan dengan penjelasan singkat. */

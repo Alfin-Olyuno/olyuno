@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -56,6 +57,8 @@ import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
@@ -268,7 +271,7 @@ fun NowPlayingScreen(
         LocalPlayerBackdrop provides lerp(palette.top, palette.bottom, 0.7f),
     ) {
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-        Surface(Modifier.fillMaxSize(), color = palette.bottom, contentColor = Color.White) {
+        Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = Color.White) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -284,7 +287,16 @@ fun NowPlayingScreen(
                         }
                     },
             ) {
-                NowPlayingBackdrop(song.thumbnail, palette, bgThumbnail)
+                // Latar memekat seiring sheet mengembang dari pil pemutar mini (warna pil -> warna lagu).
+                val backdropSheet = LocalPlayerSheet.current
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = backdropSheet?.e() ?: 1f }
+                        .background(palette.bottom),
+                ) {
+                    NowPlayingBackdrop(song.thumbnail, palette, bgThumbnail)
+                }
 
                 // Latar tetap penuh layar; isi menjauhi lekuk kamera / bilah navigasi di sisi saat landscape.
                 BoxWithConstraints(Modifier.fillMaxSize().safeHorizontalPadding()) {
@@ -336,7 +348,7 @@ fun NowPlayingScreen(
                 // Bilah tombol melayang di bawah: Lirik (kiri), Antrean, Bagikan.
                 AnimatedVisibility(
                     visible = !(showLyrics && lyricsImmersive),
-                    modifier = Modifier.align(if (landscape) Alignment.BottomStart else Alignment.BottomCenter),
+                    modifier = Modifier.align(if (landscape) Alignment.BottomStart else Alignment.BottomCenter).playerStage(0.8f, 0.2f, 12f),
                     enter = smoothEnter(fadeIn(tween(250)) + slideInVertically(tween(300)) { it / 2 }),
                     exit = smoothExit(fadeOut(tween(200)) + slideOutVertically(tween(250)) { it / 2 }),
                 ) {
@@ -478,23 +490,6 @@ private fun NowPlayingBackdrop(thumbnail: String?, palette: SongPalette, showThu
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(palette.top, palette.bottom))),
         )
-        if (!showThumbnail) {
-            // Tanpa thumbnail: beberapa bercak warna dari rona cover yang berbeda, dilebur jadi satu latar.
-            Box(
-                Modifier.fillMaxSize().drawBehind {
-                    fun glow(c: Color, cx: Float, cy: Float, r: Float) = drawRect(
-                        Brush.radialGradient(
-                            listOf(c.copy(alpha = 0.75f), Color.Transparent),
-                            center = Offset(size.width * cx, size.height * cy),
-                            radius = size.maxDimension * r,
-                        ),
-                    )
-                    glow(palette.extra1, 0.15f, 0.20f, 0.55f)
-                    glow(palette.extra2, 0.90f, 0.40f, 0.50f)
-                    glow(palette.extra3, 0.30f, 0.75f, 0.50f)
-                },
-            )
-        }
         Crossfade(targetState = if (showThumbnail) thumbnail else null, animationSpec = smoothSpec(tween(900)), label = "backdropArt") { url ->
             if (url != null) {
                 AsyncImage(
@@ -566,6 +561,7 @@ private fun PlayerPage(
     var showPlayerMenu by remember { mutableStateOf(false) }
     var showSleepSheet by remember { mutableStateOf(false) }
     var showClearQueue by remember { mutableStateOf(false) }
+    var showQueueMenu by remember { mutableStateOf(false) }
     // Status unduhan lagu ini untuk tombol "Unduh" di menu Pemutaran.
     val playerContext = LocalContext.current
     val songDownloaded by remember(song.videoId) { vm.isDownloaded(song.videoId) }
@@ -580,6 +576,7 @@ private fun PlayerPage(
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .playerStage(0.55f, 0.2f, -8f)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -607,12 +604,16 @@ private fun PlayerPage(
             val aspect by animateFloatAsState(if (showVideo) 16f / 9f else 1f, smoothSpec(tween(550)), label = "stageAspect")
             val sidePad by androidx.compose.animation.core.animateDpAsState(if (showVideo) 16.dp else 28.dp, smoothSpec(tween(550)), label = "stagePad")
             val corner by androidx.compose.animation.core.animateDpAsState(if (showVideo) 20.dp else 28.dp, smoothSpec(tween(550)), label = "stageCorner")
-            val shape = RoundedCornerShape(corner)
+            // Saat sheet mengembang, sampul tumbuh dari sampul kecil pemutar mini; sudutnya ikut dari 12dp ke 28dp.
+            val coverPose = LocalPlayerSheet.current?.pose(MorphSlot.COVER)
+            val shape = if (coverPose != null && coverPose.t < 0.999f) RoundedCornerShape(((12f + 16f * coverPose.t) / coverPose.scale).dp)
+            else RoundedCornerShape(corner)
             Box(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = sidePad, vertical = 16.dp)
                     .aspectRatio(aspect)
+                    .morphFromMini(MorphSlot.COVER)
                     .graphicsLayer {
                         scaleX = coverScale.value
                         scaleY = coverScale.value
@@ -648,7 +649,7 @@ private fun PlayerPage(
                     .padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).morphFromMini(MorphSlot.TITLE)) {
                     Text(
                         song.title,
                         style = MaterialTheme.typography.headlineSmall,
@@ -669,20 +670,22 @@ private fun PlayerPage(
                         },
                     )
                 }
-                SmoothIconButton(onClick = { vm.toggleLike(song) }) { LikedIcon(liked) }
+                Box(Modifier.playerStage(0.55f, 0.2f)) {
+                    SmoothIconButton(onClick = { vm.toggleLike(song) }) { LikedIcon(liked) }
+                }
             }
         }
 
-        item { SeekSection(vm, state) }
+        item { Box(Modifier.playerStage(0.65f, 0.2f, 10f)) { SeekSection(vm, state) } }
         item { ControlsRow(vm, state) }
         // Volume perangkat: tepat di bawah tombol kontrol, selebar slider durasi tapi lebih sempit
         // di kiri-kanan supaya terbaca sebagai kontrol sekunder.
         item {
             val inv = invertedIconColor()
             if (inv != null) {
-                DeviceVolumeSlider(Modifier.padding(start = 36.dp, end = 36.dp, top = 20.dp), tint = inv, accent = inv, solid = true)
+                DeviceVolumeSlider(Modifier.playerStage(0.8f).padding(start = 36.dp, end = 36.dp, top = 20.dp), tint = inv, accent = inv, solid = true)
             } else {
-                DeviceVolumeSlider(Modifier.padding(start = 36.dp, end = 36.dp, top = 20.dp))
+                DeviceVolumeSlider(Modifier.playerStage(0.8f).padding(start = 36.dp, end = 36.dp, top = 20.dp))
             }
         }
 
@@ -691,44 +694,30 @@ private fun PlayerPage(
                 Modifier
                     .fillMaxWidth()
                     // 16dp = tepi kiri/kanan sampul di baris lagu di bawahnya, supaya satu garis lurus.
+                    .playerStage(0.8f)
                     .padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    t("Antrean"),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier
-                        .weight(1f)
-                        .alignByBaseline(),
-                )
-                Text(
-                    t("%d lagu", state.queue.size),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.alignByBaseline(),
-                )
-                // Simpan: seluruh antrean jadi playlist (baru atau yang sudah ada).
-                if (state.queue.isNotEmpty()) {
+                Column(Modifier.weight(1f)) {
+                    Text(t("Antrean"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        t("Simpan"),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .alignByBaseline()
-                            .padding(start = 16.dp)
-                            .clickable { vm.openPlaylistPicker(state.queue) },
+                        t("%d lagu", state.queue.size),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                // Bersihkan: hapus semua lagu setelah yang sedang diputar (hanya kalau memang ada).
-                if (state.currentIndex in 0 until state.queue.lastIndex) {
-                    Text(
-                        t("Bersihkan"),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .alignByBaseline()
-                            .padding(start = 16.dp)
-                            .clickable { showClearQueue = true },
-                    )
+                // Menu antrean: titik tiga horizontal (beda dari titik tiga vertikal di tiap lagu), isinya Simpan dan Bersihkan.
+                if (state.queue.isNotEmpty()) {
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                            .clickable { showQueueMenu = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.MoreHoriz, contentDescription = t("Menu antrean"), modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }
@@ -740,7 +729,7 @@ private fun PlayerPage(
         }
         itemsIndexed(state.queue, key = { index, _ -> queueKeys[index] }) { index, s ->
             SongRow(
-                modifier = smoothItem(),
+                modifier = smoothItem().playerStage(0.8f),
                 song = s,
                 isCurrent = index == state.currentIndex,
                 highlightCurrent = true,
@@ -779,6 +768,7 @@ private fun PlayerPage(
                     Artwork(
                         url = song.thumbnail,
                         modifier = Modifier
+                            .playerStage(0.1f, 0.4f)
                             .aspectRatio(1f)
                             .graphicsLayer {
                                 scaleX = coverScale.value
@@ -841,6 +831,26 @@ private fun PlayerPage(
             onKeepAwakeChange = vm::setKeepScreenAwake,
             onDismiss = { showPlayerMenu = false },
         )
+    }
+    if (showQueueMenu) {
+        IosSheet(onDismiss = { showQueueMenu = false }) { dismiss ->
+            IosCard {
+                SheetMenuHeader(title = t("Antrean"), subtitle = t("%d lagu", state.queue.size)) {
+                    Box(
+                        Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(sheetInk.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.QueueMusic, contentDescription = null, tint = sheetInk) }
+                }
+                SheetMenuItem(t("Simpan sebagai playlist"), Icons.Rounded.PlaylistAdd) {
+                    vm.openPlaylistPicker(state.queue); dismiss()
+                }
+                if (state.currentIndex in 0 until state.queue.lastIndex) {
+                    SheetMenuItem(t("Bersihkan antrean"), Icons.Rounded.Delete, destructive = true) {
+                        showClearQueue = true; dismiss()
+                    }
+                }
+            }
+        }
     }
     if (showClearQueue) {
         ConfirmDeleteDialog(
@@ -937,6 +947,86 @@ private fun LyricsPage(
     val romanizeOn by vm.lyricsRomanize.collectAsStateWithLifecycle()
     val romanization by vm.lyricsRomanization.collectAsStateWithLifecycle()
     val romanLines = (romanization as? app.tunes.lyrics.TranslationState.Done)?.lines
+    // Ulang bagian lagu (hanya lirik tersinkron). Pilih baris -> Play -> bagian itu diulang lewat mesin loop
+    // (PlayerConnection.AbLoop). Pilihan saat berulang disimpan di AbLoop supaya bertahan kalau halaman ditutup.
+    val abLoop by vm.abLoop.collectAsStateWithLifecycle()
+    val syncedLines = (lyrics as? app.tunes.lyrics.LyricsState.Ready)?.takeIf { it.synced }?.lines
+    var picking by remember(song.videoId) { mutableStateOf(false) }
+    var pickSel by remember(song.videoId) { mutableStateOf<IntRange?>(null) }
+    val looping = abLoop.open && abLoop.active && abLoop.lineStart != null && abLoop.lineEnd != null
+    val repeatActive = looping || picking
+    val repeatSel: IntRange? = if (looping) abLoop.lineStart!!..abLoop.lineEnd!! else pickSel
+    val lyricsOffsetNow = lyricsOffset
+    // Rentang lagu (ms) untuk baris terpilih: awal = waktu baris pertama, akhir = awal baris berikutnya (null = akhir lagu).
+    val rangeOf: (List<app.tunes.lyrics.LyricLine>, IntRange) -> Pair<Long, Long?> = { lines, r ->
+        val off = lyricsOffsetNow.toLong()
+        val start = ((lines.getOrNull(r.first)?.timeMs ?: 0L) - off).coerceAtLeast(0L)
+        val end = lines.getOrNull(r.last + 1)?.timeMs?.let { it - off }
+        start to end
+    }
+    val pausePlayer = { if (state.isPlaying) vm.togglePlay() }
+    val exitRepeat = {
+        picking = false
+        pickSel = null
+        vm.abClear()
+    }
+    // Lirik diganti (muat ulang / ganti layanan): indeks baris lama tidak berlaku lagi.
+    var seenLines by remember { mutableStateOf(syncedLines) }
+    LaunchedEffect(syncedLines) {
+        if (seenLines != null && seenLines !== syncedLines) exitRepeat()
+        seenLines = syncedLines
+    }
+    // Ketuk baris: di luar pilihan = memperluas; tepi = menyusut; tengah = batal beserta semua sesudahnya;
+    // satu-satunya baris = kosong.
+    val tapLine: (Int) -> Unit = tap@{ i ->
+        val lines = syncedLines ?: return@tap
+        val cur = repeatSel
+        val next: IntRange? = when {
+            cur == null -> i..i
+            i < cur.first -> i..cur.last
+            i > cur.last -> cur.first..i
+            cur.first == cur.last -> null
+            i == cur.first -> (cur.first + 1)..cur.last
+            else -> cur.first..(i - 1)
+        }
+        if (!looping) {
+            pickSel = next
+        } else if (next == null) {
+            vm.abClear()
+            picking = true
+            pickSel = null
+            pausePlayer()
+            TopMessages.show(t("Pilihan dibatalkan"))
+        } else {
+            val (st, en) = rangeOf(lines, next)
+            vm.abSetRange(st, en, next.first, next.last)
+            val p = vm.positionNow()
+            if (p < st || p >= (en ?: (state.durationMs - 250L))) vm.seekTo(st)
+        }
+    }
+    val startRepeat: () -> Unit = start@{
+        val lines = syncedLines ?: return@start
+        val r = pickSel ?: return@start
+        val (st, en) = rangeOf(lines, r)
+        vm.abSetRange(st, en, r.first, r.last)
+        vm.seekTo(st)
+        picking = false
+        if (!state.isPlaying) vm.togglePlay()
+    }
+    val readyNow = lyrics as? app.tunes.lyrics.LyricsState.Ready
+    val onRepeatClick: () -> Unit = {
+        when {
+            repeatActive -> exitRepeat()
+            readyNow == null -> TopMessages.show(t("Lagu ini belum punya lirik"))
+            !readyNow.synced -> TopMessages.show(t("Hanya untuk lirik tersinkron"))
+            else -> {
+                picking = true
+                pickSel = null
+                pausePlayer()
+                TopMessages.show(t("Pilih baris yang mau diulang"))
+            }
+        }
+    }
     val lyricsContext = LocalContext.current
     // Teks lirik (+ terjemahan) untuk disalin / dibagikan; null kalau lirik belum siap.
     val readyText = {
@@ -1074,6 +1164,20 @@ private fun LyricsPage(
                 )
             }
             IconButton(
+                onClick = onRepeatClick,
+                enabled = !immersive,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 56.dp)
+                    .alpha(chrome * (if (syncedLines != null) 1f else 0.4f)),
+            ) {
+                Icon(
+                    Icons.Rounded.Repeat,
+                    contentDescription = if (repeatActive) t("Hentikan ulang bagian") else t("Ulang bagian lagu"),
+                    tint = if (repeatActive) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                )
+            }
+            IconButton(
                 onClick = { showMenuSheet = true },
                 enabled = !immersive,
                 modifier = Modifier
@@ -1175,6 +1279,7 @@ private fun LyricsPage(
                 jump = lyricsJump,
                 onJumpHandled = { lyricsJump = null },
                 offsetMs = lyricsOffset.toLong(),
+                repeat = if (repeatActive && syncedLines != null) LyricsRepeatUi(repeatSel, tapLine) else null,
             )
         }
 
@@ -1188,8 +1293,23 @@ private fun LyricsPage(
             exit = smoothExit(fadeOut(tween(200)) + shrinkVertically(tween(300))),
         ) {
             Column(Modifier.sheetDraggable()) {
-                SeekSection(vm, state)
-                ControlsRow(vm, state)
+                if (repeatActive && syncedLines != null) {
+                    val r = repeatSel
+                    val range = r?.let { rangeOf(syncedLines, it) }
+                    RepeatInfoRow(
+                        lineCount = r?.let { it.last - it.first + 1 } ?: 0,
+                        startMs = range?.first,
+                        endMs = range?.let { it.second ?: state.durationMs },
+                        onDone = exitRepeat,
+                    )
+                }
+                SeekSection(vm, state, segment = true)
+                ControlsRow(
+                    vm,
+                    state,
+                    onPlay = if (picking) startRepeat else null,
+                    playEnabled = !picking || repeatSel != null,
+                )
                 // Ruang untuk bilah tombol melayang (tinggi 68dp + jarak).
                 Spacer(Modifier.height(navBottom + 12.dp + 68.dp + 8.dp))
             }
@@ -1244,28 +1364,83 @@ private fun LyricsPage(
 
 // ---------------------------------------------------------- bagian bersama
 
+/** Ringkasan bagian yang diulang di atas garis durasi halaman lirik: "N baris - awal - akhir" dan Selesai / Batal. */
 @Composable
-private fun SeekSection(vm: MainViewModel, state: PlayerState) {
+private fun RepeatInfoRow(lineCount: Int, startMs: Long?, endMs: Long?, onDone: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 46.dp)
+            .padding(start = 24.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (startMs == null || endMs == null) {
+                androidx.compose.ui.text.AnnotatedString(t("Pilih baris yang mau diulang"))
+            } else {
+                androidx.compose.ui.text.buildAnnotatedString {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold))
+                    append(t("%d baris", lineCount))
+                    pop()
+                    append("  \u00B7  ${formatTime(startMs)} - ${formatTime(endMs)}")
+                }
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = muted,
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = if (startMs == null) t("Batal") else t("Selesai"),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .clickable(onClick = onDone)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/**
+ * [segment] = true (halaman lirik): saat bagian lagu diulang, garis durasi dan waktunya hanya mencakup bagian itu.
+ * Di halaman pemutar biasa garis tetap penuh dan bagian yang diulang ditandai dengan dua penanda.
+ */
+@Composable
+private fun SeekSection(vm: MainViewModel, state: PlayerState, segment: Boolean = false) {
     val position by vm.position.collectAsStateWithLifecycle()
+    val abLoop by vm.abLoop.collectAsStateWithLifecycle()
     val inv = invertedIconColor()
     val accent = inv ?: MaterialTheme.colorScheme.primary
     val trackBase = inv ?: Color.White
+    val segStart = abLoop.startMs.takeIf { segment && abLoop.open && abLoop.active }
+    val segLen = if (segStart != null) abLoop.endMs!! - segStart else 0L
     // key(lagu): animasi dan posisi tertahan tidak terbawa ke lagu berikutnya.
     androidx.compose.runtime.key(state.current?.videoId) {
         SeekBar(
-            positionMs = position,
-            durationMs = state.durationMs,
+            positionMs = if (segStart != null) (position - segStart).coerceIn(0L, segLen) else position,
+            durationMs = if (segStart != null) segLen else state.durationMs,
             isPlaying = state.isPlaying,
             accent = accent,
             trackBase = trackBase,
             baseTrackAlpha = if (inv != null) 0.35f else 0.24f,
-            onSeek = { vm.seekTo(it) },
+            onSeek = { vm.seekTo(if (segStart != null) segStart + it else it) },
+            loopStartMs = if (segment) null else abLoop.startMs.takeIf { abLoop.open },
+            loopEndMs = if (segment) null else abLoop.endMs.takeIf { abLoop.open },
         )
     }
 }
 
 @Composable
-private fun ControlsRow(vm: MainViewModel, state: PlayerState) {
+private fun ControlsRow(
+    vm: MainViewModel,
+    state: PlayerState,
+    /** Halaman lirik, mode pilih baris: tombol putar memulai pengulangan (bukan putar/jeda biasa). */
+    onPlay: (() -> Unit)? = null,
+    playEnabled: Boolean = true,
+) {
     // Warna tampilan Hitam = ikon putih, Putih = ikon hitam, Kustom = warna aksen; Ikuti sistem = bawaan (null).
     val inv = invertedIconColor()
     val base = inv ?: Color.White
@@ -1278,6 +1453,7 @@ private fun ControlsRow(vm: MainViewModel, state: PlayerState) {
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(Modifier.playerStage(0.75f, 0.2f)) {
         SmoothIconButton(onClick = vm::toggleShuffle) {
             Icon(
                 Icons.Rounded.Shuffle,
@@ -1285,8 +1461,11 @@ private fun ControlsRow(vm: MainViewModel, state: PlayerState) {
                 tint = smoothTint(if (state.shuffle) active else inactive),
             )
         }
+        }
+        Box(Modifier.playerStage(0.75f, 0.2f, slideDp = 44f)) {
         SmoothIconButton(onClick = vm::previous) {
             Icon(Icons.Rounded.SkipPrevious, contentDescription = t("Sebelumnya"), tint = base, modifier = Modifier.size(36.dp))
+        }
         }
         // Tombol putar/jeda tanpa bulatan penuh; bulatan hanya tampak (memudar) saat ditekan, selain ripple bawaan.
         val playSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -1297,15 +1476,19 @@ private fun ControlsRow(vm: MainViewModel, state: PlayerState) {
             label = "playPressGlow",
         )
         IconButton(
-            onClick = vm::togglePlay,
+            onClick = onPlay ?: vm::togglePlay,
+            enabled = playEnabled,
             interactionSource = playSource,
             modifier = Modifier
                 .size(72.dp)
+                .alpha(if (playEnabled) 1f else 0.3f)
+                .morphFromMini(MorphSlot.PLAY)
                 .pressScale(playSource, 0.92f)
                 .background(base.copy(alpha = pressGlow), CircleShape),
         ) {
             PlayPauseIcon(state.isPlaying, Modifier.size(48.dp), tint = base)
         }
+        Box(Modifier.playerStage(0.75f, 0.2f, slideDp = -44f)) {
         SmoothIconButton(onClick = vm::next, enabled = state.hasNext) {
             Icon(
                 Icons.Rounded.SkipNext,
@@ -1314,6 +1497,8 @@ private fun ControlsRow(vm: MainViewModel, state: PlayerState) {
                 modifier = Modifier.size(36.dp),
             )
         }
+        }
+        Box(Modifier.playerStage(0.75f, 0.2f)) {
         SmoothIconButton(onClick = vm::cycleRepeat) {
             val one = state.repeatMode == Player.REPEAT_MODE_ONE
             androidx.compose.animation.Crossfade(
@@ -1327,6 +1512,7 @@ private fun ControlsRow(vm: MainViewModel, state: PlayerState) {
                     tint = smoothTint(if (state.repeatMode == Player.REPEAT_MODE_OFF) inactive else active),
                 )
             }
+        }
         }
     }
 }

@@ -21,7 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FormatColorText
@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VerticalAlignCenter
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -218,7 +217,7 @@ fun LyricsSettingsPage(
                         MenuDivider()
                         Box(Modifier.fillMaxWidth()) {
                             SwitchMenuRow(
-                                leading = { MenuBadge(Icons.Rounded.AutoAwesome) },
+                                leading = { MenuBadge(Icons.Rounded.Translate) },
                                 label = t("Mesin terjemahan"),
                                 onClick = { engineMenu = true },
                             ) {

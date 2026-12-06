@@ -51,7 +51,7 @@ val INFO_MESSAGES: List<InfoMessage> = listOf(
         preview = "Terima kasih sudah memakai Olyuno.",
         blocks = listOf(
             InfoBlock.Paragraph("Halo, Olyuners!"),
-            InfoBlock.Paragraph("Olyuno dibuat supaya mendengarkan musik terasa simpel dan nyaman."),
+            InfoBlock.Paragraph("Pemutar musik yang simpel dan nyaman."),
             InfoBlock.Heading("Fitur Olyuno"),
             InfoBlock.Bullet("Temukan", "Jelajahi musik baru."),
             InfoBlock.Bullet("Pencarian", "Cari lagu dan artis favoritmu."),
@@ -59,9 +59,7 @@ val INFO_MESSAGES: List<InfoMessage> = listOf(
             InfoBlock.Bullet("Disukai", "Simpan lagu favorit."),
             InfoBlock.Bullet("Riwayat", "Lagu yang pernah kamu putar."),
             InfoBlock.Heading("Terus Berkembang"),
-            InfoBlock.Paragraph("Olyuno akan terus diperbarui."),
             InfoBlock.Paragraph("Ada kendala atau saran? Kabari saya ya."),
-            InfoBlock.Paragraph("Selamat menikmati musik!"),
         ),
     ),
 )

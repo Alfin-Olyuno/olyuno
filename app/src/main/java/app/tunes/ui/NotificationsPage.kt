@@ -217,7 +217,7 @@ fun NotificationsPage(
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.LibraryMusic) },
                     label = t("Rilis baru artis yang diikuti"),
-                    description = t("Notifikasi saat artis yang diikuti merilis album, single, atau EP. Dicek beberapa kali sehari."),
+                    description = t("Kabar saat artis yang kamu ikuti merilis album, single, atau EP."),
                     checked = releasesOn,
                     onChange = vm::setNotifyNewReleases,
                     dimmed = !granted,
@@ -230,7 +230,7 @@ fun NotificationsPage(
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.Movie) },
                     label = t("Render video di latar belakang"),
-                    description = t("Render lanjut saat aplikasi ditutup, dengan notifikasi progres. Kalau mati, render berhenti saat halaman Bagikan video ditutup."),
+                    description = t("Lanjutkan render di latar belakang dengan notifikasi progres."),
                     checked = renderOn,
                     onChange = vm::setNotifyRender,
                     dimmed = !granted,
@@ -311,7 +311,7 @@ fun NotificationsPage(
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.ErrorOutline) },
                     label = t("Unduhan gagal"),
-                    description = t("Saat ada lagu yang gagal diunduh, lengkap dengan tombol ulangi."),
+                    description = t("Saat unduhan gagal, dengan tombol ulangi."),
                     checked = failedOn,
                     onChange = vm::setNotifyDownloadFailed,
                     dimmed = !granted,

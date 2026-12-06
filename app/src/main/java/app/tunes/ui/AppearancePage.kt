@@ -681,10 +681,10 @@ private fun BatterySaverDialog(
     onDismiss: () -> Unit,
 ) {
     val items = listOf(
-        t("Refresh rate tinggi") to t("Layar memakai refresh rate standar sistem, gerakan terasa kurang mulus."),
+        t("Refresh rate tinggi") to t("Memakai refresh rate standar sistem."),
         t("Animasi smooth") to t("Bilah navigasi dan pemutar mini tidak lagi beranimasi."),
         t("Gaya tampilan Kaca") to t("Diganti Biasa: tanpa efek blur dan transparan."),
-        t("Background thumbnail") to t("Latar layar pemutar berupa gradien warna, bukan gambar kabur."),
+        t("Background thumbnail") to t("Latar pemutar memakai gradien warna, bukan sampul yang diburamkan."),
         t("Loading skeleton") to t("Dimatikan: kerangka saat memuat tampil diam."),
     )
     IosDialog(

@@ -90,6 +90,7 @@ fun AndaScreen(
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
     infoUnread: Int,
+    onOpenOlyunoProfile: () -> Unit = {},
 ) {
     Column(
         Modifier
@@ -115,7 +116,7 @@ fun AndaScreen(
                     }
                 }
             } else {
-                OlyunoUserRow(olyunoUser)
+                OlyunoUserRow(olyunoUser, onOpenOlyunoProfile)
                 MenuDivider()
                 MenuItem(Icons.AutoMirrored.Rounded.Logout, t("Keluar dari akun Olyuno"), onOlyunoSignOut)
             }
@@ -420,9 +421,9 @@ internal fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit, bad
     }
 }
 
-/** Baris akun Olyuno: foto + nama + email. Hanya informasi (tidak bisa diketuk). */
+/** Baris akun Olyuno: foto + nama + email + panah. Ketuk membuka halaman Profil Anda (edit nama dan foto). */
 @Composable
-internal fun OlyunoUserRow(user: OlyunoUser) {
+internal fun OlyunoUserRow(user: OlyunoUser, onClick: (() -> Unit)? = null) {
     MenuRow(
         leading = {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
@@ -432,7 +433,16 @@ internal fun OlyunoUserRow(user: OlyunoUser) {
         label = user.name,
         bold = true,
         description = user.email,
-    )
+        onClick = onClick,
+    ) {
+        if (onClick != null) {
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 /**

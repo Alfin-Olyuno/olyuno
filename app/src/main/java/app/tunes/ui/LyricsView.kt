@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -103,6 +104,12 @@ private const val FOLLOW_OMEGA = 9f
 private const val RETURN_OMEGA = 5.5f
 
 /**
+ * Mode ulang bagian lagu di halaman lirik tersinkron: baris dalam [selected] putih penuh, lainnya diredupkan,
+ * ketukan baris memilih / membatalkan lewat [onTapLine] (bukan loncat ke baris). Layar tidak mengikuti baris aktif.
+ */
+class LyricsRepeatUi(val selected: IntRange?, val onTapLine: (Int) -> Unit)
+
+/**
  * Tampilan lirik: tersinkron (baris aktif disorot + scroll halus otomatis, ketuk baris untuk loncat ke
  * bagian itu) atau, kalau hanya ada lirik polos, daftar biasa yang bisa digulir.
  * Warna teks dari [textColor] (bawaan putih); latar disediakan oleh pemanggil (warna & cover lagu).
@@ -123,6 +130,7 @@ fun LyricsView(
     jump: LyricsJump? = null,
     onJumpHandled: () -> Unit = {},
     offsetMs: Long = 0L,
+    repeat: LyricsRepeatUi? = null,
 ) {
     CompositionLocalProvider(LocalLyricsTextColor provides textColor) {
     Crossfade(targetState = state, animationSpec = smoothSpec(tween(350)), modifier = modifier, label = "lyricsState") { s ->
@@ -151,7 +159,7 @@ fun LyricsView(
                 }
             }
             is LyricsState.Ready ->
-                if (s.synced) SyncedLyrics(s.lines, songKey, isPlaying, positionProvider, onSeek, follow, translations, romanization, jump, onJumpHandled, offsetMs)
+                if (s.synced) SyncedLyrics(s.lines, songKey, isPlaying, positionProvider, onSeek, follow, translations, romanization, jump, onJumpHandled, offsetMs, repeat)
                 else PlainLyrics(s.lines, songKey, translations, romanization, jump, onJumpHandled)
         }
     }
@@ -173,9 +181,11 @@ private fun SyncedLyrics(
     jump: LyricsJump?,
     onJumpHandled: () -> Unit,
     offsetMs: Long,
+    repeat: LyricsRepeatUi?,
 ) {
     val listState = rememberLazyListState()
-    val followNow by rememberUpdatedState(follow)
+    // Mode ulang bagian: layar diam supaya baris yang mau dipilih tidak lari.
+    val followNow by rememberUpdatedState(follow && repeat == null)
     val offset by rememberUpdatedState(offsetMs)
     val playing by rememberUpdatedState(isPlaying)
     val provider by rememberUpdatedState(positionProvider)
@@ -184,9 +194,17 @@ private fun SyncedLyrics(
     // Nilainya hanya dibaca di dalam derivedStateOf, jadi komposisi baru berulang saat baris aktif berganti.
     // Posisi lirik = posisi lagu + geseran per lagu (positif = lirik lebih cepat).
     var positionMs by remember(songKey) { mutableLongStateOf(positionProvider() + offsetMs) }
+    // Lagu yang sama diulang (ulangi satu lagu / antrean berisi lagu itu lagi): videoId tidak berubah, jadi
+    // songKey tetap. Posisi yang mundur tiba-tiba ke awal dianggap pengulangan; layar lirik langsung bergulir
+    // ke atas ke baris yang disinkronkan, dan jeda setelah pengguna menggulir dibatalkan.
+    var restartTick by remember(songKey) { mutableIntStateOf(0) }
     LaunchedEffect(songKey) {
+        var prev = positionMs
         while (isActive) {
-            positionMs = provider() + offset
+            val p = provider() + offset
+            if (prev - p > 1500L && p < 4000L) restartTick++
+            prev = p
+            positionMs = p
             if (playing) withFrameNanos { } else delay(250L)
         }
     }
@@ -236,7 +254,25 @@ private fun SyncedLyrics(
         // tidak perlu bangun di setiap frame. Selama lagu jalan dan mengikuti, tetap per frame supaya
         // gulir ke baris berikutnya mulai seketika.
         var idle = false
+        var seenRestart = restartTick
         while (isActive) {
+            if (restartTick != seenRestart) {
+                seenRestart = restartTick
+                userHold = false
+                snapNext = false
+                wasHold = false
+                returning = false
+                vel = 0f
+                idle = false
+                // Satu gulir singkat ke baris yang disinkronkan (bukan meluncur pelan lewat seluruh lagu).
+                val a0 = active
+                val h = listState.layoutInfo.viewportSize.height
+                safeScroll {
+                    if (a0 < 0) listState.animateScrollToItem(0)
+                    else listState.animateScrollToItem(a0 + 1, -(h * CENTER_FRACTION - 80f).toInt().coerceAtLeast(0))
+                }
+                last = 0L
+            }
             if (idle && (!playing || !followNow || userHold)) {
                 delay(60L)
                 last = 0L
@@ -358,14 +394,22 @@ private fun SyncedLyrics(
                     positionMs = { positionMs },
                     translation = translations?.getOrNull(index),
                     roman = romanization?.getOrNull(index),
-                    uniform = !follow,
+                    uniform = !follow || repeat != null,
+                    repeatAlpha = repeat?.let {
+                        val sel = it.selected
+                        if (sel == null) 0.6f else if (index in sel) 1f else 0.28f
+                    },
                     distance = abs(index - active),
                     isActive = index == active,
                     blurEnabled = !userHold,
                     onClick = {
-                        userHold = false
-                        // Baris ini dinyanyikan di (waktu lirik - geseran) pada lagu.
-                        onSeek((line.timeMs - offset).coerceAtLeast(0L))
+                        if (repeat != null) {
+                            repeat.onTapLine(index)
+                        } else {
+                            userHold = false
+                            // Baris ini dinyanyikan di (waktu lirik - geseran) pada lagu.
+                            onSeek((line.timeMs - offset).coerceAtLeast(0L))
+                        }
                     },
                 )
             }
@@ -381,6 +425,8 @@ private fun LyricRow(
     translation: String?,
     roman: String?,
     uniform: Boolean,
+    /** Mode ulang bagian: kecerahan baris (terpilih 1, lainnya redup); null = normal. */
+    repeatAlpha: Float?,
     distance: Int,
     isActive: Boolean,
     blurEnabled: Boolean,
@@ -390,6 +436,7 @@ private fun LyricRow(
     // per frame, jadi gulir tetap ringan walau banyak baris berubah sekaligus.
     val alpha by animateFloatAsState(
         targetValue = when {
+            repeatAlpha != null -> repeatAlpha
             uniform -> 1f // tidak mengikuti: semua baris putih penuh
             isActive -> 1f
             distance == 1 -> 0.52f

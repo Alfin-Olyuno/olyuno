@@ -93,7 +93,7 @@ fun OlyunoRoot(
     val hasCustomPhoto = vm.customAccountPhoto.collectAsStateWithLifecycle().value != null
     // Akun apa adanya (nama asli Google), untuk baris "Akun Google" di Profil Anda.
     val rawAccount by vm.account.collectAsStateWithLifecycle()
-    val olyunoUser by vm.olyunoUser.collectAsStateWithLifecycle()
+    val olyunoUser by vm.shownOlyunoUser.collectAsStateWithLifecycle()
     val autoSync by vm.autoSync.collectAsStateWithLifecycle()
     val historyEntries by vm.historyEntries.collectAsStateWithLifecycle()
     val eqState by vm.equalizer.collectAsStateWithLifecycle()
@@ -180,7 +180,7 @@ fun OlyunoRoot(
             olyunoPhase = 0
             when (outcome) {
                 app.tunes.data.SignInOutcome.Success -> {
-                    val first = vm.olyunoUser.value?.name?.trim()?.substringBefore(' ').orEmpty()
+                    val first = vm.shownOlyunoUser.value?.name?.trim()?.substringBefore(' ').orEmpty()
                     topMessage.show(if (first.isBlank()) t("Berhasil masuk") else t("Halo, %s", first))
                 }
                 app.tunes.data.SignInOutcome.Cancelled -> Unit
@@ -406,6 +406,7 @@ fun OlyunoRoot(
                         olyunoPhase = olyunoPhase,
                         onOlyunoSignIn = { signInOlyunoWith() },
                         onOlyunoSignOut = { showOlyunoSignOutConfirm = true },
+                        onOpenOlyunoProfile = { andaPage = 20 },
                         account = account,
                         onOpenProfile = {
                             profileBackTo = -1
@@ -718,6 +719,36 @@ fun OlyunoRoot(
             }
         }
 
+        // Profil akun Olyuno (login Google): sama dengan Profil Anda, tanpa status YouTube Music dan Sinkronisasi.
+        val heldOlyunoUser = remember { mutableStateOf(olyunoUser) }
+        if (olyunoUser != null) heldOlyunoUser.value = olyunoUser
+        val hasOlyunoCustomName = vm.olyunoCustomName.collectAsStateWithLifecycle().value != null
+        val hasOlyunoCustomPhoto = vm.olyunoCustomPhoto.collectAsStateWithLifecycle().value != null
+        LaunchedEffect(olyunoUser) { if (olyunoUser == null && andaPage == 20) andaPage = -1 }
+        PageTransition(visible = andaPage == 20) {
+            heldOlyunoUser.value?.let { u ->
+                ProfilePage(
+                    account = app.tunes.innertube.AccountInfo(u.name, u.photoUrl, u.email),
+                    hasCustomName = hasOlyunoCustomName,
+                    googleLabel = u.email ?: "–",
+                    onRenameAccount = vm::setOlyunoName,
+                    hasCustomPhoto = hasOlyunoCustomPhoto,
+                    onPickPhoto = vm::setOlyunoPhoto,
+                    onResetPhoto = vm::resetOlyunoPhoto,
+                    autoSync = false,
+                    onAutoSyncChange = {},
+                    onLogout = { showOlyunoSignOutConfirm = true },
+                    vm = vm,
+                    player = player,
+                    onBack = { andaPage = -1 },
+                    onOpenPlayer = { showPlayer = true },
+                    statusText = t("Masuk dengan Google"),
+                    showSync = false,
+                    logoutLabel = t("Keluar dari akun Olyuno"),
+                )
+            }
+        }
+
         PageTransition(visible = andaPage in 4..5 || andaPage == 9 || andaPage == 18, covered = andaPage == 5 || andaPage == 9 || andaPage == 18) {
             AppearancePage(
                 vm = vm,
@@ -866,7 +897,7 @@ fun OlyunoRoot(
             IosDialog(
                 onDismiss = closeWelcome,
                 title = t("Unduh resmi dan gratis"),
-                message = t("Olyuno hanya dibagikan lewat olyuno.my.id, tanpa biaya. Kalau kamu mendapatkannya dari tempat lain atau membayar, itu bukan dari PINZZ."),
+                message = t("Olyuno gratis dan hanya dibagikan lewat olyuno.my.id. Kalau kamu mendapatkannya dari tempat lain atau membayar, itu bukan dari PINZZ."),
                 actions = listOf(
                     IosAction(
                         t("Buka situs resmi"),
@@ -910,7 +941,7 @@ fun OlyunoRoot(
             IosDialog(
                 onDismiss = { showLogoutConfirm = false },
                 title = t("Keluar dari akun?"),
-                message = t("Data yang belum tersinkron bisa hilang setelah keluar. Ekspor dulu supaya aman."),
+                message = t("Data yang belum tersinkron bisa hilang. Ekspor dulu sebelum keluar."),
                 actions = listOf(
                     IosAction(
                         t("Ekspor data & keluar"),
@@ -956,7 +987,11 @@ fun OlyunoRoot(
         // komposisinya dibuang, sehingga dibuka lagi selalu mulus.
         val sheetVisible by remember { androidx.compose.runtime.derivedStateOf { playerSheet.progress.value > 0.001f } }
         if (sheetVisible && player.current != null) {
-            PlayerSheetHost(sheet = playerSheet, onDismiss = { showPlayer = false }) {
+            PlayerSheetHost(
+                sheet = playerSheet,
+                fill = MaterialTheme.colorScheme.surfaceContainerHigh,
+                onDismiss = { showPlayer = false },
+            ) {
                 NowPlayingScreen(
                     vm = vm,
                     state = player,

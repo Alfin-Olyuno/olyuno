@@ -489,24 +489,24 @@ private suspend fun InnerTube.genreSongs(ref: CollectionRef): List<SongItem> {
  * hasilnya digabung selang-seling.
  */
 val quickGenrePool: List<CollectionRef> = listOf(
-    "Feel good" to "feel good songs trending 2026|lagu semangat bahagia trending",
-    "Sad" to "sad songs trending 2026|lagu galau sedih trending",
-    "Romance" to "romantic love songs trending 2026|lagu romantis trending",
-    "Nostalgic" to "nostalgic throwback songs trending|lagu nostalgia populer",
-    "Focus" to "focus music trending|lagu fokus belajar santai",
-    "Party" to "party songs trending 2026|lagu pesta dance trending",
-    "Sleep" to "sleep music trending|lagu pengantar tidur tenang",
-    "Chill" to "chill songs trending 2026|lagu santai chill populer",
-    "Workout" to "workout gym songs trending|lagu semangat olahraga",
-    "Road trip" to "road trip songs trending|lagu perjalanan asik",
-    "Healing" to "healing calm songs|lagu healing menenangkan",
-    "Energize" to "energetic upbeat songs trending|lagu energik semangat",
-    "Late night" to "late night songs|lagu malam hari santai",
-    "Rainy day" to "rainy day songs|lagu hujan melow",
-    "Morning" to "morning songs upbeat|lagu pagi semangat",
-    "Heartbreak" to "heartbreak songs trending|lagu patah hati",
-    "Acoustic" to "acoustic chill songs|lagu akustik santai",
-    "Gaming" to "gaming music playlist|musik gaming semangat",
+    "Feel good" to "feel good songs trending 2026|happy upbeat pop hits|good vibes playlist|id:lagu semangat bahagia trending",
+    "Sad" to "sad songs trending 2026|heartbreak sad ballads|crying sad songs playlist|id:lagu galau sedih trending",
+    "Romance" to "romantic love songs trending 2026|love songs playlist|id:lagu romantis trending",
+    "Nostalgic" to "nostalgic throwback songs|2000s throwback hits|id:lagu nostalgia populer",
+    "Focus" to "focus music for studying|lofi study beats|deep focus instrumental|id:lagu fokus belajar santai",
+    "Party" to "party songs trending 2026|dance party hits|id:lagu pesta dance trending",
+    "Sleep" to "sleep music|calm piano for sleeping|soft relaxing songs to sleep|id:lagu pengantar tidur tenang",
+    "Chill" to "chill songs trending 2026|chill vibes playlist|id:lagu santai chill populer",
+    "Workout" to "workout gym songs trending|high energy gym playlist|id:lagu semangat olahraga",
+    "Road trip" to "road trip songs|driving songs playlist|id:lagu perjalanan asik",
+    "Healing" to "healing calm songs|peaceful soothing songs|id:lagu healing menenangkan",
+    "Energize" to "energetic upbeat songs trending|pump up songs|id:lagu energik semangat",
+    "Late night" to "late night songs|late night drive chill songs|id:lagu malam hari santai",
+    "Rainy day" to "rainy day songs|rainy day mellow playlist|id:lagu hujan melow",
+    "Morning" to "morning songs upbeat|good morning playlist|id:lagu pagi semangat",
+    "Heartbreak" to "heartbreak songs trending|breakup songs playlist|id:lagu patah hati",
+    "Acoustic" to "acoustic chill songs|acoustic covers playlist|id:lagu akustik santai",
+    "Gaming" to "gaming music playlist|gaming electronic music|id:musik gaming semangat",
 ).map { (title, q) -> CollectionRef(CollectionKind.MOOD, title, query = q) }
 
 /** Jumlah chip genre cepat yang tampil sekaligus di Beranda. */
@@ -526,14 +526,59 @@ fun pickQuickGenres(previous: List<CollectionRef> = emptyList()): List<Collectio
 }
 
 private const val MAX_MOOD_PLAYLISTS = 12
-private const val MIN_MOOD_SONGS = 8
+private const val MOOD_SOURCE_PLAYLISTS = 3
+
+private val VARIANT_WORDS = Regex("\\b(slowed|reverb|sped up|speed up|nightcore|8d|bass boosted)\\b")
+private val TITLE_BRACKETS = Regex("\\(.*?\\)|\\[.*?]")
+private val NON_ALNUM = Regex("[^\\p{L}\\p{N}]+")
+
+private fun SongItem.isVariant() = VARIANT_WORDS.containsMatchIn(title.lowercase())
+
+private fun SongItem.primaryArtist() = artist.lowercase().split(',', '&', '\u2022').first().trim()
+
+/** Kunci lagu yang sama: judul tanpa tanda kurung / tag slowed-reverb, plus artis utama. */
+private fun SongItem.dedupKey(): String {
+    val t = title.lowercase().replace(TITLE_BRACKETS, " ").replace(VARIANT_WORDS, " ").replace(NON_ALNUM, " ").trim()
+    return t.ifBlank { title.lowercase() } + "|" + primaryArtist()
+}
+
+/**
+ * Susun lagu genre cepat dari beberapa daftar berbobot. Lagu yang muncul di banyak daftar dan urutan atas naik
+ * (konsensus antar kata kunci / playlist); versi slowed/reverb/sped up digabung ke aslinya dan diturunkan; tiap artis
+ * paling banyak 2 lagu di depan, sisanya di belakang supaya tidak didominasi satu artis.
+ */
+private fun rankMood(lists: List<Pair<List<SongItem>, Double>>): List<SongItem> {
+    val score = LinkedHashMap<String, Double>()
+    val best = LinkedHashMap<String, SongItem>()
+    for ((list, w) in lists) {
+        val n = list.size.coerceAtLeast(1)
+        list.forEachIndexed { i, s ->
+            val k = s.dedupKey()
+            score[k] = (score[k] ?: 0.0) + w * (1.0 - 0.8 * i / n)
+            val cur = best[k]
+            if (cur == null || (cur.isVariant() && !s.isVariant())) best[k] = s
+        }
+    }
+    val sorted = best.entries
+        .sortedByDescending { (k, s) -> (score[k] ?: 0.0) - if (s.isVariant()) 0.4 else 0.0 }
+        .map { it.value }
+    val count = HashMap<String, Int>()
+    val front = ArrayList<SongItem>()
+    val back = ArrayList<SongItem>()
+    for (s in sorted) {
+        val c = (count[s.primaryArtist()] ?: 0) + 1
+        count[s.primaryArtist()] = c
+        if (c <= 2) front += s else back += s
+    }
+    return front + back
+}
 
 /** Lagu + playlist untuk satu genre cepat: tiap kata kunci dicari, hasilnya digabung selang-seling. */
 private suspend fun InnerTube.moodData(ref: CollectionRef): CollectionData {
     val all = (ref.query ?: ref.title).split("|").map { it.trim() }.filter { it.isNotEmpty() }
-    // Kata kunci kedua berbahasa Indonesia: hanya dipakai kalau selera / negara pengguna Indonesia.
+    // Kata kunci berawalan "id:" berbahasa Indonesia: hanya dipakai kalau selera / negara pengguna Indonesia.
     val local = ("ID" in homeRegions) || (homeRegions.isEmpty() && gl == "ID")
-    val queries = if (local) all else all.take(1)
+    val queries = all.filter { local || !it.startsWith("id:") }.map { it.removePrefix("id:").trim() }
     val results = coroutineScope {
         queries.map { q ->
             async {
@@ -553,12 +598,29 @@ private suspend fun InnerTube.moodData(ref: CollectionRef): CollectionData {
         for (i in 0 until longest) lists.forEach { l -> l.getOrNull(i)?.let(mixed::add) }
         return mixed
     }
-    val primary = interleave(results.map { (_, onlySongs) -> onlySongs }).distinctBy { it.videoId }
-    // Hasil filter "lagu saja" sering sedikit (mis. 5): lengkapi dari hasil pencarian umum supaya bagian Lagu lebih penuh.
-    val songs = if (primary.size >= MIN_MOOD_SONGS) primary else {
-        val extra = interleave(results.map { (all, _) -> all.songs }).musicOnly()
-        (primary + extra).distinctBy { it.videoId }
+    // Playlist mood paling atas (utamakan yang dibuat YouTube Music) dibuka untuk diambil lagunya: isinya dipilih
+    // manusia untuk suasana itu, jadi lebih tepat daripada hasil pencarian kata kunci saja.
+    val plRefs = results.flatMap { it.first.playlists }.distinctBy { it.key }
+        .sortedByDescending { it.subtitle?.contains("YouTube Music", ignoreCase = true) == true }
+        .take(MOOD_SOURCE_PLAYLISTS)
+    val fromPlaylists = coroutineScope {
+        plRefs.mapNotNull { it.browseId }.map { id ->
+            async {
+                try {
+                    collectSongs(browse(id), includeTwoRow = false).take(40).musicOnly()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    emptyList()
+                }
+            }
+        }.awaitAll()
     }
+    val songs = rankMood(
+        results.map { (_, onlySongs) -> onlySongs to 1.0 } +
+            results.map { (all, _) -> all.songs.musicOnly() to 0.6 } +
+            fromPlaylists.map { it to 1.3 },
+    )
     val playlists = interleave(results.map { (all, _) -> all.playlists })
         .distinctBy { it.key }
         .take(MAX_MOOD_PLAYLISTS)
@@ -768,3 +830,22 @@ suspend fun InnerTube.newReleases(name: String, minYear: Int, maxYear: Int): Lis
 }
 
 private suspend fun InnerTube.querySongs(q: String): List<SongItem> = searchSongsOnly(q)
+
+/**
+ * Judul + lagu satu playlist YouTube Music / YouTube untuk fitur impor playlist. Memakai cookie akun kalau ada
+ * (supaya playlist pribadi pengguna sendiri bisa dibuka). Hanya halaman pertama (sekitar 100 lagu).
+ */
+suspend fun InnerTube.importPlaylistData(playlistId: String, cookie: String?): Pair<String, List<SongItem>> {
+    val id = playlistId.removePrefix("VL")
+    val headers = cookie?.let(::authHeaders).orEmpty()
+    val root = browse("VL$id", headers = headers)
+    val header = root.findAll("musicResponsiveHeaderRenderer").firstOrNull()
+        ?: root.findAll("musicDetailHeaderRenderer").firstOrNull()
+    val title = header.path("title", "runs").objects().joined().trim()
+    val thumb = header?.let {
+        thumbOf(it.path("thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"))
+    }
+    val songs = collectSongs(root, includeTwoRow = false, fallbackThumb = thumb, fallbackArtist = "")
+        .distinctBy { it.videoId }
+    return title to songs
+}

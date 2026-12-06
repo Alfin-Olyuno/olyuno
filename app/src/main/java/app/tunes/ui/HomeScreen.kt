@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.tunes.MixStatus
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.ui.graphics.Brush
 import app.tunes.innertube.AccountInfo
@@ -543,18 +544,19 @@ private fun MixCardText(title: String, subtitle: String) {
     )
 }
 
-/** Kartu "Disukai": gradien ungu ke pink dengan ikon jempol. */
+/** Kartu "Disukai": isian solid warna aplikasi dengan ikon hati (sama dengan tombol suka). */
 @Composable
 private fun MixLikedCard(likedCount: Int, onClick: () -> Unit) {
+    val solid = solidColors()
     Column(Modifier.width(MIX_CARD_SIZE).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)) {
         Box(
             modifier = Modifier
                 .size(MIX_CARD_SIZE)
                 .clip(RoundedCornerShape(16.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF7C4DFF), Color(0xFFFF4F9A)))),
+                .background(solid.container),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.ThumbUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(72.dp))
+            Icon(Icons.Rounded.Favorite, contentDescription = null, tint = solid.content, modifier = Modifier.size(64.dp))
         }
         MixCardText(t("Disukai"), if (likedCount > 0) t("%d lagu", likedCount) else t("Belum ada lagu"))
     }

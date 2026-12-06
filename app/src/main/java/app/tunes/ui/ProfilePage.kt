@@ -78,6 +78,11 @@ fun ProfilePage(
     player: PlayerState,
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
+    /** Teks status di bawah email; bawaan untuk akun YouTube Music. */
+    statusText: String = t("Terhubung ke YouTube Music"),
+    /** Baris Sinkronisasi (riwayat putar ke YouTube Music): hanya untuk akun YouTube Music. */
+    showSync: Boolean = true,
+    logoutLabel: String = t("Keluar"),
 ) {
     var renaming by rememberSaveable { mutableStateOf(false) }
     // Sheet foto profil: dibuka dari tombol Edit profil atau ketukan di foto.
@@ -157,7 +162,7 @@ fun ProfilePage(
                 ) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF34C759)))
                     Spacer(Modifier.width(6.dp))
-                    Text(t("Terhubung ke YouTube Music"), style = MaterialTheme.typography.bodySmall)
+                    Text(statusText, style = MaterialTheme.typography.bodySmall)
                 }
                 // Tombol Edit profil: membuka sheet yang sama dengan ketukan di foto.
                 Text(
@@ -222,17 +227,19 @@ fun ProfilePage(
                         modifier = Modifier.padding(start = 12.dp),
                     )
                 }
-                ProfileDivider()
-                val toggle = rememberSmoothToggle(autoSync, onAutoSyncChange)
-                ProfileRow(label = t("Sinkronisasi"), onClick = toggle::flip) {
-                    SmoothSwitch(toggle)
+                if (showSync) {
+                    ProfileDivider()
+                    val toggle = rememberSmoothToggle(autoSync, onAutoSyncChange)
+                    ProfileRow(label = t("Sinkronisasi"), onClick = toggle::flip) {
+                        SmoothSwitch(toggle)
+                    }
                 }
             }
 
             // Keluar: kartu sendiri di bawah, merah.
             MenuGroup(top = 22.dp) {
                 ProfileRow(
-                    label = t("Keluar"),
+                    label = logoutLabel,
                     labelColor = MaterialTheme.colorScheme.error,
                     leading = { MenuBadge(Icons.AutoMirrored.Rounded.Logout, destructive = true) },
                     onClick = onLogout,

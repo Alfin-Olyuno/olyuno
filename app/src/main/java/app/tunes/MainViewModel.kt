@@ -1442,7 +1442,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Pakai gambar [uri] (dari pemilih foto) sebagai foto profil: dipotong persegi di tengah, diputar sesuai EXIF,
      * dikecilkan maksimal 512 px, lalu disimpan di penyimpanan internal app. Gagal = pesan singkat, foto lama tetap.
      */
-    fun setAccountPhoto(uri: android.net.Uri) {
+    fun setAccountPhoto(uri: android.net.Uri) = saveProfilePhoto(uri) { container.account.setCustomPhoto(it) }
+
+    /** Sama seperti [setAccountPhoto], untuk akun Olyuno (login Google). */
+    fun setOlyunoPhoto(uri: android.net.Uri) = saveProfilePhoto(uri) { container.olyunoAuth.setCustomPhoto(it) }
+
+    private fun saveProfilePhoto(uri: android.net.Uri, store: (String) -> Unit) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val ctx = getApplication<Application>()
             val saved = try {
@@ -1481,7 +1486,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 null
             }
-            if (saved != null) container.account.setCustomPhoto(saved) else _messages.tryEmit(t("Foto tidak bisa dipakai."))
+            if (saved != null) store(saved) else _messages.tryEmit(t("Foto tidak bisa dipakai."))
         }
     }
 
@@ -1491,6 +1496,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------ akun Olyuno (login Google lewat Supabase)
     /** Akun Olyuno yang sedang masuk; null = belum. Terpisah dari akun YouTube Music di atas. */
     val olyunoUser: StateFlow<app.tunes.data.OlyunoUser?> = container.olyunoAuth.user
+
+    /** Nama / foto buatan pengguna untuk akun Olyuno (null = pakai yang asli dari Google). */
+    val olyunoCustomName: StateFlow<String?> = container.olyunoAuth.customName
+    val olyunoCustomPhoto: StateFlow<String?> = container.olyunoAuth.customPhoto
+
+    /** Akun Olyuno untuk ditampilkan: nama dan foto kustom menggantikan yang asli. Hanya tampilan. */
+    val shownOlyunoUser: StateFlow<app.tunes.data.OlyunoUser?> = kotlinx.coroutines.flow.combine(
+        container.olyunoAuth.user,
+        container.olyunoAuth.customName,
+        container.olyunoAuth.customPhoto,
+    ) { u, name, photo ->
+        var shown = u
+        if (shown != null && name != null) shown = shown.copy(name = name)
+        if (shown != null && photo != null) shown = shown.copy(photoUrl = android.net.Uri.fromFile(java.io.File(photo)).toString())
+        shown
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, container.olyunoAuth.user.value)
+
+    fun setOlyunoName(name: String) = container.olyunoAuth.setCustomName(name)
+
+    fun resetOlyunoPhoto() = container.olyunoAuth.setCustomPhoto(null)
 
     /** Masuk ke akun Olyuno dengan Google. [activityContext] harus Context Activity; [done] dipanggil di thread utama. */
     fun signInOlyuno(
@@ -1890,6 +1915,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ------------------------------------------------ impor playlist (Spotify, YouTube Music, Deezer, teks)
+    private val importer by lazy {
+        app.tunes.data.PlaylistImporter(innerTube, container.playlists) { container.account.cookie() }
+    }
+    private val _importUi = MutableStateFlow<app.tunes.data.ImportUi>(app.tunes.data.ImportUi.Idle)
+    val importUi: StateFlow<app.tunes.data.ImportUi> = _importUi.asStateFlow()
+    private var importJob: kotlinx.coroutines.Job? = null
+
+    fun startImport(input: String) {
+        if (importJob?.isActive == true) return
+        _importUi.value = app.tunes.data.ImportUi.Running(0, 0)
+        importJob = viewModelScope.launch {
+            try {
+                val r = importer.import(input) { done, total -> _importUi.value = app.tunes.data.ImportUi.Running(done, total) }
+                _importUi.value = app.tunes.data.ImportUi.Done(r)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: app.tunes.data.ImportException) {
+                _importUi.value = app.tunes.data.ImportUi.Failed(e.message.orEmpty())
+            } catch (e: Exception) {
+                _importUi.value = app.tunes.data.ImportUi.Failed(t("Gagal mengimpor. Periksa koneksi, lalu coba lagi."))
+            }
+        }
+    }
+
+    fun cancelImport() {
+        importJob?.cancel()
+        _importUi.value = app.tunes.data.ImportUi.Idle
+    }
+
+    fun closeImport() {
+        _importUi.value = app.tunes.data.ImportUi.Idle
+    }
+
     fun addToPlaylist(playlist: app.tunes.data.LocalPlaylist, songs: List<SongItem>) {
         viewModelScope.launch {
             val added = container.playlists.addSongs(playlist.id, songs)
@@ -2025,7 +2084,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     data.streak?.let { b ->
                         if (container.streak.importBackup(b) == app.tunes.data.StreakImportResult.SkippedExisting) {
-                            _messages.tryEmit(t("Streak lokal sudah berjalan, data streak di cadangan dilewati."))
+                            _messages.tryEmit(t("Streak di perangkat sudah ada, streak dari cadangan tidak dipakai."))
                         }
                     }
                 }
@@ -2305,7 +2364,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (metered) {
             _messages.tryEmit(
                 if (saver) t("Hemat data aktif: unduhan hanya lewat Wi-Fi")
-                else t("Unduh hanya lewat Wi-Fi aktif: sambungkan ke Wi-Fi dulu"),
+                else t("Unduhan hanya lewat Wi-Fi. Sambungkan ke Wi-Fi dulu."),
             )
         }
         return metered
@@ -2338,6 +2397,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Unduh hanya lewat Wi-Fi, terpisah dari Hemat data. */
     val wifiOnlyDownloads: StateFlow<Boolean> = container.playbackPrefs.wifiOnlyDownloads
     fun setWifiOnlyDownloads(on: Boolean) = container.playbackPrefs.setWifiOnlyDownloads(on)
+
+    /** Unduh otomatis Favorit (bawaan mati; hanya Wi-Fi, lihat player/AutoDownloader.kt). */
+    val autoDownloadFavorites: StateFlow<Boolean> = container.playbackPrefs.autoDownloadFavorites
+    fun setAutoDownloadFavorites(on: Boolean) = container.playbackPrefs.setAutoDownloadFavorites(on)
+    val autoDownloadLimit: StateFlow<Int> = container.playbackPrefs.autoDownloadLimit
+    fun cycleAutoDownloadLimit() {
+        val o = app.tunes.data.PlaybackPrefsStore.AUTO_DL_OPTIONS
+        container.playbackPrefs.setAutoDownloadLimit(o[(o.indexOf(autoDownloadLimit.value) + 1) % o.size])
+    }
+
+    private val autoDownloader = app.tunes.player.AutoDownloader(
+        getApplication(), container.downloads, container.playbackPrefs, repo.liked, viewModelScope,
+    )
 
     /** Notifikasi unduhan gagal / selesai (halaman Notifikasi). */
     val notifyDownloadFailed: StateFlow<Boolean> = container.notificationPrefs.downloadFailed
@@ -2631,6 +2703,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun previous() = connection.previous()
     fun previousItem() = connection.previousItem()
     fun seekTo(ms: Long) = connection.seekTo(ms)
+
+    /** Ulang bagian lagu (dipilih dari baris lirik), lihat PlayerConnection.AbLoop. */
+    val abLoop: StateFlow<app.tunes.player.AbLoop> = connection.abLoop
+    fun abSetRange(startMs: Long, endMs: Long?, lineStart: Int, lineEnd: Int) =
+        connection.abSetRange(startMs, endMs, lineStart, lineEnd)
+    fun abClear() = connection.abClear()
     fun skipTo(index: Int) = connection.skipTo(index)
     fun toggleShuffle() = connection.toggleShuffle()
     fun cycleRepeat() = connection.cycleRepeat()
@@ -2647,6 +2725,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         syncOlyuno(pull = true)
         container.downloadNotifier
         container.downloads.resumePending()
+        autoDownloader.start()
         // Halaman paket unduhan yang sedang terbuka ikut diperbarui saat lagunya selesai diunduh / dihapus.
         viewModelScope.launch {
             combine(container.downloads.entries, container.downloads.collections) { _, _ -> }

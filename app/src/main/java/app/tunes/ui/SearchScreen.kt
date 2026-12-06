@@ -104,6 +104,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 
 /** Jumlah riwayat pencarian yang tampil saat kolom cari tidak sedang difokus. */
@@ -578,11 +579,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionHeader(key: St
     }
 }
 
-/** Kartu \"Hasil teratas\": sampul besar, nama, info, dan tombol bulat (putar/jeda untuk lagu, panah untuk artis/album/playlist). */
+/** Kartu \"Hasil teratas\": sampul besar, nama, info, dan tombol putar/jeda untuk lagu dan tombol Ikuti untuk artis. */
 @Composable
 private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(20.dp)
     val (name, meta, thumb, round) = when (hit) {
         is SearchHit.Track -> TopInfo(hit.song.title, t("Lagu") + " • " + hit.song.artist + " • " + fmtDur(hit.song.durationSec), hit.song.thumbnail, false)
         is SearchHit.Entity -> TopInfo(
@@ -605,31 +606,54 @@ private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
         .collectAsStateWithLifecycle(initialValue = false)
     val showPause = isThisTrack && isPlayingNow
     val onRound = { if (isThisTrack) vm.togglePlay() else open() }
+    val isArtist = (hit as? SearchHit.Entity)?.ref?.kind == CollectionKind.ARTIST
+    val followed by vm.followedArtists.collectAsStateWithLifecycle()
+    val following = isArtist && (hit as SearchHit.Entity).ref.let { r ->
+        followed.any { it.title.trim().equals(r.title.trim(), true) || (it.browseId != null && it.browseId == r.browseId) }
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
             .glassCard(shape, plainBorder = true)
             .softClickable(pressedScale = 0.985f, shape = shape, onClick = { open() })
-            .padding(16.dp),
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Artwork(thumb, Modifier.size(92.dp), if (round) CircleShape else RoundedCornerShape(16.dp))
+        Artwork(thumb, Modifier.size(72.dp), if (round) CircleShape else RoundedCornerShape(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.size(4.dp))
-            Text(meta, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.size(2.dp))
+            Text(meta, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Box(
-            Modifier.size(52.dp).glassChip(CircleShape, selected = true).clickable { onRound() },
-            contentAlignment = Alignment.Center,
-        ) {
-            // Lagu: Putar/Jeda sungguhan. Artis, Album, Playlist: tombol hanya membuka halamannya, jadi pakai panah.
-            if (hit is SearchHit.Track) {
-                PlayPauseIcon(showPause, tint = scheme.onPrimary, modifier = Modifier.size(28.dp))
-            } else {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(32.dp))
+        // Artis: tombol Ikuti / Mengikuti di kanan, tampilan sama di kedua keadaan (hanya teks yang berganti).
+        if (isArtist) {
+            val followSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            androidx.compose.material3.Button(
+                onClick = { vm.toggleFollow((hit as SearchHit.Entity).ref) },
+                shape = CircleShape,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = scheme.onBackground),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.onBackground.copy(alpha = 0.28f)),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                interactionSource = followSource,
+                modifier = Modifier.pressScale(followSource, 0.96f).smoothContentSize().height(36.dp),
+            ) {
+                Text(
+                    if (following) t("Mengikuti") else t("Ikuti"),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+        }
+        // Lagu: Putar/Jeda sungguhan. Album dan playlist: seluruh kartu bisa diketuk, tanpa tombol tambahan.
+        if (hit is SearchHit.Track) {
+            Box(
+                Modifier.size(44.dp).glassChip(CircleShape, selected = true).clickable { onRound() },
+                contentAlignment = Alignment.Center,
+            ) {
+                PlayPauseIcon(showPause, tint = scheme.onPrimary, modifier = Modifier.size(24.dp))
             }
         }
     }

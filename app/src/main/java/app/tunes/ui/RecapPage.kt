@@ -264,23 +264,8 @@ private fun RecapBackground(page: Int, moving: Boolean) {
     val botT = rc.bgBottoms[idx]
     val top by animateColorAsState(topT, tween(900), label = "bgTop")
     val bottom by animateColorAsState(botT, tween(900), label = "bgBottom")
-    val phase = if (moving) {
-        val t = rememberInfiniteTransition(label = "bgLoop")
-        t.animateFloat(0f, 1f, infiniteRepeatable(tween(22000, easing = LinearEasing), RepeatMode.Restart), label = "p").value
-    } else 0f
     Canvas(Modifier.fillMaxSize()) {
         drawRect(Brush.verticalGradient(listOf(top, bottom)))
-        val w = size.width
-        val h = size.height
-        val a = phase * 2f * PI.toFloat()
-        fun glow(cx: Float, cy: Float, r: Float, c: Color) = drawCircle(
-            Brush.radialGradient(listOf(c, Color.Transparent), center = Offset(cx, cy), radius = r),
-            radius = r, center = Offset(cx, cy),
-        )
-        val g = rc.glowStrength
-        glow(w * (0.25f + 0.12f * sin(a)), h * (0.22f + 0.06f * cos(a)), w * 0.75f, rc.glow.copy(alpha = g))
-        glow(w * (0.8f + 0.10f * cos(a)), h * (0.55f + 0.08f * sin(a)), w * 0.7f, rc.glow.copy(alpha = g * 0.45f))
-        glow(w * (0.35f + 0.10f * sin(a + 2f)), h * (0.92f + 0.04f * cos(a)), w * 0.8f, rc.glow.copy(alpha = g * 0.5f))
     }
 }
 
@@ -482,32 +467,17 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
 @Composable
 private fun RecapIntro(periodText: String, plays: Long, active: Boolean, moving: Boolean) {
     val rc = LocalRecap.current
-    val icon = rememberReveal(active, 0, 800)
-    val title = rememberReveal(active, 250, 800)
-    val sub = rememberReveal(active, 600)
-    val pulse = if (moving) {
-        rememberInfiniteTransition(label = "intro").animateFloat(
-            0.94f, 1.06f, infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse",
-        ).value
-    } else 1f
+    val title = rememberReveal(active, 0, 800)
+    val period = rememberReveal(active, 250)
+    val count = rememberReveal(active, 550)
+    val shown = rememberCountUp(plays, active, delayMs = 600)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(96.dp).scale(pulse).reveal(icon).clip(CircleShape).background(rc.solid),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.AutoAwesome, null, tint = rc.onSolid, modifier = Modifier.size(46.dp)) }
-        Spacer(Modifier.height(28.dp))
         Text("Recap", color = rc.text, fontSize = 56.sp, fontWeight = FontWeight.Bold, modifier = Modifier.reveal(title, 30f))
-        Spacer(Modifier.height(8.dp))
-        Text(
-            periodText, color = rc.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.reveal(sub).recapCard(rc, 50.dp).padding(horizontal = 16.dp, vertical = 7.dp),
-        )
-        Spacer(Modifier.height(18.dp))
-        Text(
-            t("Perjalanan musikmu, dalam beberapa ketukan"),
-            color = rc.sub, fontSize = 15.sp, textAlign = TextAlign.Center,
-            modifier = Modifier.reveal(sub),
-        )
+        Spacer(Modifier.height(6.dp))
+        Text(periodText, color = rc.sub, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.reveal(period))
+        Spacer(Modifier.height(40.dp))
+        Text(num(shown), color = rc.text, fontSize = 32.sp, fontWeight = FontWeight.Bold, modifier = Modifier.reveal(count))
+        Text(t("kali diputar"), color = rc.sub, fontSize = 14.sp, modifier = Modifier.reveal(count))
     }
 }
 

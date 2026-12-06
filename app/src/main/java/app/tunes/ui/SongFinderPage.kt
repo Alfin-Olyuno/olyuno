@@ -150,7 +150,7 @@ fun SongFinderPage(
                         SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> t("Tidak terdengar jelas, coba lagi")
                         SpeechRecognizer.ERROR_NETWORK,
                         SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> t("Tidak ada koneksi internet")
-                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> t("Izin mikrofon diperlukan untuk mencari lagu dengan suara")
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> t("Butuh izin mikrofon untuk cari lagu lewat suara")
                         else -> t("Pengenalan suara gagal, coba lagi")
                     }
                 }
@@ -182,7 +182,7 @@ fun SongFinderPage(
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startListening() else message = t("Izin mikrofon diperlukan untuk mencari lagu dengan suara")
+        if (granted) startListening() else message = t("Butuh izin mikrofon untuk cari lagu lewat suara")
     }
 
     val onMicClick: () -> Unit = {
