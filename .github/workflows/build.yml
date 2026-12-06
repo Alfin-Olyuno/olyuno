@@ -40,6 +40,15 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
+      # Cetak SHA-1 sertifikat tanda tangan APK (untuk membatasi API key di Google Cloud). Boleh dihapus setelah dipakai.
+      - name: Cetak SHA-1 tanda tangan
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for f in $(find app/build/outputs/apk -name "*.apk"); do
+            echo "$f"
+            "$APKSIGNER" verify --print-certs "$f" | grep -i "SHA-1"
+          done
+
       - uses: actions/upload-artifact@v4
         with:
           name: Olyuno-apk
