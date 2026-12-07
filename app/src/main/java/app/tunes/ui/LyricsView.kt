@@ -104,7 +104,7 @@ private const val FOLLOW_OMEGA = 9f
 private const val RETURN_OMEGA = 5.5f
 
 /**
- * Mode ulang bagian lagu di halaman lirik tersinkron: baris dalam [selected] putih penuh, lainnya diredupkan,
+ * Mode pilih baris untuk ulang bagian di halaman lirik tersinkron: baris dalam [selected] putih penuh, lainnya diredupkan,
  * ketukan baris memilih / membatalkan lewat [onTapLine] (bukan loncat ke baris). Layar tidak mengikuti baris aktif.
  */
 class LyricsRepeatUi(val selected: IntRange?, val onTapLine: (Int) -> Unit)
@@ -131,6 +131,8 @@ fun LyricsView(
     onJumpHandled: () -> Unit = {},
     offsetMs: Long = 0L,
     repeat: LyricsRepeatUi? = null,
+    /** Bagian yang sedang diulang: hanya baris ini yang tampil, mengikuti lagu. null = semua baris. */
+    section: IntRange? = null,
 ) {
     CompositionLocalProvider(LocalLyricsTextColor provides textColor) {
     Crossfade(targetState = state, animationSpec = smoothSpec(tween(350)), modifier = modifier, label = "lyricsState") { s ->
@@ -159,7 +161,15 @@ fun LyricsView(
                 }
             }
             is LyricsState.Ready ->
-                if (s.synced) SyncedLyrics(s.lines, songKey, isPlaying, positionProvider, onSeek, follow, translations, romanization, jump, onJumpHandled, offsetMs, repeat)
+                if (s.synced) Crossfade(targetState = section, animationSpec = smoothSpec(tween(220)), label = "lyricsSection") { part ->
+                    val r = part?.takeIf { it.first >= 0 && it.last < s.lines.size }
+                    fun cutTo(list: List<String>?) = if (r == null) list else list?.drop(r.first)?.take(r.last - r.first + 1)
+                    SyncedLyrics(
+                        if (r == null) s.lines else s.lines.slice(r), songKey, isPlaying, positionProvider, onSeek,
+                        follow || r != null, cutTo(translations), cutTo(romanization),
+                        if (r == null) jump else null, onJumpHandled, offsetMs, repeat,
+                    )
+                }
                 else PlainLyrics(s.lines, songKey, translations, romanization, jump, onJumpHandled)
         }
     }

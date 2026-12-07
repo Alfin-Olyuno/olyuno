@@ -573,17 +573,51 @@ private fun rankMood(lists: List<Pair<List<SongItem>, Double>>): List<SongItem> 
     return front + back
 }
 
-/** Lagu + playlist untuk satu genre cepat: tiap kata kunci dicari, hasilnya digabung selang-seling. */
-private suspend fun InnerTube.moodData(ref: CollectionRef): CollectionData {
+/** Batas waktu satu permintaan pencarian mood; yang lambat dilewati supaya halaman tidak menunggu lama. */
+private const val MOOD_REQUEST_TIMEOUT_MS = 7_000L
+
+/**
+ * Kata kunci mood sesuai bahasa selera pengguna. Wilayah pertama (paling sering didengar) dapat 2 kata kunci,
+ * wilayah kedua 1. Indonesia memakai kata kunci berawalan "id:"; wilayah lain: nama bahasa + kata kunci Inggris,
+ * mis. "Korean sad songs trending 2026". Mengembalikan pasangan (kata kunci, bobot).
+ */
+private fun InnerTube.moodQueries(ref: CollectionRef): List<Pair<String, Double>> {
     val all = (ref.query ?: ref.title).split("|").map { it.trim() }.filter { it.isNotEmpty() }
-    // Kata kunci berawalan "id:" berbahasa Indonesia: hanya dipakai kalau selera / negara pengguna Indonesia.
-    val local = ("ID" in homeRegions) || (homeRegions.isEmpty() && gl == "ID")
-    val queries = all.filter { local || !it.startsWith("id:") }.map { it.removePrefix("id:").trim() }
+    val local = all.filter { it.startsWith("id:") }.map { it.removePrefix("id:").trim() }
+    val english = all.filterNot { it.startsWith("id:") }
+    val regions = homeRegions.filter { it != app.tunes.data.MusicRegion.GLOBAL }.ifEmpty { listOf(gl) }.take(2)
+    val out = ArrayList<Pair<String, Double>>()
+    regions.forEachIndexed { i, r ->
+        val w = if (i == 0) 1.0 else 0.7
+        val take = if (i == 0) 2 else 1
+        val lang = app.tunes.data.MusicRegion.language(r) ?: app.tunes.data.MusicRegion.name(r)
+        val qs = when {
+            r == "ID" && local.isNotEmpty() -> local.take(take) + if (take == 2 && local.size < 2) listOfNotNull(english.firstOrNull()?.let { "Indonesian $it" }) else emptyList()
+            lang == "English" -> english.take(take).map { "English $it" }
+            else -> english.take(take).map { "$lang $it" }
+        }
+        qs.forEach { out += it to w }
+    }
+    return out.distinctBy { it.first }
+}
+
+/** Lagu + playlist untuk satu genre cepat: kata kunci sesuai bahasa selera pengguna, lagu berbahasa lain disaring. */
+private suspend fun InnerTube.moodData(ref: CollectionRef): CollectionData {
+    val queries = moodQueries(ref)
+    val allowed = homeRegions.filter { it != app.tunes.data.MusicRegion.GLOBAL }.ifEmpty { listOf(gl) }
+    // Satu pencarian lagu + satu pencarian umum (untuk playlist) per kata kunci, semua paralel dan berbatas waktu.
+    class Found(val songs: List<SongItem>, val playlists: List<CollectionRef>, val weight: Double)
     val results = coroutineScope {
-        queries.map { q ->
+        queries.map { (q, w) ->
             async {
                 try {
-                    searchAll(q) to searchSongsOnly(q)
+                    val onlySongs = async {
+                        kotlinx.coroutines.withTimeoutOrNull(MOOD_REQUEST_TIMEOUT_MS) { searchSongsOnly(q) }.orEmpty()
+                    }
+                    val playlists = async {
+                        kotlinx.coroutines.withTimeoutOrNull(MOOD_REQUEST_TIMEOUT_MS) { searchPlaylistsOnly(q) }.orEmpty()
+                    }
+                    Found(onlySongs.await(), playlists.await(), w)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -598,16 +632,21 @@ private suspend fun InnerTube.moodData(ref: CollectionRef): CollectionData {
         for (i in 0 until longest) lists.forEach { l -> l.getOrNull(i)?.let(mixed::add) }
         return mixed
     }
+    // Playlist berbahasa lain (mis. "Bollywood Romantic" untuk pendengar Indonesia) dibuang.
+    val plAll = results.flatMap { it.playlists }.distinctBy { it.key }
+        .filterNot { app.tunes.data.MusicRegion.isForeign(it.title, allowed) }
     // Playlist mood paling atas (utamakan yang dibuat YouTube Music) dibuka untuk diambil lagunya: isinya dipilih
     // manusia untuk suasana itu, jadi lebih tepat daripada hasil pencarian kata kunci saja.
-    val plRefs = results.flatMap { it.first.playlists }.distinctBy { it.key }
+    val plRefs = plAll
         .sortedByDescending { it.subtitle?.contains("YouTube Music", ignoreCase = true) == true }
         .take(MOOD_SOURCE_PLAYLISTS)
     val fromPlaylists = coroutineScope {
         plRefs.mapNotNull { it.browseId }.map { id ->
             async {
                 try {
-                    collectSongs(browse(id), includeTwoRow = false).take(40).musicOnly()
+                    kotlinx.coroutines.withTimeoutOrNull(MOOD_REQUEST_TIMEOUT_MS + 2_000L) {
+                        collectSongs(browse(id), includeTwoRow = false).take(40).musicOnly()
+                    }.orEmpty()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -616,15 +655,30 @@ private suspend fun InnerTube.moodData(ref: CollectionRef): CollectionData {
             }
         }.awaitAll()
     }
-    val songs = rankMood(
-        results.map { (_, onlySongs) -> onlySongs to 1.0 } +
-            results.map { (all, _) -> all.songs.musicOnly() to 0.6 } +
-            fromPlaylists.map { it to 1.3 },
+    val ranked = rankMood(
+        results.map { it.songs to it.weight } + fromPlaylists.map { it to 1.3 },
     )
-    val playlists = interleave(results.map { (all, _) -> all.playlists })
+    // Lagu yang jelas berbahasa lain dibuang; lagu sesuai selera pengguna naik ke depan. Kalau hasilnya terlalu
+    // sedikit, lagu asing hanya ditaruh paling belakang (bukan dibuang) supaya halaman tidak kosong.
+    val (foreign, fine) = ranked.partition { app.tunes.data.MusicRegion.isForeign("${it.title} ${it.artist}", allowed) }
+    val (mine, other) = fine.partition { app.tunes.data.MusicRegion.regionOf(it) in allowed }
+    val songs = (if (fine.size >= MIN_MOOD_SONGS) mine + other else mine + other + foreign)
+    val playlists = interleave(results.map { it.playlists })
         .distinctBy { it.key }
+        .filterNot { app.tunes.data.MusicRegion.isForeign(it.title, allowed) }
         .take(MAX_MOOD_PLAYLISTS)
     return CollectionData(songs, playlists = playlists)
+}
+
+private const val MIN_MOOD_SONGS = 12
+
+/** Pencarian khusus playlist (satu permintaan, tanpa permintaan tambahan seperti [searchAll]). */
+private suspend fun InnerTube.searchPlaylistsOnly(query: String): List<CollectionRef> {
+    val root = post(Clients.WEB_REMIX, "search") { put("query", query) }
+    return root.findAll("musicResponsiveListItemRenderer")
+        .mapNotNull { (parseHit(it) as? SearchHit.Entity)?.ref }
+        .filter { it.kind == CollectionKind.PLAYLIST }
+        .distinctBy { it.key }
 }
 
 // -------------------------------------------------- Artis / Album / Playlist

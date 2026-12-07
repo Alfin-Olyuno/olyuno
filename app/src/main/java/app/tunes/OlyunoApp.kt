@@ -49,6 +49,7 @@ class AppContainer(context: Context) {
     val lyricsAnalyzer = app.tunes.ai.LyricsAnalyzer(context.cacheDir)
     val sleepTimer = app.tunes.data.SleepTimerStore()
     val streak = app.tunes.data.StreakStore(context)
+    val badges = app.tunes.data.BadgeStore(context) { streak.state.value.longest }
     val islandPrefs = app.tunes.data.IslandPrefsStore(context)
     val storagePrefs = app.tunes.data.StoragePrefsStore(context)
     val notificationPrefs = app.tunes.data.NotificationPrefsStore(context)

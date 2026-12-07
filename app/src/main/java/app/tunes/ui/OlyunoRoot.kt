@@ -128,7 +128,7 @@ fun OlyunoRoot(
     // libraryPage 7 = daftar Playlist pintar, 8 = isi satu playlist pintar (id-nya di sini).
     var smartListId by rememberSaveable { mutableStateOf(SmartList.Top.id) }
     val localPlaylists by vm.localPlaylists.collectAsStateWithLifecycle()
-    // Halaman penuh dari tab Anda: -1 tidak ada, 0 Ekualiser, 1 Riwayat lagu, 2 Informasi, 3 Pengaturan, 4 Tampilan, 11 Statistik (tombol Recap di dalamnya membuka Recap layar penuh), 14 Streak, 15 Cari lagu (suara), 16 Olyuno AI, 19 Profil Anda, 20 Ikon aplikasi.
+    // Halaman penuh dari tab Anda: -1 tidak ada, 0 Ekualiser, 1 Riwayat lagu, 2 Informasi, 3 Pengaturan, 4 Tampilan, 11 Statistik (tombol Recap di dalamnya membuka Recap layar penuh), 14 Streak, 15 Cari lagu (suara), 16 Olyuno AI, 19 Profil Anda, 20 Ikon aplikasi, 21 Lencana.
     var andaPage by rememberSaveable { mutableIntStateOf(-1) }
     // Recap layar penuh, dibuka dari tombol Recap di halaman Statistik.
     var showRecap by rememberSaveable { mutableStateOf(false) }
@@ -425,6 +425,7 @@ fun OlyunoRoot(
                         onOpenHistory = { andaPage = 1 },
                         onOpenStats = { andaPage = 11 },
                         onOpenStreak = { andaPage = 14 },
+                        onOpenBadges = { andaPage = 21 },
                         onOpenInfo = { andaPage = 2 },
                         onOpenSettings = { andaPage = 3 },
                         onOpenAbout = {
@@ -648,6 +649,16 @@ fun OlyunoRoot(
         // Streak: dibuka dari kartu di Beranda atau menu di tab Anda.
         PageTransition(visible = andaPage == 14) {
             StreakPage(
+                vm = vm,
+                player = player,
+                onBack = { andaPage = -1 },
+                onOpenPlayer = { showPlayer = true },
+            )
+        }
+
+        // Lencana: dibuka dari menu di tab Anda.
+        PageTransition(visible = andaPage == 21) {
+            BadgesPage(
                 vm = vm,
                 player = player,
                 onBack = { andaPage = -1 },

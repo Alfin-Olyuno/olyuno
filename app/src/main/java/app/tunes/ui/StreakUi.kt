@@ -14,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -143,7 +145,11 @@ private fun formatMs(ms: Long): String {
     return String.format(Locale.ROOT, "%d:%02d", total / 60, total % 60)
 }
 
-/** Halaman detail streak: angka besar, rekor, freeze, progres hari ini, dan kalender bulanan. */
+/**
+ * Halaman detail streak: polos, tanpa kartu. Urutan: angka + api, Hari ini (progres nyata, berubah tiap detik saat
+ * lagu diputar), Minggu ini, Statistik, lalu kalender bulanan. Tiap bagian punya judul kiri yang sama dan dipisah
+ * garis tipis; tidak ada teks aturan statis, semua keterangan mengikuti keadaan sekarang.
+ */
 @Composable
 fun StreakPage(
     vm: MainViewModel,
@@ -153,12 +159,17 @@ fun StreakPage(
 ) {
     val s by vm.streak.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refreshStreak() }
+    // Selama halaman terbuka, progres diterbitkan tiap detik (waktu nyata).
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        vm.setStreakLive(true)
+        onDispose { vm.setStreakLive(false) }
+    }
     var monthOffset by rememberSaveable { mutableIntStateOf(0) }
 
     SubPage(title = t("Streak"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = LocalTopInset.current, bottom = 16.dp + LocalBottomInset.current),
+            contentPadding = PaddingValues(top = LocalTopInset.current, bottom = 24.dp + LocalBottomInset.current),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item(key = "hero") {
@@ -171,158 +182,182 @@ fun StreakPage(
                     } else count.snapTo(1f)
                 }
                 Column(
-                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
+                    Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Flame(on = s.countedToday, size = 120)
-                    }
+                    Flame(on = s.countedToday, size = 96)
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = (s.current * count.value).toInt().toString(),
-                        fontSize = 64.sp,
-                        lineHeight = 68.sp,
+                        fontSize = 72.sp,
+                        lineHeight = 76.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (s.current > 0) FlameOrange else MaterialTheme.colorScheme.onSurface,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         t("hari beruntun"),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(12.dp))
-                    val done = s.countedToday
-                    Box(
-                        Modifier
-                            .clip(CircleShape)
-                            .background(if (done) FlameOrange.copy(alpha = 0.16f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = when {
-                                s.current == 0 -> t("Mulai streak dengan mendengarkan musik")
-                                done -> t("Hari ini sudah terhitung")
-                                else -> t("Dengarkan musik hari ini untuk menjaga streak")
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (done) FlameOrange else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
             }
 
+            item(key = "d0") { SectionDivider() }
+            item(key = "today") { TodaySection(s) }
+            item(key = "d1") { SectionDivider() }
             item(key = "week") { WeekStrip(s) }
-
-            item(key = "stats") {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    StatTile(t("Rekor terpanjang"), "${s.longest}", t("hari"), Modifier.weight(1f)) {
-                        Flame(on = true, size = 28)
-                    }
-                    StatTile(t("Freeze"), "${s.freezes}/${StreakStore.MAX_FREEZES}", null, Modifier.weight(1f)) {
-                        FreezeLogo(size = 28.dp, animated = LocalSmoothAnim.current)
-                    }
-                    StatTile(t("Total hari"), "${s.days.size}", t("hari"), Modifier.weight(1f))
-                }
-            }
-
-            item(key = "today") {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).streakCard().padding(16.dp),
-                ) {
-                    Text(t("Hari ini"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
-                    if (s.countedToday) {
-                        Text(t("Hari ini sudah terhitung."), style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        val target = (s.todayMs.toFloat() / StreakStore.DAY_TOTAL_MS).coerceIn(0f, 1f)
-                        val prog by androidx.compose.animation.core.animateFloatAsState(target, tween(700, easing = FastOutSlowInEasing), label = "todayProg")
-                        LinearProgressIndicator(
-                            progress = { prog },
-                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                            color = FlameOrange,
-                            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            t("Hari ini: %s / %s", formatMs(s.todayMs), formatMs(StreakStore.DAY_TOTAL_MS)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        t("Dengar 1 lagu sampai 80% atau 2 menit, atau total 5 menit per hari."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (s.clockSuspicious) {
-                        Spacer(Modifier.height(10.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Rounded.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                t("Jam perangkat berubah mendadak, jadi hari ini belum dihitung."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-
+            item(key = "d2") { SectionDivider() }
+            item(key = "stats") { StatsSection(s) }
+            item(key = "d3") { SectionDivider() }
             item(key = "calendar") {
                 StreakCalendar(s, monthOffset, onMonthOffset = { monthOffset = it })
             }
+        }
+    }
+}
 
-            item(key = "freezeInfo") {
-                Text(
-                    t("Freeze menjaga streak saat 1 hari terlewat. Dapat 1 setiap 7 hari streak, maksimal 2."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
-                )
+/** Judul bagian: rata kiri, sama di semua bagian; [trailing] = keterangan kecil di kanan. */
+@Composable
+private fun SectionTitle(text: String, trailing: String? = null) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        if (trailing != null) {
+            Text(trailing, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * Bagian "Hari ini": progres nyata. Garis = yang paling dekat selesai antara jalur lagu (80% atau 2 menit) dan
+ * jalur total 5 menit. Keterangan di bawahnya berubah menurut keadaan: belum diputar, sedang menghitung (sisa waktu
+ * berkurang tiap detik), dijeda, sudah terhitung, atau jam perangkat mencurigakan.
+ */
+@Composable
+private fun TodaySection(s: StreakState) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
+        SectionTitle(t("Hari ini"))
+        val songFrac = (s.songMs.toFloat() / s.songNeedMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
+        val totalFrac = (s.todayMs.toFloat() / StreakStore.DAY_TOTAL_MS).coerceIn(0f, 1f)
+        val remaining = minOf(
+            (s.songNeedMs - s.songMs).coerceAtLeast(0L),
+            (StreakStore.DAY_TOTAL_MS - s.todayMs).coerceAtLeast(0L),
+        )
+        if (s.countedToday) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(FlameOrange))
+                Spacer(Modifier.width(10.dp))
+                Text(t("Hari ini sudah terhitung."), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                t("Total hari ini %s", formatMs(s.todayMs)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            val target = maxOf(songFrac, totalFrac)
+            val prog by androidx.compose.animation.core.animateFloatAsState(target, tween(400, easing = FastOutSlowInEasing), label = "todayProg")
+            LinearProgressIndicator(
+                progress = { prog },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                color = FlameOrange,
+                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = when {
+                    s.clockSuspicious -> t("Jam perangkat berubah mendadak, jadi hari ini belum dihitung.")
+                    s.playing -> t("Menghitung, sisa %s", formatMs(remaining))
+                    s.songMs > 0L || s.todayMs > 0L -> t("Dijeda, sisa %s", formatMs(remaining))
+                    else -> t("Putar lagu untuk mulai menghitung")
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = if (s.playing && !s.clockSuspicious) FlameOrange else MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth()) {
+                TimeStat(t("Lagu ini"), "${formatMs(s.songMs)} / ${formatMs(s.songNeedMs)}", Modifier.weight(1f))
+                TimeStat(t("Total hari ini"), "${formatMs(s.todayMs)} / ${formatMs(StreakStore.DAY_TOTAL_MS)}", Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun StatTile(label: String, value: String, unit: String?, modifier: Modifier = Modifier, icon: (@Composable () -> Unit)? = null) {
-    Column(modifier.streakCard().padding(horizontal = 14.dp, vertical = 12.dp)) {
-        Box(Modifier.height(28.dp)) { if (icon != null) icon() }
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-            if (unit != null) {
-                Text(
-                    unit,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 3.dp),
-                )
-            }
-        }
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+private fun TimeStat(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(2.dp))
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 
-/** Strip 7 hari minggu ini (Senin sampai Minggu): hari terhitung = api oranye, diselamatkan freeze = biru, hari ini = cincin. */
+/** Bagian "Statistik": rekor, freeze, total hari, dan kapan freeze berikutnya didapat (bukan teks aturan statis). */
+@Composable
+private fun StatsSection(s: StreakState) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
+        SectionTitle(t("Statistik"))
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            StatColumn(t("Rekor terpanjang"), "${s.longest}", Modifier.weight(1f))
+            VerticalHairline()
+            StatColumn(t("Freeze"), "${s.freezes}/${StreakStore.MAX_FREEZES}", Modifier.weight(1f))
+            VerticalHairline()
+            StatColumn(t("Total hari"), "${s.days.size}", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(14.dp))
+        val untilFreeze = StreakStore.STREAK_PER_FREEZE - (s.current % StreakStore.STREAK_PER_FREEZE)
+        Text(
+            text = if (s.freezes >= StreakStore.MAX_FREEZES) t("Freeze penuh") else t("Freeze berikutnya dalam %s hari", untilFreeze.toString()),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun SectionDivider() {
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+    )
+}
+
+@Composable
+private fun VerticalHairline() {
+    Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)))
+}
+
+/** Satu angka ringkas: nilai di atas, keterangan kecil di bawah, rata tengah. */
+@Composable
+private fun StatColumn(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** Strip 7 hari minggu ini (Senin sampai Minggu): terhitung = lingkaran oranye, diselamatkan freeze = biru muda, hari ini = cincin. */
 @Composable
 private fun WeekStrip(s: StreakState) {
     val locale = if (I18n.effective == AppLanguage.English) Locale.ENGLISH else Locale("id", "ID")
     val today = LocalDate.ofEpochDay(s.todayEpochDay)
     val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).streakCard().padding(horizontal = 8.dp, vertical = 14.dp),
-    ) {
+    val countedThisWeek = (0 until 7).count { monday.plusDays(it.toLong()).toEpochDay().let { e -> e in s.days } }
+    Column(Modifier.fillMaxWidth().padding(vertical = 20.dp)) {
+    Column(Modifier.padding(horizontal = 20.dp)) { SectionTitle(t("Minggu ini"), "$countedThisWeek/7") }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         for (i in 0 until 7) {
             val d = monday.plusDays(i.toLong())
             val epoch = d.toEpochDay()
@@ -334,32 +369,37 @@ private fun WeekStrip(s: StreakState) {
                 Text(
                     d.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (isToday) FlameOrange else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
-                val base = Modifier.size(32.dp).clip(CircleShape)
+                val base = Modifier.size(38.dp).clip(CircleShape)
                 Box(
                     when {
                         counted -> base.background(FlameOrange)
-                        saved -> base.background(IceBlue.copy(alpha = 0.3f))
+                        saved -> base.background(IceBlue.copy(alpha = 0.25f))
                         isToday -> base.border(1.5.dp, FlameOrange, CircleShape)
-                        else -> base.background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (future) 0.05f else 0.1f))
+                        else -> base
                     },
                     contentAlignment = Alignment.Center,
                 ) {
-                    when {
-                        counted -> Icon(Icons.Rounded.LocalFireDepartment, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        saved -> FreezeLogo(size = 20.dp, animated = false)
-                        else -> Text(
+                    if (saved && !counted) {
+                        FreezeLogo(size = 22.dp, animated = false)
+                    } else {
+                        Text(
                             d.dayOfMonth.toString(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (future) 0.35f else 0.8f),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (counted || isToday) FontWeight.Bold else FontWeight.Normal,
+                            color = when {
+                                counted -> Color.White
+                                future -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
                         )
                     }
                 }
             }
         }
+    }
     }
 }
 
@@ -376,9 +416,7 @@ private fun StreakCalendar(s: StreakState, monthOffset: Int, onMonthOffset: (Int
     val length = month.lengthOfMonth()
     val rows = (lead + length + 6) / 7
 
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).streakCard().padding(12.dp),
-    ) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onMonthOffset(monthOffset - 1) }, enabled = canPrev) {
                 Icon(Icons.Rounded.ChevronLeft, contentDescription = null)
@@ -405,7 +443,7 @@ private fun StreakCalendar(s: StreakState, monthOffset: Int, onMonthOffset: (Int
                 )
             }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         for (r in 0 until rows) {
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                 for (c in 0 until 7) {
@@ -418,13 +456,13 @@ private fun StreakCalendar(s: StreakState, monthOffset: Int, onMonthOffset: (Int
                                 s = s,
                             )
                         } else {
-                            Spacer(Modifier.size(36.dp))
+                            Spacer(Modifier.size(38.dp))
                         }
                     }
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(FlameOrange))
             Spacer(Modifier.width(6.dp))
@@ -443,16 +481,16 @@ private fun DayCell(dayOfMonth: Int, epochDay: Long, s: StreakState) {
     val saved = epochDay in s.saved
     val isToday = epochDay == s.todayEpochDay
     val future = epochDay > s.todayEpochDay
-    val base = Modifier.size(36.dp).clip(CircleShape)
+    val base = Modifier.size(38.dp).clip(CircleShape)
     val mod = when {
         counted -> base.background(FlameOrange)
-        saved -> base.background(IceBlue.copy(alpha = 0.3f))
+        saved -> base.background(IceBlue.copy(alpha = 0.25f))
         isToday -> base.border(1.5.dp, FlameOrange, CircleShape)
         else -> base
     }
     Box(mod, contentAlignment = Alignment.Center) {
         if (saved && !counted) {
-            FreezeLogo(size = 26.dp, animated = LocalSmoothAnim.current)
+            FreezeLogo(size = 24.dp, animated = false)
         } else {
             Text(
                 dayOfMonth.toString(),

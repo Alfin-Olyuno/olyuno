@@ -40,8 +40,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.text.input.ImeAction
@@ -388,13 +386,16 @@ private fun MicButton(listening: Boolean, level: Float, size: androidx.compose.u
     }
 }
 
-/** Pilihan bahasa pengenal suara: satu tombol "Otomatis >" yang membuka dropdown (Otomatis, Indonesia, English). */
+/** Pilihan bahasa pengenal suara: tombol "Otomatis >" yang membuka action sheet khas Olyuno (Otomatis, Indonesia, English). */
 @Composable
 private fun LanguageChips(selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    val options = listOf("" to t("Otomatis"), "id-ID" to "Indonesia", "en-US" to "English")
+    val options = listOf(
+        ChoiceOption("", t("Otomatis"), t("Mengikuti bahasa perangkat")),
+        ChoiceOption("id-ID", "Indonesia"),
+        ChoiceOption("en-US", "English"),
+    )
     var open by remember { mutableStateOf(false) }
-    val current = options.firstOrNull { it.first == selected } ?: options.first()
-    val arrow by animateFloatAsState(if (open) 90f else 0f, smoothSpec(tween(180)), label = "lang_arrow")
+    val current = options.firstOrNull { it.value == selected } ?: options.first()
     Box(modifier) {
         Row(
             Modifier
@@ -405,7 +406,7 @@ private fun LanguageChips(selected: String, onSelect: (String) -> Unit, modifier
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                current.second,
+                current.label,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -413,24 +414,20 @@ private fun LanguageChips(selected: String, onSelect: (String) -> Unit, modifier
                 Icons.Rounded.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = arrow },
+                modifier = Modifier.size(20.dp),
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { (code, label) ->
-                DropdownMenuItem(
-                    text = { Text(label) },
-                    trailingIcon = {
-                        if (code == selected) {
-                            Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        }
-                    },
-                    onClick = {
-                        open = false
-                        onSelect(code)
-                    },
-                )
-            }
-        }
+    }
+    if (open) {
+        ChoiceActionSheet(
+            title = t("Bahasa suara"),
+            options = options,
+            selected = selected,
+            onPick = {
+                open = false
+                onSelect(it)
+            },
+            onDismiss = { open = false },
+        )
     }
 }

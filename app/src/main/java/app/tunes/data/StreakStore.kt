@@ -26,6 +26,11 @@ data class StreakState(
     val todayMs: Long = 0L,
     /** true = jam perangkat terdeteksi berubah tidak wajar; waktu dengar tidak dihitung. */
     val clockSuspicious: Boolean = false,
+    /** Waktu dengar lagu yang sedang diputar (ms) dan batas lagu itu untuk terhitung; hanya akurat saat halaman Streak terbuka. */
+    val songMs: Long = 0L,
+    val songNeedMs: Long = StreakStore.SONG_CAP_MS,
+    /** true = pemutar sedang benar-benar memutar. */
+    val playing: Boolean = false,
 )
 
 /** Peristiwa saat sebuah hari baru saja terhitung (dipakai untuk toast). */
@@ -67,6 +72,11 @@ class StreakStore(context: Context) {
     private var todayKey = 0L
     private var todayMs = 0L
     private var songMs = 0L
+    private var lastDurationMs = 0L
+    private var isPlaying = false
+
+    /** true selama halaman Streak terbuka: keadaan diterbitkan tiap detik (waktu nyata), bukan tiap 5 detik. */
+    @Volatile private var live = false
 
     // Jangkar jam: pasangan (jam dinding, jam sejak menyala) yang dipercaya.
     private var anchorWall = 0L
@@ -111,6 +121,14 @@ class StreakStore(context: Context) {
     @Synchronized
     fun onSongChanged() {
         songMs = 0L
+        if (live) publish(System.currentTimeMillis())
+    }
+
+    /** Halaman Streak dibuka / ditutup: saat terbuka, progres diterbitkan tiap detik. */
+    @Synchronized
+    fun setLive(on: Boolean) {
+        live = on
+        if (on) publish(System.currentTimeMillis())
     }
 
     /**
@@ -138,8 +156,11 @@ class StreakStore(context: Context) {
             todayMs = 0L
             persistProgress()
         }
+        if (durationMs > 0) lastDurationMs = durationMs
+        val playChanged = isPlaying != playing
+        isPlaying = playing
         if (!playing) {
-            if (changed) publish(nowW)
+            if (changed || playChanged) publish(nowW)
             return null
         }
 
@@ -156,7 +177,7 @@ class StreakStore(context: Context) {
             }
         }
         if (nowE - lastPersistElapsed >= PERSIST_EVERY_MS) persistProgress()
-        if (changed || nowE - lastPublishElapsed >= PUBLISH_EVERY_MS) publish(nowW)
+        if (changed || playChanged || live || nowE - lastPublishElapsed >= PUBLISH_EVERY_MS) publish(nowW)
         return event
     }
 
@@ -330,6 +351,9 @@ class StreakStore(context: Context) {
             saved = HashSet(saved),
             todayMs = if (todayKey == today) todayMs else 0L,
             clockSuspicious = suspicious,
+            songMs = songMs,
+            songNeedMs = songThresholdMs(lastDurationMs),
+            playing = isPlaying,
         )
     }
 

@@ -158,7 +158,10 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(moods, key = { it.key }) { g ->
-                    MoodChip(g, onClick = { vm.openCollection(g) })
+                    MoodChip(g, onClick = {
+                        vm.onGenreOpened(g)
+                        vm.openCollection(g)
+                    })
                 }
             }
         }

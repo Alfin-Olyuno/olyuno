@@ -75,6 +75,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -609,6 +610,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     fun sendMessage(text: String) {
         val q = text.trim()
         if (q.isEmpty() || _chatBusy.value) return
+        container.badges.onAiAsked()
         if (_convoId.value == null) _convoId.value = java.util.UUID.randomUUID().toString()
         val isFirst = _chat.value.none { it.fromUser }
         _chat.value = _chat.value + ChatMessage(true, q)
@@ -865,6 +867,8 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     /** Chip genre cepat di bawah sapaan: dipilih acak dari kumpulan yang lebih besar, diacak lagi saat Beranda dimuat ulang. */
     val moods: StateFlow<List<CollectionRef>> = _moods.asStateFlow()
 
+    fun onGenreOpened(g: CollectionRef) = container.badges.onGenreOpened(g.browseId ?: g.title)
+
     fun shuffleMoods() {
         _moods.value = pickQuickGenres(previous = _moods.value)
     }
@@ -1101,7 +1105,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                     val songs = container.sync.fetchMixSongs(ref.browseId.orEmpty()).orEmpty()
                     app.tunes.innertube.CollectionData(songs, CollectionInfo(thumbnail = ref.thumbnail))
                 } else {
-                    innerTube.loadCollection(ref, container.account.cookie())
+                    retryQuietly { innerTube.loadCollection(ref, container.account.cookie()) }
                 }
                 if (data.songs.isEmpty()) {
                     CollectionState.Error(t("Tidak ada lagu di sini"))
@@ -1378,6 +1382,9 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
+        // Lencana: jumlah love dan playlist dibaca dari data yang sudah ada.
+        viewModelScope.launch { repo.liked.collect { container.badges.setLiked(it.size) } }
+        viewModelScope.launch { container.playlists.playlists.collect { container.badges.setPlaylists(it.size) } }
         viewModelScope.launch {
             topArtists.collectLatest { artists ->
                 val gate = Semaphore(4)
@@ -1650,6 +1657,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         container.followedArtists.replaceAll(emptyList())
         container.lyricsOffsets.clear()
         container.streak.clearData()
+        container.badges.clearData()
     }
 
     /** Data yang disimpan ke akun Olyuno: format cadangan yang sama dengan Ekspor, log putaran dibatasi 20 ribu terbaru. */
@@ -2162,6 +2170,8 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     /** Streak mendengarkan (lihat StreakStore). */
     val streak: StateFlow<app.tunes.data.StreakState> = container.streak.state
     fun refreshStreak() = container.streak.refresh()
+    val badges: StateFlow<List<app.tunes.data.BadgeProgress>> = container.badges.state
+    fun setStreakLive(on: Boolean) = container.streak.setLive(on)
     val bgThumbnail: StateFlow<Boolean> = container.appearance.bgThumbnail
     fun setBgThumbnail(enabled: Boolean) = container.appearance.setBgThumbnail(enabled)
     val playerBgColor: StateFlow<Int?> = container.appearance.playerBg
@@ -2299,6 +2309,9 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                     }
                 }
             }
+        }
+        .onEach { st ->
+            if (st is LyricsState.Ready) player.value.current?.let { container.badges.onLyricsOpened(it.videoId) }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(60_000), LyricsState.Loading)
 
@@ -2726,11 +2739,86 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         container.downloadNotifier
         container.downloads.resumePending()
         autoDownloader.start()
+        watchNetwork()
         // Halaman paket unduhan yang sedang terbuka ikut diperbarui saat lagunya selesai diunduh / dihapus.
         viewModelScope.launch {
             combine(container.downloads.entries, container.downloads.collections) { _, _ -> }
                 .collect { refreshDownloadedCollection() }
         }
+    }
+
+    /**
+     * Jalankan [block]; kalau gagal (mis. sinyal putus-nyambung) coba lagi sampai 3 kali dengan jeda bertambah,
+     * tanpa menampilkan galat dulu (layar tetap memuat). Galat sesi (isAuthError) tidak diulang.
+     */
+    private suspend fun <T> retryQuietly(block: suspend () -> T): T {
+        var attempt = 0
+        while (true) {
+            try {
+                return block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e.isAuthError() || attempt >= 2) throw e
+                attempt++
+                delay(1_500L * attempt)
+            }
+        }
+    }
+
+    private var networkWatching = false
+
+    /**
+     * Pemulih otomatis: begitu internet kembali, bagian yang tadi gagal dimuat (Beranda, halaman genre / playlist,
+     * hasil pencarian, lirik, Mix) dimuat ulang sendiri, tanpa harus keluar-masuk halaman atau menekan Coba lagi.
+     */
+    private fun watchNetwork() {
+        if (networkWatching) return
+        networkWatching = true
+        val cm = getApplication<Application>().getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+            as? android.net.ConnectivityManager ?: return
+        var wasLost = false
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onLost(network: android.net.Network) {
+                wasLost = true
+            }
+
+            override fun onAvailable(network: android.net.Network) {
+                // Hanya saat internet benar-benar kembali (bukan sekadar pindah Wi-Fi <-> seluler yang mulus).
+                val failedBefore = wasLost || failedLoadsPending()
+                wasLost = false
+                if (!failedBefore) return
+                viewModelScope.launch {
+                    delay(800)
+                    recoverFailedLoads()
+                }
+            }
+        }
+        runCatching { cm.registerDefaultNetworkCallback(callback) }
+    }
+
+    private fun failedLoadsPending(): Boolean =
+        _quickPicks.value?.isEmpty() == true || _trending.value?.isEmpty() == true ||
+            _collection.value is CollectionState.Error || _search.value is SearchState.Error ||
+            lyrics.value is app.tunes.lyrics.LyricsState.Error || _mixStatus.value == MixStatus.Error
+
+    private fun recoverFailedLoads() {
+        if (_quickPicks.value?.isEmpty() == true) loadQuickPicks(force = true)
+        if (_trending.value?.isEmpty() == true) loadTrending(force = true)
+        if (_similar.value?.isEmpty() == true) loadSimilar(force = true)
+        if (_newReleases.value?.isEmpty() == true) loadNewReleases(force = true)
+        // Daftar genre yang jatuh ke cadangan lokal (tanpa jaringan) diambil lagi dari YouTube Music.
+        val fallbackKeys = fallbackGenres.map { it.key }.toSet()
+        if (_genres.value?.map { it.key }?.toSet() == fallbackKeys) loadGenres(force = true)
+        refreshMix()
+        if (_collection.value is CollectionState.Error && downloadedKey == null) {
+            _openCollection.value?.let { loadCollection(it) }
+        }
+        if (_search.value is SearchState.Error) {
+            val q = _query.value.trim()
+            if (q.isNotEmpty()) runSearch(q)
+        }
+        if (lyrics.value is app.tunes.lyrics.LyricsState.Error) retryLyrics()
     }
 
     override fun onCleared() {

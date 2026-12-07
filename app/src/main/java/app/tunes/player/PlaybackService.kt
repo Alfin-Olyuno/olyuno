@@ -788,7 +788,14 @@ class PlaybackService : MediaSessionService() {
                 // Mode privat: waktu dengar tidak dihitung untuk streak.
                 val event = if (container.playbackPrefs.privateMode.value) null
                 else runCatching { container.streak.onTick(player.isPlaying, dur) }.getOrNull()
-                if (event != null) showStreakToast(event)
+                if (event != null) {
+                    showStreakToast(event)
+                    runCatching { container.badges.onStreakChanged() }
+                }
+                // Lencana: ikut aturan streak (mode privat dan jam mencurigakan tidak dihitung).
+                if (!container.playbackPrefs.privateMode.value && !container.streak.state.value.clockSuspicious) {
+                    runCatching { container.badges.onTick(player.isPlaying, dur, player.currentMediaItem?.mediaId) }
+                }
                 mainHandler.postDelayed(this, 1_000L)
             }
         }

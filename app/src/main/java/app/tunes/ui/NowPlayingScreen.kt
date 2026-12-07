@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -113,7 +114,6 @@ import app.tunes.innertube.isLocalId
 import app.tunes.player.PlayerState
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import android.os.SystemClock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.tunes.i18n.t
@@ -200,21 +200,9 @@ fun NowPlayingScreen(
         else -> Color.White
     }
     var lyricsImmersive by remember { mutableStateOf(false) }
-    val idle = remember { IdleTracker() }
+    // Layar penuh lirik tidak lagi otomatis setelah diam; hanya masuk lewat tombol layar penuh dan keluar saat disentuh.
     LaunchedEffect(showLyrics) {
-        if (showLyrics) {
-            idle.touch()
-            while (true) {
-                delay(400)
-                if (!lyricsImmersive && !idle.pressed &&
-                    SystemClock.uptimeMillis() - idle.lastTouch >= LYRICS_IDLE_MS
-                ) {
-                    lyricsImmersive = true
-                }
-            }
-        } else {
-            lyricsImmersive = false
-        }
+        if (!showLyrics) lyricsImmersive = false
     }
     // Tombol bilah bawah yang terakhir diketuk; sorotannya menetap sampai tombol lain diketuk.
     var selectedTab by rememberSaveable { mutableStateOf<NavTab?>(null) }
@@ -279,9 +267,7 @@ fun NowPlayingScreen(
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
                             while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                idle.pressed = event.changes.any { it.pressed }
-                                idle.touch()
+                                awaitPointerEvent(PointerEventPass.Initial)
                                 if (lyricsImmersive) lyricsImmersive = false
                             }
                         }
@@ -342,6 +328,7 @@ fun NowPlayingScreen(
                         immersive = lyricsImmersive,
                         panelColor = if (lyricsBg) null else lyricsPanelColor,
                         onShareVideo = { showShareVideo = true },
+                        onFullscreen = { lyricsImmersive = true },
                     )
                 }
 
@@ -459,18 +446,6 @@ private const val QUEUE_HEADER_INDEX_LANDSCAPE = QUEUE_HEADER_INDEX - 1
 
 /** Landscape: lebar kolom kiri (sampul / kontrol) sebagai pecahan lebar layar; sisanya kolom kanan (daftar / lirik). */
 private const val LEFT_PANE = 0.46f
-
-/** Berapa lama (ms) tanpa sentuhan sebelum halaman lirik masuk mode layar penuh. */
-private const val LYRICS_IDLE_MS = 5_000L
-
-/** Mencatat sentuhan terakhir tanpa memicu recomposition di setiap gerakan jari. */
-private class IdleTracker {
-    var lastTouch: Long = SystemClock.uptimeMillis()
-    var pressed: Boolean = false
-    fun touch() {
-        lastTouch = SystemClock.uptimeMillis()
-    }
-}
 
 /** Tombol di bilah bawah layar pemutar. */
 private enum class NavTab { Lyrics, Queue, Share }
@@ -888,6 +863,7 @@ private fun LyricsPage(
     immersive: Boolean,
     panelColor: Color?,
     onShareVideo: () -> Unit,
+    onFullscreen: () -> Unit,
 ) {
     // Hanya dikoleksi saat halaman lirik tampil, jadi lirik baru diunduh ketika benar-benar dibuka.
     val lyrics by vm.lyrics.collectAsStateWithLifecycle()
@@ -947,7 +923,7 @@ private fun LyricsPage(
     val romanizeOn by vm.lyricsRomanize.collectAsStateWithLifecycle()
     val romanization by vm.lyricsRomanization.collectAsStateWithLifecycle()
     val romanLines = (romanization as? app.tunes.lyrics.TranslationState.Done)?.lines
-    // Ulang bagian lagu (hanya lirik tersinkron). Pilih baris -> Play -> bagian itu diulang lewat mesin loop
+    // Ulang bagian lagu (hanya lirik tersinkron). Pilih baris -> Selesai -> bagian itu diulang lewat mesin loop
     // (PlayerConnection.AbLoop). Pilihan saat berulang disimpan di AbLoop supaya bertahan kalau halaman ditutup.
     val abLoop by vm.abLoop.collectAsStateWithLifecycle()
     val syncedLines = (lyrics as? app.tunes.lyrics.LyricsState.Ready)?.takeIf { it.synced }?.lines
@@ -976,32 +952,17 @@ private fun LyricsPage(
         if (seenLines != null && seenLines !== syncedLines) exitRepeat()
         seenLines = syncedLines
     }
-    // Ketuk baris: di luar pilihan = memperluas; tepi = menyusut; tengah = batal beserta semua sesudahnya;
-    // satu-satunya baris = kosong.
-    val tapLine: (Int) -> Unit = tap@{ i ->
-        val lines = syncedLines ?: return@tap
-        val cur = repeatSel
-        val next: IntRange? = when {
+    // Mode pilih. Ketuk baris: di luar pilihan = memperluas; tepi = menyusut; tengah = batal beserta semua
+    // sesudahnya; satu-satunya baris = kosong.
+    val tapLine: (Int) -> Unit = { i ->
+        val cur = pickSel
+        pickSel = when {
             cur == null -> i..i
             i < cur.first -> i..cur.last
             i > cur.last -> cur.first..i
             cur.first == cur.last -> null
             i == cur.first -> (cur.first + 1)..cur.last
             else -> cur.first..(i - 1)
-        }
-        if (!looping) {
-            pickSel = next
-        } else if (next == null) {
-            vm.abClear()
-            picking = true
-            pickSel = null
-            pausePlayer()
-            TopMessages.show(t("Pilihan dibatalkan"))
-        } else {
-            val (st, en) = rangeOf(lines, next)
-            vm.abSetRange(st, en, next.first, next.last)
-            val p = vm.positionNow()
-            if (p < st || p >= (en ?: (state.durationMs - 250L))) vm.seekTo(st)
         }
     }
     val startRepeat: () -> Unit = start@{
@@ -1013,6 +974,13 @@ private fun LyricsPage(
         picking = false
         if (!state.isPlaying) vm.togglePlay()
     }
+    // "Ubah": kembali memilih dengan pilihan yang sedang diulang.
+    val editRepeat: () -> Unit = {
+        pickSel = repeatSel
+        picking = true
+        vm.abClear()
+        pausePlayer()
+    }
     val readyNow = lyrics as? app.tunes.lyrics.LyricsState.Ready
     val onRepeatClick: () -> Unit = {
         when {
@@ -1023,7 +991,6 @@ private fun LyricsPage(
                 picking = true
                 pickSel = null
                 pausePlayer()
-                TopMessages.show(t("Pilih baris yang mau diulang"))
             }
         }
     }
@@ -1118,9 +1085,11 @@ private fun LyricsPage(
                 onPick = { index ->
                     showSearchSheet = false
                     val line = ready.lines.getOrNull(index)
+                    // Hasil di luar bagian yang diulang: pengulangan dihentikan supaya barisnya bisa tampil.
+                    if (repeatActive && repeatSel?.contains(index) != true) exitRepeat()
                     // Lirik tersinkron: lagu loncat ke baris itu (sama seperti mengetuk barisnya); polos: hanya digulir.
                     if (ready.synced && line != null && line.timeMs >= 0) vm.seekTo(line.timeMs)
-                    lyricsJump = LyricsJump(index, System.nanoTime())
+                    if (!looping || repeatSel?.contains(index) != true) lyricsJump = LyricsJump(index, System.nanoTime())
                 },
                 onDismiss = { showSearchSheet = false },
             )
@@ -1143,8 +1112,9 @@ private fun LyricsPage(
         Box(Modifier.fillMaxWidth()) {
             Row(
                 Modifier
-                    .align(Alignment.Center)
-                    .padding(top = 6.dp)
+                    // Di kiri supaya tiga ikon di kanan (layar penuh, ulang, menu) tidak bertabrakan dengan label.
+                    .align(Alignment.CenterStart)
+                    .padding(start = 8.dp, top = 6.dp)
                     .alpha(chrome)
                     .clip(RoundedCornerShape(50))
                     .clickable(enabled = !immersive) { showSourceSheet = true }
@@ -1162,6 +1132,16 @@ private fun LyricsPage(
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            IconButton(
+                onClick = onFullscreen,
+                enabled = !immersive,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 104.dp)
+                    .alpha(chrome),
+            ) {
+                Icon(Icons.Rounded.Fullscreen, contentDescription = t("Layar penuh"))
             }
             IconButton(
                 onClick = onRepeatClick,
@@ -1279,7 +1259,8 @@ private fun LyricsPage(
                 jump = lyricsJump,
                 onJumpHandled = { lyricsJump = null },
                 offsetMs = lyricsOffset.toLong(),
-                repeat = if (repeatActive && syncedLines != null) LyricsRepeatUi(repeatSel, tapLine) else null,
+                repeat = if (picking && syncedLines != null) LyricsRepeatUi(pickSel, tapLine) else null,
+                section = if (looping) repeatSel else null,
             )
         }
 
@@ -1300,16 +1281,14 @@ private fun LyricsPage(
                         lineCount = r?.let { it.last - it.first + 1 } ?: 0,
                         startMs = range?.first,
                         endMs = range?.let { it.second ?: state.durationMs },
-                        onDone = exitRepeat,
+                        looping = looping,
+                        onDone = startRepeat,
+                        onEdit = editRepeat,
+                        onStop = exitRepeat,
                     )
                 }
                 SeekSection(vm, state, segment = true)
-                ControlsRow(
-                    vm,
-                    state,
-                    onPlay = if (picking) startRepeat else null,
-                    playEnabled = !picking || repeatSel != null,
-                )
+                ControlsRow(vm, state)
                 // Ruang untuk bilah tombol melayang (tinggi 68dp + jarak).
                 Spacer(Modifier.height(navBottom + 12.dp + 68.dp + 8.dp))
             }
@@ -1364,10 +1343,22 @@ private fun LyricsPage(
 
 // ---------------------------------------------------------- bagian bersama
 
-/** Ringkasan bagian yang diulang di atas garis durasi halaman lirik: "N baris - awal - akhir" dan Selesai / Batal. */
+/**
+ * Baris ringkas di atas garis durasi halaman lirik. Memilih: Batal (belum ada pilihan) atau Selesai.
+ * Mengulang: Ubah dan Berhenti.
+ */
 @Composable
-private fun RepeatInfoRow(lineCount: Int, startMs: Long?, endMs: Long?, onDone: () -> Unit) {
+private fun RepeatInfoRow(
+    lineCount: Int,
+    startMs: Long?,
+    endMs: Long?,
+    looping: Boolean,
+    onDone: () -> Unit,
+    onEdit: () -> Unit,
+    onStop: () -> Unit,
+) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = MaterialTheme.colorScheme.primary
     Row(
         Modifier
             .fillMaxWidth()
@@ -1389,19 +1380,32 @@ private fun RepeatInfoRow(lineCount: Int, startMs: Long?, endMs: Long?, onDone: 
             style = MaterialTheme.typography.bodySmall,
             color = muted,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Text(
-            text = if (startMs == null) t("Batal") else t("Selesai"),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .clickable(onClick = onDone)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-        )
+        when {
+            looping -> {
+                RepeatAction(t("Ubah"), muted, onEdit)
+                RepeatAction(t("Berhenti"), accent, onStop)
+            }
+            startMs == null -> RepeatAction(t("Batal"), accent, onStop)
+            else -> RepeatAction(t("Selesai"), accent, onDone)
+        }
     }
+}
+
+@Composable
+private fun RepeatAction(label: String, color: Color, onClick: () -> Unit) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = color,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    )
 }
 
 /**
@@ -1437,9 +1441,6 @@ private fun SeekSection(vm: MainViewModel, state: PlayerState, segment: Boolean 
 private fun ControlsRow(
     vm: MainViewModel,
     state: PlayerState,
-    /** Halaman lirik, mode pilih baris: tombol putar memulai pengulangan (bukan putar/jeda biasa). */
-    onPlay: (() -> Unit)? = null,
-    playEnabled: Boolean = true,
 ) {
     // Warna tampilan Hitam = ikon putih, Putih = ikon hitam, Kustom = warna aksen; Ikuti sistem = bawaan (null).
     val inv = invertedIconColor()
@@ -1476,12 +1477,10 @@ private fun ControlsRow(
             label = "playPressGlow",
         )
         IconButton(
-            onClick = onPlay ?: vm::togglePlay,
-            enabled = playEnabled,
+            onClick = vm::togglePlay,
             interactionSource = playSource,
             modifier = Modifier
                 .size(72.dp)
-                .alpha(if (playEnabled) 1f else 0.3f)
                 .morphFromMini(MorphSlot.PLAY)
                 .pressScale(playSource, 0.92f)
                 .background(base.copy(alpha = pressGlow), CircleShape),

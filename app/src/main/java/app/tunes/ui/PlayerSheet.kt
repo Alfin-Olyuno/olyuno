@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -83,7 +84,11 @@ class PlayerSheetState(private val scope: CoroutineScope) {
     var screenW = 0f
     var screenH = 0f
     var density = 1f
-    private val finals = arrayOfNulls<Rect>(3)
+    // State (bukan array biasa): posisi akhir sampul / judul / tombol putar baru tercatat setelah layar pemutar
+    // pertama kali ditata. Kalau hanya array, lapisan gambar yang sudah terlanjur memakai nilai kosong
+    // (transparan) tidak pernah digambar ulang saat progres sudah berhenti di 1, jadi ketiganya hilang
+    // sampai pemutar ditarik lagi.
+    private val finals = Array(3) { mutableStateOf<Rect?>(null) }
 
     fun e(): Float = progress.value.coerceIn(0f, 1f)
 
@@ -97,10 +102,10 @@ class PlayerSheetState(private val scope: CoroutineScope) {
         if (miniRect.width > 1f) miniRect
         else Rect(12f * density, screenH - 160f * density, screenW - 12f * density, screenH - 100f * density)
 
-    fun setFinal(slot: MorphSlot, r: Rect) { finals[slot.ordinal] = r }
+    fun setFinal(slot: MorphSlot, r: Rect) { finals[slot.ordinal].value = r }
 
     fun pose(slot: MorphSlot): MorphPose? {
-        val fin = finals[slot.ordinal] ?: return null
+        val fin = finals[slot.ordinal].value ?: return null
         if (fin.width < 1f) return null
         val e = e()
         val m = mini()

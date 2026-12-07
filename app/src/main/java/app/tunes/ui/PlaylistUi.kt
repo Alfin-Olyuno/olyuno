@@ -293,12 +293,7 @@ fun LocalPlaylistsPage(
             player = player,
             onOpenPlayer = onOpenPlayer,
         ) {
-            if (playlists.isEmpty()) Column(Modifier.fillMaxSize().padding(top = LocalTopInset.current)) {
-                LibraryMenuRow(Icons.Rounded.FileDownload, t("Impor playlist"), onClick = { showImport = true })
-                androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) {
-                    EmptyState(EmptyKind.Playlists, onAction = { showCreate = true })
-                }
-            } else LazyColumn(
+            LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = LocalTopInset.current, bottom = LocalBottomInset.current),
             ) {

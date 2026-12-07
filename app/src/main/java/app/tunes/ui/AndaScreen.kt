@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.Mic
@@ -86,6 +87,7 @@ fun AndaScreen(
     onOpenHistory: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenStreak: () -> Unit,
+    onOpenBadges: () -> Unit,
     onOpenInfo: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -118,7 +120,9 @@ fun AndaScreen(
             } else {
                 OlyunoUserRow(olyunoUser, onOpenOlyunoProfile)
                 MenuDivider()
-                MenuItem(Icons.AutoMirrored.Rounded.Logout, t("Keluar dari akun Olyuno"), onOlyunoSignOut)
+                Spacer(Modifier.height(12.dp))
+                PressButton(t("Keluar dari akun Olyuno"), onOlyunoSignOut)
+                Spacer(Modifier.height(16.dp))
             }
         }
         // YouTube Music: belum terhubung = "Hubungkan YouTube Music"; sudah = nama akun + "Keluar".
@@ -143,6 +147,8 @@ fun AndaScreen(
             MenuItem(Icons.Rounded.Insights, t("Statistik & Recap"), onOpenStats)
             MenuDivider()
             MenuItem(Icons.Rounded.LocalFireDepartment, t("Streak"), onOpenStreak)
+            MenuDivider()
+            MenuItem(Icons.Rounded.EmojiEvents, t("Lencana"), onOpenBadges)
             MenuDivider()
             MenuItem(Icons.Rounded.Equalizer, t("Ekualiser"), onOpenEqualizer)
         }
@@ -239,26 +245,34 @@ private fun YouTubeConnectCard(onConnect: () -> Unit) {
                 )
             }
         }
-        // Gerak tekan sama seperti tombol love: mengecil saat ditekan, kembali dengan pegas lembut.
-        val connectSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-        Box(
-            Modifier
-                .padding(horizontal = 16.dp)
-                .fillMaxWidth()
-                .height(48.dp)
-                .pressScale(connectSource, 0.94f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.primary)
-                .pressClickable(connectSource, onClick = onConnect),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                t("Hubungkan"),
-                color = MaterialTheme.colorScheme.onPrimary,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        PressButton(t("Hubungkan"), onConnect)
+    }
+}
+
+/**
+ * Tombol lebar berisi satu kata, gaya sama dengan "Hubungkan" YouTube Music: warna utama, sudut 14dp, gerak tekan
+ * seperti tombol love (mengecil saat ditekan, kembali dengan pegas lembut). Dipakai juga untuk "Keluar dari akun Olyuno".
+ */
+@Composable
+private fun PressButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Box(
+        modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .height(48.dp)
+            .pressScale(source, 0.94f)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.primary)
+            .pressClickable(source, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = MaterialTheme.colorScheme.onPrimary,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -459,6 +473,7 @@ internal fun AccountNameRow(account: AccountInfo, onOpenProfile: () -> Unit) {
             }
         },
         label = account.name,
+        description = account.email,
         onClick = onOpenProfile,
         bold = true,
     ) {
