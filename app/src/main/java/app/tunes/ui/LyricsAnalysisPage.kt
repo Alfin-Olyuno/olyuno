@@ -1366,8 +1366,7 @@ private fun AskBar(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             // Garis melengkung tipis yang menandai area isi pesan: placeholder, mikrofon, dan kirim/stop ada di dalamnya.
-            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(28.dp)) // isi kolom padat (tidak tembus), sekelilingnya transparan
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(28.dp)) // isi kolom padat (tidak tembus), sekelilingnya transparan
             .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

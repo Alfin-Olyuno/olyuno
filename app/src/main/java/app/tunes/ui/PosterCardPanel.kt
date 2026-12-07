@@ -50,7 +50,6 @@ private fun PosterSliderRow(label: String, value: Float, range: ClosedFloatingPo
             .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(solidFill())
-            .border(1.dp, solidHairline(), RoundedCornerShape(16.dp))
             .padding(start = 14.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -74,7 +73,6 @@ private fun PosterSwitchRow(label: String, checked: Boolean, onChange: (Boolean)
             .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(solidFill())
-            .border(1.dp, solidHairline(), RoundedCornerShape(16.dp))
             .padding(start = 14.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

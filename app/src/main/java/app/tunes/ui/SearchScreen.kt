@@ -224,7 +224,6 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                     .padding(horizontal = 16.dp, vertical = 10.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(999.dp))
                     .padding(horizontal = 6.dp, vertical = 6.dp),
             ) {
                 VoiceRow(dictation, canSend = false)
@@ -633,8 +632,7 @@ private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
             androidx.compose.material3.Button(
                 onClick = { vm.toggleFollow((hit as SearchHit.Entity).ref) },
                 shape = CircleShape,
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = scheme.onBackground),
-                border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.onBackground.copy(alpha = 0.28f)),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = scheme.surfaceContainerHigh, contentColor = scheme.onBackground),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 interactionSource = followSource,
                 modifier = Modifier.pressScale(followSource, 0.96f).smoothContentSize().height(36.dp),
@@ -805,7 +803,7 @@ private fun DeviceBody(
     if (!granted) {
         Column(Modifier.fillMaxWidth().padding(top = 90.dp, start = 28.dp, end = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                Modifier.size(62.dp).clip(CircleShape).background(scheme.surfaceContainerHigh).border(1.dp, scheme.outlineVariant.copy(alpha = 0.7f), CircleShape),
+                Modifier.size(62.dp).clip(CircleShape).background(scheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.PhoneAndroid, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(28.dp)) }
             Spacer(Modifier.size(14.dp))

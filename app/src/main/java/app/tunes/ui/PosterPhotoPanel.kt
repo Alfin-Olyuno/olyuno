@@ -38,7 +38,6 @@ private fun PhotoSliderRow(label: String, value: Float, range: ClosedFloatingPoi
             .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(solidFill())
-            .border(1.dp, solidHairline(), RoundedCornerShape(16.dp))
             .padding(start = 14.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

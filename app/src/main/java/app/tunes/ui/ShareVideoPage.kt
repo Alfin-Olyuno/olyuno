@@ -485,7 +485,6 @@ fun ShareVideoPage(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
                         .background(solidFill())
-                        .border(1.dp, solidHairline(), RoundedCornerShape(20.dp))
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Text(t("Durasi klip"), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyLarge)
@@ -653,7 +652,7 @@ private fun RatioChip(r: VideoRatio, selected: Boolean, modifier: Modifier, onCl
         modifier
             .clip(RoundedCornerShape(16.dp))
             .background(if (selected) accent.copy(alpha = 0.18f) else solidFill())
-            .border(BorderStroke(1.5.dp, if (selected) accent else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)), RoundedCornerShape(16.dp))
+            .border(BorderStroke(1.5.dp, if (selected) accent else Color.Transparent), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

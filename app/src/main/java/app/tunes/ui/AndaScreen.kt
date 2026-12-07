@@ -210,7 +210,6 @@ private fun GoogleBadge() {
             .size(30.dp)
             .clip(shape)
             .background(androidx.compose.ui.graphics.Color.White)
-            .border(0.5.dp, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f), shape),
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.foundation.Image(

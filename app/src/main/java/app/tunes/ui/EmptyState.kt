@@ -103,7 +103,6 @@ fun EmptyState(
                     .size(84.dp)
                     .clip(CircleShape)
                     .background(scheme.surfaceContainerHigh)
-                    .border(1.5.dp, scheme.outlineVariant.copy(alpha = 0.7f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) { Icon(kind.icon, null, tint = scheme.onSurface, modifier = Modifier.size(34.dp)) }
             Spacer(Modifier.size(20.dp))

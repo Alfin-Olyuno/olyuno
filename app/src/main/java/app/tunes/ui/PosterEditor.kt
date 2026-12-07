@@ -130,7 +130,6 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit) {
                     .weight(1f)
                     .clip(RoundedCornerShape(26.dp))
                     .background(solidFill())
-                    .border(1.dp, solidHairline(), RoundedCornerShape(26.dp))
                     .softClickable(pressedScale = 0.98f) {
                         if (busy != 0) return@softClickable
                         busy = 1
@@ -193,7 +192,6 @@ private fun PosterTabs(state: PosterState) {
                     .weight(1f)
                     .clip(RoundedCornerShape(18.dp))
                     .background(if (on) MaterialTheme.colorScheme.primary else solidFill())
-                    .border(1.dp, if (on) Color.Transparent else solidHairline(), RoundedCornerShape(18.dp))
                     .softClickable(pressedScale = 0.97f) {
                         state.tab = i
                         state.selPhoto = i == 0 && state.photo != null
@@ -229,7 +227,6 @@ internal fun PosterChip(label: String, selected: Boolean, onClick: () -> Unit) {
         Modifier
             .clip(RoundedCornerShape(16.dp))
             .background(if (selected) MaterialTheme.colorScheme.primary else solidFill())
-            .border(1.dp, if (selected) Color.Transparent else solidHairline(), RoundedCornerShape(16.dp))
             .softClickable(pressedScale = 0.96f, onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 9.dp),
     ) {
@@ -321,7 +318,6 @@ internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = f
             .size(w, h)
             .then(if (export == null) Modifier.clip(RoundedCornerShape(12.dp)) else Modifier.clipToBounds())
             .drawBehind { drawPosterBg(state) }
-            .then(if (export == null) Modifier.border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp)) else Modifier),
     ) {
         state.photo?.takeIf { it.behind }?.let { PosterPhotoView(state, it, wPx, hPx, editing, export?.photoComp) }
         state.cards.forEach { c ->
@@ -403,7 +399,6 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
             .shadow(em * 2.4f, shape, ambientColor = Color.Black, spotColor = lerp(tint, Color.Black, 0.45f))
             .clip(shape)
             .then(base)
-            .border(0.6.dp, ink.copy(alpha = 0.16f), shape)
             .padding(em * 1.2f),
     ) {
         if (artBitmap != null) {
@@ -444,8 +439,8 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
                 drawCircle(ink, em.toPx() * 0.36f, Offset(size.width * 0.38f, cy))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("1:53", color = ink.copy(alpha = 0.55f), fontSize = (em * 0.75f).asSp())
-                Text("-1:04", color = ink.copy(alpha = 0.55f), fontSize = (em * 0.75f).asSp())
+                Text("1:53", color = ink.copy(alpha = 0.55f), fontSize = (em * 0.75f).asSp(), lineHeight = (em * 0.9f).asSp())
+                Text("-1:04", color = ink.copy(alpha = 0.55f), fontSize = (em * 0.75f).asSp(), lineHeight = (em * 0.9f).asSp())
             }
         }
         if (c.showControls) {

@@ -214,7 +214,7 @@ private fun rememberRecapColors(): RecapColors {
 /** Kartu Recap: isian + garis tepi tipis. */
 private fun Modifier.recapCard(rc: RecapColors, radius: Dp = 20.dp): Modifier {
     val shape = RoundedCornerShape(radius)
-    return this.background(rc.card, shape).border(1.dp, rc.border, shape)
+    return this.background(rc.card, shape)
 }
 
 /** 0..1 yang naik halus setelah [delayMs] saat [active]; kembali 0 saat tidak aktif, jadi tiap kunjungan memutar ulang. */
@@ -527,8 +527,7 @@ private fun RecapTopSong(top: app.tunes.data.StatSong?, active: Boolean, moving:
             )
             Artwork(
                 url = top.song.thumbnail,
-                modifier = Modifier.size(224.dp).scale(breathe * (0.85f + 0.15f * art)).alpha(art)
-                    .border(1.dp, rc.border, RoundedCornerShape(26.dp)),
+                modifier = Modifier.size(224.dp).scale(breathe * (0.85f + 0.15f * art)).alpha(art),
                 shape = RoundedCornerShape(26.dp),
             )
         }

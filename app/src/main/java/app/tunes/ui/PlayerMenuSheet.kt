@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.runtime.Composable
@@ -29,6 +30,8 @@ fun PlayerMenuSheet(
     isLocal: Boolean,
     onStartRadio: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    /** Alur Pilih lagu > Buat poster. */
+    onPoster: () -> Unit,
     /** Buka Olyuno AI untuk lagu yang sedang diputar (dulu ada di menu lirik). */
     onOpenAi: () -> Unit,
     normalizeVolume: Boolean,
@@ -47,6 +50,7 @@ fun PlayerMenuSheet(
                 IosActionRow(t("Mulai radio"), Icons.Rounded.Radio, onClick = onStartRadio)
             }
             IosActionRow(t("Tambah ke playlist"), Icons.Rounded.LibraryAdd, onClick = onAddToPlaylist)
+            IosActionRow(t("Buat poster"), Icons.Rounded.Image, onClick = onPoster)
             IosActionRow(t("Olyuno AI"), OlyunoAiIcon, onClick = onOpenAi)
         }
         IosCard {

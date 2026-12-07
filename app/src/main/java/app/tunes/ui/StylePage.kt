@@ -143,7 +143,7 @@ private fun PresetCard(
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .border(
-                if (selected) BorderStroke(2.5.dp, ink) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                if (selected) BorderStroke(2.5.dp, ink) else BorderStroke(1.dp, androidx.compose.ui.graphics.Color.Transparent),
                 shape,
             )
             .clickable(onClick = onClick)

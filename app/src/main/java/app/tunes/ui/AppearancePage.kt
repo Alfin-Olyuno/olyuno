@@ -534,7 +534,6 @@ private fun ColorCustomDialog(
                                 )
                             },
                         )
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (color == null) {

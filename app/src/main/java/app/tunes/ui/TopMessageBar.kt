@@ -160,7 +160,6 @@ fun TopMessageHost(state: TopMessageState, modifier: Modifier = Modifier) {
                         .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.3f))
                         .clip(shape)
                         .background(glassBase(scheme.surfaceContainerHigh).copy(alpha = 0.98f))
-                        .border(0.5.dp, scheme.onSurface.copy(alpha = 0.08f), shape)
                         .pointerInput(Unit) {
                             // Geser ke atas untuk menutup lebih cepat.
                             var dragged = 0f

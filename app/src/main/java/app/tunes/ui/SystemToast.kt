@@ -34,7 +34,7 @@ object SystemToast {
 
 /** Wadah pilihan, kartu, dan baris pengaturan: putih asli di tema terang, hitam asli di tema gelap. */
 @Composable
-fun solidFill(): Color = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color.White else Color.Black
+fun solidFill(): Color = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color.White else Color(0xFF1C1C1E)
 
 /** Garis tepi tipis untuk wadah [solidFill] supaya tetap terlihat di atas latar halaman. */
 @Composable

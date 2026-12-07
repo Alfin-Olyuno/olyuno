@@ -141,6 +141,8 @@ fun ThemePage(
                 Spacer(Modifier.height(20.dp))
                 OutlinedButton(
                     onClick = vm::resetFont,
+                    border = null,
+                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
@@ -195,7 +197,7 @@ private fun ShimmerPreview(level: ShimmerLevel, selected: Boolean) {
                 ),
             )
             .border(
-                if (selected) BorderStroke(2.5.dp, ink) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                if (selected) BorderStroke(2.5.dp, ink) else BorderStroke(1.dp, androidx.compose.ui.graphics.Color.Transparent),
                 shape,
             )
             .padding(10.dp),

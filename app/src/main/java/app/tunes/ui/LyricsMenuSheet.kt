@@ -87,7 +87,6 @@ fun LyricsMenuSheet(
     onCopy: () -> Unit,
     onSearch: () -> Unit,
     onShare: () -> Unit,
-    onPoster: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     IosSheet(onDismiss = onDismiss, closeLabel = t("Tutup")) {
@@ -109,33 +108,8 @@ fun LyricsMenuSheet(
             SourceButton(t(sourceLabel), onOpenSource, ios = true)
             OffsetRow(offsetMs, onNudgeOffset, onResetOffset, ios = true)
             ToggleRow(t("Jaga layar tetap hidup"), keepAwake, ios = true, onChange = onKeepAwakeChange)
-            PosterRow(onPoster)
             IosActionRow(t("Bagikan"), Icons.Rounded.Share, onClick = onShare)
         }
-    }
-}
-
-/** Baris "Buat poster" (di atas "Bagikan"): latar tipis dan lencana "Baru"; membuka alur Pilih lagu > Buat poster. */
-@Composable
-private fun PosterRow(onClick: () -> Unit) {
-    IosRow(onClick = onClick, modifier = Modifier.background(sheetInk.copy(alpha = 0.06f))) {
-        Text(
-            t("Buat poster"),
-            color = sheetInk,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            t("Baru"),
-            color = MaterialTheme.colorScheme.onPrimary,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.primary)
-                .padding(horizontal = 8.dp, vertical = 2.dp),
-        )
     }
 }
 

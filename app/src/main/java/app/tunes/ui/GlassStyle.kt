@@ -31,7 +31,7 @@ fun Modifier.glassCard(
     val scheme = MaterialTheme.colorScheme
     if (!LocalGlass.current.enabled) {
         val m = this.clip(shape).background(solid)
-        return if (plainBorder) m.border(1.dp, scheme.outlineVariant.copy(alpha = 0.7f), shape) else m
+        return m
     }
     val light = glassIsLight()
     val top = if (light) Color.White.copy(alpha = 0.96f) else Color.White.copy(alpha = 0.13f)
@@ -46,7 +46,6 @@ fun Modifier.glassCard(
         )
         .clip(shape)
         .background(Brush.verticalGradient(listOf(top, bottom)))
-        .border(1.dp, Brush.verticalGradient(listOf(edgeTop, edgeBottom)), shape)
 }
 
 /** Chip / tombol: terpilih = warna utama dengan kilau tipis di atas (Kaca) atau warna utama datar (Biasa); tidak terpilih = [glassCard]. */

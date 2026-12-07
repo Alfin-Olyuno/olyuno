@@ -429,8 +429,7 @@ private fun CollectionHeader(
                     Button(
                         onClick = onToggleFollow,
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = followBg, contentColor = followInk),
-                        border = BorderStroke(1.5.dp, followLine),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (following) followBg else MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = followInk),
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         interactionSource = followSource,
                         modifier = Modifier.pressScale(followSource, 0.96f).smoothContentSize().height(42.dp),
@@ -452,7 +451,7 @@ private fun CollectionHeader(
                             .size(42.dp)
                             .pressScale(moreSource, 0.92f)
                             .clip(CircleShape)
-                            .border(1.5.dp, lineColor, CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .pressClickable(moreSource, enabled = enabled) { menuOpen = true },
                         contentAlignment = Alignment.Center,
                     ) {

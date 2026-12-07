@@ -193,7 +193,7 @@ fun NowPlayingScreen(
     VideoSyncEffect(vm, videoHolder, state.isPlaying)
     // Halaman "Bagikan video" (dibuka dari menu lirik > Bagikan > Bagikan video).
     var showShareVideo by remember { mutableStateOf(false) }
-    // Alur "Buat poster" (menu lirik > Buat poster): Pilih lagu, lalu editor poster.
+    // Alur "Buat poster" (menu pemutar > Buat poster): Pilih lagu, lalu editor poster.
     var showPoster by remember { mutableStateOf(false) }
     // Background tampilan lirik: nyala = tanpa panel; mati = panel warna di sekitar teks lirik (thumbnail tetap ada).
     val lyricsBg by vm.lyricsBg.collectAsStateWithLifecycle()
@@ -308,6 +308,7 @@ fun NowPlayingScreen(
                 ) {
                     PlayerPage(
                         vm = vm,
+                        onPoster = { showPoster = true },
                         state = state,
                         song = song,
                         liked = liked,
@@ -341,7 +342,6 @@ fun NowPlayingScreen(
                         immersive = lyricsImmersive,
                         panelColor = if (lyricsBg) null else lyricsPanelColor,
                         onShareVideo = { showShareVideo = true },
-                        onPoster = { showPoster = true },
                         onFullscreen = { lyricsImmersive = true },
                     )
                 }
@@ -552,6 +552,7 @@ private fun PlayerPage(
     videoFullscreen: Boolean,
     onVideoFullscreen: () -> Unit,
     onVideoRetry: () -> Unit,
+    onPoster: () -> Unit,
 ) {
     // Animasi smooth nyala: cover mengecil sedikit saat dijeda dan kembali penuh saat diputar. Mati: ukuran tetap.
     val smoothAnim = LocalSmoothAnim.current
@@ -822,6 +823,10 @@ private fun PlayerPage(
                 showPlayerMenu = false
                 vm.openPlaylistPicker(listOf(song))
             },
+            onPoster = {
+                showPlayerMenu = false
+                onPoster()
+            },
             onOpenAi = {
                 showPlayerMenu = false
                 vm.requestLyricsAnalysis(song)
@@ -894,7 +899,6 @@ private fun LyricsPage(
     immersive: Boolean,
     panelColor: Color?,
     onShareVideo: () -> Unit,
-    onPoster: () -> Unit,
     onFullscreen: () -> Unit,
 ) {
     // Hanya dikoleksi saat halaman lirik tampil, jadi lirik baru diunduh ketika benar-benar dibuka.
@@ -1079,10 +1083,6 @@ private fun LyricsPage(
             onShare = {
                 showMenuSheet = false
                 showShareSheet = true
-            },
-            onPoster = {
-                showMenuSheet = false
-                onPoster()
             },
             onDismiss = { showMenuSheet = false },
         )
