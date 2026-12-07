@@ -55,7 +55,40 @@ internal class PosterCard(val song: SongItem) {
 }
 
 /** Tata letak awal kartu untuk [n] lagu (1..5), sama dengan preview. */
-internal fun posterPlaces(layout: PosterLayout, n: Int): List<CardPlace> = when (layout) {
+internal fun posterPlaces(layout: PosterLayout, n: Int, format: PosterFormat): List<CardPlace> =
+    if (format == PosterFormat.Story) storyPlaces(layout, n) else gridPlaces(layout, n, format.ratio)
+
+/** 4:5 dan 1:1: kartu disusun per baris supaya mengisi kanvas yang lebih lebar. */
+private fun gridPlaces(layout: PosterLayout, n: Int, ratio: Float): List<CardPlace> {
+    val rows = when (n) { 1 -> listOf(1); 2 -> listOf(2); 3 -> if (ratio < 1f) listOf(2, 1) else listOf(3); 4 -> listOf(2, 2); else -> listOf(3, 2) }
+    val cols = rows.max()
+    // Semua ukuran dalam satuan tinggi poster.
+    val cw = minOf(ratio * 0.84f / cols, 0.66f / rows.size, if (n == 1) ratio * 0.6f else 0.36f)
+    val ch = cw * 1.36f
+    val gx = (ratio - cols * cw) / (cols + 1)
+    val gy = (0.95f - rows.size * ch) / (rows.size + 1)
+    val out = ArrayList<CardPlace>(n)
+    rows.forEachIndexed { row, k ->
+        val left = (ratio - k * cw - (k - 1) * gx) / 2f
+        repeat(k) { j ->
+            val scatter = layout == PosterLayout.Sebar
+            val d = if (out.size % 2 == 1) 1f else -1f
+            out.add(
+                CardPlace(
+                    x = (left + j * (cw + gx)) / ratio * 100f,
+                    y = (gy + row * (ch + gy) + if (scatter && n > 1) d * 0.012f else 0f) * 100f,
+                    rz = if (scatter) d * 4f else 0f,
+                    rx = if (scatter) 4f else 0f,
+                    ry = if (scatter && k > 1) -d * 8f else 0f,
+                    w = cw / (9f / 16f) * 100f,
+                ),
+            )
+        }
+    }
+    return out
+}
+
+private fun storyPlaces(layout: PosterLayout, n: Int): List<CardPlace> = when (layout) {
     // Urutan lagu: 1 kiri atas, 2 kanan atas, 3 kiri bawah, 4 kanan bawah, 5 tengah.
     PosterLayout.Sebar -> when (n) {
         1 -> listOf(f(32, 33, -3))
@@ -102,7 +135,7 @@ internal class PosterState {
     /** Susun kartu dari lagu terpilih; kartu yang sudah ada dipertahankan (posisi dan gayanya tidak hilang). */
     fun buildCards() {
         val old = cards.toList()
-        val places = posterPlaces(layout, picked.size)
+        val places = posterPlaces(layout, picked.size, format)
         cards.clear()
         picked.forEachIndexed { i, s ->
             cards.add(old.firstOrNull { it.song.videoId == s.videoId } ?: PosterCard(s).also { it.place(places[i]) })
@@ -110,10 +143,17 @@ internal class PosterState {
         if (sel !in cards) sel = cards.firstOrNull()
     }
 
+    /** Ganti rasio: posisi, ukuran, dan kemiringan kartu disusun ulang; gaya dan warna tetap. */
+    fun applyFormat(f: PosterFormat) {
+        if (f == format) return
+        format = f
+        applyLayout(layout)
+    }
+
     /** Ganti tata letak: semua kartu kembali ke posisi awal layout baru (ukuran minimum ikut berubah). */
     fun applyLayout(l: PosterLayout) {
         layout = l
-        val places = posterPlaces(l, cards.size)
+        val places = posterPlaces(l, cards.size, format)
         cards.forEachIndexed { i, c -> c.place(places[i]) }
     }
 }

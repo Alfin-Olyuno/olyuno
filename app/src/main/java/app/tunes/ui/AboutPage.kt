@@ -138,7 +138,7 @@ private fun copyText(context: Context, text: String, message: String) {
     val cm = context.getSystemService(ClipboardManager::class.java) ?: return
     cm.setPrimaryClip(ClipData.newPlainText("Olyuno", text))
     // Android 13+ sudah menampilkan konfirmasi salin sendiri.
-    if (Build.VERSION.SDK_INT < 33) TopMessages.show(message)
+    if (Build.VERSION.SDK_INT < 33) SystemToast.show(message)
 }
 
 /**
@@ -501,14 +501,14 @@ private fun UpdateSection(versionName: String) {
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilledTonalButton(
-                    onClick = { state = UpState.Idle; TopMessages.show(t("Pengingat disembunyikan")) },
+                    onClick = { state = UpState.Idle; SystemToast.show(t("Pengingat disembunyikan")) },
                     modifier = Modifier.weight(1f),
                 ) { Text(t("Nanti")) }
                 Button(
                     onClick = {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.DOWNLOAD_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }.onFailure { TopMessages.show(t("Tidak bisa membuka halaman unduhan.")) }
+                        }.onFailure { SystemToast.show(t("Tidak bisa membuka halaman unduhan.")) }
                     },
                     modifier = Modifier.weight(1f),
                 ) { Text(t("Unduh")) }

@@ -313,7 +313,7 @@ fun ShareVideoPage(
             return
         }
         if (save && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            TopMessages.show(t("Simpan butuh Android 10 ke atas, gunakan Bagikan"))
+            SystemToast.show(t("Simpan butuh Android 10 ke atas, gunakan Bagikan"))
             return
         }
         val (rw, rh) = VideoExporter.resolveSize(ratio, res)
@@ -484,7 +484,8 @@ fun ShareVideoPage(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
-                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+                        .background(solidFill())
+                        .border(1.dp, solidHairline(), RoundedCornerShape(20.dp))
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Text(t("Durasi klip"), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyLarge)
@@ -535,15 +536,16 @@ fun ShareVideoPage(
                     ) { bg = VideoBg.entries[it] }
                     Spacer(Modifier.height(6.dp))
                     if (translated != null) {
-                        ToggleRow(t("Terjemahan lirik"), optTranslation) { optTranslation = it }
+                        ToggleRow(t("Terjemahan lirik"), optTranslation, ink = MaterialTheme.colorScheme.onBackground) { optTranslation = it }
                     } else {
                         DisabledToggleRow(
                             t("Terjemahan lirik"),
                             t("Nyalakan Terjemahkan lirik di menu lirik dulu"),
+                            ink = MaterialTheme.colorScheme.onBackground,
                         )
                     }
-                    ToggleRow(t("Teks menyala per huruf"), optLetter) { optLetter = it }
-                    ToggleRow(t("Sampul dan judul"), optMeta) { optMeta = it }
+                    ToggleRow(t("Teks menyala per huruf"), optLetter, ink = MaterialTheme.colorScheme.onBackground) { optLetter = it }
+                    ToggleRow(t("Sampul dan judul"), optMeta, ink = MaterialTheme.colorScheme.onBackground) { optMeta = it }
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -582,16 +584,22 @@ fun ShareVideoPage(
                                 .background(primary),
                         )
                     }
-                    Text(
-                        when {
-                            exporting -> t("Membuat video %d%%", (progress * 100).toInt())
-                            paused -> t("Dijeda")
-                            else -> t("Bagikan video")
-                        },
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium,
-                    )
+                    androidx.compose.foundation.layout.Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (exporting) OlyunoSpinner(size = 18.dp, color = MaterialTheme.colorScheme.onPrimary)
+                        Text(
+                            when {
+                                exporting -> t("Membuat video %d%%", (progress * 100).toInt())
+                                paused -> t("Dijeda")
+                                else -> t("Bagikan video")
+                            },
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 }
                 Box(
                     Modifier
@@ -644,7 +652,7 @@ private fun RatioChip(r: VideoRatio, selected: Boolean, modifier: Modifier, onCl
     Column(
         modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) accent.copy(alpha = 0.18f) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f))
+            .background(if (selected) accent.copy(alpha = 0.18f) else solidFill())
             .border(BorderStroke(1.5.dp, if (selected) accent else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),

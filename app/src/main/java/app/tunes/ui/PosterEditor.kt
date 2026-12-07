@@ -93,7 +93,8 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit) {
     val typo = MaterialTheme.typography
     val textStyle = androidx.compose.material3.LocalTextStyle.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var saving by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // 0 = diam, 1 = menyiapkan berbagi, 2 = menyimpan.
+    var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val okGallery = t("Poster disimpan ke Galeri")
     val okFolder = t("Poster disimpan di folder aplikasi")
     val fail = t("Gagal menyimpan poster")
@@ -128,12 +129,13 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit) {
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(26.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .background(solidFill())
+                    .border(1.dp, solidHairline(), RoundedCornerShape(26.dp))
                     .softClickable(pressedScale = 0.98f) {
-                        if (saving) return@softClickable
-                        saving = true
+                        if (busy != 0) return@softClickable
+                        busy = 1
                         scope.launch {
-                            val r = try { savePosterPng(context, state, scheme, typo, textStyle) } finally { saving = false }
+                            val r = try { savePosterPng(context, state, scheme, typo, textStyle) } finally { busy = 0 }
                             val uri = lastPosterUri
                             if (r == PosterSave.Gallery && uri != null) {
                                 runCatching {
@@ -147,29 +149,37 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit) {
                                         ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
                                     )
                                 }
-                            } else TopMessages.show(fail)
+                            } else SystemToast.show(fail)
                         }
                     }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(t("Bagikan"), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold) }
+            ) { PosterButtonLabel(busy == 1, t("Bagikan"), t("Menyiapkan…"), MaterialTheme.colorScheme.onSurface) }
             Box(
                 Modifier
                     .weight(1.4f)
                     .clip(RoundedCornerShape(26.dp))
                     .background(MaterialTheme.colorScheme.primary)
                     .softClickable(pressedScale = 0.98f) {
-                        if (saving) return@softClickable
-                        saving = true
+                        if (busy != 0) return@softClickable
+                        busy = 2
                         scope.launch {
-                            val r = try { savePosterPng(context, state, scheme, typo, textStyle) } finally { saving = false }
-                            TopMessages.show(when (r) { PosterSave.Gallery -> okGallery; PosterSave.AppFolder -> okFolder; PosterSave.Failed -> fail })
+                            val r = try { savePosterPng(context, state, scheme, typo, textStyle) } finally { busy = 0 }
+                            SystemToast.show(when (r) { PosterSave.Gallery -> okGallery; PosterSave.AppFolder -> okFolder; PosterSave.Failed -> fail })
                         }
                     }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(t(if (saving) "Menyimpan…" else "Simpan"), color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold) }
+            ) { PosterButtonLabel(busy == 2, t("Simpan"), t("Menyimpan…"), MaterialTheme.colorScheme.onPrimary) }
         }
+    }
+}
+
+@Composable
+private fun PosterButtonLabel(loading: Boolean, label: String, loadingLabel: String, color: androidx.compose.ui.graphics.Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (loading) OlyunoSpinner(size = 18.dp, color = color)
+        Text(if (loading) loadingLabel else label, color = color, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -182,7 +192,8 @@ private fun PosterTabs(state: PosterState) {
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(if (on) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                    .background(if (on) MaterialTheme.colorScheme.primary else solidFill())
+                    .border(1.dp, if (on) Color.Transparent else solidHairline(), RoundedCornerShape(18.dp))
                     .softClickable(pressedScale = 0.97f) {
                         state.tab = i
                         state.selPhoto = i == 0 && state.photo != null
@@ -193,7 +204,7 @@ private fun PosterTabs(state: PosterState) {
                 Text(
                     label,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -217,7 +228,8 @@ internal fun PosterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+            .background(if (selected) MaterialTheme.colorScheme.primary else solidFill())
+            .border(1.dp, if (selected) Color.Transparent else solidHairline(), RoundedCornerShape(16.dp))
             .softClickable(pressedScale = 0.96f, onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 9.dp),
     ) {
@@ -240,10 +252,10 @@ private fun PosterTabPoster(state: PosterState) {
             PosterChip(l, state.layout == v) { state.applyLayout(v) }
         }
     }
-    SectionLabel(t("Format"))
+    SectionLabel(t("Rasio"))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(PosterFormat.Story to t("9:16 Story"), PosterFormat.Feed to t("4:5 Feed"), PosterFormat.Square to t("1:1 Kotak")).forEach { (v, l) ->
-            PosterChip(l, state.format == v) { state.format = v }
+            PosterChip(l, state.format == v) { state.applyFormat(v) }
         }
     }
     SectionLabel(t("Latar"))

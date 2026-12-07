@@ -377,12 +377,13 @@ private fun ActionTile(icon: ImageVector, label: String, onClick: () -> Unit, mo
 }
 
 @Composable
-internal fun ToggleRow(label: String, checked: Boolean, ios: Boolean = false, onChange: (Boolean) -> Unit) {
+internal fun ToggleRow(label: String, checked: Boolean, ios: Boolean = false, ink: Color? = null, onChange: (Boolean) -> Unit) {
+    val inkC = ink ?: sheetInk
     val toggle = rememberSmoothToggle(checked, onChange)
     val body: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         Text(
             label,
-            color = sheetInk,
+            color = inkC,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = if (ios) FontWeight.Medium else null,
             modifier = Modifier.weight(1f),
@@ -393,9 +394,9 @@ internal fun ToggleRow(label: String, checked: Boolean, ios: Boolean = false, on
                 checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                 checkedTrackColor = MaterialTheme.colorScheme.primary,
                 checkedBorderColor = Color.Transparent,
-                uncheckedThumbColor = sheetInk.copy(alpha = 0.8f),
-                uncheckedTrackColor = sheetInk.copy(alpha = 0.12f),
-                uncheckedBorderColor = sheetInk.copy(alpha = 0.4f),
+                uncheckedThumbColor = inkC.copy(alpha = 0.8f),
+                uncheckedTrackColor = inkC.copy(alpha = 0.12f),
+                uncheckedBorderColor = inkC.copy(alpha = 0.4f),
             ),
         )
     }
@@ -419,7 +420,8 @@ internal fun ToggleRow(label: String, checked: Boolean, ios: Boolean = false, on
  * tidak bisa diketuk. [hint] menjelaskan kenapa dan apa yang perlu dilakukan.
  */
 @Composable
-internal fun DisabledToggleRow(label: String, hint: String? = null) {
+internal fun DisabledToggleRow(label: String, hint: String? = null, ink: Color? = null) {
+    val inkC = ink ?: sheetInk
     Row(
         Modifier
             .fillMaxWidth()
@@ -427,9 +429,9 @@ internal fun DisabledToggleRow(label: String, hint: String? = null) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, color = sheetInk.copy(alpha = 0.38f), style = MaterialTheme.typography.bodyLarge)
+            Text(label, color = inkC.copy(alpha = 0.38f), style = MaterialTheme.typography.bodyLarge)
             if (hint != null) {
-                Text(hint, color = sheetInk.copy(alpha = 0.38f), style = MaterialTheme.typography.bodySmall)
+                Text(hint, color = inkC.copy(alpha = 0.38f), style = MaterialTheme.typography.bodySmall)
             }
         }
         androidx.compose.foundation.layout.Box(Modifier.alpha(0.38f)) { IosSwitch(checked = false, onCheckedChange = {}) }

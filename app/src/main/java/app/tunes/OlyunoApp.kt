@@ -157,6 +157,7 @@ class OlyunoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         installNetworkErrorGuard()
+        app.tunes.ui.SystemToast.init(this)
         // Samakan warna ikon di dalam app (logo, animasi pembuka, watermark) dengan ikon launcher yang aktif.
         app.tunes.data.AppIcons.init(this)
         app.tunes.i18n.I18n.init(this)

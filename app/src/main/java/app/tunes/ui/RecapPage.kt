@@ -400,7 +400,7 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                                                 topArtists = s.artists.take(3).map { RekapEntry(it.name, null, it.thumbnail) },
                                             ),
                                         )
-                                        if (!ok) TopMessages.show(t("Tidak ada aplikasi untuk berbagi"))
+                                        if (!ok) SystemToast.show(t("Tidak ada aplikasi untuk berbagi"))
                                     }
                                 },
                             )

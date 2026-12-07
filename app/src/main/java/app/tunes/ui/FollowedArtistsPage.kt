@@ -96,6 +96,6 @@ private fun shareArtist(context: Context, ref: CollectionRef) {
     try {
         context.startActivity(Intent.createChooser(send, t("Bagikan artis")))
     } catch (e: Exception) {
-        TopMessages.show(t("Tidak ada aplikasi untuk berbagi"))
+        SystemToast.show(t("Tidak ada aplikasi untuk berbagi"))
     }
 }

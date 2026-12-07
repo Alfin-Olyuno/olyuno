@@ -73,7 +73,7 @@ fun PlaylistMenuSheet(
                 SheetMenuItem(t("Buka di YouTube Music"), Icons.Rounded.Link) {
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }.onFailure { TopMessages.show(t("Tidak ada aplikasi untuk membuka tautan")) }
+                    }.onFailure { SystemToast.show(t("Tidak ada aplikasi untuk membuka tautan")) }
                     dismiss()
                 }
                 SheetMenuItem(t("Bagikan tautan"), Icons.Rounded.Share) {
@@ -83,7 +83,7 @@ fun PlaylistMenuSheet(
                     }
                     runCatching {
                         context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }.onFailure { TopMessages.show(t("Tidak ada aplikasi untuk berbagi")) }
+                    }.onFailure { SystemToast.show(t("Tidak ada aplikasi untuk berbagi")) }
                     dismiss()
                 }
                 SheetMenuItem(t("Lepas tautan YouTube Music"), Icons.Rounded.LinkOff) {

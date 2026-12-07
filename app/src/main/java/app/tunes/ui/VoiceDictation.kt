@@ -103,7 +103,7 @@ internal fun rememberDictation(onText: (text: String, sendNow: Boolean) -> Unit)
     val state = remember { DictationState(available) }
     val recognizer = remember { if (available) SpeechRecognizer.createSpeechRecognizer(context) else null }
 
-    fun toast(msg: String) = TopMessages.show(msg)
+    fun toast(msg: String) = SystemToast.show(msg)
 
     DisposableEffect(recognizer) {
         recognizer?.setRecognitionListener(

@@ -76,7 +76,7 @@ fun AppIconSheet(onDismiss: () -> Unit) {
             val appCtx = context.applicationContext
             when (AppIcons.commit(appCtx)) {
                 true -> app.tunes.player.OlyunoWidget.refresh(appCtx)
-                false -> TopMessages.show(t("Gagal mengganti ikon."))
+                false -> SystemToast.show(t("Gagal mengganti ikon."))
                 null -> Unit
             }
         }
@@ -133,7 +133,7 @@ fun AppIconSheet(onDismiss: () -> Unit) {
                         pending = null
                         AppIcons.choose(target)
                         changed = true
-                        TopMessages.show(t("Ikon diganti ke %s", iconDisplayName(target)))
+                        SystemToast.show(t("Ikon diganti ke %s", iconDisplayName(target)))
                     },
                     bold = true,
                 ),

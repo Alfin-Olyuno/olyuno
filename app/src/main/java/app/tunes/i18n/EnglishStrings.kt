@@ -1261,6 +1261,7 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "Poster disimpan di folder aplikasi" to "Poster saved in the app folder",
     "Gagal menyimpan poster" to "Couldn't save poster",
     "Menyimpan…" to "Saving…",
+    "Menyiapkan…" to "Preparing…",
     "Mode geser" to "Drag mode",
     "Pindah" to "Move",
     "Miring 3D" to "3D tilt",

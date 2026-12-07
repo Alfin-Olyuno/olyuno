@@ -114,7 +114,7 @@ fun StoragePage(
             delay(400)
             busy = null
             tick++
-            TopMessages.show(message)
+            SystemToast.show(message)
         }
     }
 
@@ -270,7 +270,7 @@ fun StoragePage(
                     scope.launch {
                         runCatching { storage.setAudioCacheLimit(mb) }
                         tick++
-                        TopMessages.show(t("Batas cache audio: %s", limitLabel(mb)))
+                        SystemToast.show(t("Batas cache audio: %s", limitLabel(mb)))
                     }
                 }
             },

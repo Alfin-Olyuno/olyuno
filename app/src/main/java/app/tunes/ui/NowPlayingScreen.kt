@@ -261,7 +261,7 @@ fun NowPlayingScreen(
         try {
             context.startActivity(Intent.createChooser(send, t("Bagikan lagu")))
         } catch (e: Exception) {
-            TopMessages.show(t("Tidak ada aplikasi untuk berbagi"))
+            SystemToast.show(t("Tidak ada aplikasi untuk berbagi"))
         }
     }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
