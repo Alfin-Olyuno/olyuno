@@ -1,0 +1,119 @@
+package app.tunes.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import app.tunes.innertube.SongItem
+
+internal enum class PosterLayout { Sebar, Rapi }
+
+/** [ratio] = lebar / tinggi poster. */
+internal enum class PosterFormat(val ratio: Float) { Story(9f / 16f), Feed(4f / 5f), Square(1f) }
+
+internal enum class PosterBg { Black, Dark, White, Cover }
+
+internal enum class CardStyle { Glass, Solid }
+
+/** Lebar awal kartu (persen dari lebar poster 9:16; ukuran kartu tetap sama di semua format). */
+internal const val CARD_W = 36f
+
+/** Penempatan awal satu kartu: x, y dalam persen poster; rotasi dalam derajat; w dalam persen. */
+internal data class CardPlace(val x: Float, val y: Float, val rz: Float, val rx: Float, val ry: Float, val w: Float = CARD_W)
+
+/** Satu kartu lagu di poster. Semua nilai bisa diubah dari panel Kartu dan gestur (r66). */
+internal class PosterCard(val song: SongItem) {
+    var x by mutableFloatStateOf(0f)
+    var y by mutableFloatStateOf(0f)
+    var w by mutableFloatStateOf(CARD_W)
+    /** Ukuran minimum = ukuran awal menurut tata letak yang dipilih. */
+    var w0 by mutableFloatStateOf(CARD_W)
+    var rz by mutableFloatStateOf(0f)
+    var rx by mutableFloatStateOf(0f)
+    var ry by mutableFloatStateOf(0f)
+    /** null = warna dari cover ([autoColor]). */
+    var color by mutableStateOf<Color?>(null)
+    var autoColor by mutableStateOf(Color(0xFF3A3A40))
+    var style by mutableStateOf(CardStyle.Solid)
+    var opacity by mutableIntStateOf(80)
+    var corner by mutableIntStateOf(14)
+    var showProgress by mutableStateOf(true)
+    var showControls by mutableStateOf(false)
+
+    /** Ukuran terukur (px, sebelum rotasi); dipakai untuk posisi handle putar/ukuran. */
+    var wPx by mutableFloatStateOf(0f)
+    var hPx by mutableFloatStateOf(0f)
+
+    val tint: Color get() = color ?: autoColor
+
+    fun place(p: CardPlace) {
+        x = p.x; y = p.y; w = p.w; w0 = p.w; rz = p.rz; rx = p.rx; ry = p.ry
+    }
+}
+
+/** Tata letak awal kartu untuk [n] lagu (1..5), sama dengan preview. */
+internal fun posterPlaces(layout: PosterLayout, n: Int): List<CardPlace> = when (layout) {
+    // Urutan lagu: 1 kiri atas, 2 kanan atas, 3 kiri bawah, 4 kanan bawah, 5 tengah.
+    PosterLayout.Sebar -> when (n) {
+        1 -> listOf(f(32, 33, -3))
+        2 -> listOf(f(7, 12, -4, 10), f(57, 44, 4, -10))
+        3 -> listOf(f(6, 8, -4, 10), f(58, 12, 4, -10), f(22, 52, -2))
+        4 -> listOf(f(5, 8, -4, 10), f(59, 10, 4, -10), f(6, 53, -3, 10), f(58, 55, 3, -10))
+        else -> listOf(f(4, 5, -4, 10), f(60, 7, 4, -10), f(4, 60, -3, 10), f(60, 62, 3, -10), f(32, 32, 0))
+    }.map { it.copy(rx = 4f) }
+    PosterLayout.Rapi -> when (n) {
+        1 -> listOf(f(32, 34))
+        2 -> listOf(f(32, 12), f(32, 50))
+        3 -> listOf(f(8, 8), f(56, 8), f(32, 48))
+        4 -> listOf(f(8, 10), f(56, 10), f(8, 50), f(56, 50))
+        else -> listOf(f(6, 5), f(58, 5), f(6, 59), f(58, 59), f(32, 32))
+    }
+}
+
+private fun f(x: Int, y: Int, rz: Int = 0, ry: Int = 0) = CardPlace(x.toFloat(), y.toFloat(), rz.toFloat(), 0f, ry.toFloat())
+
+/**
+ * Status alur "Buat poster" (dibuka dari menu lirik). Disimpan di luar halaman supaya tombol kembali
+ * milik dialog bisa memundurkan langkah: 0 = Pilih lagu, 1 = Buat poster.
+ */
+internal class PosterState {
+    var step by mutableIntStateOf(0)
+    val picked = mutableStateListOf<SongItem>()
+
+    var layout by mutableStateOf(PosterLayout.Sebar)
+    var format by mutableStateOf(PosterFormat.Story)
+    var bg by mutableStateOf(PosterBg.Cover)
+    var grain by mutableIntStateOf(6)
+    /** Tab panel: 0 Poster (termasuk foto), 1 Kartu. */
+    var tab by mutableIntStateOf(0)
+    val cards = mutableStateListOf<PosterCard>()
+    /** Kartu yang dipilih (tab Kartu). */
+    var sel by mutableStateOf<PosterCard?>(null)
+    /** Foto opsional (tab Foto); [selPhoto] = foto yang sedang dipilih, bukan kartu. [busy] = sedang memotong latar. */
+    var photo by mutableStateOf<PosterPhoto?>(null)
+    var selPhoto by mutableStateOf(false)
+    var busy by mutableStateOf(false)
+    /** Mode geser: false = Pindah, true = Miring 3D. */
+    var tilt by mutableStateOf(false)
+
+    /** Susun kartu dari lagu terpilih; kartu yang sudah ada dipertahankan (posisi dan gayanya tidak hilang). */
+    fun buildCards() {
+        val old = cards.toList()
+        val places = posterPlaces(layout, picked.size)
+        cards.clear()
+        picked.forEachIndexed { i, s ->
+            cards.add(old.firstOrNull { it.song.videoId == s.videoId } ?: PosterCard(s).also { it.place(places[i]) })
+        }
+        if (sel !in cards) sel = cards.firstOrNull()
+    }
+
+    /** Ganti tata letak: semua kartu kembali ke posisi awal layout baru (ukuran minimum ikut berubah). */
+    fun applyLayout(l: PosterLayout) {
+        layout = l
+        val places = posterPlaces(l, cards.size)
+        cards.forEachIndexed { i, c -> c.place(places[i]) }
+    }
+}

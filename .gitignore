@@ -1,0 +1,15 @@
+build/
+.gradle/
+.idea/
+local.properties
+*.iml
+.DS_Store
+*.jks
+*.keystore
+Olyuno.apk
+RELEASE_NOTES.md
+out/
+out2/
+Preview__*.html
+CHANGELOG.md
+BUILD_NOTES.md

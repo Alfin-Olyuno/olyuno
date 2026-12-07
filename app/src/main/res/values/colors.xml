@@ -1,0 +1,20 @@
+<resources>
+    <color name="ic_launcher_background">#010D2D</color>
+    <!-- Latar ikon launcher per pilihan Ikon aplikasi (Bawaan memakai ic_launcher_background). -->
+    <color name="ic_launcher_bg_kaca">#E9EEF4</color>
+    <color name="ic_launcher_bg_aurora">#08202A</color>
+    <color name="ic_launcher_bg_emas">#14110A</color>
+    <color name="ic_launcher_bg_senja">#2A1024</color>
+    <color name="ic_launcher_bg_samudra">#06233A</color>
+    <color name="ic_launcher_bg_rimba">#0E2A1B</color>
+    <color name="ic_launcher_bg_bara">#1A0A08</color>
+    <color name="ic_launcher_bg_es">#EAF6FB</color>
+    <color name="ic_launcher_bg_arang">#141414</color>
+    <color name="ic_launcher_bg_pualam">#F4F1EC</color>
+    <color name="ic_launcher_bg_nila">#0F1235</color>
+    <color name="ic_launcher_bg_sakura">#FCE9EF</color>
+    <color name="ic_launcher_bg_pasir">#EFE3D0</color>
+    <color name="ic_launcher_bg_tinta">#0A0A0A</color>
+    <color name="ic_launcher_bg_kopi">#1E140E</color>
+    <color name="splash_background">#FFFFFF</color>
+</resources>
