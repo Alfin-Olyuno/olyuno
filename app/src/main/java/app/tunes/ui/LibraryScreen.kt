@@ -49,7 +49,7 @@ fun SongListScreen(
             modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
         )
         if (songs.isEmpty()) {
-            CenterMessage(emptyText)
+            EmptyState(EmptyKind.NoSongs, title = emptyText)
         } else {
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -179,9 +179,9 @@ fun SongListPage(
             onOpenPlayer = onOpenPlayer,
         ) {
                 if (songs.isEmpty()) {
-                    if (empty != null) EmptyState(empty, onAction = { onGoTab(empty.tab) }) else CenterMessage(emptyText)
+                    if (empty != null) EmptyState(empty, onAction = { onGoTab(empty.tab) }) else EmptyState(EmptyKind.NoSongs, title = emptyText)
                 } else if (shown.isEmpty()) {
-                    CenterMessage(t("Tidak ada hasil"))
+                    EmptyState(EmptyKind.NoResults)
                 } else {
                     LazyColumn(
                         Modifier.fillMaxSize(),

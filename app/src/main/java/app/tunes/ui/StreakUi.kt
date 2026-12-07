@@ -172,7 +172,7 @@ fun StreakPage(
             contentPadding = PaddingValues(top = LocalTopInset.current, bottom = 24.dp + LocalBottomInset.current),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            item(key = "hero") {
+            item(key = "hero") { WhiteCard {
                 val smooth = LocalSmoothAnim.current
                 val count = remember { Animatable(if (smooth) 0f else 1f) }
                 LaunchedEffect(s.current) {
@@ -200,25 +200,43 @@ fun StreakPage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
+            } }
 
-            item(key = "d0") { SectionDivider() }
-            item(key = "today") { TodaySection(s) }
-            item(key = "d1") { SectionDivider() }
-            item(key = "week") { WeekStrip(s) }
-            item(key = "d2") { SectionDivider() }
-            item(key = "stats") { StatsSection(s) }
-            item(key = "d3") { SectionDivider() }
+            item(key = "today") { WhiteCard { TodaySection(s) } }
+            item(key = "week") { WhiteCard { WeekStrip(s) } }
+            item(key = "stats") { WhiteCard { StatsSection(s) } }
             item(key = "calendar") {
-                StreakCalendar(s, monthOffset, onMonthOffset = { monthOffset = it })
+                WhiteCard { StreakCalendar(s, monthOffset, onMonthOffset = { monthOffset = it }) }
             }
+        }
+    }
+}
+
+/** Kartu putih asli di halaman Streak: tidak ikut warna Tampilan, jadi isinya selalu memakai teks gelap. */
+@Composable
+private fun WhiteCard(content: @Composable () -> Unit) {
+    val ink = Color(0xFF0E0E10)
+    MaterialTheme(
+        colorScheme = MaterialTheme.colorScheme.copy(
+            surface = Color.White,
+            onSurface = ink,
+            onSurfaceVariant = Color(0xFF5F5F63),
+        ),
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes,
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides ink) {
+            Box(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(22.dp)).background(Color.White),
+            ) { content() }
         }
     }
 }
 
 /** Judul bagian: rata kiri, sama di semua bagian; [trailing] = keterangan kecil di kanan. */
 @Composable
-private fun SectionTitle(text: String, trailing: String? = null) {
+private fun StreakTitle(text: String, trailing: String? = null) {
     Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         if (trailing != null) {
@@ -235,7 +253,7 @@ private fun SectionTitle(text: String, trailing: String? = null) {
 @Composable
 private fun TodaySection(s: StreakState) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
-        SectionTitle(t("Hari ini"))
+        StreakTitle(t("Hari ini"))
         val songFrac = (s.songMs.toFloat() / s.songNeedMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
         val totalFrac = (s.todayMs.toFloat() / StreakStore.DAY_TOTAL_MS).coerceIn(0f, 1f)
         val remaining = minOf(
@@ -299,7 +317,7 @@ private fun TimeStat(label: String, value: String, modifier: Modifier = Modifier
 @Composable
 private fun StatsSection(s: StreakState) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
-        SectionTitle(t("Statistik"))
+        StreakTitle(t("Statistik"))
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
             StatColumn(t("Rekor terpanjang"), "${s.longest}", Modifier.weight(1f))
             VerticalHairline()
@@ -317,14 +335,6 @@ private fun StatsSection(s: StreakState) {
             textAlign = TextAlign.Center,
         )
     }
-}
-
-@Composable
-private fun SectionDivider() {
-    Box(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-    )
 }
 
 @Composable
@@ -356,7 +366,7 @@ private fun WeekStrip(s: StreakState) {
     val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
     val countedThisWeek = (0 until 7).count { monday.plusDays(it.toLong()).toEpochDay().let { e -> e in s.days } }
     Column(Modifier.fillMaxWidth().padding(vertical = 20.dp)) {
-    Column(Modifier.padding(horizontal = 20.dp)) { SectionTitle(t("Minggu ini"), "$countedThisWeek/7") }
+    Column(Modifier.padding(horizontal = 20.dp)) { StreakTitle(t("Minggu ini"), "$countedThisWeek/7") }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         for (i in 0 until 7) {
             val d = monday.plusDays(i.toLong())

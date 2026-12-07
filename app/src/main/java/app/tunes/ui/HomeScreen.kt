@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
@@ -205,7 +206,7 @@ fun HomeScreen(
             when {
                 refreshing || picks == null -> QuickPicksSkeleton()
                 picks.isEmpty() -> HomeRetry(
-                    text = t("Pilihan cepat gagal dimuat. Ketuk untuk coba lagi."),
+                    text = t("Pilihan cepat gagal dimuat."),
                     onClick = { vm.loadQuickPicks(force = true) },
                 )
                 else -> {
@@ -395,7 +396,7 @@ fun HomeScreen(
             when {
                 refreshing || list == null -> TrendingSkeleton()
                 list.isEmpty() -> HomeRetry(
-                    text = t("Trending gagal dimuat. Ketuk untuk coba lagi."),
+                    text = t("Trending gagal dimuat."),
                     onClick = { vm.loadTrending(force = true) },
                 )
                 else -> LazyHorizontalGrid(
@@ -1120,8 +1121,8 @@ private fun HomeRetry(text: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -1131,11 +1132,15 @@ private fun HomeRetry(text: String, onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        Icon(
-            Icons.Rounded.Refresh,
-            contentDescription = t("Coba lagi"),
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(24.dp),
-        )
+        Box(
+            Modifier
+                .defaultMinSize(minHeight = 40.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(t("Coba lagi"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+        }
     }
 }

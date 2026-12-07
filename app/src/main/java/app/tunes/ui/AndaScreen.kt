@@ -120,9 +120,7 @@ fun AndaScreen(
             } else {
                 OlyunoUserRow(olyunoUser, onOpenOlyunoProfile)
                 MenuDivider()
-                Spacer(Modifier.height(12.dp))
-                PressButton(t("Keluar dari akun Olyuno"), onOlyunoSignOut)
-                Spacer(Modifier.height(16.dp))
+                MenuItem(Icons.AutoMirrored.Rounded.Logout, t("Keluar"), onOlyunoSignOut)
             }
         }
         // YouTube Music: belum terhubung = "Hubungkan YouTube Music"; sudah = nama akun + "Keluar".
@@ -251,7 +249,7 @@ private fun YouTubeConnectCard(onConnect: () -> Unit) {
 
 /**
  * Tombol lebar berisi satu kata, gaya sama dengan "Hubungkan" YouTube Music: warna utama, sudut 14dp, gerak tekan
- * seperti tombol love (mengecil saat ditekan, kembali dengan pegas lembut). Dipakai juga untuk "Keluar dari akun Olyuno".
+ * seperti tombol love (mengecil saat ditekan, kembali dengan pegas lembut).
  */
 @Composable
 private fun PressButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {

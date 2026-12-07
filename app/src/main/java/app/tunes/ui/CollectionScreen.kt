@@ -131,28 +131,15 @@ fun CollectionScreen(
                         SongListSkeleton(modifier = Modifier.weight(1f))
                     }
 
-                    is CollectionState.Error -> Column(
-                        Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        val isEmptyNotice = state.message == t("Tidak ada lagu di sini") ||
-                            state.message == t("Belum ada lagu yang selesai diunduh")
-                        if (!isEmptyNotice) {
-                            Text(
-                                t("Gagal memuat Koleksi"),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 32.dp),
-                            )
-                        }
-                        Text(
-                            state.message,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 32.dp),
+                    is CollectionState.Error -> if (state.empty) {
+                        EmptyState(EmptyKind.NoSongs, title = state.message)
+                    } else {
+                        EmptyState(
+                            EmptyKind.Error,
+                            title = t("Gagal memuat Koleksi"),
+                            hint = state.message,
+                            onAction = vm::retryCollection,
                         )
-                        RetryTextButton(onClick = vm::retryCollection)
                     }
 
                     is CollectionState.Loaded -> {

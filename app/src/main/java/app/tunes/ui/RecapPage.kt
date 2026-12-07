@@ -366,7 +366,7 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
             HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
                 val active = pager.currentPage == page
                 Box(
-                    Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(top = 110.dp, bottom = 40.dp),
+                    Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(top = 150.dp, bottom = 40.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     when {
@@ -411,8 +411,8 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
 
             }
 
-            Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.statusBarsPadding().padding(vertical = 12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     repeat(SLIDES) { i ->
                         val fill by androidx.compose.animation.core.animateFloatAsState(
                             if (i <= pager.currentPage) 1f else 0f, tween(420), label = "seg$i",
@@ -424,10 +424,16 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier.align(Alignment.End).padding(end = 16.dp).size(34.dp).clip(CircleShape)
+                        .recapCard(rc, 50.dp).clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Close, t("Tutup"), tint = rc.text, modifier = Modifier.size(20.dp)) }
+                Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(
-                        Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                        Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         RecapPeriod.values().forEach { p ->
@@ -449,11 +455,6 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                             }
                         }
                     }
-                    Spacer(Modifier.width(10.dp))
-                    Box(
-                        Modifier.size(34.dp).clip(CircleShape).recapCard(rc, 50.dp).clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Rounded.Close, t("Tutup"), tint = rc.text, modifier = Modifier.size(20.dp)) }
                 }
             }
             Spacer(Modifier.navigationBarsPadding())

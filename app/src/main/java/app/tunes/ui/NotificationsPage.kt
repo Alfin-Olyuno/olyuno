@@ -38,7 +38,6 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TaskAlt
@@ -273,7 +272,7 @@ fun NotificationsPage(
                 }
                 MenuDivider()
                 SwitchMenuRow(
-                    leading = { MenuBadge(Icons.Rounded.NightsStay) },
+                    leading = { MenuBadge(MoonCloudIcon) },
                     label = t("Pengingat terakhir"),
                     description = t("Pengingat terakhir menjelang tengah malam kalau streak belum terhitung."),
                     checked = lastOn,

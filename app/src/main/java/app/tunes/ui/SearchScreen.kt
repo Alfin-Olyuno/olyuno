@@ -367,7 +367,7 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
             SearchState.Idle -> when {
                 // Mengetuk kolom cari (belum mengetik): hanya riwayat pencarian.
                 focused -> if (searchHistory.isEmpty()) {
-                    CenterMessage(t("Belum ada riwayat pencarian"))
+                    EmptyState(EmptyKind.SearchHistory)
                 } else {
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomInset.current)) {
                         searchHistorySection(
@@ -455,8 +455,8 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                 }
             }
             SearchState.Loading -> SearchResultsSkeleton()
-            is SearchState.Error -> CenterMessage(s.message)
-            is SearchState.Empty -> EmptySearchResult(s.query)
+            is SearchState.Error -> EmptyState(EmptyKind.Error, title = t("Gagal mencari"), hint = s.message, onAction = vm::submitSearch)
+            is SearchState.Empty -> EmptyState(EmptyKind.NoResults, title = t("Tidak ada hasil untuk \"%s\"", s.query))
             is SearchState.Results -> ResultsBody(vm, s, filter, currentId) { filter = it }
         }
     }
@@ -823,7 +823,7 @@ private fun DeviceBody(
     }
     when (state) {
         DeviceSongsState.Loading -> SongListSkeleton()
-        DeviceSongsState.Error -> CenterMessage(t("Gagal memuat lagu perangkat"))
+        DeviceSongsState.Error -> EmptyState(EmptyKind.Error, title = t("Gagal memuat Lagu di Perangkat"), onAction = vm::loadDeviceSongs)
         is DeviceSongsState.Loaded -> {
             val songs = state.songs
             val words = remember(query) { query.lowercase().split(' ').filter { it.isNotBlank() } }
@@ -831,7 +831,7 @@ private fun DeviceBody(
                 if (words.isEmpty()) songs else songs.filter { sg -> val h = (sg.title + " " + sg.artist).lowercase(); words.all { h.contains(it) } }
             }
             if (words.isNotEmpty() && matched.isEmpty()) {
-                EmptySearchResult(query.trim(), t("Belum ketemu yang cocok di perangkat."))
+                EmptyState(EmptyKind.NoResults, title = t("Tidak ada hasil untuk \"%s\"", query.trim()), hint = t("Belum ketemu yang cocok di perangkat."))
                 return
             }
             val artists = remember(matched) {
@@ -888,51 +888,6 @@ private fun SearchGenreChip(genre: app.tunes.innertube.CollectionRef, onClick: (
         contentAlignment = Alignment.Center,
     ) {
         Text(t(genre.title), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-    }
-}
-
-/** Hasil kosong: ikon cari dalam lingkaran, judul dengan kata yang dicari, dan satu baris penjelasan. */
-@Composable
-private fun EmptySearchResult(query: String, message: String = t("Belum ketemu yang cocok.")) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxWidth().padding(top = 120.dp, start = 28.dp, end = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier
-                .size(62.dp)
-                .clip(CircleShape)
-                .background(scheme.surfaceContainerHigh)
-                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.7f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Search,
-                contentDescription = null,
-                tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(28.dp),
-            )
-        }
-        Spacer(Modifier.size(14.dp))
-        Text(
-            text = buildAnnotatedString {
-                append(t("Tidak ada hasil untuk "))
-                withStyle(SpanStyle(color = scheme.onSurfaceVariant, fontWeight = FontWeight.Normal)) {
-                    append("\"$query\"")
-                }
-            },
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.size(6.dp))
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = scheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
@@ -1118,14 +1073,3 @@ private fun RecentSongCard(
     }
 }
 
-@Composable
-fun CenterMessage(text: String) {
-    Box(Modifier.fillMaxSize().padding(top = LocalTopInset.current).padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
-}

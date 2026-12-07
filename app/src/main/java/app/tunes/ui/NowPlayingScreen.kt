@@ -113,6 +113,7 @@ import app.tunes.innertube.isLocal
 import app.tunes.innertube.isLocalId
 import app.tunes.player.PlayerState
 import coil.compose.AsyncImage
+import kotlinx.coroutines.flow.first
 import coil.request.ImageRequest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -178,10 +179,22 @@ fun NowPlayingScreen(
             }
         }
     }
-    val videoHolder = rememberVideoHolder(vm, song, active = videoAvailable && videoMode && (!showLyrics || videoFullscreen), retryKey = videoRetry)
+    // ExoPlayer video baru dibuat setelah layar pemutar terbuka penuh (jangan di frame awal animasi buka);
+    // sekali terbuka tetap true, jadi ditarik turun tidak membuangnya.
+    val openSheet = LocalPlayerSheet.current
+    var sheetOpened by remember { mutableStateOf(openSheet == null) }
+    if (openSheet != null && !sheetOpened) {
+        LaunchedEffect(openSheet) {
+            androidx.compose.runtime.snapshotFlow { openSheet.progress.value >= 0.999f }.first { it }
+            sheetOpened = true
+        }
+    }
+    val videoHolder = rememberVideoHolder(vm, song, active = sheetOpened && videoAvailable && videoMode && (!showLyrics || videoFullscreen), retryKey = videoRetry)
     VideoSyncEffect(vm, videoHolder, state.isPlaying)
     // Halaman "Bagikan video" (dibuka dari menu lirik > Bagikan > Bagikan video).
     var showShareVideo by remember { mutableStateOf(false) }
+    // Alur "Buat poster" (menu lirik > Buat poster): Pilih lagu, lalu editor poster.
+    var showPoster by remember { mutableStateOf(false) }
     // Background tampilan lirik: nyala = tanpa panel; mati = panel warna di sekitar teks lirik (thumbnail tetap ada).
     val lyricsBg by vm.lyricsBg.collectAsStateWithLifecycle()
     val lyricsPanelCustom by vm.lyricsPanelCustom.collectAsStateWithLifecycle()
@@ -328,6 +341,7 @@ fun NowPlayingScreen(
                         immersive = lyricsImmersive,
                         panelColor = if (lyricsBg) null else lyricsPanelColor,
                         onShareVideo = { showShareVideo = true },
+                        onPoster = { showPoster = true },
                         onFullscreen = { lyricsImmersive = true },
                     )
                 }
@@ -414,6 +428,21 @@ fun NowPlayingScreen(
             onClose = { videoFullscreen = false },
             onRetry = { videoRetry++ },
         )
+    }
+    if (showPoster) {
+        val posterState = remember { PosterState() }
+        androidx.compose.ui.window.Dialog(
+            // Kembali memundurkan langkah dulu (editor -> Pilih lagu), baru menutup alur.
+            onDismissRequest = { if (posterState.step > 0) posterState.step-- else showPoster = false },
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+                PosterPage(vm = vm, current = song, state = posterState, onClose = { showPoster = false })
+            }
+        }
     }
     if (showShareVideo) {
         androidx.compose.ui.window.Dialog(
@@ -863,6 +892,7 @@ private fun LyricsPage(
     immersive: Boolean,
     panelColor: Color?,
     onShareVideo: () -> Unit,
+    onPoster: () -> Unit,
     onFullscreen: () -> Unit,
 ) {
     // Hanya dikoleksi saat halaman lirik tampil, jadi lirik baru diunduh ketika benar-benar dibuka.
@@ -1048,6 +1078,10 @@ private fun LyricsPage(
                 showMenuSheet = false
                 showShareSheet = true
             },
+            onPoster = {
+                showMenuSheet = false
+                onPoster()
+            },
             onDismiss = { showMenuSheet = false },
         )
     }
@@ -1108,16 +1142,19 @@ private fun LyricsPage(
     }
 
     // Potongan halaman lirik; portrait menyusunnya satu kolom, landscape dua kolom (kontrol kiri, lirik kanan).
-    val topRow: @Composable () -> Unit = {
-        Box(Modifier.fillMaxWidth()) {
+    // Baris alat di atas garis durasi: sumber lirik di kiri, layar penuh dan ulang bagian di kanan.
+    val toolRow: @Composable () -> Unit = {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 46.dp)
+                .padding(start = 12.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Row(
                 Modifier
-                    // Di kiri supaya tiga ikon di kanan (layar penuh, ulang, menu) tidak bertabrakan dengan label.
-                    .align(Alignment.CenterStart)
-                    .padding(start = 8.dp, top = 6.dp)
-                    .alpha(chrome)
                     .clip(RoundedCornerShape(50))
-                    .clickable(enabled = !immersive) { showSourceSheet = true }
+                    .clickable { showSourceSheet = true }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1133,39 +1170,15 @@ private fun LyricsPage(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(
-                onClick = onFullscreen,
-                enabled = !immersive,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 104.dp)
-                    .alpha(chrome),
-            ) {
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onFullscreen) {
                 Icon(Icons.Rounded.Fullscreen, contentDescription = t("Layar penuh"))
             }
             IconButton(
                 onClick = onRepeatClick,
-                enabled = !immersive,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 56.dp)
-                    .alpha(chrome * (if (syncedLines != null) 1f else 0.4f)),
+                modifier = Modifier.alpha(if (syncedLines != null) 1f else 0.4f),
             ) {
-                Icon(
-                    Icons.Rounded.Repeat,
-                    contentDescription = if (repeatActive) t("Hentikan ulang bagian") else t("Ulang bagian lagu"),
-                    tint = if (repeatActive) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                )
-            }
-            IconButton(
-                onClick = { showMenuSheet = true },
-                enabled = !immersive,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 8.dp)
-                    .alpha(chrome),
-            ) {
-                Icon(Icons.Rounded.MoreHoriz, contentDescription = t("Menu lirik"))
+                Icon(Icons.Rounded.Repeat, contentDescription = t("Ulang bagian lagu"))
             }
         }
     }
@@ -1215,6 +1228,13 @@ private fun LyricsPage(
                     enabled = !immersive,
                     modifier = Modifier.alpha(chrome),
                 ) { LikedIcon(liked) }
+                IconButton(
+                    onClick = { showMenuSheet = true },
+                    enabled = !immersive,
+                    modifier = Modifier.alpha(chrome),
+                ) {
+                    Icon(Icons.Rounded.MoreHoriz, contentDescription = t("Menu lirik"))
+                }
             }
         }
 
@@ -1286,6 +1306,8 @@ private fun LyricsPage(
                         onEdit = editRepeat,
                         onStop = exitRepeat,
                     )
+                } else {
+                    toolRow()
                 }
                 SeekSection(vm, state, segment = true)
                 ControlsRow(vm, state)
@@ -1308,7 +1330,6 @@ private fun LyricsPage(
                     Spacer(Modifier.height(bottomGap))
                 }
                 Column(Modifier.weight(1f - LEFT_PANE).fillMaxHeight()) {
-                    topRow()
                     lyricsBox(Modifier.weight(1f))
                     Spacer(Modifier.height(navBottom + 8.dp))
                 }
@@ -1319,7 +1340,6 @@ private fun LyricsPage(
                     .fillMaxSize()
                     .statusBarsPadding(),
             ) {
-                topRow()
                 headerBox()
                 lyricsBox(Modifier.weight(1f))
                 controlsBlock()
@@ -1344,7 +1364,7 @@ private fun LyricsPage(
 // ---------------------------------------------------------- bagian bersama
 
 /**
- * Baris ringkas di atas garis durasi halaman lirik. Memilih: Batal (belum ada pilihan) atau Selesai.
+ * Baris ringkas di atas garis durasi halaman lirik, menggantikan baris alat. Memilih: Batal, lalu Selesai.
  * Mengulang: Ubah dan Berhenti.
  */
 @Composable
@@ -1389,7 +1409,10 @@ private fun RepeatInfoRow(
                 RepeatAction(t("Berhenti"), accent, onStop)
             }
             startMs == null -> RepeatAction(t("Batal"), accent, onStop)
-            else -> RepeatAction(t("Selesai"), accent, onDone)
+            else -> {
+                RepeatAction(t("Batal"), muted, onStop)
+                RepeatAction(t("Selesai"), accent, onDone)
+            }
         }
     }
 }

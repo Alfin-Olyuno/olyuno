@@ -463,7 +463,7 @@ fun LocalPlaylistDetailPage(
             if (songs.isEmpty()) {
                 EmptyState(EmptyKind.PlaylistSongs)
             } else if (shown.isEmpty()) {
-                CenterMessage(t("Tidak ada hasil"))
+                EmptyState(EmptyKind.NoResults)
             } else {
                 LazyColumn(
                     Modifier.fillMaxSize(),

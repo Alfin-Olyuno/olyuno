@@ -100,7 +100,11 @@ fun MoodScreen(
             when (state) {
                 CollectionState.Loading -> MoodSkeleton()
 
-                is CollectionState.Error -> CenterMessageWithRetry(state.message, vm::retryCollection)
+                is CollectionState.Error -> if (state.empty) {
+                    EmptyState(EmptyKind.NoSongs, title = state.message)
+                } else {
+                    EmptyState(EmptyKind.Error, title = t("Gagal memuat Genre"), hint = state.message, onAction = vm::retryCollection)
+                }
 
                 is CollectionState.Loaded -> {
                     // Jumlah genap supaya grid 2 baris tidak menyisakan slot kosong di kolom terakhir.
@@ -172,32 +176,6 @@ private fun MoodRows(count: Int, content: androidx.compose.foundation.lazy.grid.
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
     )
-}
-
-@Composable
-private fun CenterMessageWithRetry(message: String, onRetry: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(top = LocalTopInset.current),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        val isEmptyNotice = message == t("Tidak ada lagu di sini")
-        if (!isEmptyNotice) {
-            Text(
-                t("Gagal memuat Genre"),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 32.dp),
-            )
-        }
-        Text(
-            message,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 32.dp),
-        )
-        RetryTextButton(onClick = onRetry)
-    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

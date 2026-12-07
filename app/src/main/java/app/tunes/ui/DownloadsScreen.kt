@@ -107,7 +107,7 @@ fun DownloadsPage(
                 if (allPending.isEmpty() && allPacks.isEmpty() && allDone.isEmpty()) {
                     EmptyState(EmptyKind.Downloads, onAction = { onGoTab(EmptyKind.Downloads.tab) })
                 } else if (pending.isEmpty() && packs.isEmpty() && done.isEmpty()) {
-                    CenterMessage(t("Tidak ada hasil"))
+                    EmptyState(EmptyKind.NoResults)
                 } else {
                     LazyColumn(
                         Modifier.fillMaxSize(),

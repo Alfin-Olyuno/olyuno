@@ -1,5 +1,7 @@
 package app.tunes.ui
 
+import coil.imageLoader
+import coil.request.ImageRequest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -157,6 +159,16 @@ fun OlyunoRoot(
     LaunchedEffect(showPlayer) {
         if (showPlayer && openInstantly) playerSheet.jumpTo(true) else playerSheet.animateTo(showPlayer)
         openInstantly = false
+    }
+    // Siapkan warna dan latar sampul lagu yang sedang diputar sejak lagu berganti, supaya saat layar pemutar
+    // dibuka warnanya sudah benar dari frame pertama (tidak berubah dari abu bawaan di tengah animasi).
+    val warmThumb = player.current?.thumbnail
+    LaunchedEffect(warmThumb) {
+        if (warmThumb != null) {
+            runCatching { PaletteExtractor.load(context, warmThumb) }
+            // Permintaan sama dengan latar di NowPlayingScreen (ukuran 40), mengisi cache memori Coil.
+            context.imageLoader.enqueue(ImageRequest.Builder(context).data(warmThumb).size(40).build())
+        }
     }
     // Permintaan "Olyuno AI" dari menu lirik di layar pemutar: tutup pemutar, buka halamannya, mulai analisis.
     val analysisRequest by vm.lyricsAnalysisRequest.collectAsStateWithLifecycle()
@@ -577,6 +589,7 @@ fun OlyunoRoot(
                 player = player,
                 onBack = { libraryPage = -1 },
                 onOpenPlayer = { showPlayer = true },
+                onGoTab = goTab,
             )
         }
 
@@ -755,7 +768,6 @@ fun OlyunoRoot(
                     onOpenPlayer = { showPlayer = true },
                     statusText = t("Masuk dengan Google"),
                     showSync = false,
-                    logoutLabel = t("Keluar dari akun Olyuno"),
                 )
             }
         }

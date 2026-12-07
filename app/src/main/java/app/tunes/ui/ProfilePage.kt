@@ -82,7 +82,6 @@ fun ProfilePage(
     statusText: String = t("Terhubung ke YouTube Music"),
     /** Baris Sinkronisasi (riwayat putar ke YouTube Music): hanya untuk akun YouTube Music. */
     showSync: Boolean = true,
-    logoutLabel: String = t("Keluar"),
 ) {
     var renaming by rememberSaveable { mutableStateOf(false) }
     // Sheet foto profil: dibuka dari tombol Edit profil atau ketukan di foto.
@@ -236,14 +235,18 @@ fun ProfilePage(
                 }
             }
 
-            // Keluar: kartu sendiri di bawah, merah.
+            // Keluar: kartu sendiri di bawah. YouTube Music merah; akun Olyuno bergaya baris menu biasa.
             MenuGroup(top = 22.dp) {
-                ProfileRow(
-                    label = logoutLabel,
-                    labelColor = MaterialTheme.colorScheme.error,
-                    leading = { MenuBadge(Icons.AutoMirrored.Rounded.Logout, destructive = true) },
-                    onClick = onLogout,
-                )
+                if (showSync) {
+                    ProfileRow(
+                        label = t("Keluar"),
+                        labelColor = MaterialTheme.colorScheme.error,
+                        leading = { MenuBadge(Icons.AutoMirrored.Rounded.Logout, destructive = true) },
+                        onClick = onLogout,
+                    )
+                } else {
+                    MenuItem(Icons.AutoMirrored.Rounded.Logout, t("Keluar"), onLogout)
+                }
             }
         }
     }

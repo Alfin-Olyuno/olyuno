@@ -96,7 +96,8 @@ sealed interface DeviceSongsState {
 
 sealed interface CollectionState {
     data object Loading : CollectionState
-    data class Error(val message: String) : CollectionState
+    /** [empty] = koleksi memang kosong (bukan gagal), jadi tampil sebagai keadaan kosong tanpa tombol coba lagi. */
+    data class Error(val message: String, val empty: Boolean = false) : CollectionState
     data class Loaded(
         val songs: List<SongItem>,
         val info: CollectionInfo = CollectionInfo(),
@@ -332,6 +333,9 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         }
     }
 
+    /** Cari lagu sekali jalan (tanpa mengubah state Pencarian); dipakai halaman Pilih lagu di alur Buat poster. */
+    suspend fun searchSongsOnce(q: String): List<SongItem> = innerTube.search(q)
+
     /** "Cari '<kata>' saja": cari persis yang diketik, tanpa koreksi. */
     fun searchLiteral(q: String) {
         _query.value = q
@@ -375,7 +379,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             _findState.value = SearchState.Loading
             _findState.value = try {
                 val songs = rankFindResults(text, alternatives)
-                if (songs.isEmpty()) SearchState.Error(t("Tidak ada hasil untuk \"%s\"", text))
+                if (songs.isEmpty()) SearchState.Empty(text)
                 else SearchState.Results(SearchResults(emptyList(), songs, emptyList(), emptyList(), emptyList()))
             } catch (e: CancellationException) {
                 throw e
@@ -1068,7 +1072,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     private fun downloadedState(dc: DownloadedCollection): CollectionState {
         val done = container.downloads.entries.value.filter { it.done }.map { it.song.videoId }.toSet()
         val songs = dc.songs.filter { it.videoId in done }
-        return if (songs.isEmpty()) CollectionState.Error(t("Belum ada lagu yang selesai diunduh"))
+        return if (songs.isEmpty()) CollectionState.Error(t("Belum ada lagu yang selesai diunduh"), empty = true)
         else CollectionState.Loaded(songs, dc.info)
     }
 
@@ -1108,7 +1112,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                     retryQuietly { innerTube.loadCollection(ref, container.account.cookie()) }
                 }
                 if (data.songs.isEmpty()) {
-                    CollectionState.Error(t("Tidak ada lagu di sini"))
+                    CollectionState.Error(t("Tidak ada lagu di sini"), empty = true)
                 } else {
                     // Mix pribadi berubah-ubah, jadi tidak disimpan: dibuka lagi = isi terbaru dari akun.
                     if (ref.kind != CollectionKind.MIX) collectionCache[ref.key] = data

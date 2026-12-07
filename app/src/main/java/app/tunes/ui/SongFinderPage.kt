@@ -300,14 +300,19 @@ fun SongFinderPage(
                 when (val s = findState) {
                     SearchState.Idle -> Unit
                     SearchState.Loading -> SongListSkeleton()
-                    is SearchState.Error -> CenterMessage(s.message)
-                    is SearchState.Empty -> CenterMessage(t("Tidak ada hasil untuk \"%s\"", s.query))
+                    is SearchState.Error -> EmptyState(
+                        EmptyKind.Error,
+                        title = t("Gagal mencari"),
+                        hint = s.message,
+                        onAction = { if (heardText.isNotBlank()) vm.findSongByText(heardText) },
+                    )
+                    is SearchState.Empty -> EmptyState(EmptyKind.NoResults, title = t("Tidak ada hasil untuk \"%s\"", s.query))
                     is SearchState.Results -> {
                         val songs: List<SongItem> = (
                             s.results.top.filterIsInstance<SearchHit.Track>().map { it.song } + s.results.songs
                             ).distinctBy { it.videoId }
                         if (songs.isEmpty()) {
-                            CenterMessage(t("Tidak ada lagu yang cocok"))
+                            EmptyState(EmptyKind.NoResults, title = t("Tidak ada lagu yang cocok"))
                         } else {
                             LazyColumn(
                                 Modifier.fillMaxSize(),

@@ -103,4 +103,6 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play)
     implementation(libs.googleid)
+    // Poster: potong latar foto di perangkat (ML Kit Subject Segmentation, model lewat Google Play Services).
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
 }

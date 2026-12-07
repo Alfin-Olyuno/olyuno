@@ -185,25 +185,14 @@ fun DeviceSongsPage(
                 when (state) {
                     DeviceSongsState.Loading -> SongListSkeleton()
 
-                    DeviceSongsState.Error -> Column(
-                        Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(
-                            t("Gagal memuat Lagu di Perangkat"),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        RetryTextButton(onClick = vm::loadDeviceSongs)
-                    }
+                    DeviceSongsState.Error -> EmptyState(EmptyKind.Error, title = t("Gagal memuat Lagu di Perangkat"), onAction = vm::loadDeviceSongs)
 
                     is DeviceSongsState.Loaded -> {
                         val songs = sortState.sorted(state.songs).filterBySearch(search.query)
                         if (state.songs.isEmpty()) {
                             EmptyState(EmptyKind.DeviceSongs)
                         } else if (songs.isEmpty()) {
-                            CenterMessage(t("Tidak ada hasil"))
+                            EmptyState(EmptyKind.NoResults)
                         } else {
                             LazyColumn(
                                 Modifier.fillMaxSize(),

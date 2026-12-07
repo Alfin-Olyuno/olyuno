@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,8 +57,12 @@ enum class EmptyKind(
     History(Icons.Outlined.History, "Riwayat masih kosong", "Lagu yang kamu putar akan muncul di sini.", "Mulai memutar", 0),
     Downloads(Icons.Outlined.Download, "Belum ada unduhan", "Unduh lagu untuk didengar tanpa internet.", "Jelajahi lagu", 0),
     PlaylistSongs(Icons.Outlined.LibraryMusic, "Playlist ini masih kosong", "Tambahkan lagu lewat menu titik tiga.", null, -1),
-    Artists(Icons.Outlined.PersonAddAlt, "Belum ada artis diikuti", "Artis yang kamu ikuti akan muncul di sini.", null, -1),
+    Artists(Icons.Outlined.PersonAddAlt, "Belum ada artis diikuti", "Artis yang kamu ikuti akan muncul di sini.", "Cari artis", 1),
     DeviceSongs(Icons.Outlined.PhoneAndroid, "Tidak ada lagu di perangkat", "Lagu yang tersimpan di HP akan muncul di sini.", null, -1),
+    NoResults(Icons.Outlined.SearchOff, "Tidak ada hasil", "Belum ketemu yang cocok.", null, -1),
+    NoSongs(Icons.Outlined.LibraryMusic, "Tidak ada lagu di sini", "", null, -1),
+    SearchHistory(Icons.Outlined.History, "Belum ada riwayat pencarian", "", null, -1),
+    Error(Icons.Outlined.CloudOff, "Gagal memuat", "Terjadi masalah saat memuat.", "Coba lagi", -1),
 }
 
 private val RiseEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
@@ -70,6 +76,8 @@ private val RiseEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 fun EmptyState(
     kind: EmptyKind,
     modifier: Modifier = Modifier,
+    title: String? = null,
+    hint: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -100,19 +108,22 @@ fun EmptyState(
             ) { Icon(kind.icon, null, tint = scheme.onSurface, modifier = Modifier.size(34.dp)) }
             Spacer(Modifier.size(20.dp))
             Text(
-                t(kind.title),
+                title ?: t(kind.title),
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurface,
                 textAlign = TextAlign.Center,
             )
-            Text(
-                t(kind.hint),
-                fontSize = 14.5.sp,
-                color = scheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 8.dp).widthIn(max = 300.dp),
-            )
+            val hintText = hint ?: if (kind.hint.isBlank()) "" else t(kind.hint)
+            if (hintText.isNotBlank()) {
+                Text(
+                    hintText,
+                    fontSize = 14.5.sp,
+                    color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp).widthIn(max = 300.dp),
+                )
+            }
             if (kind.action != null && onAction != null) {
                 Spacer(Modifier.size(22.dp))
                 val shape = RoundedCornerShape(999.dp)

@@ -25,13 +25,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Subject
 import androidx.compose.material.icons.rounded.WbSunny
@@ -76,7 +74,6 @@ import app.tunes.player.PlayerState
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.ceil
 import kotlinx.coroutines.launch
 
 /**
@@ -95,8 +92,6 @@ fun BadgesPage(
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     val locale = if (I18n.effective == AppLanguage.English) Locale.ENGLISH else Locale("id", "ID")
-    val doneCount = badges.count { it.done }
-    val next = badges.filter { !it.done }.maxByOrNull { it.fraction }
 
     SubPage(title = t("Lencana"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         LazyColumn(
@@ -105,16 +100,6 @@ fun BadgesPage(
         ) {
             item(key = "head") {
                 Column(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp)) {
-                    val summary = if (next == null) {
-                        t("Semua lencana sudah diraih.")
-                    } else {
-                        t(
-                            "%d dari %d diraih. Berikutnya: %s, tinggal %d %s.",
-                            doneCount, badges.size, t(next.def.name),
-                            ceil(next.def.goal - next.current).toInt().coerceAtLeast(1), t(next.def.unit),
-                        )
-                    }
-                    Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FilterBar(filter) { filter = it }
                 }
             }
@@ -150,16 +135,6 @@ fun BadgesPage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-            item(key = "foot") {
-                Text(
-                    t("Dibuat di Indonesia"),
-                    modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
@@ -260,13 +235,13 @@ private fun iconFor(i: BadgeIcon): ImageVector = when (i) {
     BadgeIcon.Flame -> Icons.Rounded.LocalFireDepartment
     BadgeIcon.Note -> Icons.Rounded.MusicNote
     BadgeIcon.Wave -> Icons.Rounded.GraphicEq
-    BadgeIcon.Moon -> Icons.Rounded.NightsStay
+    BadgeIcon.Moon -> MoonCloudIcon
     BadgeIcon.Sun -> Icons.Rounded.WbSunny
     BadgeIcon.Compass -> Icons.Rounded.Explore
     BadgeIcon.Lyrics -> Icons.Rounded.Subject
     BadgeIcon.Playlist -> Icons.Rounded.PlaylistAdd
     BadgeIcon.Heart -> Icons.Rounded.Favorite
-    BadgeIcon.Spark -> Icons.Rounded.AutoAwesome
+    BadgeIcon.Spark -> OlyunoAiIcon
 }
 
 private fun num(v: Double, locale: Locale): String =

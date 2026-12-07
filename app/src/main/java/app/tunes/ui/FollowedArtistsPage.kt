@@ -44,12 +44,13 @@ fun FollowedArtistsPage(
     player: PlayerState,
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
+    onGoTab: (Int) -> Unit = {},
 ) {
     val list by vm.followedArtists.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refreshFollowed() }
     SubPage(title = t("Artis diikuti"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         if (list.isEmpty()) {
-            EmptyState(EmptyKind.Artists)
+            EmptyState(EmptyKind.Artists, onAction = { onGoTab(EmptyKind.Artists.tab) })
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalTopInset.current + 8.dp, bottom = LocalBottomInset.current)) {
                 items(list, key = { it.key }) { ref ->
