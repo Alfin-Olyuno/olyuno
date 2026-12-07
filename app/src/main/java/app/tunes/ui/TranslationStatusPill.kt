@@ -78,7 +78,7 @@ fun TranslationStatusPill(
                 .widthIn(max = 320.dp)
                 .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.35f))
                 .clip(shape)
-                .background(PillSurface)
+                .background(PillSurface),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             when (held) {

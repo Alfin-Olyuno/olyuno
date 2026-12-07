@@ -533,7 +533,7 @@ private fun ColorCustomDialog(
                                     listOf(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.surfaceContainer),
                                 )
                             },
-                        )
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (color == null) {

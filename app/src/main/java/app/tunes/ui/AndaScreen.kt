@@ -209,7 +209,7 @@ private fun GoogleBadge() {
         Modifier
             .size(30.dp)
             .clip(shape)
-            .background(androidx.compose.ui.graphics.Color.White)
+            .background(androidx.compose.ui.graphics.Color.White),
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.foundation.Image(

@@ -317,7 +317,7 @@ internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = f
         Modifier
             .size(w, h)
             .then(if (export == null) Modifier.clip(RoundedCornerShape(12.dp)) else Modifier.clipToBounds())
-            .drawBehind { drawPosterBg(state) }
+            .drawBehind { drawPosterBg(state) },
     ) {
         state.photo?.takeIf { it.behind }?.let { PosterPhotoView(state, it, wPx, hPx, editing, export?.photoComp) }
         state.cards.forEach { c ->
