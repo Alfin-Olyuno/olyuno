@@ -432,8 +432,8 @@ fun NowPlayingScreen(
     if (showPoster) {
         val posterState = remember { PosterState() }
         androidx.compose.ui.window.Dialog(
-            // Kembali memundurkan langkah dulu (editor -> Pilih lagu), baru menutup alur.
-            onDismissRequest = { if (posterState.step > 0) posterState.step-- else showPoster = false },
+            // Kembali memundurkan langkah dulu (editor -> Pilih lagu -> daftar Poster), baru menutup alur.
+            onDismissRequest = { if (posterState.viewing != null) posterState.viewing = null else if (posterState.step >= 0) posterState.step-- else showPoster = false },
             properties = androidx.compose.ui.window.DialogProperties(
                 usePlatformDefaultWidth = false,
                 decorFitsSystemWindows = false,
@@ -939,7 +939,6 @@ private fun LyricsPage(
     }
     // Menu titik tiga: muat ulang, salin, mengikuti per lirik, terjemahan, bagikan.
     var showMenuSheet by remember { mutableStateOf(false) }
-    var showTapSync by remember { mutableStateOf(false) }
     // Sheet "Bagikan": musik, lirik, atau video.
     var showShareSheet by remember { mutableStateOf(false) }
     // Cari lirik: sheet pencarian + permintaan gulir ke baris hasil yang dipilih.
@@ -951,7 +950,6 @@ private fun LyricsPage(
     val allDownloadProgress by vm.downloadProgress.collectAsStateWithLifecycle()
     val allDownloadFailed by vm.downloadFailed.collectAsStateWithLifecycle()
     val followLine by vm.lyricsFollowLine.collectAsStateWithLifecycle()
-    val keepAwake by vm.keepScreenAwake.collectAsStateWithLifecycle()
     val lyricsOffset by vm.lyricsOffsetMs.collectAsStateWithLifecycle()
     val translateOn by vm.lyricsTranslate.collectAsStateWithLifecycle()
     val targetLang by vm.lyricsTargetLang.collectAsStateWithLifecycle()
@@ -1055,8 +1053,6 @@ private fun LyricsPage(
                 showMenuSheet = false
                 showSourceSheet = true
             },
-            keepAwake = keepAwake,
-            onKeepAwakeChange = vm::setKeepScreenAwake,
             offsetMs = lyricsOffset,
             onNudgeOffset = vm::nudgeLyricsOffset,
             onResetOffset = vm::resetLyricsOffset,
@@ -1085,33 +1081,8 @@ private fun LyricsPage(
                 showMenuSheet = false
                 showShareSheet = true
             },
-            onSync = {
-                showMenuSheet = false
-                if (syncedLines?.any { l -> l.text.any { c -> c.isLetter() } } == true) {
-                    showTapSync = true
-                } else {
-                    TopMessages.show(t("Lirik tersinkron belum tersedia"))
-                }
-            },
             onDismiss = { showMenuSheet = false },
         )
-    }
-    if (showTapSync) {
-        val target = syncedLines?.firstOrNull { l -> l.text.any { c -> c.isLetter() } }
-        if (target == null) {
-            showTapSync = false
-        } else {
-            LyricsTapSyncSheet(
-                vm = vm,
-                line = target,
-                onApply = { ms ->
-                    vm.setLyricsOffset(ms)
-                    showTapSync = false
-                    TopMessages.show(t("Waktu lirik disinkronkan"))
-                },
-                onDismiss = { showTapSync = false },
-            )
-        }
     }
     if (showShareSheet) {
         ShareChoiceSheet(

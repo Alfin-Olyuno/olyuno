@@ -134,7 +134,7 @@ fun AndaScreen(
         }
         // Menu dipisah per kelompok, tiap kelompok satu kartu (gaya sama dengan halaman Pengaturan).
         MenuGroup {
-            MenuItem(Icons.Rounded.Mic, t("Cari lagu"), onOpenFindSong)
+            MenuItem(Icons.Rounded.Mic, t("Kenali musik"), onOpenFindSong)
             MenuDivider()
             MenuItem(OlyunoAiIcon, t("Olyuno AI"), onOpenLyricsAnalysis)
             MenuDivider()

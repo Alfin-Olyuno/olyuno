@@ -58,7 +58,7 @@ import kotlinx.coroutines.delay
 /** Jumlah lagu maksimal di satu poster. */
 internal const val POSTER_MAX_SONGS = 5
 
-/** Halaman penuh alur "Buat poster": langkah 0 Pilih lagu, langkah 1 editor ([PosterEditor]). */
+/** Halaman penuh alur poster: langkah -1 daftar Poster ([PosterListPage]), 0 Pilih lagu, 1 editor ([PosterEditor]). */
 @Composable
 internal fun PosterPage(vm: MainViewModel, current: SongItem, state: PosterState, onClose: () -> Unit) {
     // Surface menetapkan warna teks/ikon bawaan (onBackground) supaya terbaca di tema putih, hitam, maupun kustom.
@@ -68,8 +68,9 @@ internal fun PosterPage(vm: MainViewModel, current: SongItem, state: PosterState
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
         when (state.step) {
-            0 -> PosterPickPage(vm, current, state.picked, onBack = onClose, onNext = { state.buildCards(); state.step = 1 })
-            else -> PosterEditor(state, onBack = { state.step = 0 })
+            -1 -> PosterListPage(state, onBack = onClose)
+            0 -> PosterPickPage(vm, current, state.picked, onBack = { state.step = -1 }, onNext = { state.buildCards(); state.step = 1 })
+            else -> PosterEditor(state, onBack = { state.step = 0 }, onSaved = { state.step = -1; state.reset() })
         }
     }
 }

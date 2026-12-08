@@ -40,7 +40,6 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -79,8 +78,6 @@ fun LyricsMenuSheet(
     onTargetLangChange: (String) -> Unit,
     sourceLabel: String,
     onOpenSource: () -> Unit,
-    keepAwake: Boolean,
-    onKeepAwakeChange: (Boolean) -> Unit,
     offsetMs: Int,
     onNudgeOffset: (Int) -> Unit,
     onResetOffset: () -> Unit,
@@ -88,7 +85,6 @@ fun LyricsMenuSheet(
     onCopy: () -> Unit,
     onSearch: () -> Unit,
     onShare: () -> Unit,
-    onSync: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     IosSheet(onDismiss = onDismiss, closeLabel = t("Tutup")) {
@@ -109,8 +105,6 @@ fun LyricsMenuSheet(
             ToggleRow(t("Romanisasi lirik"), romanize, ios = true, onChange = onRomanizeChange)
             SourceButton(t(sourceLabel), onOpenSource, ios = true)
             OffsetRow(offsetMs, onNudgeOffset, onResetOffset, ios = true)
-            IosActionRow(t("Sinkronkan lirik"), Icons.Rounded.Timer, onClick = onSync)
-            ToggleRow(t("Jaga layar tetap hidup"), keepAwake, ios = true, onChange = onKeepAwakeChange)
             IosActionRow(t("Bagikan"), Icons.Rounded.Share, onClick = onShare)
         }
     }
@@ -336,7 +330,7 @@ private fun LanguagePicker(selected: String, onSelect: (String) -> Unit, ios: Bo
 }
 
 @Composable
-internal fun ActionTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ActionTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier

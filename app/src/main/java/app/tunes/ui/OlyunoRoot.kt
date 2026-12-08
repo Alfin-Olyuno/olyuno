@@ -464,7 +464,7 @@ fun OlyunoRoot(
                 bottomInset = padding.calculateBottomPadding(),
                 onClick = { andaPage = 15 },
                 icon = Icons.Rounded.Mic,
-                description = t("Cari lagu"),
+                description = t("Kenali musik"),
                 slot = 1,
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd),
             )
@@ -632,6 +632,7 @@ fun OlyunoRoot(
                 onBack = {
                     andaPage = -1
                     vm.clearFind()
+                    vm.clearRecognize()
                 },
                 onOpenPlayer = { showPlayer = true },
             )

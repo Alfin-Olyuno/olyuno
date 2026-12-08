@@ -105,6 +105,14 @@ sealed interface CollectionState {
     ) : CollectionState
 }
 
+sealed interface RecognizeState {
+    data object Idle : RecognizeState
+    data object Listening : RecognizeState
+    data object NotFound : RecognizeState
+    data class Found(val track: app.tunes.recognize.RecognizedTrack, val songs: List<SongItem>) : RecognizeState
+    data class Error(val message: String) : RecognizeState
+}
+
 sealed interface SearchState {
     data object Idle : SearchState
     data object Loading : SearchState
@@ -362,6 +370,61 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
 
     // ------------------------------------------------ Cari lagu (lewat suara)
     // Terpisah dari state pencarian biasa supaya kolom Cari di tab Cari tidak ikut berubah.
+    // ------------------------------------------------------------- kenali musik
+    private val musicRecognizer = app.tunes.recognize.MusicRecognizer()
+    private val _recognizeState = MutableStateFlow<RecognizeState>(RecognizeState.Idle)
+    val recognizeState: StateFlow<RecognizeState> = _recognizeState.asStateFlow()
+    private val _recognizeLevel = MutableStateFlow(0f)
+    val recognizeLevel: StateFlow<Float> = _recognizeLevel.asStateFlow()
+    private var recognizeJob: Job? = null
+
+    /** Dengarkan musik di sekitar lalu kenali. Pemanggil sudah memastikan izin mikrofon. */
+    fun startRecognize() {
+        if (recognizeJob?.isActive == true) return
+        // Lagu Olyuno sendiri dijeda supaya tidak ikut terekam.
+        if (connection.state.value.isPlaying) connection.togglePlay()
+        _recognizeState.value = RecognizeState.Listening
+        recognizeJob = viewModelScope.launch {
+            _recognizeState.value = try {
+                val track = musicRecognizer.recognize { _recognizeLevel.value = it }
+                if (track == null) {
+                    RecognizeState.NotFound
+                } else {
+                    val songs = try {
+                        innerTube.search("${track.title} ${track.artist}".trim())
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
+                    RecognizeState.Found(track, songs.take(5))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: app.tunes.recognize.MicUnavailableException) {
+                RecognizeState.Error(t("Mikrofon sedang tidak bisa dipakai"))
+            } catch (e: java.io.IOException) {
+                RecognizeState.Error(t("Gagal menghubungi layanan pengenal, periksa koneksi lalu coba lagi"))
+            } catch (e: Exception) {
+                RecognizeState.Error(t("Pengenalan musik gagal, coba lagi"))
+            }
+            _recognizeLevel.value = 0f
+        }
+    }
+
+    /** Hentikan rekaman yang sedang berjalan; hasil yang sudah tampil dibiarkan. */
+    fun stopRecognize() {
+        recognizeJob?.cancel()
+        recognizeJob = null
+        _recognizeLevel.value = 0f
+        if (_recognizeState.value == RecognizeState.Listening) _recognizeState.value = RecognizeState.Idle
+    }
+
+    fun clearRecognize() {
+        stopRecognize()
+        _recognizeState.value = RecognizeState.Idle
+    }
+
     private val _findState = MutableStateFlow<SearchState>(SearchState.Idle)
     val findState: StateFlow<SearchState> = _findState.asStateFlow()
     private var findJob: Job? = null
@@ -2352,12 +2415,6 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     fun nudgeLyricsOffset(deltaMs: Int) {
         val id = player.value.current?.videoId ?: return
         container.lyricsOffsets.set(id, (container.lyricsOffsets.all.value[id] ?: 0) + deltaMs)
-    }
-
-    /** Isi geser waktu lirik lagu ini langsung dengan [ms] (hasil Sinkronkan lirik); dibatasi ±LyricsOffsetStore.MAX_MS. */
-    fun setLyricsOffset(ms: Int) {
-        val id = player.value.current?.videoId ?: return
-        container.lyricsOffsets.set(id, ms)
     }
 
     fun resetLyricsOffset() {

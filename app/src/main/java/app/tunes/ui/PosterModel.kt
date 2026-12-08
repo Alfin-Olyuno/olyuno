@@ -129,7 +129,10 @@ private fun f(x: Int, y: Int, rz: Int = 0, ry: Int = 0) = CardPlace(x.toFloat(),
  * milik dialog bisa memundurkan langkah: 0 = Pilih lagu, 1 = Buat poster.
  */
 internal class PosterState {
-    var step by mutableIntStateOf(0)
+    /** -1 = halaman Poster (daftar), 0 = Pilih lagu, 1 = Buat poster (editor). */
+    var step by mutableIntStateOf(-1)
+    /** Poster yang sedang dibuka penuh dari halaman Poster (null = tidak ada); tombol kembali menutupnya dulu. */
+    var viewing by mutableStateOf<SavedPoster?>(null)
     val picked = mutableStateListOf<SongItem>()
 
     var layout by mutableStateOf(PosterLayout.Sebar)
@@ -147,6 +150,22 @@ internal class PosterState {
     var busy by mutableStateOf(false)
     /** Mode geser: false = Pindah, true = Miring 3D. */
     var tilt by mutableStateOf(false)
+
+    /** Kosongkan hasil buatan sebelumnya supaya poster baru mulai dari awal (dipakai setelah simpan/bagikan dan saat Buat poster). */
+    fun reset() {
+        picked.clear()
+        cards.clear()
+        sel = null
+        photo = null
+        selPhoto = false
+        busy = false
+        layout = PosterLayout.Sebar
+        format = PosterFormat.Story
+        bg = PosterBg.Cover
+        grain = 6
+        tab = 0
+        tilt = false
+    }
 
     /** Susun kartu dari lagu terpilih; kartu yang sudah ada dipertahankan (posisi dan gayanya tidak hilang). */
     fun buildCards() {

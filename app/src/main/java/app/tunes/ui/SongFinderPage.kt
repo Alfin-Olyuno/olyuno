@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -96,6 +97,8 @@ fun SongFinderPage(
     var lang by remember { mutableStateOf(prefs.getString("lang", "") ?: "") }
     var editing by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
+    // "music" = kenali lagu yang sedang berbunyi; "lyrics" = ucapkan / nyanyikan lirik.
+    var mode by remember { mutableStateOf(prefs.getString("mode", "music") ?: "music") }
 
     val available = remember { SpeechRecognizer.isRecognitionAvailable(context) }
     val recognizer = remember { if (available) SpeechRecognizer.createSpeechRecognizer(context) else null }
@@ -205,13 +208,32 @@ fun SongFinderPage(
         prefs.edit().putString("lang", code).apply()
     }
 
+    val chooseMode: (String) -> Unit = { picked ->
+        if (picked != mode) {
+            if (listening) runCatching { recognizer?.cancel() }
+            listening = false
+            level = 0f
+            message = null
+            vm.stopRecognize()
+            mode = picked
+            prefs.edit().putString("mode", picked).apply()
+        }
+    }
+
     SubPage(
-        title = t("Cari lagu"),
+        title = t("Kenali musik"),
         vm = vm,
         player = player,
         onBack = onBack,
         onOpenPlayer = onOpenPlayer,
     ) {
+        Column(Modifier.fillMaxSize().padding(top = LocalTopInset.current)) {
+        ModeSwitch(mode, chooseMode)
+        // Jarak atas sudah dipakai oleh pemilih mode di atas.
+        CompositionLocalProvider(LocalTopInset provides 0.dp) {
+        if (mode == "music") {
+            RecognizePanel(vm, currentId, onUseLyrics = { chooseMode("lyrics") })
+        } else {
         val hasSearch = findState !is SearchState.Idle
         if (!hasSearch) {
             // Tampilan awal: mikrofon besar di tengah halaman.
@@ -332,12 +354,38 @@ fun SongFinderPage(
                 }
             }
         }
+        }
+        }
+        }
+    }
+}
+
+/** Pemilih mode halaman: Musik (kenali lagu) atau Lirik (suara jadi teks). */
+@Composable
+private fun ModeSwitch(selected: String, onSelect: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        listOf("music" to t("Musik"), "lyrics" to t("Lirik")).forEach { (value, label) ->
+            val on = value == selected
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable { onSelect(value) }
+                    .padding(horizontal = 22.dp, vertical = 8.dp),
+            )
+        }
     }
 }
 
 /** Tombol mikrofon bulat; saat mendengarkan: ikon berubah jadi "berhenti" dan lingkaran di belakangnya berdenyut mengikuti volume suara. */
 @Composable
-private fun MicButton(listening: Boolean, level: Float, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+internal fun MicButton(listening: Boolean, level: Float, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val transition = rememberInfiniteTransition(label = "mic_pulse")
     val pulse by transition.animateFloat(
         initialValue = 0f,

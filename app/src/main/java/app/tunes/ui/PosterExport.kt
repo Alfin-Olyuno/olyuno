@@ -64,9 +64,12 @@ internal suspend fun savePosterPng(
     scheme: ColorScheme,
     typo: Typography,
     textStyle: TextStyle,
+    name: String,
 ): PosterSave {
     val bmp = renderPosterBitmap(context, state, scheme, typo, textStyle) ?: return PosterSave.Failed
-    return withContext(Dispatchers.IO) { writePosterPng(context.applicationContext, bmp) }
+    val r = withContext(Dispatchers.IO) { writePosterPng(context.applicationContext, bmp) }
+    if (r != PosterSave.Failed) PosterGallery.add(context.applicationContext, name, bmp)
+    return r
 }
 
 private suspend fun renderPosterBitmap(
@@ -169,12 +172,15 @@ internal suspend fun savePosterLive(
     scheme: ColorScheme,
     typo: Typography,
     textStyle: TextStyle,
+    name: String,
 ): PosterSave {
+    var thumb: Bitmap? = null
     val phase = androidx.compose.runtime.mutableFloatStateOf(0.9f)
     val app = context.applicationContext
     val file = java.io.File(app.cacheDir, "olyuno-live-" + System.currentTimeMillis() + ".mp4")
     val jpg: ByteArray? = withPosterLayer(context, state, scheme, typo, textStyle, phase) { layer ->
         val still = captureLayer(layer) ?: return@withPosterLayer null
+        thumb = still
         val vw = LIVE_W
         val vh = Math.round(vw / state.format.ratio / 2f) * 2
         val enc = withContext(Dispatchers.IO) { runCatching { LiveEncoder(file, vw, vh, LIVE_FPS) }.getOrNull() }
@@ -202,13 +208,16 @@ internal suspend fun savePosterLive(
             motionPhotoBytes(bos.toByteArray(), file.readBytes())
         }
     }
-    return withContext(Dispatchers.IO) {
+    val r = withContext(Dispatchers.IO) {
         try {
             if (jpg == null) PosterSave.Failed else writePosterFile(app, jpg, "olyuno-live-" + System.currentTimeMillis(), "jpg", "image/jpeg")
         } finally {
             file.delete()
         }
     }
+    val t = thumb
+    if (r != PosterSave.Failed && t != null) PosterGallery.add(app, name, t)
+    return r
 }
 
 /** Sisipkan XMP Motion Photo setelah penanda SOI JPEG, lalu tempel video di akhir file. */

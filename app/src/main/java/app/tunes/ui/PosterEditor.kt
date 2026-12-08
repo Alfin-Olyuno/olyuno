@@ -84,8 +84,9 @@ import kotlinx.coroutines.launch
 
 /** Halaman "Buat poster": preview poster, panel bawah 2 tab (Poster termasuk foto, Kartu), tombol Simpan dan Bagikan. */
 @Composable
-internal fun PosterEditor(state: PosterState, onBack: () -> Unit) {
+internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () -> Unit) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) { PosterGallery.load(context.applicationContext) }
     // Warna otomatis tiap kartu dari cover lagunya.
     LaunchedEffect(state.cards.map { it.song.videoId }) {
         state.cards.forEach { c ->
@@ -103,6 +104,9 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit) {
     var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // Sheet pilihan hasil: 0 = tertutup, 1 = Bagikan, 2 = Simpan.
     var pending by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Modal nama poster (muncul dulu saat Simpan/Bagikan diketuk): 0 = tertutup, 1 = Bagikan, 2 = Simpan. Nama dipakai di halaman Poster.
+    var naming by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var posterName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val okGallery = t("Poster disimpan ke Galeri")
     val okFolder = t("Poster disimpan di folder aplikasi")
     val fail = t("Gagal menyimpan poster")
@@ -138,7 +142,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit) {
                     .weight(1f)
                     .clip(RoundedCornerShape(26.dp))
                     .background(solidFill())
-                    .softClickable(pressedScale = 0.98f) { if (busy == 0) pending = 1 }
+                    .softClickable(pressedScale = 0.98f) { if (busy == 0) naming = 1 }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { PosterButtonLabel(busy == 1, t("Bagikan"), t("Menyiapkan…"), MaterialTheme.colorScheme.onSurface) }
@@ -147,11 +151,21 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit) {
                     .weight(1.4f)
                     .clip(RoundedCornerShape(26.dp))
                     .background(MaterialTheme.colorScheme.primary)
-                    .softClickable(pressedScale = 0.98f) { if (busy == 0) pending = 2 }
+                    .softClickable(pressedScale = 0.98f) { if (busy == 0) naming = 2 }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { PosterButtonLabel(busy == 2, t("Simpan"), t("Menyimpan…"), MaterialTheme.colorScheme.onPrimary) }
         }
+    }
+    if (naming != 0) {
+        PosterNameDialog(
+            title = t("Nama poster"),
+            confirmLabel = if (naming == 1) t("Bagikan") else t("Simpan"),
+            initial = t("Poster") + " " + (PosterGallery.items.size + 1),
+            requireChange = false,
+            onConfirm = { n -> posterName = n; pending = naming; naming = 0 },
+            onDismiss = { naming = 0 },
+        )
     }
     // Sheet pilihan hasil (r89): Foto biasa (PNG) atau Foto live (Motion Photo).
     if (pending != 0) {
@@ -169,7 +183,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit) {
                     busy = mode
                     scope.launch {
                         val r = try {
-                            if (live) savePosterLive(context, state, scheme, typo, textStyle) else savePosterPng(context, state, scheme, typo, textStyle)
+                            if (live) savePosterLive(context, state, scheme, typo, textStyle, posterName) else savePosterPng(context, state, scheme, typo, textStyle, posterName)
                         } finally { busy = 0 }
                         val uri = lastPosterUri
                         if (mode == 1) {
@@ -189,6 +203,8 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit) {
                         } else {
                             SystemToast.show(when (r) { PosterSave.Gallery -> okGallery; PosterSave.AppFolder -> okFolder; PosterSave.Failed -> fail })
                         }
+                        // Poster sudah tercatat di halaman Poster: kembali ke sana dengan editor yang kosong.
+                        if (r != PosterSave.Failed) onSaved()
                     }
                 }
             },
