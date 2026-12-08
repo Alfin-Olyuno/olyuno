@@ -40,11 +40,13 @@ internal class PosterCard(val song: SongItem) {
     /** null = warna dari cover ([autoColor]). */
     var color by mutableStateOf<Color?>(null)
     var autoColor by mutableStateOf(Color(0xFF3A3A40))
-    var style by mutableStateOf(CardStyle.Solid)
-    var opacity by mutableIntStateOf(80)
-    var corner by mutableIntStateOf(14)
+    var style by mutableStateOf(CardStyle.Glass)
+    var opacity by mutableIntStateOf(70)
+    var corner by mutableIntStateOf(22)
     var showProgress by mutableStateOf(true)
-    var showControls by mutableStateOf(false)
+    var showControls by mutableStateOf(true)
+    /** Ikon hati di sebelah kanan nama artis. */
+    var showHeart by mutableStateOf(true)
     /** Tampilan realistis: kilap, tepi bercahaya, dan titik terang di kanan atas. */
     var shine by mutableStateOf(true)
 
@@ -63,11 +65,11 @@ internal class PosterCard(val song: SongItem) {
 internal fun posterPlaces(layout: PosterLayout, n: Int, format: PosterFormat): List<CardPlace> =
     shrinkPlaces(if (format == PosterFormat.Story) storyPlaces(layout, n) else gridPlaces(layout, n, format.ratio), format.ratio)
 
-/** Kecilkan kartu ke [CARD_SCALE] dengan pusat tetap. Satuan tinggi poster = 1; lebar kartu = 9/16 * w/100, tinggi kartu ≈ 1,3 x lebar. */
+/** Kecilkan kartu ke [CARD_SCALE] dengan pusat tetap. Satuan tinggi poster = 1; lebar kartu = 9/16 * w/100, tinggi kartu ≈ 1,5 x lebar (r86). */
 private fun shrinkPlaces(list: List<CardPlace>, ratio: Float): List<CardPlace> = list.map { p ->
     val w2 = p.w * CARD_SCALE
     val dw = 9f / 16f * (p.w - w2) / 100f
-    p.copy(x = p.x + dw / 2f / ratio * 100f, y = p.y + dw * 1.3f / 2f * 100f, w = w2)
+    p.copy(x = p.x + dw / 2f / ratio * 100f, y = p.y + dw * 1.5f / 2f * 100f, w = w2)
 }
 
 /** 4:5 dan 1:1: kartu disusun per baris supaya mengisi kanvas yang lebih lebar. */
@@ -76,7 +78,7 @@ private fun gridPlaces(layout: PosterLayout, n: Int, ratio: Float): List<CardPla
     val cols = rows.max()
     // Semua ukuran dalam satuan tinggi poster.
     val cw = minOf(ratio * 0.84f / cols, 0.66f / rows.size, if (n == 1) ratio * 0.6f else 0.36f)
-    val ch = cw * 1.36f
+    val ch = cw * 1.5f
     val gx = (ratio - cols * cw) / (cols + 1)
     val gy = (0.95f - rows.size * ch) / (rows.size + 1)
     val out = ArrayList<CardPlace>(n)
@@ -90,7 +92,7 @@ private fun gridPlaces(layout: PosterLayout, n: Int, ratio: Float): List<CardPla
                     x = (left + j * (cw + gx)) / ratio * 100f,
                     y = (gy + row * (ch + gy) + if (scatter && n > 1) d * 0.012f else 0f) * 100f,
                     rz = if (scatter) d * 4f else 0f,
-                    rx = if (scatter) 4f else 0f,
+                    rx = if (scatter) 6f else 0f,
                     ry = if (scatter && k > 1) -d * 8f else 0f,
                     w = cw / (9f / 16f) * 100f,
                 ),
@@ -108,7 +110,7 @@ private fun storyPlaces(layout: PosterLayout, n: Int): List<CardPlace> = when (l
         3 -> listOf(f(6, 8, -4, 10), f(58, 12, 4, -10), f(22, 52, -2))
         4 -> listOf(f(5, 8, -4, 10), f(59, 10, 4, -10), f(6, 53, -3, 10), f(58, 55, 3, -10))
         else -> listOf(f(4, 5, -4, 10), f(60, 7, 4, -10), f(4, 60, -3, 10), f(60, 62, 3, -10), f(32, 32, 0))
-    }.map { it.copy(rx = 4f) }
+    }.map { it.copy(rx = 6f) }
     PosterLayout.Rapi -> when (n) {
         1 -> listOf(f(32, 34))
         2 -> listOf(f(32, 12), f(32, 50))

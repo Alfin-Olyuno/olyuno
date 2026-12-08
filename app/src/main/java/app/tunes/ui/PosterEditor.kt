@@ -2,6 +2,11 @@ package app.tunes.ui
 
 import android.graphics.Bitmap
 import android.widget.Toast
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -31,9 +36,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -95,6 +101,8 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // 0 = diam, 1 = menyiapkan berbagi, 2 = menyimpan.
     var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Sheet pilihan hasil: 0 = tertutup, 1 = Bagikan, 2 = Simpan.
+    var pending by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val okGallery = t("Poster disimpan ke Galeri")
     val okFolder = t("Poster disimpan di folder aplikasi")
     val fail = t("Gagal menyimpan poster")
@@ -130,27 +138,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit) {
                     .weight(1f)
                     .clip(RoundedCornerShape(26.dp))
                     .background(solidFill())
-                    .softClickable(pressedScale = 0.98f) {
-                        if (busy != 0) return@softClickable
-                        busy = 1
-                        scope.launch {
-                            val r = try { savePosterPng(context, state, scheme, typo, textStyle) } finally { busy = 0 }
-                            val uri = lastPosterUri
-                            if (r == PosterSave.Gallery && uri != null) {
-                                runCatching {
-                                    context.startActivity(
-                                        android.content.Intent.createChooser(
-                                            android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                                type = "image/png"
-                                                putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                            }, null,
-                                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                                    )
-                                }
-                            } else SystemToast.show(fail)
-                        }
-                    }
+                    .softClickable(pressedScale = 0.98f) { if (busy == 0) pending = 1 }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { PosterButtonLabel(busy == 1, t("Bagikan"), t("Menyiapkan…"), MaterialTheme.colorScheme.onSurface) }
@@ -159,18 +147,53 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit) {
                     .weight(1.4f)
                     .clip(RoundedCornerShape(26.dp))
                     .background(MaterialTheme.colorScheme.primary)
-                    .softClickable(pressedScale = 0.98f) {
-                        if (busy != 0) return@softClickable
-                        busy = 2
-                        scope.launch {
-                            val r = try { savePosterPng(context, state, scheme, typo, textStyle) } finally { busy = 0 }
-                            SystemToast.show(when (r) { PosterSave.Gallery -> okGallery; PosterSave.AppFolder -> okFolder; PosterSave.Failed -> fail })
-                        }
-                    }
+                    .softClickable(pressedScale = 0.98f) { if (busy == 0) pending = 2 }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { PosterButtonLabel(busy == 2, t("Simpan"), t("Menyimpan…"), MaterialTheme.colorScheme.onPrimary) }
         }
+    }
+    // Sheet pilihan hasil (r89): Foto biasa (PNG) atau Foto live (Motion Photo).
+    if (pending != 0) {
+        val mode = pending
+        ChoiceActionSheet(
+            title = if (mode == 1) t("Bagikan sebagai") else t("Simpan sebagai"),
+            options = listOf(
+                ChoiceOption(false, t("Foto biasa"), t("Gambar diam PNG, 1080 px")),
+                ChoiceOption(true, t("Foto live"), t("Foto bergerak: cahaya menyapu kartu")),
+            ),
+            selected = null,
+            onPick = { live ->
+                pending = 0
+                if (busy == 0) {
+                    busy = mode
+                    scope.launch {
+                        val r = try {
+                            if (live) savePosterLive(context, state, scheme, typo, textStyle) else savePosterPng(context, state, scheme, typo, textStyle)
+                        } finally { busy = 0 }
+                        val uri = lastPosterUri
+                        if (mode == 1) {
+                            if (r == PosterSave.Gallery && uri != null) {
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent.createChooser(
+                                            android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                                type = if (live) "image/jpeg" else "image/png"
+                                                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }, null,
+                                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
+                            } else SystemToast.show(fail)
+                        } else {
+                            SystemToast.show(when (r) { PosterSave.Gallery -> okGallery; PosterSave.AppFolder -> okFolder; PosterSave.Failed -> fail })
+                        }
+                    }
+                }
+            },
+            onDismiss = { pending = 0 },
+        )
     }
 }
 
@@ -332,6 +355,8 @@ internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = f
                     .then(if (editing) Modifier.cardGestures(state, c, wPx, hPx) else Modifier),
                 selected = editing && state.tab == 1 && !state.selPhoto && state.sel === c,
                 artBitmap = export?.art?.get(c.song.thumbnail),
+                glow = export == null,
+                lightPhase = export?.lightPhase,
             )
         }
         state.photo?.takeIf { !it.behind }?.let { PosterPhotoView(state, it, wPx, hPx, editing, export?.photoComp) }
@@ -368,8 +393,16 @@ private fun Dp.asSp(): TextUnit = with(LocalDensity.current) { this@asSp.toSp() 
  * Semua ukuran memakai "em" = lebar kartu / 21, seperti di preview, jadi kartu mengecil/membesar utuh.
  */
 @Composable
-internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modifier, selected: Boolean = false, artBitmap: Bitmap? = null) {
+internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modifier, selected: Boolean = false, artBitmap: Bitmap? = null, glow: Boolean = false, lightPhase: androidx.compose.runtime.State<Float>? = null) {
     val em = width / 21f
+    // Cahaya menyapu dari kiri tiap 4 detik, merambat ke kanan menurut posisi kartu; hanya di editor, tidak di PNG.
+    // Foto live: fase cahaya dikendalikan dari luar ([lightPhase], 0..1 per 4 detik) supaya tiap bingkai video bisa diambil.
+    val glowT: androidx.compose.runtime.State<Float>? = when {
+        !c.shine -> null
+        lightPhase != null -> lightPhase
+        glow -> rememberInfiniteTransition(label = "cardLight").animateFloat(0f, 1f, infiniteRepeatable(tween(4000, easing = LinearEasing)), label = "p")
+        else -> null
+    }
     val shape = RoundedCornerShape(em * (c.corner / 10f))
     val tint = c.tint
     val light = c.color == Color(0xFFE8E6DF) && c.style != CardStyle.Glass
@@ -400,7 +433,8 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
             .clip(shape)
             .then(base)
             .then(if (c.shine) Modifier.cardShine(em, em * (c.corner / 10f), light) else Modifier)
-            .padding(em * 1.2f),
+            .then(if (glowT != null) Modifier.cardLight { ((glowT.value - c.x / 100f * 0.225f) % 1f + 1f) % 1f } else Modifier)
+            .padding(em * 1.35f),
     ) {
         val coverR = em * (c.corner / 10f) * 0.55f
         val coverShape = RoundedCornerShape(coverR)
@@ -417,24 +451,31 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
         } else {
             Artwork(c.song.thumbnail, coverMod, coverShape)
         }
-        Spacer(Modifier.height(em * 1.0f))
+        Spacer(Modifier.height(em * 0.9f))
         Text(
             c.song.title,
             color = ink,
-            fontSize = (em * 1.55f).asSp(),
-            lineHeight = (em * 1.8f).asSp(),
-            fontWeight = FontWeight.Bold,
+            fontSize = (em * 1.9f).asSp(),
+            lineHeight = (em * 2.2f).asSp(),
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            c.song.artist,
-            color = ink.copy(alpha = 0.62f),
-            fontSize = (em * 1.1f).asSp(),
-            lineHeight = (em * 1.2f).asSp(),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                c.song.artist,
+                color = ink.copy(alpha = 0.82f),
+                fontSize = (em * 1.2f).asSp(),
+                lineHeight = (em * 1.5f).asSp(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (c.showHeart) {
+                Spacer(Modifier.width(em * 0.6f))
+                Icon(Icons.Rounded.FavoriteBorder, null, tint = ink, modifier = Modifier.size(em * 1.6f))
+            }
+        }
         if (c.showProgress) {
             Spacer(Modifier.height(em * 0.85f))
             Canvas(Modifier.fillMaxWidth().height(em * 0.85f)) {
@@ -450,15 +491,15 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
             }
         }
         if (c.showControls) {
-            Spacer(Modifier.height(em * 0.55f))
+            Spacer(Modifier.height(em * 0.5f))
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(em * 1.9f, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(em * 2.8f, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.SkipPrevious, null, tint = ink, modifier = Modifier.size(em * 1.5f))
-                Icon(Icons.Rounded.Pause, null, tint = ink, modifier = Modifier.size(em * 2.1f))
-                Icon(Icons.Rounded.SkipNext, null, tint = ink, modifier = Modifier.size(em * 1.5f))
+                Icon(Icons.Rounded.FastRewind, null, tint = ink, modifier = Modifier.size(em * 1.9f))
+                Icon(Icons.Rounded.Pause, null, tint = ink, modifier = Modifier.size(em * 2.4f))
+                Icon(Icons.Rounded.FastForward, null, tint = ink, modifier = Modifier.size(em * 1.9f))
             }
         }
     }
