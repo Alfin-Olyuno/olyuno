@@ -875,6 +875,29 @@ internal fun DialogSystemBars() {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     androidx.compose.runtime.SideEffect {
         val w = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
+        // r91: jendela dialog digambar penuh sampai bawah status bar dan navigasi, bar sistem transparan (tidak ada strip hitam di atas
+        // dan celah di bawah yang memperlihatkan layar di belakangnya).
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
+        w.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
+        w.clearFlags(
+            android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
+                android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION,
+        )
+        w.addFlags(
+            android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS,
+        )
+        w.statusBarColor = android.graphics.Color.TRANSPARENT
+        w.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            w.isStatusBarContrastEnforced = false
+            w.isNavigationBarContrastEnforced = false
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            val lp = w.attributes
+            lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            w.attributes = lp
+        }
         val c = androidx.core.view.WindowCompat.getInsetsController(w, view)
         c.isAppearanceLightStatusBars = !dark
         c.isAppearanceLightNavigationBars = !dark

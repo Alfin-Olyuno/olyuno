@@ -2354,6 +2354,12 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         container.lyricsOffsets.set(id, (container.lyricsOffsets.all.value[id] ?: 0) + deltaMs)
     }
 
+    /** Isi geser waktu lirik lagu ini langsung dengan [ms] (hasil Sinkronkan lirik); dibatasi ±LyricsOffsetStore.MAX_MS. */
+    fun setLyricsOffset(ms: Int) {
+        val id = player.value.current?.videoId ?: return
+        container.lyricsOffsets.set(id, ms)
+    }
+
     fun resetLyricsOffset() {
         val id = player.value.current?.videoId ?: return
         container.lyricsOffsets.set(id, 0)

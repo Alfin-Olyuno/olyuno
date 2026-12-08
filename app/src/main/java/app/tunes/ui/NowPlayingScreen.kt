@@ -939,6 +939,7 @@ private fun LyricsPage(
     }
     // Menu titik tiga: muat ulang, salin, mengikuti per lirik, terjemahan, bagikan.
     var showMenuSheet by remember { mutableStateOf(false) }
+    var showTapSync by remember { mutableStateOf(false) }
     // Sheet "Bagikan": musik, lirik, atau video.
     var showShareSheet by remember { mutableStateOf(false) }
     // Cari lirik: sheet pencarian + permintaan gulir ke baris hasil yang dipilih.
@@ -1084,8 +1085,33 @@ private fun LyricsPage(
                 showMenuSheet = false
                 showShareSheet = true
             },
+            onSync = {
+                showMenuSheet = false
+                if (syncedLines?.any { l -> l.text.any { c -> c.isLetter() } } == true) {
+                    showTapSync = true
+                } else {
+                    TopMessages.show(t("Lirik tersinkron belum tersedia"))
+                }
+            },
             onDismiss = { showMenuSheet = false },
         )
+    }
+    if (showTapSync) {
+        val target = syncedLines?.firstOrNull { l -> l.text.any { c -> c.isLetter() } }
+        if (target == null) {
+            showTapSync = false
+        } else {
+            LyricsTapSyncSheet(
+                vm = vm,
+                line = target,
+                onApply = { ms ->
+                    vm.setLyricsOffset(ms)
+                    showTapSync = false
+                    TopMessages.show(t("Waktu lirik disinkronkan"))
+                },
+                onDismiss = { showTapSync = false },
+            )
+        }
     }
     if (showShareSheet) {
         ShareChoiceSheet(
