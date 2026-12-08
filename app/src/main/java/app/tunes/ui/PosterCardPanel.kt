@@ -139,13 +139,14 @@ internal fun PosterTabCard(state: PosterState) {
     PosterSwitchRow(t("Tombol kontrol"), c.showControls) { c.showControls = it }
     PosterSwitchRow(t("Ikon hati"), c.showHeart) { c.showHeart = it }
     PosterSwitchRow(t("Kilau dan titik terang"), c.shine) { c.shine = it }
+    PosterSwitchRow(t("Kartu naik turun"), c.bob) { c.bob = it }
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PosterChip(t("Reset miring"), false) { c.rx = 0f; c.ry = 0f; c.rz = 0f }
         PosterChip(t("Gaya ke semua"), false) {
             state.cards.forEach { x ->
                 x.style = c.style; x.opacity = c.opacity; x.color = c.color; x.corner = c.corner
-                x.showProgress = c.showProgress; x.showControls = c.showControls; x.showHeart = c.showHeart; x.shine = c.shine
+                x.showProgress = c.showProgress; x.showControls = c.showControls; x.showHeart = c.showHeart; x.shine = c.shine; x.bob = c.bob
             }
             Toast.makeText(context, appliedMsg, Toast.LENGTH_SHORT).show()
         }

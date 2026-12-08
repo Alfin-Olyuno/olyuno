@@ -1286,6 +1286,7 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "Gambar diam PNG, 1080 px" to "Still PNG image, 1080 px",
     "Foto bergerak: cahaya menyapu kartu" to "Moving photo: light sweeps the cards",
     "Kilau dan titik terang" to "Shine and bright dot",
+    "Kartu naik turun" to "Cards float up and down",
     "Reset miring" to "Reset tilt",
     "Gaya ke semua" to "Apply style to all",
     "Hapus kartu" to "Delete card",

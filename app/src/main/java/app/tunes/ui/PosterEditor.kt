@@ -343,7 +343,7 @@ internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = f
             .drawBehind { drawPosterBg(state) },
     ) {
         state.photo?.takeIf { it.behind }?.let { PosterPhotoView(state, it, wPx, hPx, editing, export?.photoComp) }
-        state.cards.forEach { c ->
+        state.cards.forEachIndexed { ci, c ->
             val cw = u * (c.w / 100f)
             PosterCardView(
                 c,
@@ -357,6 +357,7 @@ internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = f
                 artBitmap = export?.art?.get(c.song.thumbnail),
                 glow = export == null,
                 lightPhase = export?.lightPhase,
+                bobIndex = ci,
             )
         }
         state.photo?.takeIf { !it.behind }?.let { PosterPhotoView(state, it, wPx, hPx, editing, export?.photoComp) }
@@ -393,16 +394,16 @@ private fun Dp.asSp(): TextUnit = with(LocalDensity.current) { this@asSp.toSp() 
  * Semua ukuran memakai "em" = lebar kartu / 21, seperti di preview, jadi kartu mengecil/membesar utuh.
  */
 @Composable
-internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modifier, selected: Boolean = false, artBitmap: Bitmap? = null, glow: Boolean = false, lightPhase: androidx.compose.runtime.State<Float>? = null) {
+internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modifier, selected: Boolean = false, artBitmap: Bitmap? = null, glow: Boolean = false, lightPhase: androidx.compose.runtime.State<Float>? = null, bobIndex: Int = 0) {
     val em = width / 21f
     // Cahaya menyapu dari kiri tiap 4 detik, merambat ke kanan menurut posisi kartu; hanya di editor, tidak di PNG.
     // Foto live: fase cahaya dikendalikan dari luar ([lightPhase], 0..1 per 4 detik) supaya tiap bingkai video bisa diambil.
-    val glowT: androidx.compose.runtime.State<Float>? = when {
-        !c.shine -> null
+    val phaseT: androidx.compose.runtime.State<Float>? = when {
         lightPhase != null -> lightPhase
         glow -> rememberInfiniteTransition(label = "cardLight").animateFloat(0f, 1f, infiniteRepeatable(tween(4000, easing = LinearEasing)), label = "p")
         else -> null
     }
+    val glowT = if (c.shine) phaseT else null
     val shape = RoundedCornerShape(em * (c.corner / 10f))
     val tint = c.tint
     val light = c.color == Color(0xFFE8E6DF) && c.style != CardStyle.Glass
@@ -419,6 +420,15 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
                 rotationX = c.rx
                 rotationY = c.ry
                 cameraDistance = 16f * density
+                // r90: naik turun satu putaran per 4 detik (sama dengan cahaya), jarak 10% lebar kartu, fase tiap kartu bergeser.
+                // Dikurangi nilai pada fase 0 supaya foto diam (tanpa fase) sama dengan bingkai pertama video.
+                val bt = phaseT
+                if (bt != null && c.bob) {
+                    val d = bobIndex * 0.1375f
+                    val tau = 2.0 * Math.PI
+                    translationY = 0.05f * size.width *
+                        (Math.cos(tau * (bt.value + d)) - Math.cos(tau * d)).toFloat()
+                }
             }
             .drawBehind {
                 if (selected) {

@@ -49,6 +49,8 @@ internal class PosterCard(val song: SongItem) {
     var showHeart by mutableStateOf(true)
     /** Tampilan realistis: kilap, tepi bercahaya, dan titik terang di kanan atas. */
     var shine by mutableStateOf(true)
+    /** Kartu melayang naik turun pelan (r90), tampil di editor dan masuk ke video Foto live. */
+    var bob by mutableStateOf(true)
 
     /** Ukuran terukur (px, sebelum rotasi); dipakai untuk posisi handle putar/ukuran. */
     var wPx by mutableFloatStateOf(0f)
