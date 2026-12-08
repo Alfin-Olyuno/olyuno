@@ -341,7 +341,7 @@ private fun Footer() {
             color = MaterialTheme.colorScheme.onSurface,
             textDecoration = TextDecoration.Underline,
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .clickable {
                     runCatching {
                         context.startActivity(
@@ -500,11 +500,11 @@ private fun UpdateSection(versionName: String) {
             }
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilledTonalButton(
+                SoftTonalButton(
                     onClick = { state = UpState.Idle; SystemToast.show(t("Pengingat disembunyikan")) },
                     modifier = Modifier.weight(1f),
                 ) { Text(t("Nanti")) }
-                Button(
+                SoftButton(
                     onClick = {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.DOWNLOAD_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

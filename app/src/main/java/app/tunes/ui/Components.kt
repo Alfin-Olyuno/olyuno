@@ -159,6 +159,8 @@ fun SongRow(
     enterIndex: Int = -1,
     /** Jeda antarbaris untuk [enterIndex] (ms). Hasil Cari memakai 70. */
     enterStepMs: Long = 40L,
+    /** Isi tambahan di kanan, sebelum menu titik tiga (dipakai persen kecocokan di Kenali musik). */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     // Penanda lagu aktif memudar halus saat berpindah (Animasi smooth mati: langsung berganti).
@@ -205,6 +207,7 @@ fun SongRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        trailing?.invoke()
         if (selected != null) {
             Icon(
                 if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,

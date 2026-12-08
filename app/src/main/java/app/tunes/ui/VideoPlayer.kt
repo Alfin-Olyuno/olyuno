@@ -546,12 +546,12 @@ private fun PillLabel(
             fontWeight = FontWeight.ExtraBold,
             fontSize = 13.sp,
             color = when {
-                selected -> Color(0xFF1A1A1E)
+                selected -> Color.Black
                 enabled -> Color.White.copy(alpha = 0.8f)
                 else -> Color.White.copy(alpha = 0.35f)
             },
         )
-        if (spinner) OlyunoSpinner(Modifier.padding(start = 6.dp), size = 13.dp, color = Color(0xFF1A1A1E))
+        if (spinner) OlyunoSpinner(Modifier.padding(start = 6.dp), size = 13.dp, color = Color.Black)
       }
     }
 }

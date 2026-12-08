@@ -94,7 +94,7 @@ fun AccountPage(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
-                        TextButton(onClick = { vm.loadAccountTab(tab, force = true) }) { Text(t("Coba lagi")) }
+                        SoftTextButton(onClick = { vm.loadAccountTab(tab, force = true) }) { Text(t("Coba lagi")) }
                     }
                 }
                 list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -146,7 +146,7 @@ private fun LikedRow(count: Int, onClick: () -> Unit) {
                 .background(androidx.compose.ui.graphics.SolidColor(Color(0xFF2C2C2E))),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.ThumbUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+            Icon(Icons.Rounded.ThumbUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

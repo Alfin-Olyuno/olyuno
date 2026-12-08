@@ -147,13 +147,12 @@ fun LyricsView(
                 Icons.Rounded.CloudOff, t("Gagal memuat lirik"), s.message,
             ) {
                 // Tombol kapsul putih bergaya iOS; teks gelap tetap terbaca di latar lirik apa pun.
-                androidx.compose.material3.Button(
+                SoftButton(
                     onClick = onRetry,
                     shape = androidx.compose.foundation.shape.CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = Color(0xFF111114),
-                    ),
+                    containerColor = Color.White,
+                    contentColor = Color.Black,
+                    pressedScale = 0.94f,
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 26.dp, vertical = 11.dp),
                 ) {
                     Text(t("Coba lagi"), fontWeight = FontWeight.SemiBold)

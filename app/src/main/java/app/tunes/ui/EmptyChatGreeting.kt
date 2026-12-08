@@ -8,7 +8,7 @@ import app.tunes.i18n.t
  */
 private val GREETINGS: Map<DayPart?, List<String>> = mapOf(
     DayPart.Pagi to listOf(
-        "Pagi! Mau dengerin apa?",
+        "Pagi. Mau dengerin apa?",
         "Mulai hari dengan lagu favorit?",
         "Udah sarapan? Yuk cari lagu teman sarapan",
         "Pagi yang pas buat lagu bagus",
@@ -16,7 +16,7 @@ private val GREETINGS: Map<DayPart?, List<String>> = mapOf(
         "Butuh lagu penyemangat pagi?",
     ),
     DayPart.Siang to listOf(
-        "Siang! Butuh lagu buat semangat?",
+        "Siang. Butuh lagu buat semangat?",
         "Lagi fokus kerja? Aku bisa carikan lagunya",
         "Jeda sebentar? Yuk cari lagu santai",
         "Siang-siang gini enaknya lagu apa ya?",
@@ -24,7 +24,7 @@ private val GREETINGS: Map<DayPart?, List<String>> = mapOf(
         "Mau musik buat teman istirahat siang?",
     ),
     DayPart.Sore to listOf(
-        "Sore! Waktunya lagu santai",
+        "Sore. Waktunya lagu santai",
         "Mau ditemani lagu apa sore ini?",
         "Pulang kerja enaknya dengerin apa?",
         "Sore yang tenang, cocok buat lagu syahdu",
@@ -32,7 +32,7 @@ private val GREETINGS: Map<DayPart?, List<String>> = mapOf(
         "Yuk cari lagu buat menemani sore",
     ),
     DayPart.Malam to listOf(
-        "Malam! Mau lagu apa buat menemani?",
+        "Malam. Mau lagu apa buat menemani?",
         "Saatnya musik yang menenangkan",
         "Malam ini enaknya dengerin apa?",
         "Capek seharian? Yuk cari lagu tenang",
@@ -48,7 +48,7 @@ private val GREETINGS: Map<DayPart?, List<String>> = mapOf(
         "Sepi-sepi gini, mau dengerin apa?",
     ),
     null to listOf(
-        "Halo! Mau dengerin apa hari ini?",
+        "Halo. Mau dengerin apa hari ini?",
         "Hai, ada lagu yang lagi kamu cari?",
         "Tanya apa saja soal musik",
         "Siap bantu cari lagu buat kamu",

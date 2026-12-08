@@ -131,24 +131,19 @@ internal fun IslandPreviewDialog(
         showLyrics = showLyrics,
     )
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.padding(horizontal = 12.dp),
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        containerColor = windowContainer(MaterialTheme.colorScheme.surfaceContainerHigh),
-        title = { Text(t("Preview Dynamic Island"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
-        text = {
-            DialogDim()
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StageLabel(t("Kartu kecil"))
-                PreviewStage(Modifier.height(88.dp), glow = null, statusLine = true) { IslandMini(data) }
-                Spacer(Modifier.height(6.dp))
-                StageLabel(t("Kartu diperluas"))
-                PreviewStage(Modifier, glow = data.accent, statusLine = false) { IslandBig(data) }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Tutup")) } },
-    )
+    IosDialog(
+        onDismiss = onDismiss,
+        title = t("Preview Dynamic Island"),
+        actions = listOf(IosAction(t("Tutup"), onDismiss, bold = true)),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            StageLabel(t("Kartu kecil"))
+            PreviewStage(Modifier.height(88.dp), glow = null, statusLine = true) { IslandMini(data) }
+            Spacer(Modifier.height(6.dp))
+            StageLabel(t("Kartu diperluas"))
+            PreviewStage(Modifier, glow = data.accent, statusLine = false) { IslandBig(data) }
+        }
+    }
 }
 
 @Composable
@@ -282,7 +277,7 @@ private fun IslandBig(d: PreviewData) {
             }
             // Tombol Love hanya di kartu besar: kotak 40dp, hati 22dp (outline).
             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.FavoriteBorder, null, tint = main, modifier = Modifier.size(22.dp))
+                Icon(Icons.Outlined.FavoriteBorder, null, tint = main, modifier = Modifier.size(20.dp))
             }
             Bars(d.playing, d.accent, Modifier.size(20.dp, 18.dp).graphicsLayer(scaleX = 1.25f, scaleY = 1.25f, transformOrigin = TransformOrigin(1f, 0.5f)))
         }

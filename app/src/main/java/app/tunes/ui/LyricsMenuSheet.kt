@@ -294,16 +294,10 @@ private fun LanguagePicker(selected: String, onSelect: (String) -> Unit, ios: Bo
                 content = body,
             )
         }
-        DropdownMenu(
+        IosDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier.heightIn(max = 320.dp),
-            shape = RoundedCornerShape(20.dp),
-            containerColor = windowContainer(
-                if (sheetIsLight()) lerp(Color.White, MaterialTheme.colorScheme.primary, 0.07f)
-                else lerp(MaterialTheme.colorScheme.surfaceContainerHigh, Color.White, 0.12f),
-            ),
-            border = glassEdge(),
         ) {
             Languages.all.forEach { lang ->
                 DropdownMenuItem(
@@ -341,7 +335,7 @@ private fun ActionTile(icon: ImageVector, label: String, onClick: () -> Unit, mo
             .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = sheetInk, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = sheetInk, modifier = Modifier.size(20.dp))
         Spacer(Modifier.height(5.dp))
         Text(label, color = sheetInk, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
@@ -542,7 +536,7 @@ private fun OffsetStepButton(icon: ImageVector, description: String, ink: Color,
             icon,
             contentDescription = description,
             tint = ink.copy(alpha = if (enabled) 1f else 0.35f),
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(20.dp),
         )
     }
 }

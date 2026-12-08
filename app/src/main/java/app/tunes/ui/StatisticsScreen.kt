@@ -382,11 +382,9 @@ private fun ChipDropdown(
                 )
             },
         )
-        DropdownMenu(
+        IosDropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
-            containerColor = glassMenuColor(),
-            border = glassEdge(),
         ) {
             options.forEachIndexed { i, name ->
                 DropdownMenuItem(
@@ -544,7 +542,7 @@ private fun RecapEntryCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.TrendingUp, null, tint = cs.onSurface, modifier = Modifier.size(22.dp))
+        Icon(Icons.Rounded.TrendingUp, null, tint = cs.onSurface, modifier = Modifier.size(20.dp))
         Column(Modifier.weight(1f).padding(start = 14.dp, end = 10.dp)) {
             Text(t("Recap kamu %d", java.time.Year.now().value), color = cs.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(t("Ringkasan musik dan artis teratas kamu"), color = cs.onSurfaceVariant, fontSize = 13.sp)

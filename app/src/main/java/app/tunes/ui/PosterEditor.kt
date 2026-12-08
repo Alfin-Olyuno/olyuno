@@ -309,7 +309,7 @@ private fun DrawScope.drawPosterBg(state: PosterState) {
     when (state.bg) {
         PosterBg.Black -> drawRect(Color.Black)
         PosterBg.Dark -> drawRect(Color(0xFF17181C))
-        PosterBg.White -> drawRect(Color(0xFFF1F0EC))
+        PosterBg.White -> drawRect(Color.White)
         PosterBg.Cover -> {
             val first = state.cards.firstOrNull()?.tint ?: Color(0xFF222222)
             drawRect(lerp(first, Color.Black, 0.82f))
@@ -356,6 +356,7 @@ internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = f
         Modifier
             .size(w, h)
             .then(if (export == null) Modifier.clip(RoundedCornerShape(12.dp)) else Modifier.clipToBounds())
+            .then(if (editing && export == null) Modifier.pinchGestures(state, wPx, hPx) else Modifier)
             .drawBehind { drawPosterBg(state) },
     ) {
         state.photo?.takeIf { it.behind }?.let { PosterPhotoView(state, it, wPx, hPx, editing, export?.photoComp) }
@@ -422,7 +423,7 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
     val glowT = if (c.shine) phaseT else null
     val shape = RoundedCornerShape(em * (c.corner / 10f))
     val tint = c.tint
-    val light = c.color == Color(0xFFE8E6DF) && c.style != CardStyle.Glass
+    val light = (c.color == Color(0xFFF2F2F2) || c.color == Color(0xFFE8E6DF)) && c.style != CardStyle.Glass
     val ink = if (light) Color.Black else Color.White
     val base: Modifier = when (c.style) {
         CardStyle.Glass -> Modifier.background(tint.copy(alpha = c.opacity / 100f))

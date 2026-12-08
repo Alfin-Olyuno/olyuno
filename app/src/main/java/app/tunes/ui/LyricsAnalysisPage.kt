@@ -463,7 +463,7 @@ private fun ErrorRow(
             modifier = Modifier.weight(1f).padding(vertical = 10.dp),
         )
         if (retryable) {
-            TextButton(onClick = onRetry) { Text(t("Coba lagi")) }
+            SoftTextButton(onClick = onRetry) { Text(t("Coba lagi")) }
         }
     }
 }
@@ -1742,7 +1742,7 @@ private fun ModelDropdown(selected: AiModel, onSelect: (AiModel) -> Unit) {
                 modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation },
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        IosDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             AiModel.entries.forEach { m ->
                 DropdownMenuItem(
                     text = { Text(m.label) },

@@ -116,7 +116,7 @@ class WidgetConfigActivity : ComponentActivity() {
                                 listOf("4×1", "1×1").forEachIndexed { i, label ->
                                     val on = kind == i
                                     Box(
-                                        Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(11.dp))
+                                        Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(12.dp))
                                             .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
                                             .clickable { kind = i },
                                         contentAlignment = Alignment.Center,
@@ -240,8 +240,8 @@ private fun WidgetPreview(look: OlyunoWidget.Companion.Look, playing: Boolean, o
                 if (look.title) Text(t("Judul lagu"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (look.artist) Text(t("Nama artis"), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (look.like) Icon(Icons.Rounded.FavoriteBorder, null, tint = Color.White, modifier = Modifier.size(26.dp))
-            if (look.buttons) Icon(Icons.Rounded.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(30.dp))
+            if (look.like) Icon(Icons.Rounded.FavoriteBorder, null, tint = Color.White, modifier = Modifier.size(24.dp))
+            if (look.buttons) Icon(Icons.Rounded.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(28.dp))
             Icon(
                 if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White,
                 modifier = Modifier.size(36.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPlayPause() },

@@ -109,7 +109,8 @@ sealed interface RecognizeState {
     data object Idle : RecognizeState
     data object Listening : RecognizeState
     data object NotFound : RecognizeState
-    data class Found(val track: app.tunes.recognize.RecognizedTrack, val songs: List<SongItem>) : RecognizeState
+    /** [scores] sejajar dengan [songs] (persen kecocokan, tertinggi di atas). */
+    data class Found(val track: app.tunes.recognize.RecognizedTrack, val songs: List<SongItem>, val scores: List<Int>) : RecognizeState
     data class Error(val message: String) : RecognizeState
 }
 
@@ -397,14 +398,17 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                     } catch (e: Exception) {
                         emptyList()
                     }
-                    RecognizeState.Found(track, songs.take(5))
+                    val ranked = songs.map {
+                        it to app.tunes.recognize.MatchScore.score(track.title, track.artist, it.title, it.artist)
+                    }.sortedByDescending { it.second }.take(5)
+                    RecognizeState.Found(track, ranked.map { it.first }, ranked.map { it.second })
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: app.tunes.recognize.MicUnavailableException) {
                 RecognizeState.Error(t("Mikrofon sedang tidak bisa dipakai"))
             } catch (e: java.io.IOException) {
-                RecognizeState.Error(t("Gagal menghubungi layanan pengenal, periksa koneksi lalu coba lagi"))
+                RecognizeState.Error(t("Gagal menghubungi, periksa koneksi lalu coba lagi"))
             } catch (e: Exception) {
                 RecognizeState.Error(t("Pengenalan musik gagal, coba lagi"))
             }

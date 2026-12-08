@@ -140,7 +140,7 @@ private fun PlaylistImportDialog(vm: MainViewModel, onClose: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = hint,
                 )
-                TextButton(onClick = { picker.launch("*/*") }) { Text(t("Pilih file CSV atau teks")) }
+                SoftTextButton(onClick = { picker.launch("*/*") }) { Text(t("Pilih file CSV atau teks")) }
             }
         }
 
@@ -475,7 +475,7 @@ fun LocalPlaylistDetailPage(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Button(
+                            SoftButton(
                                 onClick = { if (playMode == PlayButtonMode.Play) vm.playList(ordered, 0) else vm.togglePlay() },
                                 shape = RoundedCornerShape(50),
                                 modifier = Modifier.weight(1f),
@@ -489,7 +489,7 @@ fun LocalPlaylistDetailPage(
                                     )
                                 }
                             }
-                            FilledTonalButton(
+                            SoftTonalButton(
                                 onClick = { vm.playList(ordered.shuffled(), 0) },
                                 shape = RoundedCornerShape(50),
                                 modifier = Modifier.weight(1f),

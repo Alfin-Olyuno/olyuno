@@ -432,7 +432,7 @@ private fun CollectionHeader(
                         colors = ButtonDefaults.buttonColors(containerColor = if (following) followBg else MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = followInk),
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         interactionSource = followSource,
-                        modifier = Modifier.pressScale(followSource, 0.96f).smoothContentSize().height(42.dp),
+                        modifier = Modifier.pressScale(followSource, 0.96f).smoothContentSize().height(40.dp),
                     ) {
                         Text(
                             if (following) t("Mengikuti") else t("Ikuti"),

@@ -184,7 +184,7 @@ fun IosActionRow(
             icon,
             contentDescription = null,
             tint = if (destructive) ink else sheetInk.copy(alpha = 0.72f),
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -197,12 +197,13 @@ fun IosActionRow(
 fun IosDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = Modifier.width(230.dp),
+        modifier = Modifier.width(230.dp).then(modifier),
         shape = IosMenuShape,
         containerColor = glassMenuColor(),
         tonalElevation = 0.dp,

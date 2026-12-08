@@ -135,7 +135,7 @@ fun LyricsSearchSheet(
                         // maksimal 2/3 tinggi layar, sesudah itu hanya daftar hasil yang bergulir.
                         .heightIn(max = (LocalConfiguration.current.screenHeightDp * 2f / 3f).dp)
                         .smoothContentSize()
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(windowContainer(scheme.surfaceContainerHigh)),
                 ) {
                     // ---- Bagian atas: judul + kolom cari, tetap, tidak ikut tergulir ----

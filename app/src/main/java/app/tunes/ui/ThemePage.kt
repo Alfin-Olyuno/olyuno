@@ -139,10 +139,10 @@ fun ThemePage(
                     )
                 }
                 Spacer(Modifier.height(20.dp))
-                OutlinedButton(
+                SoftButton(
                     onClick = vm::resetFont,
-                    border = null,
-                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.primary,
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {

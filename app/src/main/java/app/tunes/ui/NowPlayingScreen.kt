@@ -223,7 +223,7 @@ fun NowPlayingScreen(
     // Seluruh layar pemutar berwarna sesuai lagu: teks putih, aksen terang dari cover.
     val base = MaterialTheme.colorScheme
     val scheme = base.copy(
-        primary = palette.accent,
+        primary = Color.White,
         onPrimary = palette.bottom,
         background = palette.bottom,
         surface = palette.bottom,
@@ -866,6 +866,7 @@ private fun PlayerPage(
     if (showClearQueue) {
         ConfirmDeleteDialog(
             title = t("Bersihkan antrean?"),
+            confirmText = t("Bersihkan"),
             message = t("Semua lagu setelah yang sedang diputar akan dihapus dari antrean."),
             onConfirm = {
                 vm.clearUpcomingQueue()
@@ -1196,7 +1197,7 @@ private fun LyricsPage(
                 IconButton(onClick = onClose) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = t("Tutup"))
                 }
-                Artwork(song.thumbnail, Modifier.size(44.dp).alpha(chrome), RoundedCornerShape(10.dp))
+                Artwork(song.thumbnail, Modifier.size(44.dp).alpha(chrome), RoundedCornerShape(12.dp))
                 Column(
                     Modifier
                         .weight(1f)
@@ -1568,7 +1569,7 @@ private fun PillButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(26.dp))
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(24.dp))
     }
 }
 

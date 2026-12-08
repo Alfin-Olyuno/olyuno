@@ -49,8 +49,8 @@ import app.tunes.i18n.t
 fun iconDisplayName(v: AppIcon): String = t(v.label)
 
 /** Bingkai tiap ikon di sheet: putih agak hangat (bukan krem pekat) supaya tidak menyatu dengan sheet putih maupun ikon yang berwarna krem. */
-private val FramePlate = Color(0xFFF9F9F6)
-private val FrameLine = Color(0xFFD3D3CD)
+private val FramePlate = Color(0xFFFFFFFF)
+private val FrameLine = Color(0xFFD9D9D9)
 
 /**
  * Sheet Ikon aplikasi (dibuka dari Tampilan): pilih salah satu dari 16 ikon bertema, empat per baris. Ketuk satu
@@ -165,7 +165,7 @@ private fun IconChoice(v: AppIcon, selected: Boolean, modifier: Modifier, onClic
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Bingkai kotak sudut tumpul berlatar putih hangat; ikon aktif: garis tebal dan centang di pojok.
+        // Bingkai kotak sudut tumpul berlatar putih; ikon aktif: garis tebal dan centang di pojok.
         Box {
             Box(
                 Modifier

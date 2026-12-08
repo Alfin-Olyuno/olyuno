@@ -328,7 +328,7 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomInset.current)) {
                 items(recent, key = { "recent_${it.videoId}" }) { song ->
                     SuggestionRow(
-                        leading = { Artwork(song.thumbnail, Modifier.size(44.dp), RoundedCornerShape(10.dp)) },
+                        leading = { Artwork(song.thumbnail, Modifier.size(44.dp), RoundedCornerShape(12.dp)) },
                         text = highlight(song.title, q),
                         subtitle = t("Lagu") + " • " + song.artist,
                         onClick = { focus.clearFocus(); vm.playSong(song) },

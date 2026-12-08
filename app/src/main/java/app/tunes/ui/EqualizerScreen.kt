@@ -225,19 +225,15 @@ fun EqualizerPage(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TextButton(onClick = vm::resetEq, enabled = state.enabled) {
+                SoftTextButton(onClick = vm::resetEq, enabled = state.enabled) {
                     Text(t("Atur ulang"))
                 }
-                Button(
+                SoftButton(
                     onClick = { showSave = true },
                     enabled = state.enabled,
                     shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = solidBtn.container,
-                        contentColor = solidBtn.content,
-                        disabledContainerColor = solidBtn.container.copy(alpha = 0.18f),
-                        disabledContentColor = solidBtn.content.copy(alpha = 0.5f),
-                    ),
+                    containerColor = if (state.enabled) solidBtn.container else solidBtn.container.copy(alpha = 0.18f),
+                    contentColor = if (state.enabled) solidBtn.content else solidBtn.content.copy(alpha = 0.5f),
                     modifier = Modifier.weight(1f).height(48.dp),
                 ) {
                     Text(t("Simpan sebagai preset"), fontWeight = FontWeight.Bold, maxLines = 1)

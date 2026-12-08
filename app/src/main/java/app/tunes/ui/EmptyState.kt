@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MusicOff
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.PersonAddAlt
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.SearchOff
@@ -36,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,7 +67,13 @@ enum class EmptyKind(
     NoSongs(Icons.Rounded.LibraryMusic, "Tidak ada lagu di sini", "", null, -1),
     SearchHistory(Icons.Rounded.History, "Belum ada riwayat pencarian", "", null, -1),
     Error(Icons.Rounded.CloudOff, "Gagal memuat", "Terjadi masalah saat memuat.", "Coba lagi", -1),
+    Server(Icons.Rounded.CloudOff, "Layanan sedang gangguan", "Coba beberapa saat lagi.", "Coba lagi", -1),
+    PlaybackFail(Icons.Rounded.MusicOff, "Lagu tidak bisa diputar", "Mungkin sudah dihapus atau dibatasi.", "Coba lagi", -1),
+    Crash(Icons.Rounded.Warning, "Olyuno berhenti tiba-tiba", "Data kamu tetap aman.", "Buka ulang", -1),
+    Maintenance(Icons.Rounded.Build, "Sedang dalam perbaikan", "Olyuno akan segera bisa digunakan lagi.", "Periksa lagi", -1),
 }
+
+private const val STATUS_URL = "https://olyuno.my.id/status"
 
 private val RiseEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
@@ -79,7 +89,20 @@ fun EmptyState(
     title: String? = null,
     hint: String? = null,
     onAction: (() -> Unit)? = null,
+    secondary: String? = null,
+    onSecondary: (() -> Unit)? = null,
 ) {
+    if (kind == EmptyKind.Error) {
+        val context = LocalContext.current
+        LaunchedEffect(Unit) { app.tunes.data.ErrorReporter.report(context, "load", "Gagal memuat") }
+    }
+    // Gagal karena server (bukan koneksi pengguna): tampilkan halaman gangguan layanan.
+    if (kind == EmptyKind.Error && (hint == t("Server sedang bermasalah, coba lagi nanti") ||
+            hint == t("YouTube Music menolak permintaan, coba lagi nanti"))
+    ) {
+        EmptyState(EmptyKind.Server, modifier, onAction = onAction)
+        return
+    }
     val scheme = MaterialTheme.colorScheme
     val smooth = LocalSmoothAnim.current
     val progress = remember { Animatable(if (smooth) 0f else 1f) }
@@ -117,7 +140,7 @@ fun EmptyState(
             if (hintText.isNotBlank()) {
                 Text(
                     hintText,
-                    fontSize = 14.5.sp,
+                    fontSize = 15.sp,
                     color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 8.dp).widthIn(max = 300.dp),
@@ -135,6 +158,32 @@ fun EmptyState(
                         .padding(horizontal = 34.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text(t(kind.action), color = scheme.onPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+            }
+            // Halaman gangguan dan perbaikan: tautan ke halaman status di situs Olyuno.
+            val statusLink = kind == EmptyKind.Server || kind == EmptyKind.Maintenance
+            val linkContext = LocalContext.current
+            val secondaryLabel = secondary ?: if (statusLink) t("Lihat status layanan") else null
+            val secondaryClick: (() -> Unit)? = onSecondary ?: if (statusLink) {
+                {
+                    runCatching {
+                        linkContext.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(STATUS_URL))
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }
+            } else null
+            if (secondaryLabel != null && secondaryClick != null) {
+                val shape = RoundedCornerShape(999.dp)
+                Box(
+                    Modifier
+                        .padding(top = 6.dp)
+                        .softClickable(pressedScale = 0.94f, shape = shape, onClick = secondaryClick)
+                        .clip(shape)
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(secondaryLabel, color = scheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
     }

@@ -136,6 +136,27 @@ class OlyunoApp : Application() {
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             val isMain = thread === android.os.Looper.getMainLooper().thread
             if (!isMain && isNetworkError(error)) return@setDefaultUncaughtExceptionHandler
+            val visible = startedActivities > 0
+            // Latar: simpan, kirim saat dibuka lagi. Layar tampil: dikirim oleh halaman crash.
+            if (!visible) runCatching { app.tunes.data.ErrorReporter.saveCrash(this, error) }
+            // Layar sedang tampil: ganti dialog bawaan Android dengan halaman Olyuno.
+            if (visible) {
+                android.util.Log.e("Olyuno", "Aplikasi berhenti", error)
+                val shown = runCatching {
+                    startActivity(
+                        android.content.Intent(this, CrashActivity::class.java)
+                            .putExtra("name", app.tunes.data.ErrorReporter.describe(error).first)
+                            .putExtra("location", app.tunes.data.ErrorReporter.describe(error).second)
+                            .addFlags(
+                            android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                        ),
+                    )
+                }.isSuccess
+                if (shown) {
+                    android.os.Process.killProcess(android.os.Process.myPid())
+                    return@setDefaultUncaughtExceptionHandler
+                }
+            }
             previous?.uncaughtException(thread, error)
         }
     }
@@ -156,8 +177,15 @@ class OlyunoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Proses halaman crash hanya butuh bahasa; jangan jalankan pekerjaan aplikasi di sana.
+        val process = runCatching { java.io.File("/proc/self/cmdline").readText().trim('\u0000') }.getOrDefault("")
+        if (process.endsWith(":crash")) {
+            app.tunes.i18n.I18n.init(this)
+            return
+        }
         installNetworkErrorGuard()
         app.tunes.ui.SystemToast.init(this)
+        app.tunes.data.ErrorReporter.sendSaved(this)
         // Samakan warna ikon di dalam app (logo, animasi pembuka, watermark) dengan ikon launcher yang aktif.
         app.tunes.data.AppIcons.init(this)
         app.tunes.i18n.I18n.init(this)

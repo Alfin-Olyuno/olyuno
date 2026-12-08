@@ -47,10 +47,10 @@ data class InfoMessage(
 val INFO_MESSAGES: List<InfoMessage> = listOf(
     InfoMessage(
         id = "welcome",
-        title = "Selamat Datang di Olyuno!",
+        title = "Selamat datang di Olyuno",
         preview = "Terima kasih sudah memakai Olyuno.",
         blocks = listOf(
-            InfoBlock.Paragraph("Halo, Olyuners!"),
+            InfoBlock.Paragraph("Halo, Olyuners."),
             InfoBlock.Paragraph("Pemutar musik yang simpel dan nyaman."),
             InfoBlock.Heading("Fitur Olyuno"),
             InfoBlock.Bullet("Temukan", "Jelajahi musik baru."),

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -154,8 +155,7 @@ fun DeviceSongsPage(
                         )
                     }
                     Spacer(Modifier.height(20.dp))
-                    // Kotak dengan sudut membulat sedang (bukan lancip, bukan pil).
-                    Button(
+                    SoftButton(
                         onClick = {
                             if (canAskAgain) {
                                 launcher.launch(AudioPermission)
@@ -172,7 +172,8 @@ fun DeviceSongsPage(
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = CircleShape,
+                        pressedScale = 0.96f,
                     ) {
                         Text(
                             "Izinkan",

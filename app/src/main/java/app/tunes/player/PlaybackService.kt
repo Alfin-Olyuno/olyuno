@@ -423,6 +423,7 @@ class PlaybackService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                PlaybackFailure.current.value = null
                 // Pindah lagu oleh service sendiri (serah-terima crossfade) diabaikan. Pindah lain (skip, seek antrean)
                 // membatalkan crossfade; pindah alami saat pudar ditangani oleh tick (langsung serah-terima).
                 if (!selfSeek) {
@@ -455,6 +456,7 @@ class PlaybackService : MediaSessionService() {
                 // Lagu sudah berjalan normal: jatah retry diisi ulang untuk gangguan berikutnya.
                 if (playbackState == Player.STATE_READY) {
                     retryCount = 0
+                    PlaybackFailure.current.value = null
                     // Kekerasan lagu baru diketahui setelah stream-nya diambil; sekarang sudah pasti ada.
                     applyNormalization()
                 }
@@ -483,10 +485,10 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                runCatching { handlePlayerError(player) }
+                runCatching { handlePlayerError(player, error) }
             }
 
-            private fun handlePlayerError(player: Player) {
+            private fun handlePlayerError(player: Player, error: PlaybackException) {
                 val id = player.currentMediaItem?.mediaId ?: return
                 if (isOffline() && !isPlayableOffline(id, downloadedIds(container.downloads))) {
                     // Lagu streaming terputus karena offline: percuma di-retry, pindah ke lagu unduhan.
@@ -511,6 +513,28 @@ class PlaybackService : MediaSessionService() {
                     container.streamResolver.invalidate(id)
                     runCatching { caches.playbackCache.removeResource("tunes://$id") }
                     player.prepare()
+                    return
+                }
+                app.tunes.data.ErrorReporter.report(this@PlaybackService, "playback", error.errorCodeName)
+                if ((application as app.tunes.OlyunoApp).appVisible.value) {
+                    // Aplikasi sedang dilihat: jeda dan biarkan pengguna memilih.
+                    player.pause()
+                    PlaybackFailure.current.value = PlaybackFailure(
+                        retry = {
+                            PlaybackFailure.current.value = null
+                            retryCount = 0
+                            container.streamResolver.invalidate(id)
+                            player.prepare()
+                            player.play()
+                        },
+                        skip = if (!player.hasNextMediaItem()) null else ({
+                            PlaybackFailure.current.value = null
+                            retryCount = 0
+                            player.seekToNextMediaItem()
+                            player.prepare()
+                            player.play()
+                        }),
+                    )
                 } else if (player.hasNextMediaItem()) {
                     // Lagu ini benar-benar tidak bisa diputar: lanjut ke berikutnya, jangan berhenti.
                     retryCount = 0

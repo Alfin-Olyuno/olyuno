@@ -78,7 +78,7 @@ fun IosDialog(
                     .fillMaxWidth()
                     .heightIn(max = 640.dp)
                     .smoothContentSize()
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(24.dp))
                     .background(windowContainer(scheme.surfaceContainerHigh)),
             ) {
                 Column(

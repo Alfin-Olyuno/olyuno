@@ -6,7 +6,21 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.MaterialTheme
@@ -107,3 +121,67 @@ private fun DrawScope.drawShapeOverlay(outline: Outline, color: Color) {
         is Outline.Generic -> drawPath(outline.path, color)
     }
 }
+
+/**
+ * Tombol dengan gerak tekan [softClickable] (mengecil, kembali dengan pegas, lapisan tipis). Bentuk dan warna sama
+ * dengan Button / FilledTonalButton / TextButton Material 3. "Animasi smooth" mati = ripple biasa yang terpotong
+ * mengikuti [shape]. Tombol lebar pakai [pressedScale] 0.98, tombol kecil 0.94 sampai 0.96.
+ */
+@Composable
+fun SoftButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = CircleShape,
+    containerColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    pressedScale: Float = 0.98f,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+    content: @Composable RowScope.() -> Unit,
+) {
+    val base = if (LocalSmoothAnim.current) {
+        modifier.softClickable(enabled = enabled, pressedScale = pressedScale, shape = shape, onClick = onClick)
+            .clip(shape).background(containerColor)
+    } else {
+        modifier.clip(shape).background(containerColor).clickable(enabled = enabled, onClick = onClick)
+    }
+    Row(
+        base.heightIn(min = 40.dp).padding(contentPadding),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
+        }
+    }
+}
+
+/** Padanan FilledTonalButton dengan gerak tekan lembut. */
+@Composable
+fun SoftTonalButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = CircleShape,
+    pressedScale: Float = 0.98f,
+    content: @Composable RowScope.() -> Unit,
+) = SoftButton(
+    onClick, modifier, enabled, shape,
+    MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer,
+    pressedScale, content = content,
+)
+
+/** Padanan TextButton dengan gerak tekan lembut. */
+@Composable
+fun SoftTextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    pressedScale: Float = 0.96f,
+    content: @Composable RowScope.() -> Unit,
+) = SoftButton(
+    onClick, modifier, enabled, CircleShape,
+    Color.Transparent,
+    if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
+    pressedScale, PaddingValues(horizontal = 12.dp, vertical = 8.dp), content,
+)

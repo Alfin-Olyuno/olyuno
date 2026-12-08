@@ -24,7 +24,7 @@ fun ConfirmDeleteDialog(
     message: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    confirmText: String = t("Oke"),
+    confirmText: String = t("Hapus"),
     dismissText: String = t("Batal"),
 ) {
     val scheme = MaterialTheme.colorScheme

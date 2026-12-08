@@ -87,7 +87,7 @@ internal fun PosterTabPhoto(state: PosterState) {
         return
     }
     Spacer(Modifier.height(6.dp))
-    PhotoSliderRow(t("Ukuran"), p.s, p.s0..maxOf(PHOTO_S_MAX, p.s0)) { p.s = it }
+    PhotoSliderRow(t("Ukuran"), p.s, PHOTO_S_MIN..maxOf(PHOTO_S_MAX, p.s0)) { p.s = it }
     PhotoSliderRow(t("Rotasi"), p.rot, -180f..180f) { p.rot = it.roundToInt().toFloat() }
     PhotoSliderRow(t("Garis tepi putih"), p.stroke, 0f..8f) { p.stroke = it.roundToInt().toFloat() }
     PhotoSliderRow(t("Bayangan"), p.shadow, 0f..30f) { p.shadow = it.roundToInt().toFloat() }

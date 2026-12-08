@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import app.tunes.i18n.t
 import kotlin.math.roundToInt
 
-private val CARD_SWATCHES = listOf(0xFF4A5C33, 0xFF35476A, 0xFF6B3A52, 0xFF2F5A5A, 0xFF222222, 0xFFE8E6DF).map { Color(it) }
+private val CARD_SWATCHES = listOf(0xFF4A5C33, 0xFF35476A, 0xFF6B3A52, 0xFF2F5A5A, 0xFF222222, 0xFFF2F2F2).map { Color(it) }
 
 @Composable
 private fun PanelLabel(text: String) {
@@ -130,7 +130,7 @@ internal fun PosterTabCard(state: PosterState) {
         }
     }
     PanelLabel(t("Posisi dan bentuk"))
-    PosterSliderRow(t("Ukuran"), c.w, c.w0..maxOf(90f, c.w0)) { c.w = it }
+    PosterSliderRow(t("Ukuran"), c.w, CARD_W_MIN..maxOf(CARD_W_MAX, c.w0)) { c.resizeKeepCenter(it, state.format.ratio) }
     PosterSliderRow(t("Rotasi"), c.rz, -180f..180f) { c.rz = it.roundToInt().toFloat() }
     PosterSliderRow(t("Miring 3D"), c.ry, -45f..45f) { c.ry = it.roundToInt().toFloat() }
     PosterSliderRow(t("Sudut"), c.corner.toFloat(), 4f..36f) { c.corner = it.roundToInt() }

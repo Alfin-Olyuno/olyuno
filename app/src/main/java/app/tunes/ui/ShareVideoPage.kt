@@ -562,8 +562,8 @@ fun ShareVideoPage(
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(50.dp)
-                        .clip(RoundedCornerShape(25.dp))
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
                         .background(if (exporting || paused) primary.copy(alpha = 0.35f) else primary)
                         .clickable {
                             when {
@@ -603,7 +603,7 @@ fun ShareVideoPage(
                 Box(
                     Modifier
                         .size(50.dp)
-                        .clip(RoundedCornerShape(25.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(
                             if (exporting || paused) {
                                 Brush.verticalGradient(listOf(primary, primary))
@@ -682,7 +682,7 @@ private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> U
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(if (on) accent else Color.Transparent)
                     .clickable { onSelect(i) }
                     .padding(vertical = 8.dp),

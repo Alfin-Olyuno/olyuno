@@ -72,7 +72,7 @@ fun TranslationStatusPill(
         exit = if (smooth) fadeOut(tween(160)) + scaleOut(tween(180), targetScale = 0.94f) +
             slideOutVertically(tween(220)) { -it - 48 } else fadeOut(tween(1)),
     ) {
-        val shape = RoundedCornerShape(22.dp)
+        val shape = RoundedCornerShape(24.dp)
         Row(
             Modifier
                 .widthIn(max = 320.dp)
@@ -105,7 +105,7 @@ fun TranslationStatusPill(
                                 t("Ketuk untuk coba lagi"),
                                 color = Color.White.copy(alpha = 0.62f),
                                 style = MaterialTheme.typography.labelSmall,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -155,4 +155,4 @@ private fun LoadingContent() {
     }
 }
 
-private val PillSurface = Color(0xFF1C1C1E).copy(alpha = 0.97f)
+private val PillSurface = Color(0xFF1C1C1C).copy(alpha = 0.97f)

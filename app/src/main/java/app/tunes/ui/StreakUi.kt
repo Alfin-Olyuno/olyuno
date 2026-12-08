@@ -228,7 +228,7 @@ internal fun WhiteCard(content: @Composable () -> Unit) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides ink) {
             Box(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(22.dp)).background(Color.White),
+                    .clip(RoundedCornerShape(24.dp)).background(Color.White),
             ) { content() }
         }
     }

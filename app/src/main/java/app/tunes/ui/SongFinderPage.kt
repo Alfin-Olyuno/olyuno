@@ -97,8 +97,8 @@ fun SongFinderPage(
     var lang by remember { mutableStateOf(prefs.getString("lang", "") ?: "") }
     var editing by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
-    // "music" = kenali lagu yang sedang berbunyi; "lyrics" = ucapkan / nyanyikan lirik.
-    var mode by remember { mutableStateOf(prefs.getString("mode", "music") ?: "music") }
+    // Pilihan Musik / Lirik dihapus: halaman ini selalu mode Musik (kode mode Lirik di bawah tidak terjangkau lagi).
+    val mode = "music"
 
     val available = remember { SpeechRecognizer.isRecognitionAvailable(context) }
     val recognizer = remember { if (available) SpeechRecognizer.createSpeechRecognizer(context) else null }
@@ -208,18 +208,6 @@ fun SongFinderPage(
         prefs.edit().putString("lang", code).apply()
     }
 
-    val chooseMode: (String) -> Unit = { picked ->
-        if (picked != mode) {
-            if (listening) runCatching { recognizer?.cancel() }
-            listening = false
-            level = 0f
-            message = null
-            vm.stopRecognize()
-            mode = picked
-            prefs.edit().putString("mode", picked).apply()
-        }
-    }
-
     SubPage(
         title = t("Kenali musik"),
         vm = vm,
@@ -228,11 +216,9 @@ fun SongFinderPage(
         onOpenPlayer = onOpenPlayer,
     ) {
         Column(Modifier.fillMaxSize().padding(top = LocalTopInset.current)) {
-        ModeSwitch(mode, chooseMode)
-        // Jarak atas sudah dipakai oleh pemilih mode di atas.
         CompositionLocalProvider(LocalTopInset provides 0.dp) {
         if (mode == "music") {
-            RecognizePanel(vm, currentId, onUseLyrics = { chooseMode("lyrics") })
+            RecognizePanel(vm, currentId)
         } else {
         val hasSearch = findState !is SearchState.Idle
         if (!hasSearch) {
@@ -305,7 +291,7 @@ fun SongFinderPage(
                                 },
                         ) {
                             Text(
-                                text = if (listening) t("Mendengarkan…") else t("Terdengar") + " · " + t("ketuk untuk mengedit"),
+                                text = if (listening) t("Mendengarkan…") else t("Terdengar") + ". " + t("Ketuk untuk mengedit"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -356,29 +342,6 @@ fun SongFinderPage(
         }
         }
         }
-        }
-    }
-}
-
-/** Pemilih mode halaman: Musik (kenali lagu) atau Lirik (suara jadi teks). */
-@Composable
-private fun ModeSwitch(selected: String, onSelect: (String) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    ) {
-        listOf("music" to t("Musik"), "lyrics" to t("Lirik")).forEach { (value, label) ->
-            val on = value == selected
-            Text(
-                label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable { onSelect(value) }
-                    .padding(horizontal = 22.dp, vertical = 8.dp),
-            )
         }
     }
 }

@@ -130,7 +130,7 @@ fun IosSwitch(
     )
     // Jalur terang (mis. putih di tampilan Hitam) → jempol gelap supaya tetap terlihat; selain itu jempol putih.
     val thumbColor by animateColorAsState(
-        if (track.luminance() > 0.6f) Color(0xFF1C1C1E) else Color.White,
+        if (track.luminance() > 0.6f) Color.Black else Color.White,
         animationSpec = if (smooth) tween(200) else snap(),
         label = "iosSwitchThumbColor",
     )

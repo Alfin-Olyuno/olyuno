@@ -187,11 +187,10 @@ fun LyricsSettingsPage(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            DropdownMenu(
+                            IosDropdownMenu(
                                 expanded = langMenu,
                                 onDismissRequest = { langMenu = false },
                                 modifier = Modifier.heightIn(max = 320.dp),
-                                shape = RoundedCornerShape(20.dp),
                             ) {
                                 Languages.all.forEach { lang ->
                                     DropdownMenuItem(
@@ -233,10 +232,9 @@ fun LyricsSettingsPage(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            DropdownMenu(
+                            IosDropdownMenu(
                                 expanded = engineMenu,
                                 onDismissRequest = { engineMenu = false },
-                                shape = RoundedCornerShape(20.dp),
                             ) {
                                 TranslationEngine.entries.forEach { e ->
                                     DropdownMenuItem(

@@ -187,7 +187,7 @@ private fun buildRecapColors(custom: Boolean, light: Boolean, cs: ColorScheme): 
         text = Color(0xFF0A0A0B), sub = Color(0xFF5C5F66), faint = Color(0xFF8E9199),
         card = Color(0xFFF2F3F6), border = Color(0x14000000), track = Color(0x14000000),
         accent = Color(0xFF0A0A0B), glow = Color(0xFF8AB4FF), glowStrength = 0.20f,
-        solid = Color(0xFF0A0A0B), onSolid = Color.White,
+        solid = Color.Black, onSolid = Color.White,
     ) else RecapColors(
         dark = true,
         bgTops = listOf(
@@ -198,7 +198,7 @@ private fun buildRecapColors(custom: Boolean, light: Boolean, cs: ColorScheme): 
         // Kartu jelas lebih terang dari latar + garis tepi tipis, supaya hitam tidak menyatu dengan hitam.
         card = Color(0xFF1C1D21), border = Color(0x24FFFFFF), track = Color(0x24FFFFFF),
         accent = Color(0xFFFFFFFF), glow = Color(0xFFFFFFFF), glowStrength = 0.07f,
-        solid = Color(0xFFFFFFFF), onSolid = Color(0xFF0A0A0B),
+        solid = Color(0xFFFFFFFF), onSolid = Color.Black,
     )
 }
 
@@ -590,7 +590,7 @@ private fun RecapSongs(items: List<Triple<String, String?, Int>>, active: Boolea
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("${i + 1}", color = rc.faint, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(26.dp))
-                Artwork(url = thumb, modifier = Modifier.size(50.dp), shape = RoundedCornerShape(11.dp))
+                Artwork(url = thumb, modifier = Modifier.size(50.dp), shape = RoundedCornerShape(12.dp))
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(title, color = rc.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(artist, color = rc.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
