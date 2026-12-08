@@ -1331,7 +1331,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
 
     fun queueArtist(ref: CollectionRef) = withArtistSongs(ref) {
         addAllToQueue(it)
-        _messages.tryEmit(t("Lagu %s ditambahkan ke antrean", ref.title))
+        app.tunes.ui.SystemToast.show(t("Lagu %s ditambahkan ke antrean", ref.title))
     }
 
     fun toggleFollow(ref: CollectionRef) {
@@ -1497,7 +1497,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             } catch (e: Exception) {
                 null
             }
-            if (saved != null) store(saved) else _messages.tryEmit(t("Foto tidak bisa dipakai."))
+            if (saved != null) store(saved) else app.tunes.ui.SystemToast.show(t("Foto tidak bisa dipakai."))
         }
     }
 
@@ -1637,7 +1637,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                 if (f != null) {
                     if (announce || switching) _messages.tryEmit(f)
                 } else if (announce) {
-                    _messages.tryEmit(t("Tersimpan ke akun"))
+                    app.tunes.ui.SystemToast.show(t("Tersimpan ke akun"))
                 }
             }
         }
@@ -1923,7 +1923,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         if (n.isEmpty()) return
         viewModelScope.launch {
             container.playlists.create(n, songs)
-            _messages.tryEmit(t("Playlist \"%s\" dibuat", n))
+            app.tunes.ui.SystemToast.show(t("Playlist \"%s\" dibuat", n))
         }
     }
 
@@ -2026,7 +2026,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     /** Lepas tautan playlist ke YouTube Music (hanya di Olyuno; playlist di akun tidak dihapus). */
     fun unlinkPlaylist(id: Long) {
         container.playlistLinks.remove(id)
-        _messages.tryEmit(t("Tautan ke YouTube Music dilepas"))
+        app.tunes.ui.SystemToast.show(t("Tautan ke YouTube Music dilepas"))
     }
 
     fun removeFromPlaylist(id: Long, videoId: String) {

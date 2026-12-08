@@ -1278,6 +1278,7 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "Tampilkan" to "Show",
     "Progress dan waktu" to "Progress and time",
     "Tombol kontrol" to "Control buttons",
+    "Kilau dan titik terang" to "Shine and bright dot",
     "Reset miring" to "Reset tilt",
     "Gaya ke semua" to "Apply style to all",
     "Hapus kartu" to "Delete card",

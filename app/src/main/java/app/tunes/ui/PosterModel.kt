@@ -21,6 +21,9 @@ internal enum class CardStyle { Glass, Solid }
 /** Lebar awal kartu (persen dari lebar poster 9:16; ukuran kartu tetap sama di semua format). */
 internal const val CARD_W = 36f
 
+/** Kartu poster diperkecil ke 75% dari ukuran awal; pusat kartu tetap di tempat yang sama. */
+internal const val CARD_SCALE = 0.75f
+
 /** Penempatan awal satu kartu: x, y dalam persen poster; rotasi dalam derajat; w dalam persen. */
 internal data class CardPlace(val x: Float, val y: Float, val rz: Float, val rx: Float, val ry: Float, val w: Float = CARD_W)
 
@@ -42,6 +45,8 @@ internal class PosterCard(val song: SongItem) {
     var corner by mutableIntStateOf(14)
     var showProgress by mutableStateOf(true)
     var showControls by mutableStateOf(false)
+    /** Tampilan realistis: kilap, tepi bercahaya, dan titik terang di kanan atas. */
+    var shine by mutableStateOf(true)
 
     /** Ukuran terukur (px, sebelum rotasi); dipakai untuk posisi handle putar/ukuran. */
     var wPx by mutableFloatStateOf(0f)
@@ -56,7 +61,14 @@ internal class PosterCard(val song: SongItem) {
 
 /** Tata letak awal kartu untuk [n] lagu (1..5), sama dengan preview. */
 internal fun posterPlaces(layout: PosterLayout, n: Int, format: PosterFormat): List<CardPlace> =
-    if (format == PosterFormat.Story) storyPlaces(layout, n) else gridPlaces(layout, n, format.ratio)
+    shrinkPlaces(if (format == PosterFormat.Story) storyPlaces(layout, n) else gridPlaces(layout, n, format.ratio), format.ratio)
+
+/** Kecilkan kartu ke [CARD_SCALE] dengan pusat tetap. Satuan tinggi poster = 1; lebar kartu = 9/16 * w/100, tinggi kartu ≈ 1,3 x lebar. */
+private fun shrinkPlaces(list: List<CardPlace>, ratio: Float): List<CardPlace> = list.map { p ->
+    val w2 = p.w * CARD_SCALE
+    val dw = 9f / 16f * (p.w - w2) / 100f
+    p.copy(x = p.x + dw / 2f / ratio * 100f, y = p.y + dw * 1.3f / 2f * 100f, w = w2)
+}
 
 /** 4:5 dan 1:1: kartu disusun per baris supaya mengisi kanvas yang lebih lebar. */
 private fun gridPlaces(layout: PosterLayout, n: Int, ratio: Float): List<CardPlace> {

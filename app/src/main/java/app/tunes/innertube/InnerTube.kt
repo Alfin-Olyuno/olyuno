@@ -247,7 +247,7 @@ class InnerTube(
                 if (video && hasAnyVideo(root)) sawVideo = true
                 if (candidates.isEmpty()) {
                     if (video) noVideo = true
-                    report += "${client.name}: " + if (video && hasAnyVideo(root)) "video ada tapi bukan progresif" else "tanpa URL"
+                    report += "${client.name}: " + if (video && hasAnyVideo(root)) "video ada tapi tidak ada URL yang cocok" else "tanpa URL"
                     continue
                 }
                 for (c in candidates) {
@@ -344,12 +344,23 @@ class InnerTube(
             .sortedBy { it["bitrate"].int ?: 0 }
             .map(::toStream)
 
-        // Mode video: hanya format progresif (ada gambarnya, lolos tanpa PO token), resolusi/bitrate tertinggi dulu.
-        if (video) return sd["formats"].objects()
-            .filter { it["url"].text != null && it["mimeType"].text?.startsWith("video/") == true }
-            .sortedByDescending { it["bitrate"].int ?: 0 }
-            .map(::toStream)
-            .take(2)
+        // Mode video: suaranya tidak dipakai, jadi video-only (adaptif) juga bisa. Urutan: progresif dulu,
+        // lalu adaptif MP4/H.264 sampai 720p (paling tajam dulu).
+        if (video) {
+            val muxed = sd["formats"].objects()
+                .filter { it["url"].text != null && it["mimeType"].text?.startsWith("video/") == true }
+                .sortedByDescending { it["bitrate"].int ?: 0 }
+                .take(2)
+            val videoOnly = sd["adaptiveFormats"].objects()
+                .filter {
+                    val mime = it["mimeType"].text.orEmpty()
+                    it["url"].text != null && mime.startsWith("video/mp4") && mime.contains("avc1") &&
+                        (it["height"].int ?: 0) in 1..720
+                }
+                .sortedByDescending { it["height"].int ?: 0 }
+                .take(2)
+            return (muxed + videoOnly).map(::toStream)
+        }
 
         // Probe hanya audio terbaik (kalau 403, yang lain di grup yang sama hampir pasti ikut 403).
         return adaptive.take(2) + progressive

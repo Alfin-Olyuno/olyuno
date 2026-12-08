@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.FormatColorFill
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Smartphone
@@ -210,7 +209,7 @@ fun AppearancePage(
             MenuGroup {
                 // Background tampilan lirik [toggle]: nyala = latar thumbnail; mati = panel warna di sekitar teks lirik.
                 MenuRow(
-                    leading = { MenuBadge(Icons.Rounded.Lyrics) },
+                    leading = { MenuBadge(LyricsBubbleIcon) },
                     label = t("Background tampilan lirik"),
                     checked = lyricsBg,
                     onChange = vm::setLyricsBg,

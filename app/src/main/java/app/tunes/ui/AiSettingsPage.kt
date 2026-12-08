@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +76,7 @@ fun AiSettingsPage(
                 )
                 MenuDivider()
                 MenuRow(
-                    leading = { MenuBadge(Icons.Rounded.DeleteOutline) },
+                    leading = { MenuBadge(Icons.Rounded.Delete) },
                     label = t("Hapus riwayat Olyuno AI"),
                     description = if (history.isEmpty()) t("Belum ada obrolan tersimpan") else t("%d obrolan tersimpan", history.size),
                     dimmed = history.isEmpty(),

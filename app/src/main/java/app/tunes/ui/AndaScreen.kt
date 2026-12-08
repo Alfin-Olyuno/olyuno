@@ -27,8 +27,6 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Insights
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Settings
@@ -144,9 +142,9 @@ fun AndaScreen(
             MenuDivider()
             MenuItem(Icons.Rounded.Insights, t("Statistik & Recap"), onOpenStats)
             MenuDivider()
-            MenuItem(Icons.Rounded.LocalFireDepartment, t("Streak"), onOpenStreak)
+            MenuItem(FlameIcon, t("Streak"), onOpenStreak)
             MenuDivider()
-            MenuItem(Icons.Rounded.EmojiEvents, t("Lencana"), onOpenBadges)
+            MenuItem(MedalIcon, t("Lencana"), onOpenBadges)
             MenuDivider()
             MenuItem(Icons.Rounded.Equalizer, t("Ekualiser"), onOpenEqualizer)
         }

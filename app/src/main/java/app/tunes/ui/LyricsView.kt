@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -139,7 +138,7 @@ fun LyricsView(
         when (s) {
             LyricsState.Loading -> LyricsSkeleton()
             LyricsState.NotFound -> LyricsMessage(
-                Icons.Rounded.Lyrics, t("Lirik belum tersedia"), t("Belum ada lirik untuk lagu ini."),
+                LyricsBubbleIcon, t("Lirik belum tersedia"), t("Belum ada lirik untuk lagu ini."),
             )
             LyricsState.Instrumental -> LyricsMessage(
                 Icons.Rounded.MusicNote, t("Instrumental"), t("Lagu ini tidak memiliki lirik."),

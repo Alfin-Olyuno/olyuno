@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,7 +46,7 @@ fun ShareChoiceSheet(
         IosCard {
             IosCardTitle(t("Bagikan"))
             IosActionRow(t("Bagikan lagu"), Icons.Rounded.MusicNote, onClick = onShareMusic)
-            IosActionRow(t("Bagikan lirik"), Icons.Rounded.Lyrics, onClick = onShareLyrics)
+            IosActionRow(t("Bagikan lirik"), LyricsBubbleIcon, onClick = onShareLyrics)
             IosActionRow(t("Bagikan video"), Icons.Rounded.PlayCircle, onClick = onShareVideo)
         }
     }

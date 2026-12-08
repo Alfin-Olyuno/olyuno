@@ -399,17 +399,23 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
             .shadow(em * 2.4f, shape, ambientColor = Color.Black, spotColor = lerp(tint, Color.Black, 0.45f))
             .clip(shape)
             .then(base)
+            .then(if (c.shine) Modifier.cardShine(em, em * (c.corner / 10f), light) else Modifier)
             .padding(em * 1.2f),
     ) {
+        val coverR = em * (c.corner / 10f) * 0.55f
+        val coverShape = RoundedCornerShape(coverR)
+        val coverMod = Modifier.fillMaxWidth().aspectRatio(1f).let {
+            if (c.shine) it.shadow(em * 0.5f, coverShape).clip(coverShape).coverShine(coverR) else it.clip(coverShape)
+        }
         if (artBitmap != null) {
             Image(
                 bitmap = artBitmap.asImageBitmap(),
                 contentDescription = null,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(em * (c.corner / 10f) * 0.55f)),
+                modifier = coverMod,
             )
         } else {
-            Artwork(c.song.thumbnail, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(em * (c.corner / 10f) * 0.55f))
+            Artwork(c.song.thumbnail, coverMod, coverShape)
         }
         Spacer(Modifier.height(em * 1.0f))
         Text(

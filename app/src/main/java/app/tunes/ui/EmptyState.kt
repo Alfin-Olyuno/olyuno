@@ -17,14 +17,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.outlined.PersonAddAlt
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.PersonAddAlt
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,16 +53,16 @@ enum class EmptyKind(
     val action: String?,
     val tab: Int,
 ) {
-    Liked(Icons.Outlined.FavoriteBorder, "Belum ada lagu Disukai", "Ketuk tombol suka di lagu mana pun, nanti tersimpan di sini.", "Cari lagu", 1),
-    History(Icons.Outlined.History, "Riwayat masih kosong", "Lagu yang kamu putar akan muncul di sini.", "Mulai memutar", 0),
-    Downloads(Icons.Outlined.Download, "Belum ada unduhan", "Unduh lagu untuk didengar tanpa internet.", "Jelajahi lagu", 0),
-    PlaylistSongs(Icons.Outlined.LibraryMusic, "Playlist ini masih kosong", "Tambahkan lagu lewat menu titik tiga.", null, -1),
-    Artists(Icons.Outlined.PersonAddAlt, "Belum ada artis diikuti", "Artis yang kamu ikuti akan muncul di sini.", "Cari artis", 1),
-    DeviceSongs(Icons.Outlined.PhoneAndroid, "Tidak ada lagu di perangkat", "Lagu yang tersimpan di HP akan muncul di sini.", null, -1),
-    NoResults(Icons.Outlined.SearchOff, "Tidak ada hasil", "Belum ketemu yang cocok.", null, -1),
-    NoSongs(Icons.Outlined.LibraryMusic, "Tidak ada lagu di sini", "", null, -1),
-    SearchHistory(Icons.Outlined.History, "Belum ada riwayat pencarian", "", null, -1),
-    Error(Icons.Outlined.CloudOff, "Gagal memuat", "Terjadi masalah saat memuat.", "Coba lagi", -1),
+    Liked(Icons.Rounded.FavoriteBorder, "Belum ada lagu Disukai", "Ketuk tombol suka di lagu mana pun, nanti tersimpan di sini.", "Cari lagu", 1),
+    History(Icons.Rounded.History, "Riwayat masih kosong", "Lagu yang kamu putar akan muncul di sini.", "Mulai memutar", 0),
+    Downloads(Icons.Rounded.Download, "Belum ada unduhan", "Unduh lagu untuk didengar tanpa internet.", "Jelajahi lagu", 0),
+    PlaylistSongs(Icons.Rounded.LibraryMusic, "Playlist ini masih kosong", "Tambahkan lagu lewat menu titik tiga.", null, -1),
+    Artists(Icons.Rounded.PersonAddAlt, "Belum ada artis diikuti", "Artis yang kamu ikuti akan muncul di sini.", "Cari artis", 1),
+    DeviceSongs(Icons.Rounded.PhoneAndroid, "Tidak ada lagu di perangkat", "Lagu yang tersimpan di HP akan muncul di sini.", null, -1),
+    NoResults(Icons.Rounded.SearchOff, "Tidak ada hasil", "Belum ketemu yang cocok.", null, -1),
+    NoSongs(Icons.Rounded.LibraryMusic, "Tidak ada lagu di sini", "", null, -1),
+    SearchHistory(Icons.Rounded.History, "Belum ada riwayat pencarian", "", null, -1),
+    Error(Icons.Rounded.CloudOff, "Gagal memuat", "Terjadi masalah saat memuat.", "Coba lagi", -1),
 }
 
 private val RiseEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)

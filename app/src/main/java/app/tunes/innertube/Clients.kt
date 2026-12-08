@@ -65,20 +65,20 @@ object Clients {
     )
 
     /**
-     * Client visionOS (dipakai NewPipe/Spotube sebagai jalan keluar dari 403 SABR di ANDROID/IOS).
-     * Nilai versi belum diverifikasi di perangkat; kalau ditolak, resolver lanjut ke client berikutnya.
+     * Client visionOS: tidak butuh PO Token dan memberi URL langsung (audio dan video adaptif,
+     * tanpa format progresif). Nilai mengikuti yt-dlp INNERTUBE_CLIENTS['visionos'] (Des 2026).
      */
     val VISIONOS = ClientConfig(
         name = "VISIONOS",
-        version = "0.1",
+        version = "1.02",
         id = 101,
-        userAgent = "com.google.ios.youtube/20.10.4 (RealityDevice14,1; U; CPU iOS 17_0 like Mac OS X;)",
-        host = "youtubei.googleapis.com",
+        userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 " +
+            "(KHTML, like Gecko) Version/26.0 Safari/605.1.15",
         extra = mapOf(
             "deviceMake" to JsonPrimitive("Apple"),
-            "deviceModel" to JsonPrimitive("RealityDevice14,1"),
+            "deviceModel" to JsonPrimitive("RealityDevice17,1"),
             "osName" to JsonPrimitive("visionOS"),
-            "osVersion" to JsonPrimitive("1.3.21O771"),
+            "osVersion" to JsonPrimitive("26.5.23O471"),
         ),
     )
 

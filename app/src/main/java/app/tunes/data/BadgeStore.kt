@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Calendar
 
-enum class BadgeIcon { Flame, Note, Wave, Moon, Sun, Compass, Lyrics, Playlist, Heart, Spark }
+enum class BadgeIcon { FlameSmall, FlameMedium, FlameLarge, Note, Notes, Moon, Sunrise, CompassFilled, LyricNote, Playlist, Heart, Spark }
 
 /** Satu lencana. [group]: 0 Streak, 1 Mendengar, 2 Jelajah. Teks dalam bahasa Indonesia, diterjemahkan lewat t(). */
 class BadgeDef(
@@ -221,15 +221,15 @@ class BadgeStore(context: Context, private val streakLongest: () -> Int) {
         private const val AI_CAP = 20
 
         val DEFS: List<BadgeDef> = listOf(
-            BadgeDef("streak7", 0, "Seminggu penuh", "Dengar musik 7 hari berturut-turut.", 7.0, "hari", BadgeIcon.Flame),
-            BadgeDef("streak30", 0, "Sebulan konsisten", "Jaga streak sampai 30 hari.", 30.0, "hari", BadgeIcon.Flame),
-            BadgeDef("streak100", 0, "Seratus hari", "Streak 100 hari tanpa putus.", 100.0, "hari", BadgeIcon.Flame),
+            BadgeDef("streak7", 0, "Seminggu penuh", "Dengar musik 7 hari berturut-turut.", 7.0, "hari", BadgeIcon.FlameSmall),
+            BadgeDef("streak30", 0, "Sebulan konsisten", "Jaga streak sampai 30 hari.", 30.0, "hari", BadgeIcon.FlameMedium),
+            BadgeDef("streak100", 0, "Seratus hari", "Streak 100 hari tanpa putus.", 100.0, "hari", BadgeIcon.FlameLarge),
             BadgeDef("songs100", 1, "Mulai berlayar", "Dengar 100 lagu sampai selesai.", 100.0, "lagu", BadgeIcon.Note),
-            BadgeDef("songs500", 1, "Lima ratus lagu", "Dengar 500 lagu sampai selesai.", 500.0, "lagu", BadgeIcon.Wave),
+            BadgeDef("songs500", 1, "Lima ratus lagu", "Dengar 500 lagu sampai selesai.", 500.0, "lagu", BadgeIcon.Notes),
             BadgeDef("night", 1, "Pendengar malam", "10 jam musik antara pukul 22.00 dan 04.00.", 10.0, "jam", BadgeIcon.Moon),
-            BadgeDef("morning", 1, "Pagi bersemangat", "Putar lagu pukul 04.00 sampai 07.00 selama 14 hari.", 14.0, "hari", BadgeIcon.Sun),
-            BadgeDef("genres", 2, "Penjelajah genre", "Buka 10 genre cepat yang berbeda.", 10.0, "genre", BadgeIcon.Compass),
-            BadgeDef("lyrics", 2, "Pemburu lirik", "Buka layar lirik di 50 lagu berbeda.", 50.0, "lagu", BadgeIcon.Lyrics),
+            BadgeDef("morning", 1, "Pagi bersemangat", "Putar lagu pukul 04.00 sampai 07.00 selama 14 hari.", 14.0, "hari", BadgeIcon.Sunrise),
+            BadgeDef("genres", 2, "Penjelajah genre", "Buka 10 genre cepat yang berbeda.", 10.0, "genre", BadgeIcon.CompassFilled),
+            BadgeDef("lyrics", 2, "Pemburu lirik", "Buka layar lirik di 50 lagu berbeda.", 50.0, "lagu", BadgeIcon.LyricNote),
             BadgeDef("playlists", 2, "Kolektor playlist", "Buat atau impor 5 playlist.", 5.0, "playlist", BadgeIcon.Playlist),
             BadgeDef("liked", 2, "Penyuka setia", "Beri love pada 100 lagu.", 100.0, "lagu", BadgeIcon.Heart),
             BadgeDef("ai", 2, "Tanya AI", "Ajukan 10 pertanyaan ke Olyuno AI.", 10.0, "pertanyaan", BadgeIcon.Spark),

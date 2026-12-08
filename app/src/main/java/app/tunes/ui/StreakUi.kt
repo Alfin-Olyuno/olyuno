@@ -214,7 +214,7 @@ fun StreakPage(
 
 /** Kartu putih asli di halaman Streak: tidak ikut warna Tampilan, jadi isinya selalu memakai teks gelap. */
 @Composable
-private fun WhiteCard(content: @Composable () -> Unit) {
+internal fun WhiteCard(content: @Composable () -> Unit) {
     val ink = Color(0xFF0E0E10)
     MaterialTheme(
         colorScheme = MaterialTheme.colorScheme.copy(

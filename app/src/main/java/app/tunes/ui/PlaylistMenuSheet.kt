@@ -56,7 +56,7 @@ fun PlaylistMenuSheet(
                 SheetMenuItem(t("Acak"), Icons.Rounded.Shuffle) { vm.playList(songs.shuffled(), 0); dismiss() }
                 SheetMenuItem(t("Tambah semua ke antrean"), Icons.Rounded.QueueMusic) {
                     vm.addAllToQueue(songs)
-                    TopMessages.show(t("%d lagu ditambahkan ke antrean", songs.size))
+                    SystemToast.show(t("%d lagu ditambahkan ke antrean", songs.size))
                     dismiss()
                 }
             }

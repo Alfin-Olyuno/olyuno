@@ -19,20 +19,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.Subject
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -54,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
@@ -63,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tunes.MainViewModel
 import app.tunes.data.BadgeIcon
@@ -74,11 +70,14 @@ import app.tunes.player.PlayerState
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.launch
 
 /**
- * Halaman Lencana (tab Anda). Daftar per kelompok (Streak, Mendengar, Jelajah); tiap baris = medali bercincin progres
- * + nama + deskripsi + status. Lencana yang diraih berisi penuh dengan warna kebalikan tema (sama seperti tombol Olyuno).
+ * Halaman Lencana (tab Anda). Daftar per kelompok (Streak, Mendengar, Jelajah) dalam kartu putih seperti halaman Streak;
+ * tiap baris = medali + nama + deskripsi + status, dipisah garis penuh. Lencana yang diraih berupa segel bergerigi hitam.
  * Ketuk baris = sheet detail dengan progres dan tombol Bagikan.
  */
 @Composable
@@ -112,7 +111,7 @@ fun BadgesPage(
                 shown += vis.size
                 item(key = "g$g") {
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 4.dp),
+                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(t(groupNames[g]), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -123,7 +122,16 @@ fun BadgesPage(
                         )
                     }
                 }
-                items(vis, key = { it.def.id }) { b -> BadgeRow(b, locale) { openId = b.def.id } }
+                item(key = "c$g") {
+                    WhiteCard {
+                        Column(Modifier.fillMaxWidth()) {
+                            vis.forEachIndexed { i, b ->
+                                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)))
+                                BadgeRow(b, locale) { openId = b.def.id }
+                            }
+                        }
+                    }
+                }
             }
             if (shown == 0) {
                 item(key = "empty") {
@@ -182,13 +190,13 @@ private fun BadgeRow(b: BadgeProgress, locale: Locale, onClick: () -> Unit) {
             .fillMaxWidth()
             .pressScale(source, 0.97f)
             .pressClickable(source, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Medal(b, 62.dp, 26.dp)
-        Spacer(Modifier.width(16.dp))
+        Medal(b, 52.dp, 22.dp, fill = Color(0xFF0E0E10), glyph = Color.White)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(t(b.def.name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(t(b.def.name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Text(t(b.def.desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             Text(
@@ -201,10 +209,15 @@ private fun BadgeRow(b: BadgeProgress, locale: Locale, onClick: () -> Unit) {
     }
 }
 
-/** Medali: cincin progres (biru langit) kalau belum diraih; isian penuh warna kebalikan tema kalau sudah. */
+/**
+ * Medali: cincin progres (biru langit) kalau belum diraih; segel bergerigi berisian penuh kalau sudah.
+ * [fill]/[glyph] dipakai di kartu putih (selalu hitam/putih); kosong = warna kebalikan tema.
+ */
 @Composable
-private fun Medal(b: BadgeProgress, dim: Dp, iconDim: Dp) {
+private fun Medal(b: BadgeProgress, dim: Dp, iconDim: Dp, fill: Color? = null, glyph: Color? = null) {
     val solid = solidColors()
+    val sealColor = fill ?: solid.container
+    val glyphColor = glyph ?: solid.content
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     val arc = arcColor()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -215,7 +228,19 @@ private fun Medal(b: BadgeProgress, dim: Dp, iconDim: Dp) {
             val box = Size(this.size.width - w, this.size.height - w)
             val tl = Offset(w / 2, w / 2)
             if (b.done) {
-                drawCircle(solid.container)
+                val s = this.size.minDimension
+                val seal = Path()
+                val n = 120
+                for (k in 0 until n) {
+                    val a = k * 2.0 * PI / n
+                    val r = s * (0.48f - 0.016f * (1f + cos(a * 14).toFloat()))
+                    val x = s / 2 + r * cos(a).toFloat()
+                    val y = s / 2 + r * sin(a).toFloat()
+                    if (k == 0) seal.moveTo(x, y) else seal.lineTo(x, y)
+                }
+                seal.close()
+                drawPath(seal, sealColor)
+                drawCircle(glyphColor.copy(alpha = 0.28f), radius = s * 0.37f, style = Stroke(s * 0.016f))
             } else {
                 drawArc(track, 0f, 360f, false, topLeft = tl, size = box, style = Stroke(w))
                 if (b.fraction > 0f) {
@@ -223,7 +248,7 @@ private fun Medal(b: BadgeProgress, dim: Dp, iconDim: Dp) {
                 }
             }
         }
-        Icon(iconFor(b.def.icon), null, Modifier.size(iconDim), tint = if (b.done) solid.content else muted)
+        Icon(iconFor(b.def.icon), null, Modifier.size(iconDim), tint = if (b.done) glyphColor else muted)
     }
 }
 
@@ -232,13 +257,15 @@ private fun arcColor(): Color =
     if (MaterialTheme.colorScheme.onSurface.luminance() < 0.5f) Color(0xFF2F8FE0) else Color(0xFF5AB4F0)
 
 private fun iconFor(i: BadgeIcon): ImageVector = when (i) {
-    BadgeIcon.Flame -> Icons.Rounded.LocalFireDepartment
+    BadgeIcon.FlameSmall -> FlameSmallIcon
+    BadgeIcon.FlameMedium -> FlameMediumIcon
+    BadgeIcon.FlameLarge -> FlameLargeIcon
     BadgeIcon.Note -> Icons.Rounded.MusicNote
-    BadgeIcon.Wave -> Icons.Rounded.GraphicEq
+    BadgeIcon.Notes -> NotesIcon
     BadgeIcon.Moon -> MoonCloudIcon
-    BadgeIcon.Sun -> Icons.Rounded.WbSunny
-    BadgeIcon.Compass -> Icons.Rounded.Explore
-    BadgeIcon.Lyrics -> Icons.Rounded.Subject
+    BadgeIcon.Sunrise -> SunriseIcon
+    BadgeIcon.CompassFilled -> CompassFilledIcon
+    BadgeIcon.LyricNote -> LyricNoteIcon
     BadgeIcon.Playlist -> Icons.Rounded.PlaylistAdd
     BadgeIcon.Heart -> Icons.Rounded.Favorite
     BadgeIcon.Spark -> OlyunoAiIcon
