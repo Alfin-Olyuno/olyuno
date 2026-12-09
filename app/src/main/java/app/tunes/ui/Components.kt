@@ -112,7 +112,7 @@ fun formatTime(ms: Long): String {
 fun Artwork(
     url: String?,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(14.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
 ) {
     val context = LocalContext.current
     var loading by remember(url) { mutableStateOf(url != null) }
@@ -175,7 +175,7 @@ fun SongRow(
             .staggerIn(enterIndex, enterStepMs)
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(highlight)
             .softClickable(pressedScale = 0.985f, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
@@ -216,8 +216,8 @@ fun SongRow(
                 modifier = Modifier.padding(12.dp),
             )
         } else if (menu != null) {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = t("Menu"))
+            SmoothIconButton(onClick = { menuOpen = true }) {
+                Icon(IosIcons.Ellipsis, contentDescription = t("Menu"))
             }
             if (menuOpen) {
                 SongMenuSheet(song = song, onDismiss = { menuOpen = false }) { dismiss ->
@@ -242,14 +242,14 @@ fun SongMenu(vm: MainViewModel, song: SongItem, dismiss: () -> Unit) {
         .collectAsStateWithLifecycle(initialValue = false)
     SheetMenuItem(
         if (liked) t("Batal suka") else t("Suka"),
-        if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+        if (liked) IosIcons.HeartFilled else IosIcons.Heart,
     ) { vm.toggleLike(song); dismiss() }
     if (!song.isLocal) {
         val downloaded by remember(song.videoId) { vm.isDownloaded(song.videoId) }
             .collectAsStateWithLifecycle(initialValue = false)
         SheetMenuItem(
             if (downloaded) t("Hapus unduhan") else t("Unduh"),
-            if (downloaded) Icons.Rounded.Delete else Icons.Rounded.Download,
+            if (downloaded) IosIcons.Delete else Icons.Rounded.Download,
             destructive = downloaded,
         ) {
             if (downloaded) vm.removeDownload(song) else vm.download(song)
@@ -270,7 +270,7 @@ fun MiniPlayer(
     // Kartu melayang: ada jarak ke tepi dan ke bilah navigasi di bawahnya.
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         // Kaca: latar transparan; blur + lapisan tipis digambar oleh Modifier.glass.
         color = if (glass.enabled) androidx.compose.ui.graphics.Color.Transparent
         else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -279,7 +279,7 @@ fun MiniPlayer(
             .fillMaxWidth()
             .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)
             .glass(
-                RoundedCornerShape(24.dp),
+                RoundedCornerShape(28.dp),
                 glassBase(MaterialTheme.colorScheme.surfaceContainerHigh).copy(alpha = GLASS_ALPHA),
                 glass,
             ),
@@ -683,7 +683,7 @@ internal fun PlayButtonContent(mode: PlayButtonMode, iconSize: androidx.compose.
     ) { m ->
         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Icon(
-                if (m == PlayButtonMode.Pause) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                if (m == PlayButtonMode.Pause) IosIcons.Pause else IosIcons.Play,
                 contentDescription = null,
                 modifier = if (iconSize != null) Modifier.size(iconSize) else Modifier,
             )
@@ -711,7 +711,7 @@ fun PlayPauseIcon(playing: Boolean, modifier: Modifier = Modifier, tint: Color =
         label = "playPauseIcon",
     ) { p ->
         Icon(
-            if (bold) (if (p) BoldIcons.Pause else BoldIcons.Play) else if (p) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            if (bold) (if (p) BoldIcons.Pause else BoldIcons.Play) else if (p) IosIcons.Pause else IosIcons.Play,
             contentDescription = if (p) t("Jeda") else t("Putar"),
             modifier = modifier,
             tint = tint,
@@ -766,7 +766,7 @@ fun LikedIcon(liked: Boolean, settled: Boolean = true, iconSize: androidx.compos
             label = "likedIcon",
         ) { isLiked ->
             Icon(
-                if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                if (isLiked) IosIcons.HeartFilled else IosIcons.Heart,
                 contentDescription = t("Suka"),
                 modifier = if (iconSize != null) Modifier.size(iconSize) else Modifier,
                 tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -779,9 +779,9 @@ fun LikedIcon(liked: Boolean, settled: Boolean = true, iconSize: androidx.compos
 /** Tombol "Coba lagi" dengan ikon panah melingkar, dipakai di semua halaman yang gagal dimuat. */
 @androidx.compose.runtime.Composable
 fun RetryTextButton(onClick: () -> Unit) {
-    androidx.compose.material3.TextButton(onClick = onClick) {
+    SoftTextButton(onClick = onClick) {
         androidx.compose.material3.Icon(
-            androidx.compose.material.icons.Icons.Rounded.Refresh,
+            IosIcons.Refresh,
             contentDescription = null,
             modifier = androidx.compose.ui.Modifier.size(18.dp),
         )

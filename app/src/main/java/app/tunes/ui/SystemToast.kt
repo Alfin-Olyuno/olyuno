@@ -10,8 +10,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
 /**
- * Toast bawaan perangkat untuk kabar hasil sebuah aksi (disimpan, disalin, gagal, tidak ada aplikasi).
- * Kabar status dan petunjuk yang terkait layar tetap memakai banner Olyuno ([TopMessages]).
+ * Toast bawaan perangkat untuk hasil aksi yang selesai (disimpan, disalin, ditambahkan, gagal) dan
+ * pesan yang harus tetap tampil saat aplikasi di latar belakang. Proses, petunjuk layar, status, dan
+ * pesan yang butuh tindakan memakai banner Olyuno ([TopMessages]). Semua teks diakhiri titik,
+ * kecuali yang berakhir …, ? atau !.
  * Aman dipanggil dari thread mana pun; toast baru menggantikan yang lama supaya tidak mengantre.
  */
 object SystemToast {

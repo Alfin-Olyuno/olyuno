@@ -125,7 +125,7 @@ fun PlaybackSettingsPage(
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        IosIcons.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -139,64 +139,56 @@ fun PlaybackSettingsPage(
                     onChange = vm::setSleepFade,
                 )
             }
-            // Transisi antar lagu: durasi hanya tampil saat Pudar antar lagu nyala.
+            // Crossfade: saklar di atas. Mati = tidak ada yang lain; nyala = durasi dan "Crossfade saat skip" muncul.
             SectionTitle(t("Crossfade"))
             MenuGroup {
-                val crossfadeValue = if (crossfade) crossfadeSec else 0
-                Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(24.dp))
-                        Text(
-                            t("Pudar antar lagu"),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f).padding(start = 16.dp),
-                        )
-                        Text(
-                            if (crossfadeValue == 0) t("Mati") else t("%d detik", crossfadeValue),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (crossfadeValue == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    CleanSlider(
-                        value = crossfadeValue.toFloat(),
-                        valueLabel = { if (it.roundToInt() == 0) t("Mati") else t("%d detik", it.roundToInt()) },
-                        onValueChange = {
-                            val v = it.roundToInt()
-                            if (v == 0) {
-                                if (crossfade) vm.setCrossfade(false)
-                            } else {
-                                vm.setCrossfadeSec(v)
-                                if (!crossfade) vm.setCrossfade(true)
-                            }
-                        },
-                        valueRange = 0f..12f,
-                        steps = 11,
-                    )
-                    Row(Modifier.fillMaxWidth()) {
-                        Text(
-                            t("Mati"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            t("%d detik", 12),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(
-                        t("Lagu berganti dengan transisi saling memudar."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-                SmoothVisibility(visible = crossfadeValue > 0) {
+                SwitchMenuRow(
+                    leading = { MenuBadge(Icons.Rounded.SwapHoriz) },
+                    label = t("Crossfade"),
+                    description = t("Lagu berganti dengan transisi saling memudar."),
+                    checked = crossfade,
+                    onChange = vm::setCrossfade,
+                )
+                SmoothVisibility(visible = crossfade) {
                     Column {
                         MenuDivider()
+                        Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    t("Pudar antar lagu"),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    t("%d detik", crossfadeSec),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            CleanSlider(
+                                value = crossfadeSec.toFloat(),
+                                valueLabel = { t("%d detik", it.roundToInt()) },
+                                onValueChange = { vm.setCrossfadeSec(it.roundToInt()) },
+                                valueRange = 1f..12f,
+                                steps = 10,
+                            )
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(
+                                    t("%d detik", 1),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    t("%d detik", 12),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        MenuDivider()
                         SwitchMenuRow(
-                            leading = { MenuBadge(Icons.Rounded.SkipNext) },
+                            leading = { MenuBadge(IosIcons.SkipNext) },
                             label = t("Crossfade saat skip"),
                             description = t("Tombol next ikut memudarkan lagu."),
                             checked = crossfadeSkip,
@@ -216,7 +208,7 @@ fun PlaybackSettingsPage(
                 )
                 MenuDivider()
                 SwitchMenuRow(
-                    leading = { MenuBadge(Icons.Rounded.Search) },
+                    leading = { MenuBadge(IosIcons.Search) },
                     label = t("Simpan riwayat pencarian"),
                     description = t("Kata kunci yang kamu cari muncul sebagai saran di kolom pencarian."),
                     checked = recordSearch,
@@ -285,7 +277,7 @@ fun PlaybackSettingsPage(
                     onClick = if (dataSaver) null else ({ showWifiQuality = true }),
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        IosIcons.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -299,7 +291,7 @@ fun PlaybackSettingsPage(
                     onClick = if (dataSaver) null else ({ showDataQuality = true }),
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        IosIcons.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -317,7 +309,7 @@ fun PlaybackSettingsPage(
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        IosIcons.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -494,7 +486,7 @@ private fun SpeedDialog(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable { onKeepPitch(!keepPitch) }
+                .softClickable(pressedScale = 0.95f) { onKeepPitch(!keepPitch) }
                 .padding(horizontal = 22.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

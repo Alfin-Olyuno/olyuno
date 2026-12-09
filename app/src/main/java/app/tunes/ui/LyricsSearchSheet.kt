@@ -135,7 +135,7 @@ fun LyricsSearchSheet(
                         // maksimal 2/3 tinggi layar, sesudah itu hanya daftar hasil yang bergulir.
                         .heightIn(max = (LocalConfiguration.current.screenHeightDp * 2f / 3f).dp)
                         .smoothContentSize()
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(28.dp))
                         .background(windowContainer(scheme.surfaceContainerHigh)),
                 ) {
                     // ---- Bagian atas: judul + kolom cari, tetap, tidak ikut tergulir ----
@@ -155,8 +155,8 @@ fun LyricsSearchSheet(
                             .focusRequester(focus),
                         trailingIcon = if (query.isNotEmpty()) {
                             {
-                                IconButton(onClick = { query = "" }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = t("Hapus"))
+                                SmoothIconButton(onClick = { query = "" }) {
+                                    Icon(IosIcons.Close, contentDescription = t("Hapus"))
                                 }
                             }
                         } else null,
@@ -186,7 +186,7 @@ fun LyricsSearchSheet(
                                         Row(
                                             Modifier
                                                 .fillMaxWidth()
-                                                .clickable { onPick(index) }
+                                                .softClickable(pressedScale = 0.98f) { onPick(index) }
                                                 .padding(horizontal = 22.dp, vertical = 11.dp),
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                             verticalAlignment = Alignment.Top,

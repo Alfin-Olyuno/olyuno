@@ -52,15 +52,15 @@ fun PlaylistMenuSheet(
                 PlaylistCover(songs, Modifier.size(48.dp), RoundedCornerShape(12.dp))
             }
             if (songs.isNotEmpty()) {
-                SheetMenuItem(t("Putar"), Icons.Rounded.PlayArrow) { vm.playList(songs, 0); dismiss() }
+                SheetMenuItem(t("Putar"), IosIcons.Play) { vm.playList(songs, 0); dismiss() }
                 SheetMenuItem(t("Acak"), Icons.Rounded.Shuffle) { vm.playList(songs.shuffled(), 0); dismiss() }
                 SheetMenuItem(t("Tambah semua ke antrean"), Icons.Rounded.QueueMusic) {
                     vm.addAllToQueue(songs)
-                    SystemToast.show(t("%d lagu ditambahkan ke antrean", songs.size))
+                    SystemToast.show(t("%d lagu ditambahkan ke antrean.", songs.size))
                     dismiss()
                 }
             }
-            SheetMenuItem(t("Ganti nama"), Icons.Rounded.Edit) { onRename(); dismiss() }
+            SheetMenuItem(t("Ganti nama"), IosIcons.Edit) { onRename(); dismiss() }
 
             if (ytId == null) {
                 SheetMenuItem(t("Tambahkan ke YouTube Music"), Icons.Rounded.CloudUpload) {
@@ -73,24 +73,24 @@ fun PlaylistMenuSheet(
                 SheetMenuItem(t("Buka di YouTube Music"), Icons.Rounded.Link) {
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }.onFailure { SystemToast.show(t("Tidak ada aplikasi untuk membuka tautan")) }
+                    }.onFailure { SystemToast.show(t("Tidak ada aplikasi untuk membuka tautan.")) }
                     dismiss()
                 }
-                SheetMenuItem(t("Bagikan tautan"), Icons.Rounded.Share) {
+                SheetMenuItem(t("Bagikan tautan"), IosIcons.Share) {
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, link)
                     }
                     runCatching {
                         context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }.onFailure { SystemToast.show(t("Tidak ada aplikasi untuk berbagi")) }
+                    }.onFailure { SystemToast.show(t("Tidak ada aplikasi untuk berbagi.")) }
                     dismiss()
                 }
                 SheetMenuItem(t("Lepas tautan YouTube Music"), Icons.Rounded.LinkOff) {
                     vm.unlinkPlaylist(playlist.id); dismiss()
                 }
             }
-            SheetMenuItem(t("Hapus playlist"), Icons.Rounded.Delete, destructive = true) { onDelete(); dismiss() }
+            SheetMenuItem(t("Hapus playlist"), IosIcons.Delete, destructive = true) { onDelete(); dismiss() }
         }
     }
 }

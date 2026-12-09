@@ -69,7 +69,7 @@ fun ThemePage(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ShimmerLevel.entries.forEach { level ->
                         Column(
-                            Modifier.weight(1f).clickable { vm.setShimmerLevel(level) },
+                            Modifier.weight(1f).softClickable(pressedScale = 0.95f) { vm.setShimmerLevel(level) },
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             ShimmerPreview(level, selected = level == shimmer)
@@ -206,7 +206,7 @@ private fun ShimmerPreview(level: ShimmerLevel, selected: Boolean) {
             Box(Modifier.width(44.dp).height(8.dp).clip(CircleShape).background(ink.copy(alpha = 0.8f)))
             repeat(4) { i ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = 0.10f)))
+                    Box(Modifier.size(22.dp).clip(RoundedCornerShape(8.dp)).background(ink.copy(alpha = 0.10f)))
                     Spacer(Modifier.width(6.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Box(Modifier.width((44 - i * 4).dp).height(5.dp).clip(CircleShape).background(ink.copy(alpha = 0.45f)))

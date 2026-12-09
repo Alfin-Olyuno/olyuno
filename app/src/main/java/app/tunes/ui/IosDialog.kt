@@ -1,5 +1,6 @@
 package app.tunes.ui
 
+import app.tunes.i18n.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -78,7 +79,7 @@ fun IosDialog(
                     .fillMaxWidth()
                     .heightIn(max = 640.dp)
                     .smoothContentSize()
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(28.dp))
                     .background(windowContainer(scheme.surfaceContainerHigh)),
             ) {
                 Column(
@@ -196,7 +197,7 @@ fun IosChoiceRow(
             }
             if (selected) {
                 Icon(
-                    Icons.Rounded.Check,
+                    IosIcons.Check,
                     contentDescription = null,
                     tint = scheme.primary,
                     modifier = Modifier.padding(start = 12.dp).size(20.dp),
@@ -246,7 +247,11 @@ fun IosTextField(
         singleLine = minLines <= 1,
         minLines = minLines,
         placeholder = placeholderContent ?: { Text(placeholder) },
-        trailingIcon = trailingIcon,
+        trailingIcon = trailingIcon ?: if (minLines <= 1 && value.isNotEmpty()) {
+            {
+                SearchFieldIconButton(IosIcons.Close, t("Hapus")) { onValueChange("") }
+            }
+        } else null,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         shape = RoundedCornerShape(12.dp),

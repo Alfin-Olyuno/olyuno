@@ -181,8 +181,8 @@ fun SubPage(
                     colors = translucentBarColors(),
                     title = { Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Kembali"))
+                        SmoothIconButton(onClick = onBack) {
+                            Icon(IosIcons.ChevronLeft, contentDescription = t("Kembali"))
                         }
                     },
                 )

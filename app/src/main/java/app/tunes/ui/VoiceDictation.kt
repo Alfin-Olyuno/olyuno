@@ -132,7 +132,7 @@ internal fun rememberDictation(onText: (text: String, sendNow: Boolean) -> Unit)
                     val text = heard.ifEmpty { state.partial.trim() }
                     state.clear()
                     if (end == DictationEnd.Cancel) return
-                    if (text.isEmpty()) toast(t("Tidak terdengar jelas, coba lagi")) else onTextNow(text, end == DictationEnd.Send)
+                    if (text.isEmpty()) toast(t("Tidak terdengar jelas, coba lagi.")) else onTextNow(text, end == DictationEnd.Send)
                 }
 
                 override fun onError(error: Int) {
@@ -143,10 +143,10 @@ internal fun rememberDictation(onText: (text: String, sendNow: Boolean) -> Unit)
                     when (error) {
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
                             // Sudah ada teks sementara: pakai itu daripada dibuang.
-                            if (text.isNotEmpty()) onTextNow(text, end == DictationEnd.Send) else toast(t("Tidak terdengar jelas, coba lagi"))
-                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> toast(t("Tidak ada koneksi internet"))
-                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> toast(t("Izin mikrofon diperlukan"))
-                        else -> toast(t("Pengenalan suara gagal, coba lagi"))
+                            if (text.isNotEmpty()) onTextNow(text, end == DictationEnd.Send) else toast(t("Tidak terdengar jelas, coba lagi."))
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> toast(t("Tidak ada koneksi internet."))
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> toast(t("Izin mikrofon diperlukan."))
+                        else -> toast(t("Pengenalan suara gagal, coba lagi."))
                     }
                 }
             },
@@ -172,12 +172,12 @@ internal fun rememberDictation(onText: (text: String, sendNow: Boolean) -> Unit)
         state.listening = true
         runCatching { r.startListening(intent) }.onFailure {
             state.clear()
-            toast(t("Pengenalan suara gagal, coba lagi"))
+            toast(t("Pengenalan suara gagal, coba lagi."))
         }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startListening() else toast(t("Izin mikrofon diperlukan"))
+        if (granted) startListening() else toast(t("Izin mikrofon diperlukan."))
     }
 
     state.onStart = {
@@ -235,9 +235,9 @@ internal fun SquircleButton(
         label = "squircleIcon",
         modifier = Modifier
             .size(40.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(bg)
-            .clickable(enabled = enabled, onClick = onClick),
+            .softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(16.dp), enabled = enabled, onClick = onClick)
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg),
     ) { ic ->
         androidx.compose.foundation.layout.Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
             Icon(ic, contentDescription = description, modifier = Modifier.size(iconSize.dp), tint = tint)
@@ -249,7 +249,7 @@ internal fun SquircleButton(
 @Composable
 internal fun VoiceRow(dictation: DictationState, canSend: Boolean, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        SquircleButton(Icons.Rounded.Close, t("Batal"), onClick = { dictation.cancel() }, accent = false)
+        SquircleButton(IosIcons.Close, t("Batal"), onClick = { dictation.cancel() }, accent = false)
         Column(
             Modifier.weight(1f).padding(horizontal = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -265,7 +265,7 @@ internal fun VoiceRow(dictation: DictationState, canSend: Boolean, modifier: Mod
             )
         }
         // Selesai: teks masuk ke kolom supaya bisa dicek / diedit dulu.
-        SquircleButton(Icons.Rounded.Check, t("Selesai"), onClick = { dictation.finish(false) }, accent = false)
+        SquircleButton(IosIcons.Check, t("Selesai"), onClick = { dictation.finish(false) }, accent = false)
         if (canSend) {
             Spacer(Modifier.width(6.dp))
             SquircleButton(Icons.Rounded.ArrowUpward, t("Kirim"), onClick = { dictation.finish(true) }, accent = true, iconSize = 24)

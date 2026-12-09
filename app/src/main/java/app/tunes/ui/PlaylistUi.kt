@@ -214,7 +214,7 @@ fun PlaylistPickerHost(vm: MainViewModel) {
         actions = listOf(IosAction(t("Batal"), vm::closePlaylistPicker, tone = IosTone.Plain)),
     ) {
         Column(Modifier.padding(horizontal = 22.dp)) {
-            PickerRow(icon = Icons.Rounded.Add, label = t("Playlist baru"), sub = null) { creating = true }
+            PickerRow(icon = IosIcons.Add, label = t("Playlist baru"), sub = null) { creating = true }
             playlists.forEach { pl ->
                 PickerRow(
                     icon = Icons.Rounded.QueueMusic,
@@ -234,7 +234,7 @@ private fun PickerRow(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.98f, onClick = onClick)
             .heightIn(min = 56.dp)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -298,7 +298,7 @@ fun LocalPlaylistsPage(
                 contentPadding = PaddingValues(top = LocalTopInset.current, bottom = LocalBottomInset.current),
             ) {
                 item(key = "create") {
-                    LibraryMenuRow(Icons.Rounded.Add, t("Playlist baru"), onClick = { showCreate = true })
+                    LibraryMenuRow(IosIcons.Add, t("Playlist baru"), onClick = { showCreate = true })
                 }
                 item(key = "import") {
                     LibraryMenuRow(Icons.Rounded.FileDownload, t("Impor playlist"), onClick = { showImport = true })
@@ -390,7 +390,7 @@ private fun PlaylistRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.98f, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -404,7 +404,7 @@ private fun PlaylistRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        IconButton(onClick = onMenu) {
+        SmoothIconButton(onClick = onMenu) {
             Icon(Icons.Rounded.MoreHoriz, contentDescription = t("Menu"))
         }
     }
@@ -518,7 +518,7 @@ fun LocalPlaylistDetailPage(
                                         vm.moveInPlaylist(playlist.id, song.videoId, 1); dismiss()
                                     }
                                 }
-                                SheetMenuItem(t("Hapus dari playlist"), Icons.Rounded.Delete, destructive = true) {
+                                SheetMenuItem(t("Hapus dari playlist"), IosIcons.Delete, destructive = true) {
                                     vm.removeFromPlaylist(playlist.id, song.videoId); dismiss()
                                 }
                             },

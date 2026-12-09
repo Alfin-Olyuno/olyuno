@@ -89,7 +89,7 @@ fun CollectionHomeScreen(
         // Daftar polos: ikon tanpa lingkaran / kartu, label, dan panah di kanan; latar halaman sendiri.
         androidx.compose.foundation.layout.Column(Modifier.padding(top = 8.dp)) {
             MenuItem(androidx.compose.material.icons.Icons.Rounded.History, t("Terakhir dilihat"), onOpenRecent)
-            MenuItem(androidx.compose.material.icons.Icons.Rounded.Favorite, t("Disukai"), onOpenLiked)
+            MenuItem(IosIcons.HeartFilled, t("Disukai"), onOpenLiked)
             MenuItem(androidx.compose.material.icons.Icons.Rounded.QueueMusic, t("Playlist saya"), onOpenPlaylists)
             MenuItem(androidx.compose.material.icons.Icons.Rounded.PlaylistPlay, t("Playlist pintar"), onOpenSmart)
             MenuItem(androidx.compose.material.icons.Icons.Rounded.Person, t("Artis diikuti"), onOpenFollowed)
@@ -110,8 +110,8 @@ fun LibraryMenuRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.98f, shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), onClick = onClick)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {

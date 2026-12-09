@@ -136,7 +136,7 @@ fun LyricsSettingsPage(
                         )
                     }
                     Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        IosIcons.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -182,7 +182,7 @@ fun LyricsSettingsPage(
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
                                 Icon(
-                                    Icons.Rounded.ArrowDropDown,
+                                    IosIcons.UpDown,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -193,7 +193,10 @@ fun LyricsSettingsPage(
                                 modifier = Modifier.heightIn(max = 320.dp),
                             ) {
                                 Languages.all.forEach { lang ->
+                                    val pressSrc1 = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                     DropdownMenuItem(
+                                        modifier = Modifier.pressScale(pressSrc1, 0.97f),
+                                        interactionSource = pressSrc1,
                                         text = {
                                             Text(
                                                 lang.name,
@@ -202,7 +205,7 @@ fun LyricsSettingsPage(
                                         },
                                         trailingIcon = {
                                             if (lang.code == targetLang) {
-                                                Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                                Icon(IosIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                             }
                                         },
                                         onClick = {
@@ -227,7 +230,7 @@ fun LyricsSettingsPage(
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
                                 Icon(
-                                    Icons.Rounded.ArrowDropDown,
+                                    IosIcons.UpDown,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -237,7 +240,10 @@ fun LyricsSettingsPage(
                                 onDismissRequest = { engineMenu = false },
                             ) {
                                 TranslationEngine.entries.forEach { e ->
+                                    val pressSrc2 = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                     DropdownMenuItem(
+                                        modifier = Modifier.pressScale(pressSrc2, 0.97f),
+                                        interactionSource = pressSrc2,
                                         text = {
                                             Text(
                                                 t(e.label),
@@ -246,7 +252,7 @@ fun LyricsSettingsPage(
                                         },
                                         trailingIcon = {
                                             if (e == engine) {
-                                                Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                                Icon(IosIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                             }
                                         },
                                         onClick = {
@@ -261,7 +267,7 @@ fun LyricsSettingsPage(
                             Column {
                                 MenuDivider()
                                 SwitchMenuRow(
-                                    leading = { MenuBadge(Icons.Rounded.Edit) },
+                                    leading = { MenuBadge(IosIcons.Edit) },
                                     label = t("Prompt terjemahan"),
                                     onClick = { showPrompt = true },
                                 ) {
@@ -272,7 +278,7 @@ fun LyricsSettingsPage(
                                         style = MaterialTheme.typography.bodyLarge,
                                     )
                                     Icon(
-                                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        IosIcons.ChevronRight,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -305,7 +311,7 @@ fun LyricsSettingsPage(
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        IosIcons.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -7,7 +7,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -54,9 +57,10 @@ fun Modifier.softClickable(
     enabled: Boolean = true,
     pressedScale: Float = 1f,
     shape: Shape = RectangleShape,
+    role: Role? = null,
     onClick: () -> Unit,
 ): Modifier {
-    if (!LocalSmoothAnim.current) return this.clickable(enabled = enabled, onClick = onClick)
+    if (!LocalSmoothAnim.current) return this.clickable(enabled = enabled, role = role, onClick = onClick)
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val tint = MaterialTheme.colorScheme.onSurface
@@ -72,7 +76,47 @@ fun Modifier.softClickable(
         label = "softPressScale",
     )
     return this
-        .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
+        .clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = onClick)
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .drawWithContent {
+            drawContent()
+            if (glow > 0.001f) {
+                if (shape === RectangleShape) drawRect(tint.copy(alpha = glow))
+                else drawShapeOverlay(shape.createOutline(size, layoutDirection, this), tint.copy(alpha = glow))
+            }
+        }
+}
+
+/** Padanan [softClickable] untuk ketuk + tahan lama (mis. kartu lagu yang membuka menu). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.softCombinedClickable(
+    enabled: Boolean = true,
+    pressedScale: Float = 1f,
+    shape: Shape = RectangleShape,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+): Modifier {
+    if (!LocalSmoothAnim.current) return this.combinedClickable(enabled = enabled, onLongClick = onLongClick, onClick = onClick)
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val tint = MaterialTheme.colorScheme.onSurface
+    val glow by animateFloatAsState(
+        targetValue = if (pressed) 0.09f else 0f,
+        animationSpec = if (pressed) tween(70) else tween(320, easing = FastOutSlowInEasing),
+        label = "softPressGlow",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = if (pressed) tween(90, easing = FastOutSlowInEasing)
+        else spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
+        label = "softPressScale",
+    )
+    return this
+        .combinedClickable(interactionSource = source, indication = null, enabled = enabled, onLongClick = onLongClick, onClick = onClick)
         .graphicsLayer {
             scaleX = scale
             scaleY = scale

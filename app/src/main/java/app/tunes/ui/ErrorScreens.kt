@@ -28,7 +28,7 @@ import app.tunes.i18n.t
 import app.tunes.player.PlaybackFailure
 
 /**
- * Halaman penuh saat admin menyalakan mode gangguan / perbaikan. Dicek tiap 15 detik selama layar tampil.
+ * Halaman penuh saat admin menyalakan mode gangguan / perbaikan. Berubah seketika lewat Realtime, dicek tiap 15 detik sebagai cadangan.
  * Offline = halaman ditutup, supaya lagu unduhan tetap bisa dibuka.
  */
 @Composable
@@ -43,7 +43,17 @@ fun ServiceStatusScreen() {
                 val fresh = AppStatus.fetch()
                 val net = context.getSystemService(ConnectivityManager::class.java)
                 if (fresh != null) status = fresh else if (net?.activeNetwork == null) status = null
+                app.tunes.data.ServiceBlock.update(fresh, net?.activeNetwork == null)
                 delay(15_000)
+            }
+        }
+    }
+    // Perubahan dari admin masuk seketika lewat Realtime; cek berkala di atas jadi cadangan.
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                runCatching { AppStatus.changes().collect { checks++ } }
+                delay(5_000)
             }
         }
     }

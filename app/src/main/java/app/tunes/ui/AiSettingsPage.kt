@@ -54,7 +54,7 @@ fun AiSettingsPage(
                 AiModel.entries.forEachIndexed { i, m ->
                     if (i > 0) MenuDivider()
                     MenuRow(
-                        leading = { RadioButton(selected = m == model, onClick = null) },
+                        leading = { IosCheck(m == model) },
                         label = m.label,
                         description = t(
                             if (m == AiModel.Olyuno10) "Model buatan Olyuno, berjalan di server Olyuno."
@@ -76,7 +76,7 @@ fun AiSettingsPage(
                 )
                 MenuDivider()
                 MenuRow(
-                    leading = { MenuBadge(Icons.Rounded.Delete) },
+                    leading = { MenuBadge(IosIcons.Delete) },
                     label = t("Hapus riwayat Olyuno AI"),
                     description = if (history.isEmpty()) t("Belum ada obrolan tersimpan") else t("%d obrolan tersimpan", history.size),
                     dimmed = history.isEmpty(),

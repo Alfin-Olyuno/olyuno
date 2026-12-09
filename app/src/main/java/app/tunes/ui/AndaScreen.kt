@@ -186,11 +186,7 @@ private fun OlyunoLoginSkeleton() {
             }
             Spacer(Modifier.size(12.dp))
             if (LocalSmoothAnim.current) {
-                CircularProgressIndicator(
-                    Modifier.size(22.dp),
-                    strokeWidth = 2.5.dp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                OlyunoSpinner(size = 22.dp, color = MaterialTheme.colorScheme.onSurface)
             } else {
                 // Animasi smooth mati: lingkaran diam, tanpa gerak.
                 Box(Modifier.size(22.dp).border(2.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
@@ -257,7 +253,7 @@ private fun PressButton(text: String, onClick: () -> Unit, modifier: Modifier = 
             .fillMaxWidth()
             .height(48.dp)
             .pressScale(source, 0.94f)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.primary)
             .pressClickable(source, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -423,7 +419,7 @@ internal fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit, bad
             Badge(Modifier.padding(end = 10.dp)) { Text(badge.toString()) }
         }
         Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            IosIcons.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -446,7 +442,7 @@ internal fun OlyunoUserRow(user: OlyunoUser, onClick: (() -> Unit)? = null) {
     ) {
         if (onClick != null) {
             Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                IosIcons.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -473,7 +469,7 @@ internal fun AccountNameRow(account: AccountInfo, onOpenProfile: () -> Unit) {
         bold = true,
     ) {
         Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            IosIcons.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -513,7 +509,7 @@ internal fun RenameAccountDialog(current: String, canReset: Boolean, onSave: (St
                     t("Pakai nama asli"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 12.dp).clickable { onSave("") },
+                    modifier = Modifier.padding(top = 12.dp).softClickable(pressedScale = 0.97f) { onSave("") },
                 )
             }
         }

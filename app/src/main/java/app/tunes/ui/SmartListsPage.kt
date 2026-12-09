@@ -66,10 +66,10 @@ enum class SmartList(val id: String, val icon: ImageVector) {
     Forgotten("forgotten", Icons.Rounded.Schedule),
 
     /** Disukai tapi belum pernah diputar di Olyuno (mis. suka dari akun YouTube Music). */
-    Unplayed("unplayed", Icons.Rounded.FavoriteBorder),
+    Unplayed("unplayed", IosIcons.Heart),
 
     /** Disukai dalam [SMART_NEW_LIKED_DAYS] hari terakhir. */
-    RecentLiked("recent_liked", Icons.Rounded.Favorite),
+    RecentLiked("recent_liked", IosIcons.HeartFilled),
 
     /** Paling sering diputar di pagi hari (05.00-11.59), dari log putaran 90 hari terakhir. */
     Morning("morning", Icons.Rounded.WbSunny),

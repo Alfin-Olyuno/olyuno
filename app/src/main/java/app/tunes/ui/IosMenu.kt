@@ -50,9 +50,9 @@ import kotlinx.coroutines.launch
  */
 
 /** Sudut kartu sheet; sama dengan [ChoiceActionSheet] supaya semua action sheet seragam. */
-val IosCardShape = RoundedCornerShape(26.dp)
+val IosCardShape = RoundedCornerShape(28.dp)
 
-private val IosMenuShape = RoundedCornerShape(14.dp)
+private val IosMenuShape = RoundedCornerShape(16.dp)
 
 /**
  * Kerangka sheet: latar transparan, kartu-kartu dari [content] melayang dengan jarak 8dp, lalu kartu terpisah

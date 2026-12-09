@@ -42,6 +42,7 @@ import app.tunes.player.PlayerState
 private class PreviewColors(val bg: Color, val card: Color, val nav: Color, val accent: Color, val ink: Color)
 
 private fun previewOf(p: UiPreset): PreviewColors = when (p) {
+    UiPreset.Default -> PreviewColors(Color(0xFFF2F2F7), Color(0xFFFFFFFF), Color(0xFFE4E4EA), Color(0xFF000000), Color(0xFF000000))
     UiPreset.IosGlass -> PreviewColors(Color(0xFFF2F2F7), Color(0xFFFFFFFF), Color(0xFFE4E4EA), Color(0xFF000000), Color(0xFF000000))
     UiPreset.ClassicSolid -> PreviewColors(Color(0xFFF2F2F2), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFF000000), Color(0xFF000000))
     UiPreset.AmoledSaver -> PreviewColors(Color(0xFF000000), Color(0xFF151515), Color(0xFF0C0C0C), Color(0xFFFFFFFF), Color(0xFFFFFFFF))
@@ -52,8 +53,9 @@ private fun previewOf(p: UiPreset): PreviewColors = when (p) {
 
 /**
  * Halaman Gaya UI (dibuka dari Tampilan): kartu pratinjau per gaya. Memilih satu kartu langsung menerapkan
- * warna, kaca, font, dan aksen sekaligus. Kalau pengaturan itu diubah satu per satu setelahnya, gaya aktif
- * tampil sebagai "Kustom".
+ * kaca, font, kilau, dan aksen; warna ikut berubah hanya untuk gaya yang punya warna sendiri (AMOLED Hemat,
+ * Material You, Minimal Putih, Neon). Gaya tetap dikenali di Warna tampilan apa pun; kalau kaca, font, kilau,
+ * atau aksen diubah satu per satu setelahnya, gaya aktif tampil sebagai "Kustom".
  */
 @Composable
 fun StylePage(
@@ -62,14 +64,12 @@ fun StylePage(
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
 ) {
-    val mode by vm.colorMode.collectAsStateWithLifecycle()
-    val custom by vm.customColor.collectAsStateWithLifecycle()
     val style by vm.uiStyle.collectAsStateWithLifecycle()
     val font by vm.appFont.collectAsStateWithLifecycle()
     val accent by vm.uiAccent.collectAsStateWithLifecycle()
     val shimmer by vm.shimmerLevel.collectAsStateWithLifecycle()
     val saver by vm.batterySaver.collectAsStateWithLifecycle()
-    val active = activeUiPreset(mode, custom, style, font, accent, shimmer)
+    val active = activeUiPreset(style, font, accent, shimmer)
 
     SubPage(title = t("Gaya UI"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         Column(
@@ -106,7 +106,7 @@ fun StylePage(
                                 dimmed = saver,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                if (saver) TopMessages.show(t("Matikan Penghemat baterai"))
+                                if (saver) TopMessages.show(t("Matikan Penghemat baterai."))
                                 else vm.applyUiPreset(p)
                             }
                         }
@@ -140,13 +140,13 @@ private fun PresetCard(
     Column(
         modifier
             .alpha(if (dimmed) 0.5f else 1f)
+            .softClickable(pressedScale = 0.97f, shape = shape, onClick = onClick)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .border(
                 if (selected) BorderStroke(2.5.dp, ink) else BorderStroke(1.dp, androidx.compose.ui.graphics.Color.Transparent),
                 shape,
             )
-            .clickable(onClick = onClick)
             .padding(10.dp),
     ) {
         PresetThumb(previewOf(preset))
@@ -178,7 +178,7 @@ private fun PresetThumb(c: PreviewColors) {
                     Modifier
                         .fillMaxWidth()
                         .height(16.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(c.card)
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,

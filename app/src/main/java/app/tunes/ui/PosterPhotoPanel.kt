@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.border
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +41,7 @@ private fun PhotoSliderRow(label: String, value: Float, range: ClosedFloatingPoi
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(104.dp))
-        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, modifier = Modifier.weight(1f))
+        GuardedSlider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, modifier = Modifier.weight(1f))
         Text("${value.roundToInt()}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.width(34.dp))
     }
 }
@@ -52,15 +51,15 @@ private fun PhotoSliderRow(label: String, value: Float, range: ClosedFloatingPoi
 internal fun PosterTabPhoto(state: PosterState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val unreadable = t("Foto tidak bisa dibaca")
-    val noCut = t("Latar tidak bisa dipotong, foto dipakai apa adanya")
+    val unreadable = t("Foto tidak bisa dibaca.")
+    val noCut = t("Latar tidak bisa dipotong, foto dipakai apa adanya.")
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             scope.launch {
                 state.busy = true
                 val r = try { loadPosterPhoto(context.applicationContext, uri) } finally { state.busy = false }
                 if (r == null) {
-                    Toast.makeText(context, unreadable, Toast.LENGTH_SHORT).show()
+                    SystemToast.show(unreadable)
                 } else {
                     val p = PosterPhoto(r.bitmap)
                     // Tinggi awal foto dijaga muat di poster 9:16; ukuran ini juga batas terkecilnya.
@@ -69,7 +68,7 @@ internal fun PosterTabPhoto(state: PosterState) {
                     p.s0 = p.s
                     state.photo = p
                     state.selPhoto = true
-                    if (!r.cut) Toast.makeText(context, noCut, Toast.LENGTH_LONG).show()
+                    if (!r.cut) SystemToast.show(noCut, long = true)
                 }
             }
         }
@@ -77,7 +76,7 @@ internal fun PosterTabPhoto(state: PosterState) {
     val p = state.photo
     if (state.busy) {
         Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 3.dp)
+            OlyunoSpinner(size = 22.dp, color = MaterialTheme.colorScheme.primary)
             Text(t("Memotong latar…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return

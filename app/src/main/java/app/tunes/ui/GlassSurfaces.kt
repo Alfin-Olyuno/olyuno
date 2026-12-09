@@ -64,9 +64,9 @@ fun Modifier.modalOption(selected: Boolean, onClick: () -> Unit): Modifier {
         label = "modalOption",
     )
     return this
+        .softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(16.dp), onClick = onClick)
         .clip(RoundedCornerShape(16.dp))
         .background(tint)
-        .clickable(onClick = onClick)
 }
 
 /** Kepekatan gelap latar di belakang dialog (0..1). */

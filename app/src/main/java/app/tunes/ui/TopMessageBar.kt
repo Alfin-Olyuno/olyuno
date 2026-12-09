@@ -151,7 +151,7 @@ fun TopMessageHost(state: TopMessageState, modifier: Modifier = Modifier) {
                     fadeOut(tween(200)),
             ) {
                 // Banner kaca ala notifikasi iOS: latar tembus mengikuti tema, sudut 14dp (kotak, tidak terlalu bulat), bayangan halus.
-                val shape = RoundedCornerShape(14.dp)
+                val shape = RoundedCornerShape(16.dp)
                 val scheme = MaterialTheme.colorScheme
                 Box(
                     Modifier

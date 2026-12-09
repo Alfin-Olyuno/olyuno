@@ -71,13 +71,13 @@ private fun ArtistMenu(vm: MainViewModel, ref: CollectionRef) {
     var open by remember { mutableStateOf(false) }
     val context = LocalContext.current
     Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Rounded.MoreVert, contentDescription = t("Menu"))
+        SmoothIconButton(onClick = { open = true }) {
+            Icon(IosIcons.Ellipsis, contentDescription = t("Menu"))
         }
         IosDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             IosMenuItem(t("Putar acak"), Icons.Rounded.Shuffle, divider = false) { open = false; vm.shuffleArtist(ref) }
             IosMenuItem(t("Tambah ke antrean"), Icons.Rounded.QueueMusic) { open = false; vm.queueArtist(ref) }
-            IosMenuItem(t("Bagikan artis"), Icons.Rounded.Share) { open = false; shareArtist(context, ref) }
+            IosMenuItem(t("Bagikan artis"), IosIcons.Share) { open = false; shareArtist(context, ref) }
             IosMenuItem(t("Berhenti ikuti"), Icons.Rounded.PersonRemove, destructive = true) { open = false; vm.toggleFollow(ref) }
         }
     }
@@ -96,6 +96,6 @@ private fun shareArtist(context: Context, ref: CollectionRef) {
     try {
         context.startActivity(Intent.createChooser(send, t("Bagikan artis")))
     } catch (e: Exception) {
-        SystemToast.show(t("Tidak ada aplikasi untuk berbagi"))
+        SystemToast.show(t("Tidak ada aplikasi untuk berbagi."))
     }
 }

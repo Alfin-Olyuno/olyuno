@@ -97,7 +97,7 @@ fun StreakHomeCard(state: StreakState, onClick: () -> Unit, modifier: Modifier =
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .streakCard()
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.98f, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -228,7 +228,7 @@ internal fun WhiteCard(content: @Composable () -> Unit) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides ink) {
             Box(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(24.dp)).background(Color.White),
+                    .clip(RoundedCornerShape(28.dp)).background(Color.White),
             ) { content() }
         }
     }
@@ -428,7 +428,7 @@ private fun StreakCalendar(s: StreakState, monthOffset: Int, onMonthOffset: (Int
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onMonthOffset(monthOffset - 1) }, enabled = canPrev) {
+            SmoothIconButton(onClick = { onMonthOffset(monthOffset - 1) }, enabled = canPrev) {
                 Icon(Icons.Rounded.ChevronLeft, contentDescription = null)
             }
             Text(
@@ -438,8 +438,8 @@ private fun StreakCalendar(s: StreakState, monthOffset: Int, onMonthOffset: (Int
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
-            IconButton(onClick = { onMonthOffset(monthOffset + 1) }, enabled = canNext) {
-                Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+            SmoothIconButton(onClick = { onMonthOffset(monthOffset + 1) }, enabled = canNext) {
+                Icon(IosIcons.ChevronRight, contentDescription = null)
             }
         }
         Row(Modifier.fillMaxWidth()) {

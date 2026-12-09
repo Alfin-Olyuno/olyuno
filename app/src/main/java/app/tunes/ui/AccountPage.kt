@@ -72,16 +72,12 @@ fun AccountPage(
 
     SubPage(title = t("Akun"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         Column(Modifier.fillMaxSize().padding(top = LocalTopInset.current)) {
-            ScrollableTabRow(
-                selectedTabIndex = selected,
-                edgePadding = 8.dp,
-                containerColor = Color.Transparent,
-                divider = {},
-            ) {
-                tabs.forEachIndexed { i, (_, label) ->
-                    Tab(selected = selected == i, onClick = { selected = i }, text = { Text(label, maxLines = 1) })
-                }
-            }
+            IosSegmented(
+                labels = tabs.map { it.second },
+                selected = selected,
+                onSelect = { selected = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            )
 
             val state = lib[tab]
             val list = state?.items
@@ -97,7 +93,7 @@ fun AccountPage(
                         SoftTextButton(onClick = { vm.loadAccountTab(tab, force = true) }) { Text(t("Coba lagi")) }
                     }
                 }
-                list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { OlyunoSpinner(size = 30.dp, color = MaterialTheme.colorScheme.primary) }
                 else -> LazyColumn(
                     Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = 8.dp, bottom = LocalBottomInset.current),
@@ -134,8 +130,8 @@ private fun LikedRow(count: Int, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .softClickable(pressedScale = 0.985f, shape = RoundedCornerShape(18.dp), onClick = onClick)
-            .clip(RoundedCornerShape(18.dp))
+            .softClickable(pressedScale = 0.985f, shape = RoundedCornerShape(20.dp), onClick = onClick)
+            .clip(RoundedCornerShape(20.dp))
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

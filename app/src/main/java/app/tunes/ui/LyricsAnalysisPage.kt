@@ -251,7 +251,7 @@ fun LyricsAnalysisPage(
             Column(Modifier.fillMaxSize().padding(top = LocalTopInset.current).imePadding()) {
                 // Baris tetap di bawah panah kembali: hamburger (riwayat) di kiri, tombol model di kanan.
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { drawerOpen = true }) {
+                    SmoothIconButton(onClick = { drawerOpen = true }) {
                         Icon(Icons.Rounded.Menu, contentDescription = t("Riwayat chat"))
                     }
                     Spacer(Modifier.weight(1f))
@@ -347,9 +347,9 @@ fun LyricsAnalysisPage(
                         chips.forEach { question ->
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(16.dp)) { vm.sendMessage(question) }
+                                    .clip(RoundedCornerShape(16.dp))
                                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                                    .clickable { vm.sendMessage(question) }
                                     .padding(horizontal = 14.dp, vertical = 9.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -699,14 +699,14 @@ private fun SongSummary(
         Row(
             Modifier
                 .fillMaxWidth()
+                .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(12.dp)) { expanded = !expanded }
                 .clip(RoundedCornerShape(12.dp))
-                .clickable { expanded = !expanded }
                 .padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(t("Ringkasan"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                IosIcons.ChevronRight,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation },
             )
@@ -776,14 +776,14 @@ private fun SongCard(
     onPlayClick: (() -> Unit)?,
 ) {
     val song = (state as? MainViewModel.AiSongState.Found)?.song
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(20.dp)
     val missing = state is MainViewModel.AiSongState.Missing
     Row(
         modifier
             .height(CARD_HEIGHT)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .then(if (onClick != null && song != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null && song != null) Modifier.softClickable(pressedScale = 0.97f, onClick = onClick) else Modifier)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -818,11 +818,11 @@ private fun SongCard(
                 Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .then(if (onPlayClick != null) Modifier.clickable(onClick = onPlayClick) else Modifier),
+                    .then(if (onPlayClick != null) Modifier.softClickable(pressedScale = 0.97f, onClick = onPlayClick) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    if (nowPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    if (nowPlaying) IosIcons.Pause else IosIcons.Play,
                     contentDescription = if (nowPlaying) t("Jeda") else t("Putar"),
                     tint = if (song.videoId == currentId) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(24.dp),
@@ -845,7 +845,7 @@ private fun EntityCard(
 ) {
     val found = (state as? MainViewModel.AiEntityState.Found)?.ref
     val missing = state is MainViewModel.AiEntityState.Missing
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(20.dp)
     val thumbShape = if (ref.kind == CollectionKind.ARTIST) CircleShape else RoundedCornerShape(12.dp)
     val subtitle = found?.subtitle
         ?: listOfNotNull(kindLabel(ref.kind), ref.by.takeIf { it.isNotBlank() }).joinToString(" · ")
@@ -854,7 +854,7 @@ private fun EntityCard(
             .height(CARD_HEIGHT)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .then(if (onClick != null && found != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null && found != null) Modifier.softClickable(pressedScale = 0.97f, onClick = onClick) else Modifier)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -883,7 +883,7 @@ private fun EntityCard(
         }
         if (found != null) {
             Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                IosIcons.ChevronRight,
                 contentDescription = t("Buka"),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 2.dp).size(24.dp),
@@ -1615,8 +1615,8 @@ private fun HistoryDrawer(
                     modifier = Modifier.weight(1f),
                 )
                 if (rows.isNotEmpty()) {
-                    IconButton(onClick = { confirmClear = true }) {
-                        Icon(Icons.Rounded.Delete, contentDescription = t("Hapus semua riwayat"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SmoothIconButton(onClick = { confirmClear = true }) {
+                        Icon(IosIcons.Delete, contentDescription = t("Hapus semua riwayat"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -1624,12 +1624,12 @@ private fun HistoryDrawer(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
+                    .softClickable(pressedScale = 0.98f, shape = RoundedCornerShape(16.dp), onClick = onNew)
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable(onClick = onNew)
                     .padding(horizontal = 8.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(IosIcons.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))
                 Text(t("Obrolan baru"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
             }
@@ -1650,9 +1650,9 @@ private fun HistoryDrawer(
                                 Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp, vertical = 1.dp)
+                                    .softClickable(pressedScale = 0.98f, shape = RoundedCornerShape(16.dp)) { onOpenEntry(r) }
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-                                    .clickable { onOpenEntry(r) }
                                     .padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -1672,8 +1672,8 @@ private fun HistoryDrawer(
                                         )
                                     }
                                 }
-                                IconButton(onClick = { pendingDelete = r }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = t("Hapus"), modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                SmoothIconButton(onClick = { pendingDelete = r }) {
+                                    Icon(IosIcons.Delete, contentDescription = t("Hapus"), modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         } else {
@@ -1730,24 +1730,27 @@ private fun ModelDropdown(selected: AiModel, onSelect: (AiModel) -> Unit) {
     Box {
         Row(
             Modifier
+                .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(50)) { open = true }
                 .clip(RoundedCornerShape(50))
-                .clickable { open = true }
                 .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(selected.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                IosIcons.ChevronRight,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation },
             )
         }
         IosDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             AiModel.entries.forEach { m ->
+                val pressSrc1 = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 DropdownMenuItem(
+                    modifier = Modifier.pressScale(pressSrc1, 0.97f),
+                    interactionSource = pressSrc1,
                     text = { Text(m.label) },
                     trailingIcon = if (m == selected) {
-                        { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(20.dp)) }
+                        { Icon(IosIcons.Check, contentDescription = null, modifier = Modifier.size(20.dp)) }
                     } else null,
                     onClick = {
                         open = false

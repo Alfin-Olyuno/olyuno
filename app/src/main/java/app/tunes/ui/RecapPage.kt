@@ -400,7 +400,7 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                                                 topArtists = s.artists.take(3).map { RekapEntry(it.name, null, it.thumbnail) },
                                             ),
                                         )
-                                        if (!ok) SystemToast.show(t("Tidak ada aplikasi untuk berbagi"))
+                                        if (!ok) SystemToast.show(t("Tidak ada aplikasi untuk berbagi."))
                                     }
                                 },
                             )
@@ -426,10 +426,10 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Box(
-                    Modifier.align(Alignment.End).padding(end = 16.dp).size(34.dp).clip(CircleShape)
-                        .recapCard(rc, 50.dp).clickable(onClick = onDismiss),
+                    Modifier.align(Alignment.End).padding(end = 16.dp).size(34.dp).softClickable(pressedScale = 0.97f, shape = CircleShape, onClick = onDismiss).clip(CircleShape)
+                        .recapCard(rc, 50.dp),
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Close, t("Tutup"), tint = rc.text, modifier = Modifier.size(20.dp)) }
+                ) { Icon(IosIcons.Close, t("Tutup"), tint = rc.text, modifier = Modifier.size(20.dp)) }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(
@@ -442,7 +442,7 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                                 Modifier
                                     .clip(CircleShape)
                                     .then(if (sel) Modifier.background(rc.solid) else Modifier.recapCard(rc, 50.dp))
-                                    .clickable { periodIdx = p.ordinal }
+                                    .softClickable(pressedScale = 0.95f) { periodIdx = p.ordinal }
                                     .padding(horizontal = 14.dp, vertical = 7.dp),
                             ) {
                                 Text(
@@ -522,13 +522,13 @@ private fun RecapTopSong(top: app.tunes.data.StatSong?, active: Boolean, moving:
         Spacer(Modifier.height(22.dp))
         Box(contentAlignment = Alignment.Center) {
             Box(
-                Modifier.size(250.dp).scale(breathe * (0.9f + 0.1f * art)).alpha(art * 0.6f).clip(RoundedCornerShape(36.dp))
+                Modifier.size(250.dp).scale(breathe * (0.9f + 0.1f * art)).alpha(art * 0.6f).clip(RoundedCornerShape(28.dp))
                     .background(rc.glow.copy(alpha = if (rc.dark) 0.08f else 0.16f)),
             )
             Artwork(
                 url = top.song.thumbnail,
                 modifier = Modifier.size(224.dp).scale(breathe * (0.85f + 0.15f * art)).alpha(art),
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(28.dp),
             )
         }
         Spacer(Modifier.height(24.dp))
@@ -617,13 +617,13 @@ private fun RecapStreak(longest: Int, active: Boolean, onShare: () -> Unit) {
         Row(
             Modifier
                 .reveal(button)
-                .clip(RoundedCornerShape(18.dp))
+                .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(20.dp), onClick = onShare)
+                .clip(RoundedCornerShape(20.dp))
                 .background(rc.solid)
-                .clickable(onClick = onShare)
                 .padding(horizontal = 30.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Rounded.Share, null, tint = rc.onSolid, modifier = Modifier.size(18.dp))
+            Icon(IosIcons.Share, null, tint = rc.onSolid, modifier = Modifier.size(18.dp))
             Text(t("Bagikan Recap"), color = rc.onSolid, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
         }
     }

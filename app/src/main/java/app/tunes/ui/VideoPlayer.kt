@@ -252,7 +252,7 @@ fun VideoStage(
                     t("Ketuk untuk coba lagi"),
                     color = Color.White.copy(alpha = 0.8f),
                     fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 6.dp).clickable(onClick = onRetry),
+                    modifier = Modifier.padding(top = 6.dp).softClickable(pressedScale = 0.95f, onClick = onRetry),
                 )
             }
         }
@@ -268,7 +268,7 @@ fun VideoStage(
                     .background(Brush.verticalGradient(listOf(Color.Black.copy(0.28f), Color.Black.copy(0.14f), Color.Black.copy(0.36f)))),
             ) {
                 GlassButton(
-                    Icons.Rounded.PlayArrow,
+                    IosIcons.Play,
                     t("Putar / jeda"), 64.dp,
                     onClick = { vm.togglePlay(); touch++ },
                     modifier = Modifier.align(Alignment.Center),
@@ -393,7 +393,7 @@ private fun VideoFullscreenBody(
             Text(
                 t("Ketuk untuk coba lagi"),
                 color = Color.White,
-                modifier = Modifier.align(Alignment.Center).clickable(onClick = onRetry).padding(16.dp),
+                modifier = Modifier.align(Alignment.Center).softClickable(pressedScale = 0.95f, onClick = onRetry).padding(16.dp),
             )
         }
         // Subtitle: naik-turun halus mengikuti kontrol, dan ganti baris dengan pudar silang (ikut Animasi smooth).
@@ -446,14 +446,14 @@ private fun VideoFullscreenBody(
                     horizontalArrangement = Arrangement.spacedBy(36.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    GlassButton(Icons.Rounded.SkipPrevious, t("Sebelumnya"), 56.dp, onClick = { vm.previous(); touch++ })
+                    GlassButton(IosIcons.SkipPrevious, t("Sebelumnya"), 56.dp, onClick = { vm.previous(); touch++ })
                     GlassButton(
-                        Icons.Rounded.PlayArrow,
+                        IosIcons.Play,
                         t("Putar / jeda"), 76.dp,
                         onClick = { vm.togglePlay(); touch++ },
                         playing = state.isPlaying,
                     )
-                    GlassButton(Icons.Rounded.SkipNext, t("Berikutnya"), 56.dp, onClick = { vm.next(); touch++ })
+                    GlassButton(IosIcons.SkipNext, t("Berikutnya"), 56.dp, onClick = { vm.next(); touch++ })
                 }
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
                     androidx.compose.runtime.CompositionLocalProvider(
@@ -536,8 +536,8 @@ private fun PillLabel(
     Box(
         Modifier
             .size(width = width, height = 32.dp)
-            .clip(CircleShape)
-            .clickable { if (enabled) onClick() else onDisabledClick() },
+            .softClickable(pressedScale = 0.95f, shape = CircleShape) { if (enabled) onClick() else onDisabledClick() }
+            .clip(CircleShape),
         contentAlignment = Alignment.Center,
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {

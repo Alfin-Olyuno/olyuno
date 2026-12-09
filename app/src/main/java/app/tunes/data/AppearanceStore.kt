@@ -34,33 +34,38 @@ enum class AppFont(val label: String) {
 
 
 /**
- * Gaya UI: paket pengaturan (warna, kaca, font, aksen) yang diterapkan sekaligus.
- * [bg] = null berarti memakai [mode] biasa; kalau tidak null, mode = Kustom dengan latar [bg] dan aksen [accent].
+ * Gaya UI: paket pengaturan (kaca, font, kilau, aksen) yang diterapkan sekaligus.
+ * Warna tampilan terpisah dari gaya: [mode] = null berarti Warna tampilan pengguna TIDAK diubah (gaya jalan di warna apa pun);
+ * kalau tidak null, mode itu ikut dipasang saat gaya dipilih (mis. AMOLED Hemat = Hitam). [bg] != null = latar Kustom [bg].
+ * Dikenali tidaknya sebuah gaya hanya dari kaca, font, aksen, dan kilau ([activeUiPreset]), bukan dari warna.
  */
 enum class UiPreset(
     val label: String,
     val description: String,
-    val mode: ColorMode,
+    val mode: ColorMode?,
     val style: UiStyle,
     val font: AppFont,
     val bg: Int? = null,
     val accent: Int? = null,
     val shimmerOff: Boolean = false,
 ) {
-    IosGlass("iOS Kaca", "Bilah blur dan font iOS", ColorMode.System, UiStyle.Glass, AppFont.Ios),
-    ClassicSolid("Solid Klasik", "Bilah solid, ringan dan stabil", ColorMode.System, UiStyle.Normal, AppFont.System),
+    Default("Bawaan", "Bilah kaca dan font sistem", null, UiStyle.Glass, AppFont.System),
+    IosGlass("iOS Kaca", "Bilah blur dan font iOS", null, UiStyle.Glass, AppFont.Ios),
+    ClassicSolid("Solid Klasik", "Bilah solid, ringan dan stabil", null, UiStyle.Normal, AppFont.System),
     AmoledSaver("AMOLED Hemat", "Hitam pekat tanpa blur", ColorMode.Dark, UiStyle.Normal, AppFont.System, shimmerOff = true),
     MaterialYou("Material You", "Aksen ungu lembut", ColorMode.Custom, UiStyle.Normal, AppFont.System, bg = 0xFFFEF7FF.toInt(), accent = 0xFF6750A4.toInt()),
     MinimalWhite("Minimal Putih", "Putih bersih, font iOS", ColorMode.Light, UiStyle.Normal, AppFont.Ios),
     Neon("Neon", "Gelap dengan aksen magenta", ColorMode.Custom, UiStyle.Glass, AppFont.System, bg = 0xFF0B0618.toInt(), accent = 0xFFFF3DF0.toInt()),
 }
 
-/** Gaya UI yang pengaturannya sedang persis berlaku; null = campuran (ditampilkan "Kustom"). */
+/**
+ * Gaya UI yang sedang berlaku, dilihat dari kaca, font, aksen, dan kilau saja (Warna tampilan tidak ikut dihitung,
+ * jadi gaya tetap dikenali di Ikuti sistem / Putih / Hitam / Kustom); null = campuran (ditampilkan "Kustom").
+ */
 fun activeUiPreset(
-    mode: ColorMode, custom: Int, style: UiStyle, font: AppFont, accent: Int?, shimmer: ShimmerLevel,
+    style: UiStyle, font: AppFont, accent: Int?, shimmer: ShimmerLevel,
 ): UiPreset? = UiPreset.entries.firstOrNull { p ->
-    mode == p.mode && style == p.style && font == p.font && accent == p.accent &&
-        (p.bg == null || custom == p.bg) &&
+    style == p.style && font == p.font && accent == p.accent &&
         shimmer == (if (p.shimmerOff) ShimmerLevel.Off else ShimmerLevel.Soft)
 }
 
@@ -220,9 +225,9 @@ class AppearanceStore(context: Context) {
         _accent.value = argb
     }
 
-    /** Menerapkan satu Gaya UI sekaligus: warna, latar kustom, aksen, kaca, font, dan kilau skeleton. */
+    /** Menerapkan satu Gaya UI sekaligus: kaca, font, kilau, aksen; warna hanya diubah kalau gayanya punya warna sendiri. */
     fun applyPreset(p: UiPreset) {
-        setMode(p.mode)
+        p.mode?.let { setMode(it) }
         p.bg?.let { setCustom(it) }
         setAccent(p.accent)
         setStyle(p.style)

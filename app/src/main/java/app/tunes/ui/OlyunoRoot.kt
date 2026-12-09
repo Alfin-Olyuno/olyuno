@@ -75,6 +75,8 @@ fun OlyunoRoot(
     onOpenSearchConsumed: () -> Unit = {},
     openInfoRequest: Boolean = false,
     onOpenInfoConsumed: () -> Unit = {},
+    openAboutRequest: Boolean = false,
+    onOpenAboutConsumed: () -> Unit = {},
     welcomeReady: Boolean = true,
     vm: MainViewModel = viewModel(),
 ) {
@@ -122,6 +124,16 @@ fun OlyunoRoot(
         }
     }
 
+    // Pengumuman baru atau yang dihapus admin masuk seketika lewat Realtime; cek tiap menit di atas jadi cadangan.
+    androidx.compose.runtime.LaunchedEffect(infoLifecycle) {
+        infoLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                runCatching { app.tunes.data.AppStatus.changes("announcements").collect { vm.refreshInfo(notify = true) } }
+                delay(5_000L)
+            }
+        }
+    }
+
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // Halaman penuh dari tab Koleksi: -1 tidak ada, 0 Terakhir dilihat, 1 Disukai.
     var libraryPage by rememberSaveable { mutableIntStateOf(-1) }
@@ -136,6 +148,7 @@ fun OlyunoRoot(
     var showRecap by rememberSaveable { mutableStateOf(false) }
     // Halaman Tentang Olyuno (andaPage == 12) bisa dibuka dari tab Anda atau Pengaturan; ini halaman tujuan saat kembali (-1 atau 3).
     var aboutBackTo by rememberSaveable { mutableIntStateOf(-1) }
+    var aboutOpenUpdate by rememberSaveable { mutableStateOf(false) }
     // Halaman Profil Anda (andaPage == 19) bisa dibuka dari tab Anda atau Pengaturan; ini halaman tujuan saat kembali (-1 atau 3).
     var profileBackTo by rememberSaveable { mutableIntStateOf(-1) }
     var showLogin by rememberSaveable { mutableStateOf(false) }
@@ -193,12 +206,12 @@ fun OlyunoRoot(
             when (outcome) {
                 app.tunes.data.SignInOutcome.Success -> {
                     val first = vm.shownOlyunoUser.value?.name?.trim()?.substringBefore(' ').orEmpty()
-                    topMessage.show(if (first.isBlank()) t("Berhasil masuk") else t("Halo, %s", first))
+                    topMessage.show(if (first.isBlank()) t("Berhasil masuk.") else t("Halo, %s.", first))
                 }
                 app.tunes.data.SignInOutcome.Cancelled -> Unit
-                app.tunes.data.SignInOutcome.NoAccount -> topMessage.show(t("Tidak ada akun Google di perangkat ini"))
-                app.tunes.data.SignInOutcome.Offline -> topMessage.show(t("Tidak ada koneksi, coba lagi"))
-                app.tunes.data.SignInOutcome.Failed -> topMessage.show(t("Gagal masuk, coba lagi"))
+                app.tunes.data.SignInOutcome.NoAccount -> topMessage.show(t("Tidak ada akun Google di perangkat ini."))
+                app.tunes.data.SignInOutcome.Offline -> topMessage.show(t("Tidak ada koneksi, coba lagi."))
+                app.tunes.data.SignInOutcome.Failed -> topMessage.show(t("Gagal masuk, coba lagi."))
             }
         }
     }
@@ -240,6 +253,20 @@ fun OlyunoRoot(
         if (openSearchRequest) {
             goTab(1)
             onOpenSearchConsumed()
+        }
+    }
+    // Ketukan notifikasi versi baru: tutup halaman yang terbuka, lalu buka Tentang Olyuno.
+    LaunchedEffect(openAboutRequest) {
+        if (openAboutRequest) {
+            showPlayer = false
+            libraryPage = -1
+            showLogin = false
+            accountPage = false
+            vm.closeCollection()
+            aboutBackTo = -1
+            aboutOpenUpdate = true
+            andaPage = 12
+            onOpenAboutConsumed()
         }
     }
     // Ketukan notifikasi pengumuman: tutup halaman yang terbuka, lalu buka halaman Informasi.
@@ -336,7 +363,10 @@ fun OlyunoRoot(
     val highRefreshBoost = rememberHighRefreshBoost()
     // Hanya State-nya yang dibagikan (tidak dibaca di sini), jadi tick posisi tidak merekomposisi akar.
     val positionState = vm.position.collectAsStateWithLifecycle()
+    // Halaman layar penuh dari layar pemutar (Poster, Bagikan video), digambar di bawah.
+    val pageOverlay = remember { androidx.compose.runtime.mutableStateOf<(@androidx.compose.runtime.Composable () -> Unit)?>(null) }
     androidx.compose.runtime.CompositionLocalProvider(
+        LocalPageOverlay provides pageOverlay,
         LocalPlayerSheet provides playerSheet,
         LocalMiniFromTabs provides miniFromTabs,
         LocalPlayerPosition provides positionState,
@@ -360,7 +390,7 @@ fun OlyunoRoot(
                     selectedTab = tab,
                     tabs = listOf(
                         Icons.Rounded.Home to t("Beranda"),
-                        Icons.Rounded.Search to t("Cari"),
+                        IosIcons.Search to t("Cari"),
                         Icons.Rounded.LibraryMusic to t("Koleksi"),
                         Icons.Rounded.Person to t("Anda"),
                     ),
@@ -818,6 +848,8 @@ fun OlyunoRoot(
                 player = player,
                 onBack = { andaPage = aboutBackTo },
                 onOpenPlayer = { showPlayer = true },
+                openUpdate = aboutOpenUpdate,
+                onUpdateOpened = { aboutOpenUpdate = false },
             )
         }
 
@@ -953,7 +985,7 @@ fun OlyunoRoot(
                         {
                             showOlyunoSignOutConfirm = false
                             context.findActivity()?.let { vm.signOutOlyuno(it) }
-                            topMessage.show(t("Berhasil keluar dari akun Olyuno"))
+                            topMessage.show(t("Berhasil keluar dari akun Olyuno."))
                         },
                         tone = IosTone.Destructive,
                     ),
@@ -996,7 +1028,7 @@ fun OlyunoRoot(
                 onCookie = { cookie ->
                     vm.completeLogin(cookie) { ok ->
                         showLogin = false
-                        topMessage.show(if (ok) t("Berhasil masuk") else t("Gagal masuk, coba lagi"))
+                        topMessage.show(if (ok) t("Berhasil masuk.") else t("Gagal masuk, coba lagi."))
                     }
                 },
                 onBack = { showLogin = false },
@@ -1024,6 +1056,9 @@ fun OlyunoRoot(
                 )
             }
         }
+
+        // Poster / Bagikan video: di atas layar pemutar, di bawah Recap dan pesan singkat.
+        pageOverlay.value?.let { content -> PageOverlayHost(content) }
 
         // Recap layar penuh: di atas semua halaman, mini player, dan layar pemutar; di bawah pesan singkat.
         if (showRecap) RecapDialog(vm = vm, onDismiss = { showRecap = false })

@@ -304,7 +304,7 @@ fun ShareVideoPage(
     fun startExport(save: Boolean) {
         if (exporting) return
         if (exportState.running) {
-            TopMessages.show(t("Video lain masih dibuat"))
+            TopMessages.show(t("Video lain masih dibuat."))
             return
         }
         // Tanpa lirik tersinkron video tetap dibuat (sampul, judul, artis, latar, dan watermark); hanya tunggu kalau lirik masih dimuat.
@@ -313,7 +313,7 @@ fun ShareVideoPage(
             return
         }
         if (save && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            SystemToast.show(t("Simpan butuh Android 10 ke atas, gunakan Bagikan"))
+            SystemToast.show(t("Simpan butuh Android 10 ke atas, gunakan Bagikan."))
             return
         }
         val (rw, rh) = VideoExporter.resolveSize(ratio, res)
@@ -373,8 +373,8 @@ fun ShareVideoPage(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onClose) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Kembali"), tint = MaterialTheme.colorScheme.onBackground)
+                SmoothIconButton(onClick = onClose) {
+                    Icon(IosIcons.ChevronLeft, contentDescription = t("Kembali"), tint = MaterialTheme.colorScheme.onBackground)
                 }
                 Text(
                     t("Bagikan video"),
@@ -397,7 +397,7 @@ fun ShareVideoPage(
                     val boxAspect = maxWidth.value / maxHeight.value
                     val sizeMod = if (aspect > boxAspect) Modifier.width(maxWidth).aspectRatio(aspect)
                     else Modifier.height(maxHeight).aspectRatio(aspect)
-                    Canvas(sizeMod.clip(RoundedCornerShape(14.dp))) {
+                    Canvas(sizeMod.clip(RoundedCornerShape(16.dp))) {
                         val t0 = pos
                         // Digambar ke bitmap lunak dulu (blur & pudar tepi sama dengan hasil video), lalu ditampilkan.
                         renderer.draw(android.graphics.Canvas(previewBmp), t0)
@@ -563,15 +563,15 @@ fun ShareVideoPage(
                     Modifier
                         .weight(1f)
                         .height(48.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(if (exporting || paused) primary.copy(alpha = 0.35f) else primary)
-                        .clickable {
+                        .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(28.dp)) {
                             when {
                                 exporting -> pauseExport()
                                 paused -> startExport(save = lastSave)
                                 else -> startExport(save = false)
                             }
-                        },
+                        }
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(if (exporting || paused) primary.copy(alpha = 0.35f) else primary),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (exporting || paused) {
@@ -603,15 +603,15 @@ fun ShareVideoPage(
                 Box(
                     Modifier
                         .size(50.dp)
-                        .clip(RoundedCornerShape(24.dp))
+                        .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(28.dp)) { if (exporting || paused) cancelExport() else startExport(save = true) }
+                        .clip(RoundedCornerShape(28.dp))
                         .background(
                             if (exporting || paused) {
                                 Brush.verticalGradient(listOf(primary, primary))
                             } else {
                                 Brush.verticalGradient(listOf(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f), MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)))
                             },
-                        )
-                        .clickable { if (exporting || paused) cancelExport() else startExport(save = true) },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     // Saat render berjalan atau dijeda: tombol jadi "stop" yang membatalkan render.
@@ -650,10 +650,10 @@ private fun RatioChip(r: VideoRatio, selected: Boolean, modifier: Modifier, onCl
     }
     Column(
         modifier
+            .softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(16.dp), onClick = onClick)
             .clip(RoundedCornerShape(16.dp))
             .background(if (selected) accent.copy(alpha = 0.18f) else solidFill())
             .border(BorderStroke(1.5.dp, if (selected) accent else Color.Transparent), RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -682,9 +682,9 @@ private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> U
             Box(
                 Modifier
                     .weight(1f)
+                    .softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(12.dp)) { onSelect(i) }
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (on) accent else Color.Transparent)
-                    .clickable { onSelect(i) }
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -865,41 +865,5 @@ private suspend fun loadCover(context: Context, url: String?): Bitmap? {
             val src = (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
             src?.copy(Bitmap.Config.ARGB_8888, false)
         }.getOrNull()
-    }
-}
-
-/** Ikon status bar & navigasi untuk halaman dialog (Dialog punya jendela sendiri): gelap di latar terang, terang di latar gelap. */
-@Composable
-internal fun DialogSystemBars() {
-    val view = androidx.compose.ui.platform.LocalView.current
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    androidx.compose.runtime.SideEffect {
-        val w = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
-        // r91: jendela dialog digambar penuh sampai bawah status bar dan navigasi, bar sistem transparan (tidak ada strip hitam di atas
-        // dan celah di bawah yang memperlihatkan layar di belakangnya).
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
-        w.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
-        w.clearFlags(
-            android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
-                android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION,
-        )
-        w.addFlags(
-            android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS,
-        )
-        w.statusBarColor = android.graphics.Color.TRANSPARENT
-        w.navigationBarColor = android.graphics.Color.TRANSPARENT
-        if (android.os.Build.VERSION.SDK_INT >= 29) {
-            w.isStatusBarContrastEnforced = false
-            w.isNavigationBarContrastEnforced = false
-        }
-        if (android.os.Build.VERSION.SDK_INT >= 28) {
-            val lp = w.attributes
-            lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            w.attributes = lp
-        }
-        val c = androidx.core.view.WindowCompat.getInsetsController(w, view)
-        c.isAppearanceLightStatusBars = !dark
-        c.isAppearanceLightNavigationBars = !dark
     }
 }

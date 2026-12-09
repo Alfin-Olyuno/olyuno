@@ -86,8 +86,8 @@ fun MoodScreen(
                     colors = translucentBarColors(),
                     title = { Text(ref.title) },
                     navigationIcon = {
-                        IconButton(onClick = vm::closeCollection) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Kembali"))
+                        SmoothIconButton(onClick = vm::closeCollection) {
+                            Icon(IosIcons.ChevronLeft, contentDescription = t("Kembali"))
                         }
                     },
                 )
@@ -194,14 +194,16 @@ private fun MoodSongCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .combinedClickable(
+                .softCombinedClickable(
+                    pressedScale = 0.97f,
+                    shape = RoundedCornerShape(16.dp),
                     onClick = onClick,
                     onLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         menuOpen = true
                     },
                 )
+                .clip(RoundedCornerShape(16.dp))
                 .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 10.dp),
         ) {
             Box {
@@ -220,7 +222,7 @@ private fun MoodSongCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.PlayArrow,
+                        IosIcons.Play,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(15.dp),
@@ -258,8 +260,8 @@ private fun MoodPlaylistCard(ref: CollectionRef, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.98f, shape = RoundedCornerShape(16.dp), onClick = onClick)
+            .clip(RoundedCornerShape(16.dp))
             .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 10.dp),
     ) {
         Artwork(

@@ -53,8 +53,8 @@ fun LoginScreen(onCookie: (String) -> Unit, onBack: () -> Unit) {
                 TopAppBar(
                     title = { Text(t("Masuk")) },
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Kembali"))
+                        SmoothIconButton(onClick = onBack) {
+                            Icon(IosIcons.ChevronLeft, contentDescription = t("Kembali"))
                         }
                     },
                 )

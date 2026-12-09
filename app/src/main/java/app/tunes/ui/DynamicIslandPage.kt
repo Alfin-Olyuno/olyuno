@@ -127,7 +127,7 @@ private fun OverlayPermissionRow(granted: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.98f, onClick = onClick)
             .heightIn(min = 60.dp)
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -138,7 +138,7 @@ private fun OverlayPermissionRow(granted: Boolean, onClick: () -> Unit) {
         ) {
             Crossfade(targetState = granted, animationSpec = smoothSpec(tween(300)), label = "overlayPermIcon") { ok ->
                 Icon(
-                    if (ok) Icons.Rounded.Check else Icons.Rounded.Close,
+                    if (ok) IosIcons.Check else IosIcons.Close,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(18.dp),
@@ -280,7 +280,7 @@ fun DynamicIslandPage(
                 ) {
                     ValueText(t(islandColor.label))
                     Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        IosIcons.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -294,7 +294,7 @@ fun DynamicIslandPage(
                 ) {
                     ValueText(t(islandShape.label))
                     Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        IosIcons.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -374,7 +374,7 @@ fun DynamicIslandPage(
                 ) {
                     ValueText(t(islandButtonStyle.label))
                     Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        IosIcons.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -450,7 +450,7 @@ fun DynamicIslandPage(
                     onReset = { vm.setIslandPauseHideSec(IslandPrefsStore.DEFAULT_PAUSE_HIDE_SEC, true) },
                     enabled = islandOnlyWhenPlaying,
                     onDisabledClick = {
-                        TopMessages.show(t("Aktifkan dulu \"Tampilkan kartu hanya saat diputar\""))
+                        TopMessages.show(t("Aktifkan dulu \"Tampilkan kartu hanya saat diputar\"."))
                     },
                 )
                 MenuDivider()
@@ -638,7 +638,7 @@ private fun IslandSliderRow(
             .fillMaxWidth()
             .then(
                 if (enabled) Modifier
-                else Modifier.alpha(0.38f).clickable(onClick = onDisabledClick),
+                else Modifier.alpha(0.38f).softClickable(pressedScale = 0.98f, onClick = onDisabledClick),
             )
             .padding(horizontal = 20.dp, vertical = 14.dp),
     ) {
@@ -664,9 +664,9 @@ private fun IslandSliderRow(
             )
             Row(
                 Modifier
+                    .softClickable(pressedScale = 0.97f, shape = CircleShape, enabled = changed && enabled, onClick = onReset)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                    .clickable(enabled = changed && enabled, onClick = onReset)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -711,7 +711,7 @@ private fun IslandColorRow(label: String, description: String?, selected: Boolea
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.98f, onClick = onClick)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -725,7 +725,7 @@ private fun IslandColorRow(label: String, description: String?, selected: Boolea
                 )
             }
         }
-        androidx.compose.material3.RadioButton(selected = selected, onClick = onClick)
+        IosCheck(selected, onClick)
     }
 }
 
@@ -777,9 +777,9 @@ private fun StyleChip(label: String, selected: Boolean, onClick: () -> Unit) {
     )
     Box(
         Modifier
+            .softClickable(pressedScale = 0.97f, shape = CircleShape, onClick = onClick)
             .clip(CircleShape)
             .background(bg)
-            .clickable(onClick = onClick)
             .padding(horizontal = 26.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -798,7 +798,7 @@ internal fun MenuItemWithDescription(
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.98f, onClick = onClick)
             .heightIn(min = 54.dp)
             .padding(horizontal = 20.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -813,7 +813,7 @@ internal fun MenuItemWithDescription(
             )
         }
         Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            IosIcons.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )

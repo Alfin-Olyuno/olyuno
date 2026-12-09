@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import app.tunes.i18n.t
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -45,8 +47,18 @@ fun SearchFieldIcon(icon: ImageVector) {
 /** Tombol ikon kecil di dalam kolom cari (panah kembali di kiri, hapus di kanan). */
 @Composable
 fun SearchFieldIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(SEARCH_FIELD_HEIGHT)) {
-        Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
+    SmoothIconButton(onClick = onClick, modifier = Modifier.size(SEARCH_FIELD_HEIGHT)) {
+        if (icon === IosIcons.Close) {
+            // Tombol hapus gaya iOS: lingkaran abu-abu kecil berisi silang.
+            Box(
+                Modifier.size(18.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = description, modifier = Modifier.size(11.dp), tint = MaterialTheme.colorScheme.surface)
+            }
+        } else {
+            Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -63,10 +75,12 @@ fun OlyunoSearchField(
     fieldModifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    /** Bila diberi, tombol teks "Batal" muncul di kanan kolom (gaya iOS) dan ikon cari jadi ikon kiri bawaan. */
+    onCancel: (() -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
-    SearchFieldFrame(modifier, leading, trailing, empty = value.isEmpty(), placeholder = placeholder) {
+    SearchFieldFrame(modifier, leading, trailing, onCancel, empty = value.isEmpty(), placeholder = placeholder) {
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -90,10 +104,12 @@ fun OlyunoSearchField(
     fieldModifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    /** Bila diberi, tombol teks "Batal" muncul di kanan kolom (gaya iOS) dan ikon cari jadi ikon kiri bawaan. */
+    onCancel: (() -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
-    SearchFieldFrame(modifier, leading, trailing, empty = value.text.isEmpty(), placeholder = placeholder) {
+    SearchFieldFrame(modifier, leading, trailing, onCancel, empty = value.text.isEmpty(), placeholder = placeholder) {
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -112,21 +128,41 @@ private fun SearchFieldFrame(
     modifier: Modifier,
     leading: (@Composable () -> Unit)?,
     trailing: (@Composable () -> Unit)?,
+    onCancel: (() -> Unit)?,
     empty: Boolean,
     placeholder: @Composable () -> Unit,
     field: @Composable () -> Unit,
 ) {
-    Row(
-        modifier
-            .height(SEARCH_FIELD_HEIGHT)
-            .glassCard(CircleShape, plainBorder = true),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (leading != null) leading() else Spacer(Modifier.width(18.dp))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (empty) placeholder()
-            field()
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        // Kapsul abu-abu iOS tanpa garis tepi; ikon cari di kiri, tombol hapus bulat di kanan.
+        Row(
+            Modifier
+                .weight(1f)
+                .height(SEARCH_FIELD_HEIGHT)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            when {
+                leading != null -> leading()
+                onCancel != null -> SearchFieldIcon(IosIcons.Search)
+                else -> Spacer(Modifier.width(18.dp))
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (empty) placeholder()
+                field()
+            }
+            if (trailing != null) trailing() else Spacer(Modifier.width(18.dp))
         }
-        if (trailing != null) trailing() else Spacer(Modifier.width(18.dp))
+        if (onCancel != null) {
+            androidx.compose.material3.Text(
+                t("Batal"),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier
+                    .softClickable(pressedScale = 0.95f, onClick = onCancel)
+                    .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            )
+        }
     }
 }

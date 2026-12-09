@@ -12,9 +12,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -69,7 +67,6 @@ data class ExportState(
 class ShareExportManager(context: Context, private val prefs: NotificationPrefsStore) {
     private val app = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val main = Handler(Looper.getMainLooper())
     private val nm = NotificationManagerCompat.from(app)
 
     private val _state = MutableStateFlow(ExportState())
@@ -209,12 +206,12 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
             val ok = withContext(Dispatchers.IO) {
                 runCatching { saveVideoToGallery(app, out, "olyuno-$name") }.getOrDefault(false)
             }
-            if (ok) toast(t("Video disimpan ke Galeri"), Toast.LENGTH_SHORT)
+            if (ok) toast(t("Video disimpan ke Galeri."), Toast.LENGTH_SHORT)
         }
         if (req.save) {
             val ok = withContext(Dispatchers.IO) { saveVideoToGallery(app, out, "olyuno-$name") }
             _state.value = ExportState()
-            val text = if (ok) t("Video disimpan ke Galeri") else t("Gagal menyimpan video")
+            val text = if (ok) t("Video disimpan ke Galeri.") else t("Gagal menyimpan video.")
             val title = if (ok) t("Video selesai") else t("Video gagal dibuat")
             if (!(backgroundOn && !uiVisible && postResult(title, text, null, failed = !ok))) {
                 toast(text, Toast.LENGTH_SHORT)
@@ -244,7 +241,7 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
 
     private fun toast(text: String, length: Int) {
         // Hasil simpan atau gagal: selalu Toast bawaan perangkat, baik aplikasi tampil maupun di latar belakang.
-        main.post { Toast.makeText(app, text, length).show() }
+        app.tunes.ui.SystemToast.show(text, long = length == Toast.LENGTH_LONG)
     }
 
     // ------------------------------------------------------------- notifikasi

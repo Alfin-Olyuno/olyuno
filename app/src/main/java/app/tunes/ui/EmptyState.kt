@@ -57,7 +57,7 @@ enum class EmptyKind(
     val action: String?,
     val tab: Int,
 ) {
-    Liked(Icons.Rounded.FavoriteBorder, "Belum ada lagu Disukai", "Ketuk tombol suka di lagu mana pun, nanti tersimpan di sini.", "Cari lagu", 1),
+    Liked(IosIcons.Heart, "Belum ada lagu Disukai", "Ketuk tombol suka di lagu mana pun, nanti tersimpan di sini.", "Cari lagu", 1),
     History(Icons.Rounded.History, "Riwayat masih kosong", "Lagu yang kamu putar akan muncul di sini.", "Mulai memutar", 0),
     Downloads(Icons.Rounded.Download, "Belum ada unduhan", "Unduh lagu untuk didengar tanpa internet.", "Jelajahi lagu", 0),
     PlaylistSongs(Icons.Rounded.LibraryMusic, "Playlist ini masih kosong", "Tambahkan lagu lewat menu titik tiga.", null, -1),

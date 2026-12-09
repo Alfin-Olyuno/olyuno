@@ -1280,7 +1280,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                reportSyncError(e, t("Belum tersimpan ke YouTube Music, akan dicoba lagi"))
+                reportSyncError(e, t("Belum tersimpan ke YouTube Music, akan dicoba lagi."))
             }
         }
     }
@@ -1363,7 +1363,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                     failed.asReversed().forEach { store.add(it) }
                 }
                 container.account.markFollowMigrated(accountName)
-                if (sent > 0) _messages.tryEmit(t("%d artis diikuti dikirim ke YouTube Music", sent))
+                if (sent > 0) app.tunes.ui.SystemToast.show(t("%d artis diikuti dikirim ke YouTube Music.", sent))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1381,7 +1381,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             try {
                 val data = collectionCache[ref.key] ?: innerTube.loadCollection(ref, container.account.cookie())
                 if (data.songs.isEmpty()) {
-                    _messages.tryEmit(t("Tidak ada lagu dari artis ini"))
+                    _messages.tryEmit(t("Tidak ada lagu dari artis ini."))
                     return@launch
                 }
                 collectionCache[ref.key] = data
@@ -1389,7 +1389,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.tryEmit(t("Gagal memuat lagu artis"))
+                _messages.tryEmit(t("Gagal memuat lagu artis."))
             }
         }
     }
@@ -1398,7 +1398,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
 
     fun queueArtist(ref: CollectionRef) = withArtistSongs(ref) {
         addAllToQueue(it)
-        app.tunes.ui.SystemToast.show(t("Lagu %s ditambahkan ke antrean", ref.title))
+        app.tunes.ui.SystemToast.show(t("Lagu %s ditambahkan ke antrean.", ref.title))
     }
 
     fun toggleFollow(ref: CollectionRef) {
@@ -1414,11 +1414,11 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                 val full = (if (ref.browseId != null) ref else innerTube.artistRef(ref.title)?.let {
                     it.copy(title = ref.title, thumbnail = it.thumbnail ?: ref.thumbnail)
                 }) ?: run {
-                    _messages.tryEmit(t("Artis ini belum bisa diikuti di YouTube Music"))
+                    _messages.tryEmit(t("Artis ini belum bisa diikuti di YouTube Music."))
                     return@launch
                 }
                 val id = full.browseId ?: run {
-                    _messages.tryEmit(t("Artis ini belum bisa diikuti di YouTube Music"))
+                    _messages.tryEmit(t("Artis ini belum bisa diikuti di YouTube Music."))
                     return@launch
                 }
                 innerTube.setSubscribe(cookie, id, follow)
@@ -1426,7 +1426,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                reportSyncError(e, t("Gagal mengubah status ikuti di YouTube Music"))
+                reportSyncError(e, t("Gagal mengubah status ikuti di YouTube Music."))
             }
         }
     }
@@ -1692,7 +1692,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                     failure = if (m.startsWith("fetch ") || m.startsWith("upload ")) {
                         t("Gagal menyimpan ke akun. Coba lagi.")
                     } else {
-                        t("Tidak ada koneksi")
+                        t("Tidak ada koneksi.")
                     }
                 } catch (e: Exception) {
                     failure = t("Gagal menyimpan ke akun. Coba lagi.")
@@ -1704,7 +1704,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                 if (f != null) {
                     if (announce || switching) _messages.tryEmit(f)
                 } else if (announce) {
-                    app.tunes.ui.SystemToast.show(t("Tersimpan ke akun"))
+                    app.tunes.ui.SystemToast.show(t("Tersimpan ke akun."))
                 }
             }
         }
@@ -1840,7 +1840,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                 throw e
             } catch (e: Exception) {
                 _accountLib.value = _accountLib.value + (tab to AccountLibState(items = cur?.items, error = true))
-                if (e.isAuthError()) _messages.tryEmit(t("Sesi YouTube Music habis, masuk lagi lewat tab Anda"))
+                if (e.isAuthError()) _messages.tryEmit(t("Sesi YouTube Music habis, masuk lagi lewat tab Anda."))
             }
         }
     }
@@ -1879,7 +1879,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                 _mixStatus.value = MixStatus.Ready
             } else {
                 _mixStatus.value = MixStatus.Error
-                if (err.isAuthError()) _messages.tryEmit(t("Sesi YouTube Music habis, masuk lagi lewat tab Anda"))
+                if (err.isAuthError()) _messages.tryEmit(t("Sesi YouTube Music habis, masuk lagi lewat tab Anda."))
             }
         }
     }
@@ -1923,7 +1923,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     fun download(song: SongItem) {
         if (downloadBlockedByDataSaver()) return
         container.downloads.enqueue(song)
-        _messages.tryEmit(t("Mengunduh \"%s\"", song.title))
+        _messages.tryEmit(t("Mengunduh \"%s\".", song.title))
     }
 
     /** Unduh semua lagu di [songs] (yang sudah selesai dilewati); antreannya ditangani SongDownloads. */
@@ -1932,11 +1932,11 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         val done = container.downloads.entries.value.filter { it.done }.map { it.song.videoId }.toSet()
         val todo = songs.filter { it.videoId !in done }
         if (todo.isEmpty()) {
-            _messages.tryEmit(t("Semua lagu sudah diunduh"))
+            _messages.tryEmit(t("Semua lagu sudah diunduh."))
             return
         }
         todo.forEach { container.downloads.enqueue(it) }
-        _messages.tryEmit(t("Mengunduh %d lagu", todo.size))
+        _messages.tryEmit(t("Mengunduh %d lagu.", todo.size))
     }
 
     /** Paket playlist / album yang diunduh. */
@@ -1956,11 +1956,11 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         val remote = songs.filter { !it.isLocal }
         val existing = container.downloads.collections.value.firstOrNull { it.ref.key == ref.key }
         if (existing != null && remote.all { it.videoId in done }) {
-            _messages.tryEmit(t("\"%s\" sudah diunduh", ref.title))
+            _messages.tryEmit(t("\"%s\" sudah diunduh.", ref.title))
             return
         }
         container.downloads.enqueueCollection(ref, info, remote)
-        _messages.tryEmit(t("Mengunduh \"%s\"", ref.title))
+        _messages.tryEmit(t("Mengunduh \"%s\".", ref.title))
     }
 
     fun removeCollectionDownload(key: String) = container.downloads.removeCollection(key)
@@ -1990,7 +1990,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         if (n.isEmpty()) return
         viewModelScope.launch {
             container.playlists.create(n, songs)
-            app.tunes.ui.SystemToast.show(t("Playlist \"%s\" dibuat", n))
+            app.tunes.ui.SystemToast.show(t("Playlist \"%s\" dibuat.", n))
         }
     }
 
@@ -2031,8 +2031,8 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     fun addToPlaylist(playlist: app.tunes.data.LocalPlaylist, songs: List<SongItem>) {
         viewModelScope.launch {
             val added = container.playlists.addSongs(playlist.id, songs)
-            _messages.tryEmit(
-                if (added > 0) t("Ditambahkan ke \"%s\"", playlist.name) else t("Sudah ada di \"%s\"", playlist.name),
+            app.tunes.ui.SystemToast.show(
+                if (added > 0) t("Ditambahkan ke \"%s\".", playlist.name) else t("Sudah ada di \"%s\".", playlist.name),
             )
         }
     }
@@ -2058,7 +2058,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
      */
     fun pushPlaylistToYt(playlist: app.tunes.data.LocalPlaylist) {
         if (container.account.cookie() == null) {
-            _messages.tryEmit(t("Hubungkan YouTube Music dulu lewat tab Anda"))
+            _messages.tryEmit(t("Hubungkan YouTube Music dulu lewat tab Anda."))
             return
         }
         viewModelScope.launch {
@@ -2067,15 +2067,15 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             try {
                 val r = container.sync.pushPlaylist(pl)
                 when {
-                    r == null -> _messages.tryEmit(t("Hubungkan YouTube Music dulu lewat tab Anda"))
-                    r.sent == 0 -> _messages.tryEmit(t("Tidak ada lagu YouTube Music di playlist ini untuk dikirim"))
+                    r == null -> _messages.tryEmit(t("Hubungkan YouTube Music dulu lewat tab Anda."))
+                    r.sent == 0 -> _messages.tryEmit(t("Tidak ada lagu YouTube Music di playlist ini untuk dikirim."))
                     else -> {
                         val base = if (r.created) {
-                            t("Playlist \"%s\" dibuat di YouTube Music (%d lagu)", pl.name, r.sent)
+                            t("Playlist \"%s\" dibuat di YouTube Music (%d lagu).", pl.name, r.sent)
                         } else {
-                            t("Playlist \"%s\" diperbarui di YouTube Music", pl.name)
+                            t("Playlist \"%s\" diperbarui di YouTube Music.", pl.name)
                         }
-                        _messages.tryEmit(if (r.skippedLocal > 0) base + " " + t("%d lagu perangkat dilewati", r.skippedLocal) else base)
+                        _messages.tryEmit(if (r.skippedLocal > 0) base + " " + t("%d lagu perangkat dilewati.", r.skippedLocal) else base)
                         loadMixPlaylists() // playlist baru ikut tampil di Mix untukmu
                     }
                 }
@@ -2083,8 +2083,8 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                 throw e
             } catch (e: Exception) {
                 _messages.tryEmit(
-                    if (e.isAuthError()) t("Sesi YouTube Music habis, masuk lagi lewat tab Anda")
-                    else t("Gagal mengirim ke YouTube Music, coba lagi"),
+                    if (e.isAuthError()) t("Sesi YouTube Music habis, masuk lagi lewat tab Anda.")
+                    else t("Gagal mengirim ke YouTube Music, coba lagi."),
                 )
             }
         }
@@ -2093,7 +2093,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     /** Lepas tautan playlist ke YouTube Music (hanya di Olyuno; playlist di akun tidak dihapus). */
     fun unlinkPlaylist(id: Long) {
         container.playlistLinks.remove(id)
-        app.tunes.ui.SystemToast.show(t("Tautan ke YouTube Music dilepas"))
+        app.tunes.ui.SystemToast.show(t("Tautan ke YouTube Music dilepas."))
     }
 
     fun removeFromPlaylist(id: Long, videoId: String) {
@@ -2118,13 +2118,13 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                     out.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                 }
                 ok = true
-                t("Cadangan tersimpan: %d lagu, %d pencarian", data.songs.size, data.searches.size)
+                t("Cadangan tersimpan: %d lagu, %d pencarian.", data.songs.size, data.searches.size)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 e.failMessage("Ekspor gagal", "Ekspor gagal. Coba lagi.")
             }
-            _messages.tryEmit(msg)
+            app.tunes.ui.SystemToast.show(msg, long = true)
             onDone(ok)
         }
     }
@@ -2132,6 +2132,8 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     /** Gabungkan file cadangan ke data lokal. File yang tidak valid ditolak tanpa mengubah apa pun. */
     fun importFrom(uri: android.net.Uri) {
         viewModelScope.launch {
+            // Toast baru menggantikan yang lama, jadi catatan streak digabung ke hasil impor.
+            var streakNote: String? = null
             val msg = try {
                 val text = withContext(Dispatchers.IO) {
                     val input = getApplication<Application>().contentResolver.openInputStream(uri)
@@ -2159,11 +2161,11 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                 container.lyricsOffsets.mergeImported(data.lyricsOffsets)
                 // Streak: hanya diterima kalau streak lokal hampir kosong (pemulihan), dan tanda tangannya cocok.
                 if (data.streakRejected) {
-                    _messages.tryEmit(t("Data streak tidak valid, dilewati."))
+                    streakNote = t("Data streak tidak valid, dilewati.")
                 } else {
                     data.streak?.let { b ->
                         if (container.streak.importBackup(b) == app.tunes.data.StreakImportResult.SkippedExisting) {
-                            _messages.tryEmit(t("Streak di perangkat sudah ada, streak dari cadangan tidak dipakai."))
+                            streakNote = t("Streak di perangkat sudah ada, streak dari cadangan tidak dipakai.")
                         }
                     }
                 }
@@ -2172,7 +2174,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                     data.songs.filter { it.liked }.forEach { container.account.setPending(it.videoId, true) }
                     autoSyncNow()
                 }
-                t("Berhasil: %d lagu, %d pencarian", data.songs.size, data.searches.size)
+                t("Berhasil: %d lagu, %d pencarian.", data.songs.size, data.searches.size)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackupFormatException) {
@@ -2180,13 +2182,13 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             } catch (e: Exception) {
                 t("Impor gagal. File tidak terbaca.")
             }
-            _messages.tryEmit(msg)
+            app.tunes.ui.SystemToast.show(streakNote?.let { "$msg $it" } ?: msg, long = true)
         }
     }
 
     private fun reportSyncError(e: Exception, fallback: String) {
         _messages.tryEmit(
-            if (e.isAuthError()) t("Sesi YouTube Music habis, masuk lagi lewat tab Anda") else fallback,
+            if (e.isAuthError()) t("Sesi YouTube Music habis, masuk lagi lewat tab Anda.") else fallback,
         )
     }
 
@@ -2203,7 +2205,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                reportSyncError(e, t("Gagal sinkron dengan YouTube Music"))
+                reportSyncError(e, t("Gagal sinkron dengan YouTube Music."))
             }
             loadMixPlaylists()
         }
@@ -2447,7 +2449,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         }
         if (metered) {
             _messages.tryEmit(
-                if (saver) t("Hemat data aktif: unduhan hanya lewat Wi-Fi")
+                if (saver) t("Hemat data aktif: unduhan hanya lewat Wi-Fi.")
                 else t("Unduhan hanya lewat Wi-Fi. Sambungkan ke Wi-Fi dulu."),
             )
         }
@@ -2508,6 +2510,8 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     /** Notifikasi rilis baru dari artis yang diikuti (halaman Notifikasi). */
     val notifyNewReleases: StateFlow<Boolean> = container.notificationPrefs.newReleases
     fun setNotifyNewReleases(on: Boolean) = container.notificationPrefs.setNewReleases(on)
+    val notifyAppUpdates: StateFlow<Boolean> = container.notificationPrefs.appUpdates
+    fun setNotifyAppUpdates(on: Boolean) = container.notificationPrefs.setAppUpdates(on)
 
     val notifyRender: StateFlow<Boolean> = container.notificationPrefs.renderVideo
     fun setNotifyRender(on: Boolean) = container.notificationPrefs.setRenderVideo(on)
@@ -2625,6 +2629,11 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(60_000), TranslationState.Off)
 
+    // Terjemahan mulai sejak lagu diputar (tidak menunggu layar pemutar dibuka); hasilnya sudah siap atau tercatat "sama".
+    init {
+        viewModelScope.launch { lyricsTranslation.collect { } }
+    }
+
     /** Romanisasi lirik (Gemini). Pakai penghitung coba-lagi yang sama dengan terjemahan. */
     val lyricsRomanization: StateFlow<TranslationState> = combine(
         lyrics, lyricsRomanize, translateRetry, dataSaver,
@@ -2678,11 +2687,11 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
      */
     fun startRadio(song: SongItem) {
         if (song.isLocal) {
-            _messages.tryEmit(t("Radio hanya tersedia untuk lagu YouTube Music"))
+            _messages.tryEmit(t("Radio hanya tersedia untuk lagu YouTube Music."))
             return
         }
         viewModelScope.launch {
-            _messages.tryEmit(t("Memulai radio dari \"%s\"", song.title))
+            _messages.tryEmit(t("Memulai radio dari \"%s\".", song.title))
             val radio = try {
                 innerTube.radio(song.videoId).filter { it.videoId != song.videoId }
             } catch (e: CancellationException) {
@@ -2692,7 +2701,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                 return@launch
             }
             if (radio.isEmpty()) {
-                _messages.tryEmit(t("Radio tidak tersedia untuk lagu ini"))
+                _messages.tryEmit(t("Radio tidak tersedia untuk lagu ini."))
                 return@launch
             }
             if (connection.currentMediaId() == song.videoId) {
@@ -2710,7 +2719,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         viewModelScope.launch {
             val songs = repo.liked.first()
             if (songs.isEmpty()) {
-                _messages.tryEmit(t("Belum ada lagu yang disukai"))
+                _messages.tryEmit(t("Belum ada lagu yang disukai."))
                 return@launch
             }
             app.tunes.data.PlayContext.current = null
@@ -2726,7 +2735,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         val videoId = app.tunes.data.SharedLinks.videoId(uri)
         val listId = app.tunes.data.SharedLinks.playlistId(uri)
         if (videoId == null && listId == null) {
-            _messages.tryEmit(t("Tautan ini tidak bisa dibuka di Olyuno"))
+            _messages.tryEmit(t("Tautan ini tidak bisa dibuka di Olyuno."))
             return
         }
         viewModelScope.launch {
@@ -2735,11 +2744,11 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                 if (videoId != null) {
                     // Info lagu (judul, artis, sampul) diambil dari panel "berikutnya"; lagu asal ada di urutan pertama.
                     val seed = innerTube.radio(videoId).firstOrNull { it.videoId == videoId }
-                    if (seed == null) _messages.tryEmit(t("Lagu dari tautan tidak ditemukan")) else playSong(seed)
+                    if (seed == null) _messages.tryEmit(t("Lagu dari tautan tidak ditemukan.")) else playSong(seed)
                 } else {
                     val songs = innerTube.playlistQueue(listId!!)
                     if (songs.isEmpty()) {
-                        _messages.tryEmit(t("Playlist dari tautan tidak ditemukan"))
+                        _messages.tryEmit(t("Playlist dari tautan tidak ditemukan."))
                     } else {
                         app.tunes.data.PlayContext.current = null
                         connection.play(songs, 0)

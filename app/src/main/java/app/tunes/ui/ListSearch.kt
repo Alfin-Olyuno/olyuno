@@ -74,12 +74,12 @@ fun SearchCircleButton(onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(44.dp)
+            .softClickable(pressedScale = 0.97f, shape = CircleShape, onClick = onClick)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
-            .clickable(onClick = onClick),
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.Search, contentDescription = t("Cari"))
+        Icon(IosIcons.Search, contentDescription = t("Cari"))
     }
 }
 
@@ -111,11 +111,9 @@ fun SearchableTopBar(
                     modifier = Modifier.fillMaxWidth(),
                     fieldModifier = Modifier.focusRequester(focus),
                     placeholder = { SearchPlaceholder(lead = t("Cari"), words = hintWords ?: songSearchWords(0)) },
-                    leading = {
-                        SearchFieldIconButton(Icons.AutoMirrored.Rounded.ArrowBack, t("Tutup pencarian"), search::close)
-                    },
+                    onCancel = search::close,
                     trailing = if (search.query.isNotEmpty()) {
-                        { SearchFieldIconButton(Icons.Rounded.Close, t("Hapus")) { search.query = "" } }
+                        { SearchFieldIconButton(IosIcons.Close, t("Hapus")) { search.query = "" } }
                     } else null,
                 )
             } else {
@@ -124,8 +122,8 @@ fun SearchableTopBar(
         },
         navigationIcon = {
             if (!search.active) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Kembali"))
+                SmoothIconButton(onClick = onBack) {
+                    Icon(IosIcons.ChevronLeft, contentDescription = t("Kembali"))
                 }
             }
         },

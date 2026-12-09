@@ -112,7 +112,7 @@ fun ProfilePage(
                 Box(Modifier.size(92.dp)) {
                     Artwork(
                         url = account.photoUrl,
-                        modifier = Modifier.size(92.dp).clickable { photoSheet = true },
+                        modifier = Modifier.size(92.dp).softClickable(pressedScale = 0.97f) { photoSheet = true },
                         shape = CircleShape,
                     )
                     Box(
@@ -171,9 +171,9 @@ fun ProfilePage(
                     color = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier
                         .padding(top = 12.dp)
+                        .softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(20.dp)) { photoSheet = true }
                         .clip(RoundedCornerShape(20.dp))
                         .background(MaterialTheme.colorScheme.primary)
-                        .clickable { photoSheet = true }
                         .padding(horizontal = 20.dp, vertical = 9.dp),
                 )
             }
@@ -208,7 +208,7 @@ fun ProfilePage(
                         modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp),
                     )
                     Icon(
-                        Icons.Rounded.Edit,
+                        IosIcons.Edit,
                         contentDescription = t("Ganti nama"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 10.dp).size(20.dp),
@@ -311,7 +311,7 @@ private fun ProfileRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.softClickable(pressedScale = 0.98f, onClick = onClick) else Modifier)
             .heightIn(min = 54.dp)
             .padding(horizontal = 20.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

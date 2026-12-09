@@ -22,8 +22,11 @@ fun Throwable.userMessage(fallback: String): String = userMessageOrNull() ?: t(f
  */
 fun Throwable.failMessage(title: String, fallback: String): String {
     val reason = userMessageOrNull() ?: return t(fallback)
-    return t(title) + ". " + reason
+    return t(title) + ". " + reason.withPeriod()
 }
+
+/** Tambah titik di akhir kalimat toast/banner, kecuali sudah berakhir titik, …, ? atau !. */
+fun String.withPeriod(): String = if (isEmpty() || last() in ".…?!") this else "$this."
 
 /** Pesan aman untuk pengguna, atau null kalau penyebabnya tidak dikenali. */
 fun Throwable.userMessageOrNull(): String? {

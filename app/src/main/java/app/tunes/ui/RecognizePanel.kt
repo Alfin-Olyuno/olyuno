@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -55,7 +56,7 @@ import app.tunes.recognize.MatchScore
 
 /** Mode "Musik" di halaman Cari lagu: dengarkan lagu yang sedang berbunyi, tampilkan judul dan versi YouTube Music-nya. */
 @Composable
-internal fun RecognizePanel(vm: MainViewModel, currentId: String?) {
+internal fun RecognizePanel(vm: MainViewModel, currentId: String?, isPlaying: Boolean = false) {
     val context = LocalContext.current
     val state by vm.recognizeState.collectAsStateWithLifecycle()
     val listening = state == RecognizeState.Listening
@@ -136,10 +137,14 @@ internal fun RecognizePanel(vm: MainViewModel, currentId: String?) {
                             Text(t("Tidak ditemukan di YouTube Music"), style = MaterialTheme.typography.bodySmall)
                         } else {
                             Spacer(Modifier.height(16.dp))
+                            // Lagu ini sedang diputar: tombol jadi Jeda lagu; kalau dijeda, Putar lagu melanjutkannya.
+                            val first = s.songs.first()
+                            val isCurrentSong = first.videoId == currentId
+                            val pausing = isCurrentSong && isPlaying
                             // Pil seperti tombol aksi di layar kosong, dengan gerak tekan lembut (softClickable).
                             Row(
                                 Modifier
-                                    .softClickable(pressedScale = 0.94f, shape = pill, onClick = { vm.playSong(s.songs.first()) })
+                                    .softClickable(pressedScale = 0.94f, shape = pill, onClick = { if (isCurrentSong) vm.togglePlay() else vm.playSong(first) })
                                     .clip(pill)
                                     .background(MaterialTheme.colorScheme.primary)
                                     .heightIn(min = 44.dp)
@@ -147,8 +152,8 @@ internal fun RecognizePanel(vm: MainViewModel, currentId: String?) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
-                                Text(t("Putar lagu"), color = MaterialTheme.colorScheme.onPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                Icon(if (pausing) IosIcons.Pause else IosIcons.Play, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
+                                Text(t(if (pausing) "Jeda lagu" else "Putar lagu"), color = MaterialTheme.colorScheme.onPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                         Box(

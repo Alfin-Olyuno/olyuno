@@ -29,9 +29,9 @@ class PlaybackPrefsStore(context: Context) {
         _autoplay.value = on
     }
 
-    /** Kualitas audio di Data (data seluler/jaringan berkuota). Bawaan Hemat. */
+    /** Kualitas audio di Data (data seluler/jaringan berkuota). Bawaan Standar. */
     private val _dataQuality = MutableStateFlow(
-        runCatching { WifiQuality.valueOf(prefs.getString(DATA_QUALITY, null) ?: "") }.getOrDefault(WifiQuality.Saver),
+        runCatching { WifiQuality.valueOf(prefs.getString(DATA_QUALITY, null) ?: "") }.getOrDefault(WifiQuality.Standard),
     )
     val dataQuality: StateFlow<WifiQuality> = _dataQuality.asStateFlow()
 

@@ -1,9 +1,7 @@
 package app.tunes.data
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
-import android.widget.Toast
+import app.tunes.ui.SystemToast
 import app.tunes.i18n.t
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +36,6 @@ class BadgeProgress(val def: BadgeDef, val current: Double, val earnedDay: Long?
 class BadgeStore(context: Context, private val streakLongest: () -> Int) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("olyuno_badges", Context.MODE_PRIVATE)
-    private val main = Handler(Looper.getMainLooper())
 
     private val earned = LinkedHashMap<String, Long>()
     private val lyricSongs = LinkedHashSet<String>()
@@ -193,8 +190,8 @@ class BadgeStore(context: Context, private val streakLongest: () -> Int) {
             earned[d.id] = today
             any = true
             if (!silent) {
-                val text = t("Lencana baru: %s", t(d.name))
-                main.post { Toast.makeText(app, text, Toast.LENGTH_SHORT).show() }
+                val text = t("Lencana baru: %s.", t(d.name))
+                SystemToast.show(text)
             }
         }
         if (any) prefs.edit().putString(K_EARNED, earned.entries.joinToString(",") { "${it.key}:${it.value}" }).apply()

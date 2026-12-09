@@ -175,6 +175,8 @@ private fun MiniPillContent(
 ) {
     val showFull by remember { derivedStateOf { progress.value < 0.999f } }
     val showDot by remember { derivedStateOf { progress.value > 0.001f } }
+    // Pil sedang dalam bentuk ringkas (mengecil): lagu tetangga ikut tampil dalam bentuk ringkas juga.
+    val compactNeighbor by remember { derivedStateOf { progress.value > 0.5f } }
 
     val smooth = LocalSmoothAnim.current
     val scope = rememberCoroutineScope()
@@ -205,7 +207,7 @@ private fun MiniPillContent(
 
     // Lagu tetangga yang ikut terlihat saat digeser (tidak dipakai kalau shuffle: urutan acak tak sama dengan antrean).
     val neighbor: app.tunes.innertube.SongItem? = when {
-        stale || player.shuffle || showDot -> null
+        stale || player.shuffle -> null
         swipeDir < 0 && canNext -> player.queue.getOrNull(player.currentIndex + 1)
         swipeDir > 0 && canPrev -> player.queue.getOrNull(player.currentIndex - 1)
         else -> null
@@ -310,17 +312,29 @@ private fun MiniPillContent(
         }
         // Lagu tetangga: meluncur masuk dari sisi berlawanan mengikuti geseran, berhenti di posisi 0.
         if (neighbor != null) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .requiredHeight(MINI_H.dp)
-                    .align(Alignment.Center)
-                    .graphicsLayer {
-                        val w = size.width
-                        translationX = offsetX.value + if (swipeDir < 0) w else -w
-                        alpha = (0.55f + 0.45f * abs(offsetX.value) / w).coerceIn(0f, 1f)
-                    },
-            ) { MiniPlayerBody(player, neighbor, {}, {}, showProgress = false, reserveLike = true) }
+            if (compactNeighbor) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val w = size.width
+                            translationX = offsetX.value + if (swipeDir < 0) w else -w
+                            alpha = (0.55f + 0.45f * abs(offsetX.value) / w).coerceIn(0f, 1f)
+                        },
+                ) { MiniPlayerCompact(player, neighbor, {}) }
+            } else {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .requiredHeight(MINI_H.dp)
+                        .align(Alignment.Center)
+                        .graphicsLayer {
+                            val w = size.width
+                            translationX = offsetX.value + if (swipeDir < 0) w else -w
+                            alpha = (0.55f + 0.45f * abs(offsetX.value) / w).coerceIn(0f, 1f)
+                        },
+                ) { MiniPlayerBody(player, neighbor, {}, {}, showProgress = false, reserveLike = true) }
+            }
         }
     }
 }
@@ -403,11 +417,11 @@ fun CollapsingMiniPlayer(
                     Modifier
                         .fillMaxSize()
                         .followPlayerSheet(-1f)
+                        .softClickable(pressedScale = 0.98f, shape = BarShape, onClick = onOpenPlayer)
                         .barSurface(
                             BarShape, MaterialTheme.colorScheme.surfaceContainerHigh, 0.55f, glass,
                             motion = { tabRise.value },
-                        )
-                        .clickable(onClick = onOpenPlayer),
+                        ),
                 ) {
                     MiniPillContent(player, song, progress, onToggle, onNext, onPrevious, onSeek)
                 }
@@ -501,11 +515,11 @@ fun FloatingBars(
                     Modifier
                         .fillMaxSize()
                         .followPlayerSheet(-1f)
+                        .softClickable(pressedScale = 0.98f, shape = BarShape, onClick = onOpenPlayer)
                         .barSurface(
                             BarShape, MaterialTheme.colorScheme.surfaceContainerHigh, 0.55f, glass,
                             motion = { pageDrop * (1f - progress.value) + progress.value },
-                        )
-                        .clickable(onClick = onOpenPlayer),
+                        ),
                 ) {
                     MiniPillContent(player, song, progress, onToggle, onNext, onPrevious, onSeek)
                 }
@@ -558,7 +572,7 @@ fun FloatingBars(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer { alpha = (progress.value * 2.4f - 1.4f).coerceIn(0f, 1f) }
-                        .clickable(onClick = onExpand),
+                        .softClickable(pressedScale = 0.98f, onClick = onExpand),
                     contentAlignment = Alignment.Center,
                 ) {
                     BadgedBox(badge = {
@@ -617,14 +631,14 @@ fun RefreshFab(
             }
             .followPlayerSheet(-1f)
             .barSurface(CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh, 0.55f, glass, motion = { shown })
-            .clip(CircleShape)
-            .clickable {
+            .softClickable(pressedScale = 0.98f, shape = CircleShape) {
                 onClick()
                 scope.launch {
                     spin.snapTo(0f)
                     if (smooth) spin.animateTo(360f, tween(520, easing = FastOutSlowInEasing))
                 }
-            },
+            }
+            .clip(CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

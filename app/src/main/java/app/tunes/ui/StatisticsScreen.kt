@@ -372,7 +372,7 @@ private fun ChipDropdown(
             onClick = { open = true },
             trailing = { tint ->
                 Icon(
-                    Icons.Rounded.KeyboardArrowDown,
+                    IosIcons.UpDown,
                     contentDescription = null,
                     tint = tint,
                     modifier = Modifier
@@ -387,7 +387,10 @@ private fun ChipDropdown(
             onDismissRequest = { open = false },
         ) {
             options.forEachIndexed { i, name ->
+                val pressSrc1 = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 DropdownMenuItem(
+                    modifier = Modifier.pressScale(pressSrc1, 0.97f),
+                    interactionSource = pressSrc1,
                     text = { Text(t(name), fontWeight = if (i == current) FontWeight.SemiBold else null) },
                     onClick = {
                         open = false
@@ -413,9 +416,9 @@ private fun StatChip(
     val content = if (selected) solid.content else colors.onSurface
     Row(
         modifier = Modifier
+            .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(12.dp), onClick = onClick)
             .clip(RoundedCornerShape(12.dp))
             .background(container)
-            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -468,8 +471,8 @@ private fun StatCard(
         modifier = Modifier
             .width(140.dp)
             .graphicsLayer { alpha = shown; translationY = (1f - shown) * 14.dp.toPx() }
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(16.dp), onClick = onClick)
+            .clip(RoundedCornerShape(16.dp))
             .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 10.dp),
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
     ) {
@@ -535,9 +538,9 @@ private fun RecapEntryCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
         modifier
             .graphicsLayer { alpha = shown; translationY = (1f - shown) * 12.dp.toPx() }
             .fillMaxWidth()
+            .softClickable(pressedScale = 0.98f, shape = shape, onClick = onClick)
             .clip(shape)
             .background(glassContainer(cs.surfaceContainerHigh))
-            .clickable(onClick = onClick)
             
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -575,7 +578,7 @@ private fun SummaryCard(
         modifier
             .graphicsLayer { alpha = shown; translationY = (1f - shown) * 14.dp.toPx() }
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(glassContainer(MaterialTheme.colorScheme.surfaceContainerHigh))
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {

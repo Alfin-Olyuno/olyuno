@@ -90,6 +90,6 @@ private fun LanguageRow(
                 )
             }
         }
-        RadioButton(selected = selected, onClick = onClick)
+        IosCheck(selected, onClick)
     }
 }

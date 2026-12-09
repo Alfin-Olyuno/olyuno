@@ -74,6 +74,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -147,7 +148,7 @@ fun NowPlayingScreen(
     var checkJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val videoScope = androidx.compose.runtime.rememberCoroutineScope()
     val videoAvailable = !song.videoId.isLocalId() && song.videoId !in noVideo
-    val noVideoMsg = t("Lagu ini tidak punya video")
+    val noVideoMsg = t("Lagu ini tidak punya video.")
     LaunchedEffect(song.videoId) {
         checkJob?.cancel()
         videoChecking = false
@@ -261,7 +262,7 @@ fun NowPlayingScreen(
         try {
             context.startActivity(Intent.createChooser(send, t("Bagikan lagu")))
         } catch (e: Exception) {
-            SystemToast.show(t("Tidak ada aplikasi untuk berbagi"))
+            SystemToast.show(t("Tidak ada aplikasi untuk berbagi."))
         }
     }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -359,9 +360,9 @@ fun NowPlayingScreen(
                             .padding(horizontal = if (landscape) 12.dp else 20.dp)
                             // Landscape: bilah tombol hanya selebar kolom kiri, jadi tidak menutupi daftar / lirik di kanan.
                             .then(if (landscape) Modifier.width(paneWidth) else Modifier.fillMaxWidth())
-                            .shadow(10.dp, RoundedCornerShape(32.dp))
+                            .shadow(10.dp, RoundedCornerShape(28.dp))
                             .sheetDraggable(),
-                        shape = RoundedCornerShape(32.dp),
+                        shape = RoundedCornerShape(28.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
                         Row(
@@ -404,7 +405,7 @@ fun NowPlayingScreen(
                                 },
                             )
                             PillButton(
-                                Icons.Rounded.Share,
+                                IosIcons.Share,
                                 t("Bagikan"),
                                 // Aksi sekali ketuk, bukan halaman: tab yang aktif tidak berubah.
                                 selected = false,
@@ -429,44 +430,40 @@ fun NowPlayingScreen(
             onRetry = { videoRetry++ },
         )
     }
-    if (showPoster) {
-        val posterState = remember { PosterState() }
-        androidx.compose.ui.window.Dialog(
-            // Kembali memundurkan langkah dulu (editor -> Pilih lagu -> daftar Poster), baru menutup alur.
-            onDismissRequest = { if (posterState.viewing != null) posterState.viewing = null else if (posterState.step >= 0) posterState.step-- else showPoster = false },
-            properties = androidx.compose.ui.window.DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
-        ) {
-            MaterialTheme(colorScheme = base, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-                DialogSystemBars()
+    // Poster dan Bagikan video digambar di lapisan atas jendela utama (bukan Dialog): jendela dialog tidak mau
+    // menembus status bar dan bilah navigasi di sebagian HP. Isinya selalu versi terbaru lewat rememberUpdatedState.
+    val pageOverlay = LocalPageOverlay.current
+    val overlayActive = showPoster || showShareVideo
+    val latestOverlay by androidx.compose.runtime.rememberUpdatedState<@Composable () -> Unit> {
+        MaterialTheme(colorScheme = base, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+            OverlaySystemBars(darkBackground = base.background.luminance() < 0.5f)
+            if (showPoster) {
+                val posterState = remember { PosterState() }
+                // Kembali memundurkan langkah dulu (editor -> Pilih lagu -> daftar Poster), baru menutup alur.
+                BackHandler {
+                    if (posterState.viewing != null) posterState.viewing = null
+                    else if (posterState.step >= 0) posterState.step--
+                    else showPoster = false
+                }
                 PosterPage(vm = vm, current = song, state = posterState, onClose = { showPoster = false })
+            } else if (showShareVideo) {
+                BackHandler { showShareVideo = false }
+                ShareVideoPage(
+                    vm = vm,
+                    state = state,
+                    song = song,
+                    palette = palette,
+                    useThumbnail = bgThumbnail,
+                    textColor = shareTextColor,
+                    panelColor = if (lyricsBg) null else lyricsPanelColor,
+                    onClose = { showShareVideo = false },
+                )
             }
         }
     }
-    if (showShareVideo) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showShareVideo = false },
-            properties = androidx.compose.ui.window.DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
-        ) {
-            MaterialTheme(colorScheme = base, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-            DialogSystemBars()
-            ShareVideoPage(
-                vm = vm,
-                state = state,
-                song = song,
-                palette = palette,
-                useThumbnail = bgThumbnail,
-                textColor = shareTextColor,
-                panelColor = if (lyricsBg) null else lyricsPanelColor,
-                onClose = { showShareVideo = false },
-            )
-            }
-        }
+    DisposableEffect(overlayActive) {
+        if (overlayActive) pageOverlay?.value = { latestOverlay() }
+        onDispose { if (overlayActive) pageOverlay?.value = null }
     }
 }
 
@@ -587,7 +584,7 @@ private fun PlayerPage(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onClose) {
+                SmoothIconButton(onClick = onClose) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = t("Tutup"), tint = invertedIconColor() ?: LocalContentColor.current)
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -596,7 +593,7 @@ private fun PlayerPage(
                         onChange = onVideoMode, onDisabledClick = onVideoDisabled,
                     )
                 }
-                IconButton(onClick = { showPlayerMenu = true }) {
+                SmoothIconButton(onClick = { showPlayerMenu = true }) {
                     Icon(Icons.Rounded.MoreHoriz, contentDescription = t("Pemutaran"), tint = invertedIconColor() ?: LocalContentColor.current)
                 }
             }
@@ -671,7 +668,7 @@ private fun PlayerPage(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         // Ketuk nama artis: tutup pemutar dan buka halaman artisnya.
-                        modifier = Modifier.clickable(enabled = canOpenArtist(song)) {
+                        modifier = Modifier.softClickable(pressedScale = 0.98f, enabled = canOpenArtist(song)) {
                             vm.openArtist(leadArtist(song.artist))
                             onClose()
                         },
@@ -718,9 +715,9 @@ private fun PlayerPage(
                     Box(
                         Modifier
                             .size(36.dp)
+                            .softClickable(pressedScale = 0.98f, shape = CircleShape) { showQueueMenu = true }
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-                            .clickable { showQueueMenu = true },
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Icons.Rounded.MoreHoriz, contentDescription = t("Menu antrean"), modifier = Modifier.size(20.dp))
@@ -781,8 +778,8 @@ private fun PlayerPage(
                                 scaleX = coverScale.value
                                 scaleY = coverScale.value
                             }
-                            .shadow(14.dp, RoundedCornerShape(24.dp)),
-                        shape = RoundedCornerShape(24.dp),
+                            .shadow(14.dp, RoundedCornerShape(28.dp)),
+                        shape = RoundedCornerShape(28.dp),
                     )
                 }
             }
@@ -856,7 +853,7 @@ private fun PlayerPage(
                     vm.openPlaylistPicker(state.queue); dismiss()
                 }
                 if (state.currentIndex in 0 until state.queue.lastIndex) {
-                    SheetMenuItem(t("Bersihkan antrean"), Icons.Rounded.Delete, destructive = true) {
+                    SheetMenuItem(t("Bersihkan antrean"), IosIcons.Delete, destructive = true) {
                         showClearQueue = true; dismiss()
                     }
                 }
@@ -1021,8 +1018,8 @@ private fun LyricsPage(
     val onRepeatClick: () -> Unit = {
         when {
             repeatActive -> exitRepeat()
-            readyNow == null -> TopMessages.show(t("Lagu ini belum punya lirik"))
-            !readyNow.synced -> TopMessages.show(t("Hanya untuk lirik tersinkron"))
+            readyNow == null -> TopMessages.show(t("Lagu ini belum punya lirik."))
+            !readyNow.synced -> TopMessages.show(t("Hanya untuk lirik tersinkron."))
             else -> {
                 picking = true
                 pickSel = null
@@ -1065,7 +1062,7 @@ private fun LyricsPage(
                 showMenuSheet = false
                 val text = readyText()
                 if (text == null) {
-                    TopMessages.show(t("Lirik belum tersedia"))
+                    TopMessages.show(t("Lirik belum tersedia."))
                 } else {
                     copyLyrics(lyricsContext, text)
                 }
@@ -1075,7 +1072,7 @@ private fun LyricsPage(
                 if (lyrics is app.tunes.lyrics.LyricsState.Ready) {
                     showSearchSheet = true
                 } else {
-                    TopMessages.show(t("Lirik belum tersedia"))
+                    TopMessages.show(t("Lirik belum tersedia."))
                 }
             },
             onShare = {
@@ -1095,7 +1092,7 @@ private fun LyricsPage(
                 showShareSheet = false
                 val text = readyText()
                 if (text == null) {
-                    TopMessages.show(t("Lirik belum tersedia"))
+                    TopMessages.show(t("Lirik belum tersedia."))
                 } else {
                     shareLyrics(lyricsContext, song.title, song.artist, text)
                 }
@@ -1153,8 +1150,8 @@ private fun LyricsPage(
         ) {
             Row(
                 Modifier
+                    .softClickable(pressedScale = 0.98f, shape = RoundedCornerShape(50)) { showSourceSheet = true }
                     .clip(RoundedCornerShape(50))
-                    .clickable { showSourceSheet = true }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1164,17 +1161,17 @@ private fun LyricsPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Icon(
-                    androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    IosIcons.ChevronRight,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = onFullscreen) {
+            SmoothIconButton(onClick = onFullscreen) {
                 Icon(Icons.Rounded.Fullscreen, contentDescription = t("Layar penuh"))
             }
-            IconButton(
+            SmoothIconButton(
                 onClick = onRepeatClick,
                 modifier = Modifier.alpha(if (syncedLines != null) 1f else 0.4f),
             ) {
@@ -1194,7 +1191,7 @@ private fun LyricsPage(
                     .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onClose) {
+                SmoothIconButton(onClick = onClose) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = t("Tutup"))
                 }
                 Artwork(song.thumbnail, Modifier.size(44.dp).alpha(chrome), RoundedCornerShape(12.dp))
@@ -1217,7 +1214,7 @@ private fun LyricsPage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable(enabled = !immersive && canOpenArtist(song)) {
+                        modifier = Modifier.softClickable(pressedScale = 0.98f, enabled = !immersive && canOpenArtist(song)) {
                             vm.openArtist(leadArtist(song.artist))
                             onClose()
                         },
@@ -1228,7 +1225,7 @@ private fun LyricsPage(
                     enabled = !immersive,
                     modifier = Modifier.alpha(chrome),
                 ) { LikedIcon(liked) }
-                IconButton(
+                SmoothIconButton(
                     onClick = { showMenuSheet = true },
                     enabled = !immersive,
                     modifier = Modifier.alpha(chrome),
@@ -1244,9 +1241,22 @@ private fun LyricsPage(
     var errorDismissedFor by remember { mutableStateOf<String?>(null) }
     val translationFailed = translation is app.tunes.lyrics.TranslationState.Error ||
         romanization is app.tunes.lyrics.TranslationState.Error
+    // Pill "Menerjemahkan…" baru tampil kalau proses lebih dari 0,7 detik, jadi lagu yang sudah di-cache
+    // atau berbahasa sama dengan tujuan tidak memunculkan apa pun.
+    val loadingNow = translation is app.tunes.lyrics.TranslationState.Loading ||
+        romanization is app.tunes.lyrics.TranslationState.Loading
+    var loadingLate by remember { mutableStateOf(false) }
+    LaunchedEffect(loadingNow, song.videoId) {
+        if (loadingNow) {
+            kotlinx.coroutines.delay(700)
+            loadingLate = true
+        } else {
+            loadingLate = false
+        }
+    }
     val pillKind = when {
-        translation is app.tunes.lyrics.TranslationState.Loading ||
-            romanization is app.tunes.lyrics.TranslationState.Loading -> TranslationPillKind.Loading
+        loadingNow && loadingLate -> TranslationPillKind.Loading
+        loadingNow -> null
         translationFailed && errorDismissedFor != song.videoId -> TranslationPillKind.Error
         else -> null
     }
@@ -1425,8 +1435,8 @@ private fun RepeatAction(label: String, color: Color, onClick: () -> Unit) {
         fontWeight = FontWeight.SemiBold,
         color = color,
         modifier = Modifier
+            .softClickable(pressedScale = 0.98f, shape = RoundedCornerShape(50), onClick = onClick)
             .clip(RoundedCornerShape(50))
-            .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     )
 }
@@ -1488,7 +1498,7 @@ private fun ControlsRow(
         }
         Box(Modifier.playerStage(0.75f, 0.2f, slideDp = 44f)) {
         SmoothIconButton(onClick = vm::previous) {
-            Icon(Icons.Rounded.SkipPrevious, contentDescription = t("Sebelumnya"), tint = base, modifier = Modifier.size(36.dp))
+            Icon(IosIcons.SkipPrevious, contentDescription = t("Sebelumnya"), tint = base, modifier = Modifier.size(36.dp))
         }
         }
         // Tombol putar/jeda tanpa bulatan penuh; bulatan hanya tampak (memudar) saat ditekan, selain ripple bawaan.
@@ -1513,7 +1523,7 @@ private fun ControlsRow(
         Box(Modifier.playerStage(0.75f, 0.2f, slideDp = -44f)) {
         SmoothIconButton(onClick = vm::next, enabled = state.hasNext) {
             Icon(
-                Icons.Rounded.SkipNext,
+                IosIcons.SkipNext,
                 contentDescription = t("Berikutnya"),
                 tint = if (state.hasNext) base else base.copy(alpha = 0.38f),
                 modifier = Modifier.size(36.dp),
@@ -1559,7 +1569,7 @@ private fun PillButton(
             .width(72.dp)
             .height(48.dp)
             .then(if (pressAnimated) Modifier.pressScale(source, 0.9f) else Modifier)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(container)
             .clickable(
                 interactionSource = source,

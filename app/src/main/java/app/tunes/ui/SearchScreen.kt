@@ -248,10 +248,10 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                         words = if (deviceMode) listOf(t("lagu di perangkat"), t("artis")) else listOf(t("lagu"), t("artis"), t("album"), t("playlist"), t("potongan lirik")),
                     )
                 },
-                leading = { SearchFieldIcon(Icons.Rounded.Search) },
+                leading = { SearchFieldIcon(IosIcons.Search) },
                 trailing = if ((if (deviceMode) deviceQuery else query).isNotEmpty()) {
                     {
-                        SearchFieldIconButton(Icons.Rounded.Close, t("Hapus")) {
+                        SearchFieldIconButton(IosIcons.Close, t("Hapus")) {
                             if (deviceMode) { deviceQuery = ""; field = TextFieldValue("") } else vm.onQueryChange("")
                         }
                     }
@@ -337,7 +337,7 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                 }
                 items(ytSuggest, key = { "suggest_$it" }) { text ->
                     SuggestionRow(
-                        leading = { SuggestIcon(Icons.Rounded.Search) },
+                        leading = { SuggestIcon(IosIcons.Search) },
                         text = highlight(text, q),
                         onClick = { focus.clearFocus(); vm.searchFromHistory(text) },
                         onFill = { fillQuery(text) },
@@ -354,7 +354,7 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                 if (recent.isEmpty() && ytSuggest.isEmpty() && fromHistory.isEmpty()) {
                     item(key = "suggest_literal") {
                         SuggestionRow(
-                            leading = { SuggestIcon(Icons.Rounded.Search) },
+                            leading = { SuggestIcon(IosIcons.Search) },
                             text = AnnotatedString(t("Cari \u201c%s\u201d", q)),
                             onClick = { focus.clearFocus(); vm.searchFromHistory(q) },
                             onFill = null,
@@ -428,8 +428,8 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                                     style = glassSectionStyle(),
                                     modifier = Modifier.weight(1f),
                                 )
-                                IconButton(onClick = { confirmClear = true }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = t("Hapus riwayat"))
+                                SmoothIconButton(onClick = { confirmClear = true }) {
+                                    Icon(IosIcons.Delete, contentDescription = t("Hapus riwayat"))
                                 }
                             }
                         }
@@ -571,7 +571,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionHeader(key: St
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = glassLinkColor(),
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onSeeAll).padding(horizontal = 6.dp, vertical = 4.dp),
+                    modifier = Modifier.softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(8.dp), onClick = onSeeAll).clip(RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
                 )
             }
         }
@@ -620,7 +620,7 @@ private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Artwork(thumb, Modifier.size(72.dp), if (round) CircleShape else RoundedCornerShape(14.dp))
+        Artwork(thumb, Modifier.size(72.dp), if (round) CircleShape else RoundedCornerShape(16.dp))
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.size(2.dp))
@@ -648,7 +648,7 @@ private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
         // Lagu: Putar/Jeda sungguhan. Album dan playlist: seluruh kartu bisa diketuk, tanpa tombol tambahan.
         if (hit is SearchHit.Track) {
             Box(
-                Modifier.size(44.dp).glassChip(CircleShape, selected = true).clickable { onRound() },
+                Modifier.size(44.dp).softClickable(pressedScale = 0.95f) { onRound() }.glassChip(CircleShape, selected = true),
                 contentAlignment = Alignment.Center,
             ) {
                 PlayPauseIcon(showPause, tint = scheme.onPrimary, modifier = Modifier.size(24.dp))
@@ -685,7 +685,7 @@ private fun DidYouMeanNote(fixed: String, original: String, onLiteral: () -> Uni
                 withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline)) { append(t("Ya, cari itu")) }
             },
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.clickable(onClick = onLiteral),
+            modifier = Modifier.softClickable(pressedScale = 0.95f, onClick = onLiteral),
         )
     }
 }
@@ -990,7 +990,7 @@ private fun SearchHistoryRow(
                     if (smooth) removing = true else onRemove(q)
                 }
             }) {
-                Icon(Icons.Rounded.Close, contentDescription = t("Hapus dari riwayat"))
+                Icon(IosIcons.Close, contentDescription = t("Hapus dari riwayat"))
             }
             // Panah: isi kolom cari dengan kata ini (tanpa mencari), kursor di paling akhir.
             SmoothIconButton(onClick = { if (!removing) onFill(q) }) {
@@ -1018,27 +1018,27 @@ private fun RecentSongCard(
     Column(
         Modifier
             .width(140.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(16.dp), onClick = onClick)
+            .clip(RoundedCornerShape(16.dp))
             .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 10.dp),
     ) {
         Box {
             Artwork(
                 song.thumbnail,
                 Modifier.fillMaxWidth().aspectRatio(1f),
-                RoundedCornerShape(14.dp),
+                RoundedCornerShape(16.dp),
             )
             Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)) {
                 Box(
                     Modifier
                         .size(28.dp)
+                        .softClickable(pressedScale = 0.95f, shape = CircleShape) { menuOpen = true }
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .clickable { menuOpen = true },
+                        .background(Color.Black.copy(alpha = 0.45f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.MoreVert,
+                        IosIcons.Ellipsis,
                         contentDescription = t("Menu"),
                         tint = Color.White,
                         modifier = Modifier.size(18.dp),

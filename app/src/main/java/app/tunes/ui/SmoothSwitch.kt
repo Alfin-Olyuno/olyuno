@@ -118,6 +118,7 @@ fun IosSwitch(
     offColor: Color = LocalContentColor.current.copy(alpha = 0.16f),
 ) {
     val smooth = LocalSmoothAnim.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val track by animateColorAsState(
         if (checked) onColor else offColor,
         animationSpec = if (smooth) tween(200) else snap(),
@@ -144,7 +145,10 @@ fun IosSwitch(
                 role = Role.Switch,
                 indication = null,
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                onValueChange = onCheckedChange,
+                onValueChange = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onCheckedChange(it)
+                },
             ),
         contentAlignment = Alignment.CenterStart,
     ) {

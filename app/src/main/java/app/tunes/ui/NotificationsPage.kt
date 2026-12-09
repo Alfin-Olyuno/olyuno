@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TaskAlt
@@ -112,7 +113,7 @@ private fun NotificationPermissionRow(granted: Boolean, onClick: () -> Unit) {
         ) {
             Crossfade(targetState = granted, animationSpec = smoothSpec(tween(300)), label = "notifPermIcon") { ok ->
                 Icon(
-                    if (ok) Icons.Rounded.Check else Icons.Rounded.Close,
+                    if (ok) IosIcons.Check else IosIcons.Close,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(18.dp),
@@ -128,7 +129,7 @@ private fun NotificationPermissionRow(granted: Boolean, onClick: () -> Unit) {
             )
         }
         Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            IosIcons.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -152,6 +153,7 @@ fun NotificationsPage(
     val doneOn by vm.notifyDownloadDone.collectAsStateWithLifecycle()
     val announceOn by vm.notifyAnnouncements.collectAsStateWithLifecycle()
     val releasesOn by vm.notifyNewReleases.collectAsStateWithLifecycle()
+    val appUpdatesOn by vm.notifyAppUpdates.collectAsStateWithLifecycle()
     val renderOn by vm.notifyRender.collectAsStateWithLifecycle()
     val streakOn by vm.notifyStreak.collectAsStateWithLifecycle()
     val reminderMin by vm.streakReminderMinute.collectAsStateWithLifecycle()
@@ -172,6 +174,8 @@ fun NotificationsPage(
     }
 
     var requestedAt by remember { mutableStateOf(0L) }
+    // Pemilih jam roda: 0 = Waktu pengingat, 1 = Waktu pengingat terakhir, null = tertutup.
+    var timeEdit by remember { mutableStateOf<Int?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         granted = NotificationManagerCompat.from(context).areNotificationsEnabled()
         // Dialog izin tidak muncul (sudah ditolak berkali-kali): hasilnya datang seketika -> buka pengaturan sistem.
@@ -221,6 +225,14 @@ fun NotificationsPage(
                     onChange = vm::setNotifyNewReleases,
                     dimmed = !granted,
                 )
+                MenuDivider()
+                SwitchMenuRow(
+                    leading = { MenuBadge(Icons.Rounded.NewReleases) },
+                    label = t("Pembaruan Olyuno"),
+                    checked = appUpdatesOn,
+                    onChange = vm::setNotifyAppUpdates,
+                    dimmed = !granted,
+                )
             }
 
             Spacer(Modifier.height(8.dp))
@@ -252,15 +264,7 @@ fun NotificationsPage(
                     leading = { MenuBadge(Icons.Rounded.Schedule) },
                     label = t("Waktu pengingat"),
                     onClick = if (streakOn) {
-                        {
-                            android.app.TimePickerDialog(
-                                context,
-                                { _, h, m -> vm.setStreakReminderTime(h, m) },
-                                reminderMin / 60,
-                                reminderMin % 60,
-                                true,
-                            ).show()
-                        }
+                        { timeEdit = 0 }
                     } else null,
                     dimmed = !streakOn || !granted,
                 ) {
@@ -284,15 +288,7 @@ fun NotificationsPage(
                     leading = { MenuBadge(Icons.Rounded.Schedule) },
                     label = t("Waktu pengingat terakhir"),
                     onClick = if (lastOn) {
-                        {
-                            android.app.TimePickerDialog(
-                                context,
-                                { _, h, m -> vm.setStreakLastTime(h, m) },
-                                lastMin / 60,
-                                lastMin % 60,
-                                true,
-                            ).show()
-                        }
+                        { timeEdit = 1 }
                     } else null,
                     dimmed = !lastOn || !granted,
                 ) {
@@ -331,5 +327,20 @@ fun NotificationsPage(
                 MenuItem(Icons.Rounded.Settings, t("Pengaturan notifikasi aplikasi"), { openAppNotificationSettings(context) })
             }
         }
+    }
+
+    when (timeEdit) {
+        0 -> TimeWheelSheet(
+            title = t("Waktu pengingat"),
+            minuteOfDay = reminderMin,
+            onDismiss = { timeEdit = null },
+            onConfirm = { h, m -> vm.setStreakReminderTime(h, m) },
+        )
+        1 -> TimeWheelSheet(
+            title = t("Waktu pengingat terakhir"),
+            minuteOfDay = lastMin,
+            onDismiss = { timeEdit = null },
+            onConfirm = { h, m -> vm.setStreakLastTime(h, m) },
+        )
     }
 }

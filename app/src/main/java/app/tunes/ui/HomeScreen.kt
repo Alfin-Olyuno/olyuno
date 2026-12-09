@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -133,8 +134,39 @@ fun HomeScreen(
         onPauseOrDispose { }
     }
 
+    // Tarik ke bawah dari paling atas: Beranda dimuat ulang, bagian-bagiannya tampil sebagai skeleton shimmer.
+    val pullHaptic = LocalHapticFeedback.current
+    val pullPx = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
+    val pullConnection = remember(refreshing) {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            var pulled = 0f
+            override fun onPostScroll(
+                consumed: androidx.compose.ui.geometry.Offset,
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) {
+                    pulled = if (available.y > 0f) pulled + available.y else 0f
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+
+            override suspend fun onPostFling(
+                consumed: androidx.compose.ui.unit.Velocity,
+                available: androidx.compose.ui.unit.Velocity,
+            ): androidx.compose.ui.unit.Velocity {
+                if (pulled >= pullPx && !refreshing) {
+                    pullHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    vm.refreshHome()
+                }
+                pulled = 0f
+                return androidx.compose.ui.unit.Velocity.Zero
+            }
+        }
+    }
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().nestedScroll(pullConnection),
         contentPadding = PaddingValues(top = LocalTabTopInset.current + 8.dp, bottom = 16.dp + LocalBottomInset.current),
     ) {
         item(key = "greeting") {
@@ -488,7 +520,7 @@ private fun MixHeader(account: AccountInfo, onClick: () -> Unit, label: String =
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.98f, onClick = onClick)
             .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -552,7 +584,7 @@ private fun MixCardText(title: String, subtitle: String) {
 @Composable
 private fun MixLikedCard(likedCount: Int, onClick: () -> Unit) {
     val solid = solidColors()
-    Column(Modifier.width(MIX_CARD_SIZE).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)) {
+    Column(Modifier.width(MIX_CARD_SIZE).softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(16.dp), onClick = onClick).clip(RoundedCornerShape(16.dp))) {
         Box(
             modifier = Modifier
                 .size(MIX_CARD_SIZE)
@@ -560,7 +592,7 @@ private fun MixLikedCard(likedCount: Int, onClick: () -> Unit) {
                 .background(solid.container),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Favorite, contentDescription = null, tint = solid.content, modifier = Modifier.size(64.dp))
+            Icon(IosIcons.HeartFilled, contentDescription = null, tint = solid.content, modifier = Modifier.size(64.dp))
         }
         MixCardText(t("Disukai"), if (likedCount > 0) t("%d lagu", likedCount) else t("Belum ada lagu"))
     }
@@ -601,7 +633,7 @@ private fun MixSkeletonRow() {
 /** Kartu saat Mix gagal dimuat: ketuk untuk mencoba lagi. */
 @Composable
 private fun MixErrorCard(onRetry: () -> Unit) {
-    Column(Modifier.width(MIX_CARD_SIZE).clip(RoundedCornerShape(16.dp)).clickable(onClick = onRetry)) {
+    Column(Modifier.width(MIX_CARD_SIZE).softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(16.dp), onClick = onRetry).clip(RoundedCornerShape(16.dp))) {
         Column(
             modifier = Modifier
                 .size(MIX_CARD_SIZE)
@@ -610,7 +642,7 @@ private fun MixErrorCard(onRetry: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(IosIcons.Refresh, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         MixCardText(t("Mix gagal dimuat"), t("Ketuk untuk coba lagi"))
     }
@@ -619,7 +651,7 @@ private fun MixErrorCard(onRetry: () -> Unit) {
 /** Kartu Mix / playlist akun: sampul asli dari YouTube Music, keterangan aslinya (mis. "Playlist • pinzz • 8 lagu"). */
 @Composable
 private fun MixPlaylistCard(mix: MixPlaylist, accountName: String, onClick: () -> Unit) {
-    Column(Modifier.width(MIX_CARD_SIZE).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)) {
+    Column(Modifier.width(MIX_CARD_SIZE).softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(16.dp), onClick = onClick).clip(RoundedCornerShape(16.dp))) {
         Artwork(
             url = mix.ref.thumbnail,
             modifier = Modifier.size(MIX_CARD_SIZE),
@@ -635,8 +667,8 @@ private fun AnchorArtistCard(artist: StatArtist, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .width(112.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(16.dp), onClick = onClick)
+            .clip(RoundedCornerShape(16.dp))
             .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -672,8 +704,8 @@ private fun SimilarArtistCard(ref: CollectionRef, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .width(112.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(16.dp), onClick = onClick)
+            .clip(RoundedCornerShape(16.dp))
             .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -710,8 +742,8 @@ private fun GenreChip(genre: CollectionRef, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .size(width = GENRE_CHIP_WIDTH, height = GENRE_CHIP_HEIGHT)
-            .softClickable(pressedScale = 0.94f, shape = RoundedCornerShape(14.dp), onClick = onClick)
-            .glassCard(RoundedCornerShape(14.dp)),
+            .softClickable(pressedScale = 0.94f, shape = RoundedCornerShape(16.dp), onClick = onClick)
+            .glassCard(RoundedCornerShape(16.dp)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -803,7 +835,7 @@ private fun AiHomeCard(now: Long, lastSong: SongItem?, seed: Int, onOpenAi: (Str
     val suggestions = remember(now / 60_000, lastSong?.videoId, lastSong?.title, lastSong?.artist, seed, app.tunes.i18n.I18n.effective) {
         aiSuggestions(now, lastSong, seed)
     }
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(28.dp)
     Column(
         Modifier
             .fillMaxWidth()
@@ -811,7 +843,7 @@ private fun AiHomeCard(now: Long, lastSong: SongItem?, seed: Int, onOpenAi: (Str
             .glassCard(shape),
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable { onOpenAi(null) }.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().softClickable(pressedScale = 0.98f) { onOpenAi(null) }.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -858,7 +890,7 @@ private fun AiHomeCard(now: Long, lastSong: SongItem?, seed: Int, onOpenAi: (Str
                 Box(
                     modifier = Modifier
                         .glassCard(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.surfaceContainerHighest)
-                        .clickable { onOpenAi(sug.prompt) }
+                        .softClickable(pressedScale = 0.97f) { onOpenAi(sug.prompt) }
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -909,8 +941,8 @@ private fun NewReleaseCard(release: NewRelease, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .softClickable(pressedScale = 0.98f, shape = RoundedCornerShape(16.dp), onClick = onClick)
+            .clip(RoundedCornerShape(16.dp))
             .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 10.dp),
     ) {
         Artwork(
@@ -1009,7 +1041,7 @@ private fun StreakSkeleton() {
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .height(maxOf(textBlock, 36.dp) + 24.dp),
-            RoundedCornerShape(24.dp),
+            RoundedCornerShape(28.dp),
         )
     }
 }
@@ -1053,7 +1085,7 @@ private fun GenreSkeleton() {
             userScrollEnabled = false,
         ) {
             items(12) {
-                ShimmerBox(Modifier.size(width = GENRE_CHIP_WIDTH, height = GENRE_CHIP_HEIGHT), RoundedCornerShape(14.dp))
+                ShimmerBox(Modifier.size(width = GENRE_CHIP_WIDTH, height = GENRE_CHIP_HEIGHT), RoundedCornerShape(16.dp))
             }
         }
     }
@@ -1073,14 +1105,16 @@ private fun HomeSongCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .combinedClickable(
+                .softCombinedClickable(
+                    pressedScale = 0.97f,
+                    shape = RoundedCornerShape(16.dp),
                     onClick = onClick,
                     onLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         menuOpen = true
                     },
                 )
+                .clip(RoundedCornerShape(16.dp))
                 .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 10.dp),
         ) {
             Artwork(
@@ -1121,7 +1155,7 @@ private fun HomeRetry(text: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .softClickable(pressedScale = 0.98f, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

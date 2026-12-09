@@ -65,6 +65,15 @@ class NotificationPrefsStore(context: Context) {
         if (on) app.tunes.player.ReleaseNotifier.forgetSeeded(appContext)
     }
 
+    /** Beri tahu saat ada versi baru Olyuno (rilis GitHub Olyuno). Bawaan nyala. */
+    private val _appUpdates = MutableStateFlow(prefs.getBoolean(APP_UPDATES, true))
+    val appUpdates: StateFlow<Boolean> = _appUpdates.asStateFlow()
+
+    fun setAppUpdates(on: Boolean) {
+        prefs.edit().putBoolean(APP_UPDATES, on).apply()
+        _appUpdates.value = on
+    }
+
     /** Pengingat streak: notifikasi sore kalau streak hari ini belum terhitung. Bawaan nyala, pukul 20:00. */
     private val _streakReminder = MutableStateFlow(prefs.getBoolean(STREAK_REMINDER, true))
     val streakReminder: StateFlow<Boolean> = _streakReminder.asStateFlow()
@@ -116,6 +125,7 @@ class NotificationPrefsStore(context: Context) {
         const val REMINDER_TIME = "streak_reminder_time"
         const val ANNOUNCEMENTS = "announcements"
         const val NEW_RELEASES = "new_releases"
+        const val APP_UPDATES = "app_updates"
         const val DOWNLOAD_FAILED = "download_failed"
         const val DOWNLOAD_DONE = "download_done"
         const val RENDER_VIDEO = "render_video"

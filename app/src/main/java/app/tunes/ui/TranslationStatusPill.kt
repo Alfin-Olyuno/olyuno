@@ -72,7 +72,7 @@ fun TranslationStatusPill(
         exit = if (smooth) fadeOut(tween(160)) + scaleOut(tween(180), targetScale = 0.94f) +
             slideOutVertically(tween(220)) { -it - 48 } else fadeOut(tween(1)),
     ) {
-        val shape = RoundedCornerShape(24.dp)
+        val shape = RoundedCornerShape(28.dp)
         Row(
             Modifier
                 .widthIn(max = 320.dp)
@@ -87,7 +87,7 @@ fun TranslationStatusPill(
                     Row(
                         Modifier
                             .weight(1f, fill = false)
-                            .clickable(onClick = onRetry)
+                            .softClickable(pressedScale = 0.95f, onClick = onRetry)
                             .padding(start = 18.dp, top = 9.dp, bottom = 9.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -115,13 +115,13 @@ fun TranslationStatusPill(
                         Modifier
                             .padding(end = 10.dp)
                             .size(26.dp)
+                            .softClickable(pressedScale = 0.95f, shape = CircleShape, onClick = onDismiss)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.14f))
-                            .clickable(onClick = onDismiss),
+                            .background(Color.White.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Rounded.Close,
+                            IosIcons.Close,
                             contentDescription = t("Tutup"),
                             tint = Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(14.dp),
@@ -140,11 +140,7 @@ private fun LoadingContent() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(15.dp),
-            color = Color.White.copy(alpha = 0.9f),
-            strokeWidth = 2.dp,
-        )
+        OlyunoSpinner(size = 15.dp, color = Color.White.copy(alpha = 0.9f))
         Text(
             t("Menerjemahkan…"),
             color = Color.White,

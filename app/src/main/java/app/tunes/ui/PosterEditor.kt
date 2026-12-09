@@ -107,9 +107,9 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
     // Modal nama poster (muncul dulu saat Simpan/Bagikan diketuk): 0 = tertutup, 1 = Bagikan, 2 = Simpan. Nama dipakai di halaman Poster.
     var naming by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var posterName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
-    val okGallery = t("Poster disimpan ke Galeri")
-    val okFolder = t("Poster disimpan di folder aplikasi")
-    val fail = t("Gagal menyimpan poster")
+    val okGallery = t("Poster disimpan ke Galeri.")
+    val okFolder = t("Poster disimpan di folder aplikasi.")
+    val fail = t("Gagal menyimpan poster.")
     Column(Modifier.fillMaxSize()) {
         PosterBar(t("Buat poster"), onBack)
         Box(
@@ -140,7 +140,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(26.dp))
+                    .clip(RoundedCornerShape(28.dp))
                     .background(solidFill())
                     .softClickable(pressedScale = 0.98f) { if (busy == 0) naming = 1 }
                     .padding(vertical = 14.dp),
@@ -149,7 +149,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
             Box(
                 Modifier
                     .weight(1.4f)
-                    .clip(RoundedCornerShape(26.dp))
+                    .clip(RoundedCornerShape(28.dp))
                     .background(MaterialTheme.colorScheme.primary)
                     .softClickable(pressedScale = 0.98f) { if (busy == 0) naming = 2 }
                     .padding(vertical = 14.dp),
@@ -174,7 +174,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
             title = if (mode == 1) t("Bagikan sebagai") else t("Simpan sebagai"),
             options = listOf(
                 ChoiceOption(false, t("Foto biasa"), t("Gambar diam PNG, 1080 px")),
-                ChoiceOption(true, t("Foto live"), t("Foto bergerak: cahaya menyapu kartu")),
+                ChoiceOption(true, t("Foto live"), t("Foto bergerak dengan kilau di kartu")),
             ),
             selected = null,
             onPick = { live ->
@@ -229,7 +229,7 @@ private fun PosterTabs(state: PosterState) {
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(if (on) MaterialTheme.colorScheme.primary else solidFill())
                     .softClickable(pressedScale = 0.97f) {
                         state.tab = i
@@ -500,7 +500,7 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
             )
             if (c.showHeart) {
                 Spacer(Modifier.width(em * 0.6f))
-                Icon(Icons.Rounded.FavoriteBorder, null, tint = ink, modifier = Modifier.size(em * 1.6f))
+                Icon(IosIcons.Heart, null, tint = ink, modifier = Modifier.size(em * 1.6f))
             }
         }
         if (c.showProgress) {
@@ -525,7 +525,7 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.FastRewind, null, tint = ink, modifier = Modifier.size(em * 1.9f))
-                Icon(Icons.Rounded.Pause, null, tint = ink, modifier = Modifier.size(em * 2.4f))
+                Icon(IosIcons.Pause, null, tint = ink, modifier = Modifier.size(em * 2.4f))
                 Icon(Icons.Rounded.FastForward, null, tint = ink, modifier = Modifier.size(em * 1.9f))
             }
         }

@@ -1,9 +1,18 @@
 package app.tunes.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONObject
 import org.json.JSONArray
 import java.util.concurrent.TimeUnit
 
@@ -11,6 +20,38 @@ import java.util.concurrent.TimeUnit
 data class AppStatus(val mode: String, val message: String) {
     companion object {
         private val http = OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build()
+
+        private val wsHttp = OkHttpClient.Builder().build()
+
+        /**
+         * Memberi sinyal seketika setiap [table] berubah (Supabase Realtime). Flow berakhir dengan error
+         * kalau koneksi putus; pemanggil mengulang dan tetap punya cek berkala sebagai cadangan.
+         */
+        fun changes(table: String = "app_status"): Flow<Unit> = callbackFlow {
+            val url = SUPABASE_URL.replaceFirst("https://", "wss://") +
+                "/realtime/v1/websocket?apikey=$SUPABASE_ANON&vsn=1.0.0"
+            val join = JSONObject()
+                .put("topic", "realtime:public:$table")
+                .put("event", "phx_join")
+                .put("ref", "1")
+                .put("payload", JSONObject().put("config", JSONObject().put("postgres_changes",
+                    org.json.JSONArray().put(JSONObject().put("event", "*").put("schema", "public").put("table", table)))))
+                .toString()
+            val beat = JSONObject().put("topic", "phoenix").put("event", "heartbeat")
+                .put("payload", JSONObject()).put("ref", "2").toString()
+            val ws = wsHttp.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    webSocket.send(join)
+                    launch { while (true) { delay(25_000); webSocket.send(beat) } }
+                }
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (text.contains("\"postgres_changes\"")) trySend(Unit)
+                }
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { close() }
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { close(t) }
+            })
+            awaitClose { ws.cancel() }
+        }
 
         /** null = status tidak bisa diambil. */
         suspend fun fetch(): AppStatus? = withContext(Dispatchers.IO) {

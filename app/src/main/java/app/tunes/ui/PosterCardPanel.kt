@@ -1,7 +1,6 @@
 package app.tunes.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.tunes.i18n.t
@@ -54,7 +52,7 @@ private fun PosterSliderRow(label: String, value: Float, range: ClosedFloatingPo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(104.dp))
-        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, modifier = Modifier.weight(1f))
+        GuardedSlider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, modifier = Modifier.weight(1f))
         Text(
             "${value.roundToInt()}",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -77,7 +75,7 @@ private fun PosterSwitchRow(label: String, checked: Boolean, onChange: (Boolean)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Switch(checked = checked, onCheckedChange = onChange)
+        SmoothSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -85,10 +83,9 @@ private fun PosterSwitchRow(label: String, checked: Boolean, onChange: (Boolean)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PosterTabCard(state: PosterState) {
-    val context = LocalContext.current
     val c = state.sel ?: return
-    val minMsg = t("Minimal 1 kartu")
-    val appliedMsg = t("Gaya diterapkan")
+    val minMsg = t("Minimal 1 kartu.")
+    val appliedMsg = t("Gaya diterapkan.")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
         state.cards.forEach { x ->
             val on = x === c
@@ -96,9 +93,9 @@ internal fun PosterTabCard(state: PosterState) {
                 x.song.thumbnail,
                 Modifier
                     .size(44.dp)
-                    .border(2.dp, if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent, RoundedCornerShape(10.dp))
-                    .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(10.dp)) { state.sel = x },
-                RoundedCornerShape(10.dp),
+                    .border(2.dp, if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent, RoundedCornerShape(12.dp))
+                    .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(12.dp)) { state.sel = x },
+                RoundedCornerShape(12.dp),
             )
         }
     }
@@ -130,7 +127,7 @@ internal fun PosterTabCard(state: PosterState) {
         }
     }
     PanelLabel(t("Posisi dan bentuk"))
-    PosterSliderRow(t("Ukuran"), c.w, CARD_W_MIN..maxOf(CARD_W_MAX, c.w0)) { c.resizeKeepCenter(it, state.format.ratio) }
+    PosterSliderRow(t("Ukuran"), c.w, c.w0..maxOf(CARD_W_MAX, c.w0)) { c.resizeKeepCenter(it, state.format.ratio) }
     PosterSliderRow(t("Rotasi"), c.rz, -180f..180f) { c.rz = it.roundToInt().toFloat() }
     PosterSliderRow(t("Miring 3D"), c.ry, -45f..45f) { c.ry = it.roundToInt().toFloat() }
     PosterSliderRow(t("Sudut"), c.corner.toFloat(), 4f..36f) { c.corner = it.roundToInt() }
@@ -148,13 +145,13 @@ internal fun PosterTabCard(state: PosterState) {
                 x.style = c.style; x.opacity = c.opacity; x.color = c.color; x.corner = c.corner
                 x.showProgress = c.showProgress; x.showControls = c.showControls; x.showHeart = c.showHeart; x.shine = c.shine; x.bob = c.bob
             }
-            Toast.makeText(context, appliedMsg, Toast.LENGTH_SHORT).show()
+            SystemToast.show(appliedMsg)
         }
     }
     Spacer(Modifier.height(8.dp))
     PosterChip(t("Hapus kartu"), false) {
         if (state.cards.size < 2) {
-            Toast.makeText(context, minMsg, Toast.LENGTH_SHORT).show()
+            TopMessages.show(minMsg)
         } else {
             state.cards.remove(c)
             state.picked.removeAll { it.videoId == c.song.videoId }

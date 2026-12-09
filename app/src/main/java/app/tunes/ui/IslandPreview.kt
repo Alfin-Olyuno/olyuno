@@ -136,12 +136,16 @@ internal fun IslandPreviewDialog(
         title = t("Preview Dynamic Island"),
         actions = listOf(IosAction(t("Tutup"), onDismiss, bold = true)),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Isi diberi jarak 16dp kiri-kanan (IosDialog tidak memberi), supaya kotak tidak menempel ke tepi dialog
+        // dan label sejajar dengan kotaknya.
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
             StageLabel(t("Kartu kecil"))
-            PreviewStage(Modifier.height(88.dp), glow = null, statusLine = true) { IslandMini(data) }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
+            PreviewStage(Modifier.height(76.dp), glow = null, statusLine = true) { IslandMini(data) }
+            Spacer(Modifier.height(18.dp))
             StageLabel(t("Kartu diperluas"))
-            PreviewStage(Modifier, glow = data.accent, statusLine = false) { IslandBig(data) }
+            Spacer(Modifier.height(8.dp))
+            PreviewStage(Modifier, glow = data.accent, statusLine = false, extraV = bigExtra(data)) { IslandBig(data) }
         }
     }
 }
@@ -152,8 +156,14 @@ private fun StageLabel(text: String) {
         text,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 6.dp),
+        modifier = Modifier.padding(start = 4.dp),
     )
+}
+
+/** Tambahan tinggi di atas dan bawah kotak supaya kartu besar yang diperbesar tidak terpotong. */
+private fun bigExtra(d: PreviewData): androidx.compose.ui.unit.Dp {
+    val h = (if (d.showButtons) 184f else 132f) + (if (d.showLyrics) 24f else 0f)
+    return (h * (d.bigScale - 1f).coerceAtLeast(0f) / 2f).dp
 }
 
 private class PreviewData(
@@ -182,12 +192,19 @@ private class PreviewData(
  * status bar (kartu kecil); [glow] = pendar warna cover di sekeliling kartu (kartu diperluas).
  */
 @Composable
-private fun PreviewStage(modifier: Modifier, glow: Color?, statusLine: Boolean, content: @Composable () -> Unit) {
+private fun PreviewStage(
+    modifier: Modifier,
+    glow: Color?,
+    statusLine: Boolean,
+    extraV: androidx.compose.ui.unit.Dp = 0.dp,
+    content: @Composable () -> Unit,
+) {
     Box(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF2A303D), Color(0xFF0E1015)))),
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF2A303D), Color(0xFF0E1015))))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp)),
         contentAlignment = Alignment.Center,
     ) {
         if (glow != null) {
@@ -198,7 +215,7 @@ private fun PreviewStage(modifier: Modifier, glow: Color?, statusLine: Boolean, 
             )
         }
         Box(
-            Modifier.padding(horizontal = 18.dp, vertical = if (statusLine) 0.dp else 18.dp),
+            Modifier.padding(horizontal = 14.dp, vertical = if (statusLine) 0.dp else 14.dp + extraV),
             contentAlignment = Alignment.Center,
         ) { content() }
     }
@@ -259,7 +276,8 @@ private fun IslandBig(d: PreviewData) {
         Modifier
             .graphicsLayer(scaleX = d.bigScale, scaleY = d.bigScale)
             .widthIn(max = 400.dp)
-            .fillMaxWidth()
+            // Lebar dikecilkan sebesar skala supaya kartu yang diperbesar tetap muat di dalam kotak.
+            .fillMaxWidth(1f / d.bigScale.coerceAtLeast(1f))
             // Baris lirik menambah 24dp (sama dengan kartu asli).
             .height((if (d.showButtons) 184.dp else 132.dp) + (if (d.showLyrics) 24.dp else 0.dp))
             .then(islandSurface(d, d.look.bigR))
@@ -277,7 +295,7 @@ private fun IslandBig(d: PreviewData) {
             }
             // Tombol Love hanya di kartu besar: kotak 40dp, hati 22dp (outline).
             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.FavoriteBorder, null, tint = main, modifier = Modifier.size(20.dp))
+                Icon(IosIcons.Heart, null, tint = main, modifier = Modifier.size(20.dp))
             }
             Bars(d.playing, d.accent, Modifier.size(20.dp, 18.dp).graphicsLayer(scaleX = 1.25f, scaleY = 1.25f, transformOrigin = TransformOrigin(1f, 0.5f)))
         }
@@ -307,7 +325,7 @@ private fun IslandBig(d: PreviewData) {
         if (d.showButtons) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             val o = d.outlineButtons
             Icon(
-                if (o) Icons.Outlined.SkipPrevious else Icons.Rounded.SkipPrevious,
+                if (o) IosIcons.SkipPrevious else IosIcons.SkipPrevious,
                 null, tint = Color(d.look.icon), modifier = Modifier.size(32.dp),
             )
             Box(
@@ -319,10 +337,10 @@ private fun IslandBig(d: PreviewData) {
             ) {
                 Icon(
                     when {
-                        o && d.playing -> Icons.Outlined.Pause
-                        o -> Icons.Outlined.PlayArrow
-                        d.playing -> Icons.Rounded.Pause
-                        else -> Icons.Rounded.PlayArrow
+                        o && d.playing -> IosIcons.Pause
+                        o -> IosIcons.Play
+                        d.playing -> IosIcons.Pause
+                        else -> IosIcons.Play
                     },
                     null,
                     tint = Color(d.look.icon),
@@ -330,7 +348,7 @@ private fun IslandBig(d: PreviewData) {
                 )
             }
             Icon(
-                if (o) Icons.Outlined.SkipNext else Icons.Rounded.SkipNext,
+                if (o) IosIcons.SkipNext else IosIcons.SkipNext,
                 null, tint = Color(d.look.icon), modifier = Modifier.size(32.dp),
             )
         }

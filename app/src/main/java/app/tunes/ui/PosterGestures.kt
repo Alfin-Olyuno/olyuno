@@ -38,8 +38,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Batas ukuran kartu (persen lebar poster 9:16). Bisa dikecilkan sampai [CARD_W_MIN], tidak terkunci di ukuran awal (r118). */
-internal const val CARD_W_MIN = 15f
+/** Batas ukuran kartu (persen lebar poster 9:16). Ukuran terkecil = ukuran awal kartu ([PosterCard.w0]), tidak bisa lebih kecil (r131). */
 internal const val CARD_W_MAX = 90f
 
 /** Batas ukuran foto (persen lebar poster). */
@@ -49,7 +48,7 @@ internal const val PHOTO_S_MAX = 250f
 /** Lebar kartu = 9/16 x tinggi poster x w/100, jadi dalam persen lebar poster = 9/16 x w / (lebar:tinggi poster). */
 private const val CARD_K = 9f / 16f
 
-private fun PosterCard.clampW(v: Float) = v.coerceIn(CARD_W_MIN, maxOf(CARD_W_MAX, w0))
+private fun PosterCard.clampW(v: Float) = v.coerceIn(w0, maxOf(CARD_W_MAX, w0))
 
 private fun normRot(v: Float): Float = (((v + 540f) % 360f) - 180f).roundToInt().toFloat()
 

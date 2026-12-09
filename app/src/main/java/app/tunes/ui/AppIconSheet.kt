@@ -109,12 +109,6 @@ fun AppIconSheet(onDismiss: () -> Unit) {
                         repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-                Text(
-                    t("Ikon berganti setelah ditutup. Di beberapa launcher, ikon di layar utama bisa hilang; pasang ulang dari daftar aplikasi."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = sheetInk.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
-                )
             }
         }
     }
@@ -133,7 +127,7 @@ fun AppIconSheet(onDismiss: () -> Unit) {
                         pending = null
                         AppIcons.choose(target)
                         changed = true
-                        SystemToast.show(t("Ikon diganti ke %s", iconDisplayName(target)))
+                        SystemToast.show(t("Ikon diganti ke %s.", iconDisplayName(target)))
                     },
                     bold = true,
                 ),
@@ -162,7 +156,7 @@ private fun IconChoice(v: AppIcon, selected: Boolean, modifier: Modifier, onClic
     Column(
         modifier
             .padding(horizontal = 3.dp, vertical = 4.dp)
-            .clickable(onClick = onClick),
+            .softClickable(pressedScale = 0.97f, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Bingkai kotak sudut tumpul berlatar putih; ikon aktif: garis tebal dan centang di pojok.
@@ -170,9 +164,9 @@ private fun IconChoice(v: AppIcon, selected: Boolean, modifier: Modifier, onClic
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(FramePlate)
-                    .border(if (selected) 2.5.dp else 1.5.dp, if (selected) ink else FrameLine, RoundedCornerShape(14.dp))
+                    .border(if (selected) 2.5.dp else 1.5.dp, if (selected) ink else FrameLine, RoundedCornerShape(16.dp))
                     .padding(5.dp),
             ) {
                 IconTile(v, Modifier.fillMaxWidth().aspectRatio(1f))
@@ -187,7 +181,7 @@ private fun IconChoice(v: AppIcon, selected: Boolean, modifier: Modifier, onClic
                         .background(ink),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = sheetContainerColor(), modifier = Modifier.size(12.dp))
+                    Icon(IosIcons.Check, contentDescription = null, tint = sheetContainerColor(), modifier = Modifier.size(12.dp))
                 }
             }
         }

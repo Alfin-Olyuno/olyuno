@@ -21,8 +21,8 @@ internal enum class CardStyle { Glass, Solid }
 /** Lebar awal kartu (persen dari lebar poster 9:16; ukuran kartu tetap sama di semua format). */
 internal const val CARD_W = 36f
 
-/** Kartu poster diperkecil ke 75% dari ukuran awal; pusat kartu tetap di tempat yang sama. */
-internal const val CARD_SCALE = 0.75f
+/** Kartu poster diperkecil ke 85% dari ukuran awal (r131, sebelumnya 75%); pusat kartu tetap di tempat yang sama. */
+internal const val CARD_SCALE = 0.85f
 
 /** Penempatan awal satu kartu: x, y dalam persen poster; rotasi dalam derajat; w dalam persen. */
 internal data class CardPlace(val x: Float, val y: Float, val rz: Float, val rx: Float, val ry: Float, val w: Float = CARD_W)
@@ -32,7 +32,7 @@ internal class PosterCard(val song: SongItem) {
     var x by mutableFloatStateOf(0f)
     var y by mutableFloatStateOf(0f)
     var w by mutableFloatStateOf(CARD_W)
-    /** Ukuran minimum = ukuran awal menurut tata letak yang dipilih. */
+    /** Ukuran minimum = ukuran awal menurut tata letak yang dipilih; kartu tidak bisa dikecilkan dari ini (r131). */
     var w0 by mutableFloatStateOf(CARD_W)
     var rz by mutableFloatStateOf(0f)
     var rx by mutableFloatStateOf(0f)

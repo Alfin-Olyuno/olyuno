@@ -166,9 +166,9 @@ private fun FilterBar(selected: Int, onSelect: (Int) -> Unit) {
             val on = i == selected
             Box(
                 Modifier
+                    .softClickable(pressedScale = 0.97f, shape = CircleShape) { onSelect(i) }
                     .clip(CircleShape)
                     .background(if (on) solid.container else Color.Transparent)
-                    .clickable { onSelect(i) }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Text(
@@ -267,7 +267,7 @@ private fun iconFor(i: BadgeIcon): ImageVector = when (i) {
     BadgeIcon.CompassFilled -> CompassFilledIcon
     BadgeIcon.LyricNote -> LyricNoteIcon
     BadgeIcon.Playlist -> Icons.Rounded.PlaylistAdd
-    BadgeIcon.Heart -> Icons.Rounded.Favorite
+    BadgeIcon.Heart -> IosIcons.HeartFilled
     BadgeIcon.Spark -> OlyunoAiIcon
 }
 
@@ -298,7 +298,7 @@ private fun BadgeSheet(b: BadgeProgress, locale: Locale, onDismiss: () -> Unit) 
             if (!sheetState.isVisible) onDismiss()
         }
     }
-    val cardShape = RoundedCornerShape(26.dp)
+    val cardShape = RoundedCornerShape(28.dp)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -385,9 +385,9 @@ private fun BadgeSheet(b: BadgeProgress, locale: Locale, onDismiss: () -> Unit) 
                 Box(
                     Modifier
                         .fillMaxWidth()
+                        .softClickable(pressedScale = 0.98f, shape = cardShape, onClick = cancel)
                         .clip(cardShape)
                         .background(card)
-                        .clickable(onClick = cancel)
                         .padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {

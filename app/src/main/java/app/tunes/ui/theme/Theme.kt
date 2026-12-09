@@ -116,7 +116,7 @@ private val OlyunoShapes = Shapes(
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 private val Ink = Color(0xFF000000)
@@ -217,6 +217,33 @@ private fun ColorScheme.tunedTo(bg: Color, onBg: Color, dark: Boolean, accentFal
     )
 }
 
+/**
+ * Untuk mode Ikuti sistem / Putih / Hitam: hanya aksen (tombol, toggle, penanda terpilih) yang diganti dengan [override]
+ * dari Gaya UI; latar dan teks tetap dari skema dasar. Dengan ini aksen Gaya UI berlaku di warna tampilan apa pun.
+ */
+private fun ColorScheme.withAccent(bg: Color, onBg: Color, dark: Boolean, override: Color): ColorScheme {
+    val accent = ensureContrast(override, bg, dark, min = 3.5f)
+    val container = lerp(bg, accent, if (dark) 0.30f else 0.22f)
+    val onContainer = readableOn(container)
+    val secondary = ensureContrast(lerp(accent, onBg, 0.35f), bg, dark, min = 4.5f)
+    return copy(
+        primary = accent,
+        onPrimary = readableOn(accent),
+        primaryContainer = container,
+        onPrimaryContainer = onContainer,
+        secondary = secondary,
+        onSecondary = readableOn(secondary),
+        secondaryContainer = container,
+        onSecondaryContainer = onContainer,
+        tertiary = secondary,
+        onTertiary = readableOn(secondary),
+        tertiaryContainer = container,
+        onTertiaryContainer = onContainer,
+        surfaceTint = accent,
+        inversePrimary = accent,
+    )
+}
+
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
@@ -274,7 +301,8 @@ fun OlyunoTheme(content: @Composable () -> Unit) {
     // Aksen netral bila latarnya tidak berwarna (hitam / abu-abu): putih keabuan di latar gelap, arang di latar terang.
     val neutralAccent = if (dark) Color(0xFFFFFFFF) else Color(0xFF000000)
     val scheme = when (mode) {
-        ColorMode.System, ColorMode.Light, ColorMode.Dark -> base
+        ColorMode.System, ColorMode.Light, ColorMode.Dark ->
+            accentOverride?.let { base.withAccent(base.background, base.onBackground, dark, Color(it)) } ?: base
         ColorMode.Custom -> {
             val bg = Color(custom)
             val onBg = if (dark) Paper else Ink

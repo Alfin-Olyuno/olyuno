@@ -213,7 +213,7 @@ fun CollectionScreen(
                         val loaded = state as? CollectionState.Loaded
                         val pickable = loaded?.songs.orEmpty().filter { !it.isLocal }
                         val allSelected = pickable.isNotEmpty() && pickable.all { it.videoId in selected }
-                        HeroIconButton(Icons.Rounded.Close, t("Batal")) { selecting = false; selected = emptySet() }
+                        HeroIconButton(IosIcons.Close, t("Batal")) { selecting = false; selected = emptySet() }
                         Text(
                             t("%d dipilih", selected.size),
                             style = MaterialTheme.typography.titleMedium,
@@ -223,14 +223,14 @@ fun CollectionScreen(
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
+                                .softClickable(pressedScale = 0.97f, shape = CircleShape) {
+                                    selected = if (allSelected) emptySet() else pickable.map { it.videoId }.toSet()
+                                }
                                 .clip(CircleShape)
                                 .background(
                                     if (allSelected) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-                                )
-                                .clickable {
-                                    selected = if (allSelected) emptySet() else pickable.map { it.videoId }.toSet()
-                                },
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -261,21 +261,19 @@ fun CollectionScreen(
                                     words = songSearchWords((state as? CollectionState.Loaded)?.songs?.size ?: 0),
                                 )
                             },
-                            leading = {
-                                SearchFieldIconButton(Icons.AutoMirrored.Rounded.ArrowBack, t("Tutup pencarian")) {
-                                    searching = false
-                                    query = ""
-                                }
+                            onCancel = {
+                                searching = false
+                                query = ""
                             },
                             trailing = if (query.isNotEmpty()) {
-                                { SearchFieldIconButton(Icons.Rounded.Close, t("Hapus")) { query = "" } }
+                                { SearchFieldIconButton(IosIcons.Close, t("Hapus")) { query = "" } }
                             } else null,
                         )
                     } else {
-                        HeroIconButton(Icons.AutoMirrored.Rounded.ArrowBack, t("Kembali"), vm::closeCollection)
+                        HeroIconButton(IosIcons.ChevronLeft, t("Kembali"), vm::closeCollection)
                         Spacer(Modifier.weight(1f))
                         if (state is CollectionState.Loaded) {
-                            HeroIconButton(Icons.Rounded.Search, t("Cari")) { searching = true }
+                            HeroIconButton(IosIcons.Search, t("Cari")) { searching = true }
                         }
                     }
                 }
@@ -290,9 +288,9 @@ private fun HeroIconButton(icon: ImageVector, description: String, onClick: () -
     Box(
         modifier = Modifier
             .size(44.dp)
+            .softClickable(pressedScale = 0.97f, shape = CircleShape, onClick = onClick)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
-            .clickable(onClick = onClick),
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = description)
@@ -407,7 +405,7 @@ private fun CollectionHeader(
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable { expanded = !expanded },
+                    modifier = Modifier.softClickable(pressedScale = 0.97f) { expanded = !expanded },
                 )
             }
 
@@ -455,12 +453,12 @@ private fun CollectionHeader(
                             .pressClickable(moreSource, enabled = enabled) { menuOpen = true },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = t("Menu"))
+                        Icon(IosIcons.Ellipsis, contentDescription = t("Menu"))
                     }
                     IosDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         IosMenuItem(t("Tambah semua ke antrean"), Icons.Rounded.QueueMusic, divider = false) { onAddAll(); menuOpen = false }
                         if (downloaded) {
-                            IosMenuItem(t("Hapus unduhan"), Icons.Rounded.Delete, destructive = true) {
+                            IosMenuItem(t("Hapus unduhan"), IosIcons.Delete, destructive = true) {
                                 onRemoveDownload(); menuOpen = false
                             }
                         } else {
@@ -531,7 +529,7 @@ fun EntityRow(ref: CollectionRef, trailing: (@Composable () -> Unit)? = null, en
             .staggerIn(enterIndex, enterStepMs)
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .softClickable(pressedScale = 0.985f, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

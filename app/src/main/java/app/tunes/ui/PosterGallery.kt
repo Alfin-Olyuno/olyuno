@@ -64,7 +64,7 @@ import org.json.JSONObject
 import java.io.File
 
 /** Satu poster yang pernah disimpan atau dibagikan: [name] dari pengguna, gambarnya ada di folder aplikasi (`posters/<id>.jpg`). */
-internal data class SavedPoster(val id: String, val name: String, val time: Long)
+internal data class SavedPoster(val id: String, val name: String, val time: Long, val live: Boolean = false)
 
 /** Daftar poster tersimpan untuk halaman Poster. Gambar poster (JPEG, maks. 1080 px) + `index.json` di `filesDir/posters`; semua di perangkat. */
 internal object PosterGallery {
@@ -83,7 +83,7 @@ internal object PosterGallery {
             val arr = JSONArray(f.readText())
             val list = (0 until arr.length()).map {
                 val o = arr.getJSONObject(it)
-                SavedPoster(o.getString("id"), o.getString("name"), o.getLong("time"))
+                SavedPoster(o.getString("id"), o.getString("name"), o.getLong("time"), o.optBoolean("live", false) && File(dir(app), o.getString("id") + ".mp4").exists())
             }.filter { File(dir(app), it.id + ".jpg").exists() }
             items.clear()
             items.addAll(list)
@@ -95,14 +95,14 @@ internal object PosterGallery {
         withContext(Dispatchers.IO) {
             runCatching {
                 val arr = JSONArray()
-                snap.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("time", it.time)) }
+                snap.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("time", it.time).put("live", it.live)) }
                 File(dir(app), "index.json").writeText(arr.toString())
             }
         }
     }
 
     /** Catat poster yang baru disimpan atau dibagikan. Dipanggil dari thread utama. */
-    suspend fun add(app: Context, name: String, bmp: Bitmap) {
+    suspend fun add(app: Context, name: String, bmp: Bitmap, video: File? = null) {
         load(app)
         val id = System.currentTimeMillis().toString()
         val ok = withContext(Dispatchers.IO) {
@@ -114,7 +114,11 @@ internal object PosterGallery {
             }.getOrDefault(false)
         }
         if (!ok) return
-        items.add(0, SavedPoster(id, name, System.currentTimeMillis()))
+        // Foto live: simpan videonya juga supaya Buka poster bisa memutarnya.
+        val live = video != null && withContext(Dispatchers.IO) {
+            runCatching { video!!.copyTo(File(dir(app), "$id.mp4"), overwrite = true); true }.getOrDefault(false)
+        }
+        items.add(0, SavedPoster(id, name, System.currentTimeMillis(), live))
         persist(app)
     }
 
@@ -127,11 +131,13 @@ internal object PosterGallery {
 
     suspend fun remove(app: Context, id: String) {
         items.removeAll { it.id == id }
-        withContext(Dispatchers.IO) { runCatching { File(dir(app), "$id.jpg").delete() } }
+        withContext(Dispatchers.IO) { runCatching { File(dir(app), "$id.jpg").delete(); File(dir(app), "$id.mp4").delete() } }
         persist(app)
     }
 
     /** [sample] 1 = ukuran penuh (Buka poster), 2 = setengah (kotak kecil di daftar). */
+    fun videoFile(app: Context, id: String): File = File(dir(app), "$id.mp4")
+
     fun loadImage(app: Context, id: String, sample: Int): ImageBitmap? =
         BitmapFactory.decodeFile(File(dir(app), "$id.jpg").path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
 }
@@ -153,14 +159,16 @@ internal fun PosterListPage(state: PosterState, onBack: () -> Unit) {
             Modifier
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
+                // Gerak tekan dipasang SEBELUM clip / background supaya seluruh tombol (latar ikut) mengecil dan
+                // lapisan tekan mengikuti sudut bulatnya, seperti tombol lain (r132).
+                .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(28.dp)) { state.reset(); state.step = 0 }
+                .clip(RoundedCornerShape(28.dp))
                 .background(MaterialTheme.colorScheme.primary)
-                .softClickable(pressedScale = 0.98f) { state.reset(); state.step = 0 }
                 .padding(vertical = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
+                Icon(IosIcons.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(t("Buat poster"), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
@@ -196,9 +204,9 @@ internal fun PosterListPage(state: PosterState, onBack: () -> Unit) {
         IosSheet(onDismiss = { menu = null }) {
             IosCard {
                 IosCardTitle(p.name)
-                IosActionRow(t("Ganti nama"), Icons.Rounded.Edit, onClick = { menu = null; renaming = p })
+                IosActionRow(t("Ganti nama"), IosIcons.Edit, onClick = { menu = null; renaming = p })
                 IosActionRow(t("Buka poster"), Icons.Rounded.Image, onClick = { menu = null; state.viewing = p })
-                IosActionRow(t("Hapus poster"), Icons.Rounded.Delete, destructive = true, onClick = { menu = null; deleting = p })
+                IosActionRow(t("Hapus poster"), IosIcons.Delete, destructive = true, onClick = { menu = null; deleting = p })
             }
         }
     }
@@ -228,7 +236,7 @@ private fun PosterTile(p: SavedPoster, onClick: () -> Unit) {
     val app = LocalContext.current.applicationContext
     val bmp by produceState<ImageBitmap?>(null, p.id) { value = withContext(Dispatchers.IO) { PosterGallery.loadImage(app, p.id, 2) } }
     val date = remember(p.time) { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(p.time)) }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(Modifier.fillMaxWidth().softClickable(pressedScale = 0.98f, onClick = onClick)) {
         val b = bmp
         Box(
@@ -301,20 +309,36 @@ private fun PosterViewer(p: SavedPoster, onBack: () -> Unit) {
     val app = LocalContext.current.applicationContext
     val bmp by produceState<ImageBitmap?>(null, p.id) { value = withContext(Dispatchers.IO) { PosterGallery.loadImage(app, p.id, 1) } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        bmp?.let {
-            Image(
-                it,
-                contentDescription = p.name,
-                modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 56.dp, bottom = 8.dp),
-                contentScale = ContentScale.Fit,
+        val area = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 56.dp, bottom = 8.dp)
+        // Foto live: videonya diputar berulang (satu putaran cahaya mulus); gambar diam tampil sampai video siap.
+        var videoReady by remember(p.id) { mutableStateOf(false) }
+        if (p.live) {
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { ctx ->
+                    android.widget.VideoView(ctx).apply {
+                        setVideoPath(PosterGallery.videoFile(app, p.id).path)
+                        setOnPreparedListener { mp ->
+                            mp.isLooping = true
+                            mp.setVolume(0f, 0f)
+                            videoReady = true
+                            start()
+                        }
+                    }
+                },
+                modifier = area,
             )
+        }
+        if (!p.live || !videoReady) {
+            bmp?.let {
+                Image(it, contentDescription = p.name, modifier = area, contentScale = ContentScale.Fit)
+            }
         }
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Kembali"), tint = Color.White)
+            SmoothIconButton(onClick = onBack) {
+                Icon(IosIcons.ChevronLeft, contentDescription = t("Kembali"), tint = Color.White)
             }
             Text(
                 p.name,
@@ -323,8 +347,20 @@ private fun PosterViewer(p: SavedPoster, onBack: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(end = 16.dp),
+                modifier = Modifier.weight(1f, fill = false).padding(end = 10.dp),
             )
+            if (p.live) {
+                Text(
+                    "LIVE",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White.copy(alpha = 0.22f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
         }
     }
 }

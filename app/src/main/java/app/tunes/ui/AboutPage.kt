@@ -89,6 +89,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.content.pm.PackageInfoCompat
 import app.tunes.MainViewModel
 import app.tunes.R
@@ -152,6 +153,9 @@ fun AboutPage(
     player: PlayerState,
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
+    /** Dari ketukan notifikasi pembaruan: cek pembaruan otomatis dan buka modalnya. */
+    openUpdate: Boolean = false,
+    onUpdateOpened: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val info = remember { readAboutInfo(context) }
@@ -165,7 +169,19 @@ fun AboutPage(
             Hero(info.versionName)
 
             SectionTitle(t("Pembaruan"))
-            MenuGroup { UpdateSection(info.versionName) }
+            val updatesOn by vm.notifyAppUpdates.collectAsStateWithLifecycle()
+            val notifGranted = remember { androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled() }
+            MenuGroup {
+                UpdateSection(info.versionName, autoCheck = openUpdate, onAutoChecked = onUpdateOpened)
+                MenuDivider()
+                SwitchMenuRow(
+                    leading = { MenuBadge(Icons.Rounded.NewReleases) },
+                    label = t("Pembaruan Olyuno"),
+                    checked = updatesOn,
+                    onChange = vm::setNotifyAppUpdates,
+                    dimmed = !notifGranted,
+                )
+            }
 
             SectionTitle(t("Pembuat"))
             MenuGroup {
@@ -186,7 +202,7 @@ fun AboutPage(
 
             SectionTitle(t("Info teknis"))
             MenuGroup {
-                val copied = t("Disalin")
+                val copied = t("Disalin.")
                 InfoRow(Icons.Rounded.NewReleases, t("Versi"), info.versionName, copied)
                 MenuDivider()
                 InfoRow(Icons.Rounded.Apps, t("Kode versi"), info.versionCode.toString(), copied)
@@ -216,7 +232,7 @@ fun AboutPage(
                                 appendLine(info.device)
                                 append(info.abi)
                             },
-                            t("Info aplikasi disalin"),
+                            t("Info aplikasi disalin."),
                         )
                     },
                 )
@@ -295,7 +311,7 @@ private fun TikTokRow() {
         },
     ) {
         Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            IosIcons.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -341,8 +357,7 @@ private fun Footer() {
             color = MaterialTheme.colorScheme.onSurface,
             textDecoration = TextDecoration.Underline,
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .clickable {
+                .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(12.dp)) {
                     runCatching {
                         context.startActivity(
                             Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL))
@@ -350,6 +365,7 @@ private fun Footer() {
                         )
                     }
                 }
+                .clip(RoundedCornerShape(12.dp))
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         )
         Text(
@@ -371,14 +387,15 @@ private sealed interface UpState {
 
 /**
  * Kartu Periksa pembaruan: ikon berputar saat mengecek, centang memantul kalau sudah terbaru,
- * panel catatan versi terbuka halus kalau ada versi baru. Unduh membuka situs Olyuno.
+ * modal catatan versi (IosDialog) muncul kalau ada versi baru; ketuk kartu lagi untuk membukanya. Unduh membuka situs Olyuno.
  * Sengaja tanpa goyang (gagal) dan tanpa gelombang hijau (ada pembaruan).
  */
 @Composable
-private fun UpdateSection(versionName: String) {
+private fun UpdateSection(versionName: String, autoCheck: Boolean = false, onAutoChecked: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<UpState>(UpState.Idle) }
+    var showDialog by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val okColor = Color(0xFF1E8E3E)
 
@@ -395,11 +412,20 @@ private fun UpdateSection(versionName: String) {
                 UpdateResult.Failed -> UpState.Failed
                 is UpdateResult.Available -> UpState.Available(res)
             }
+            if (res is UpdateResult.Available) showDialog = true
             when (res) {
                 UpdateResult.Latest -> TopMessages.show(t("Olyuno kamu sudah versi terbaru."))
                 UpdateResult.Failed -> TopMessages.show(t("Gagal memeriksa pembaruan. Periksa koneksi lalu coba lagi."))
                 else -> {}
             }
+        }
+    }
+
+    // Dibuka dari notifikasi pembaruan: langsung cek, modal muncul bila versi barunya ada.
+    LaunchedEffect(autoCheck) {
+        if (autoCheck) {
+            onAutoChecked()
+            check()
         }
     }
 
@@ -414,7 +440,7 @@ private fun UpdateSection(versionName: String) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable { check() }
+            .softClickable(pressedScale = 0.95f) { if (state is UpState.Available) showDialog = true else check() }
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -439,81 +465,48 @@ private fun UpdateSection(versionName: String) {
             }
         }
         Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            IosIcons.ChevronRight,
             contentDescription = null,
             tint = scheme.onSurfaceVariant,
         )
     }
 
+    // Ada versi baru: modal khas Olyuno (IosDialog) berisi catatan versi, bukan panel yang melebar di kartu (r142).
     val avail = state as? UpState.Available
-    AnimatedVisibility(
-        visible = avail != null,
-        enter = expandVertically(tween(450)) + fadeIn(tween(350)),
-        exit = shrinkVertically(tween(300)) + fadeOut(tween(200)),
-    ) {
-        val info = (avail ?: return@AnimatedVisibility).r.info
-        val notes = info.notes
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 18.dp)) {
-            if (info.date.isNotBlank()) {
-                Text(
-                    t("Dari %s · %s", versionName, info.date),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-            if (notes.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainer),
-                ) {
+    if (showDialog && avail != null) {
+        val info = avail.r.info
+        val noteContent: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? =
+            if (info.notes.isEmpty()) null else {
+                {
                     Text(
                         t("Yang baru"),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 6.dp),
+                        modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 4.dp),
                     )
-                    // Daftar catatan bisa digulir sendiri (tinggi maksimal 190 dp); judul tetap di atas.
-                    val noteScroll = rememberScrollState()
-                    Box(Modifier.fillMaxWidth().heightIn(max = 190.dp)) {
-                        Column(
-                            Modifier.verticalScroll(noteScroll).padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            notes.forEachIndexed { i, n ->
-                                // Catatan muncul berurutan, 90 ms antar baris.
-                                val a = remember { Animatable(0f) }
-                                LaunchedEffect(Unit) { delay(120L + i * 90L); a.animateTo(1f, tween(350)) }
-                                Text("• $n", style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.alpha(a.value).padding(top = ((1f - a.value) * 6).dp))
-                            }
-                        }
-                        // Pudar tipis di bawah selama masih ada isi yang bisa digulir.
-                        if (noteScroll.canScrollForward) {
-                            Box(
-                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
-                                    .background(Brush.verticalGradient(listOf(Color.Transparent, scheme.surfaceContainer))),
-                            )
-                        }
-                    }
+                    info.notes.forEachIndexed { i, n -> IosInfoRow(n, first = i == 0) }
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SoftTonalButton(
-                    onClick = { state = UpState.Idle; SystemToast.show(t("Pengingat disembunyikan")) },
-                    modifier = Modifier.weight(1f),
-                ) { Text(t("Nanti")) }
-                SoftButton(
-                    onClick = {
+        IosDialog(
+            onDismiss = { showDialog = false },
+            title = t("Versi %s tersedia", info.versionName),
+            message = if (info.date.isNotBlank()) t("Dari %s · %s", versionName, info.date) else null,
+            content = noteContent,
+            actions = listOf(
+                IosAction(t("Nanti"), { showDialog = false }, tone = IosTone.Plain),
+                IosAction(
+                    t("Unduh"),
+                    {
+                        showDialog = false
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.DOWNLOAD_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }.onFailure { SystemToast.show(t("Tidak bisa membuka halaman unduhan.")) }
                     },
-                    modifier = Modifier.weight(1f),
-                ) { Text(t("Unduh")) }
-            }
-        }
+                    bold = true,
+                ),
+            ),
+        )
     }
 }
 
@@ -536,7 +529,7 @@ private fun UpdateBadge(state: UpState, okColor: Color) {
     ) {
         AnimatedContent(targetState = ok, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "updIcon") { done ->
             Icon(
-                if (done) Icons.Rounded.Check else Icons.Rounded.Refresh,
+                if (done) IosIcons.Check else IosIcons.Refresh,
                 contentDescription = null,
                 tint = fg,
                 modifier = Modifier.size(18.dp).then(if (state is UpState.Checking && !done) Modifier.rotate(angle) else Modifier),

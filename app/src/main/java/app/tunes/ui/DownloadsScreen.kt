@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -175,7 +177,7 @@ private fun PendingDownloadRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = failed, onClick = onRetry)
+            .softClickable(pressedScale = 0.95f, enabled = failed, onClick = onRetry)
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -197,12 +199,14 @@ private fun PendingDownloadRow(
             if (!failed && progress != null && progress > 0f) {
                 LinearProgressIndicator(
                     progress = { progress },
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp, end = 12.dp),
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).padding(top = 6.dp, end = 12.dp),
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
                 )
             }
         }
-        IconButton(onClick = onCancel) {
-            Icon(Icons.Rounded.Close, contentDescription = t("Batalkan unduhan"))
+        SmoothIconButton(onClick = onCancel) {
+            Icon(IosIcons.Close, contentDescription = t("Batalkan unduhan"))
         }
     }
 }
@@ -232,8 +236,8 @@ private fun DownloadedCollectionRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(enabled = doneCount > 0, onClick = onOpen)
+            .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(20.dp), enabled = doneCount > 0, onClick = onOpen)
+            .clip(RoundedCornerShape(20.dp))
             .padding(start = 8.dp, end = 0.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -260,19 +264,21 @@ private fun DownloadedCollectionRow(
             if (!complete && !anyFailed) {
                 LinearProgressIndicator(
                     progress = { progress },
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp, end = 12.dp),
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).padding(top = 6.dp, end = 12.dp),
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
                 )
             }
         }
         Box {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = t("Menu"))
+            SmoothIconButton(onClick = { menuOpen = true }) {
+                Icon(IosIcons.Ellipsis, contentDescription = t("Menu"))
             }
             IosDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 if (!complete) {
-                    IosMenuItem(t("Ulangi unduhan"), Icons.Rounded.Refresh, divider = false) { onRetry(); menuOpen = false }
+                    IosMenuItem(t("Ulangi unduhan"), IosIcons.Refresh, divider = false) { onRetry(); menuOpen = false }
                 }
-                IosMenuItem(t("Hapus unduhan"), Icons.Rounded.Delete, destructive = true, divider = !complete) {
+                IosMenuItem(t("Hapus unduhan"), IosIcons.Delete, destructive = true, divider = !complete) {
                     onRemove(); menuOpen = false
                 }
             }

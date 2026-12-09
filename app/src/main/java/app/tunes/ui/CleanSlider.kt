@@ -71,6 +71,7 @@ fun CleanSlider(
     thumbColor: Color? = null,
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val solid = solidColors()
     val fillColor = solid.container
     val onFill = solid.content
@@ -122,7 +123,13 @@ fun CleanSlider(
                 steps = steps,
                 enabled = enabled,
                 inset = inset,
-                onValueChange = onValueChange,
+                onValueChange = { v ->
+                    // Getar halus tiap pindah langkah (hanya slider berlangkah).
+                    if (steps > 0 && v != value) {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    }
+                    onValueChange(v)
+                },
                 onValueChangeFinished = onValueChangeFinished,
                 onActiveChange = { active = it },
             ),

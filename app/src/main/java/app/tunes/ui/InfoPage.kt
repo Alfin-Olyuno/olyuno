@@ -99,8 +99,8 @@ fun InfoPage(
                     colors = translucentBarColors(),
                     title = { Text(t("Informasi")) },
                     navigationIcon = {
-                        IconButton(onClick = { if (open != null) openId = null else onBack() }) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Kembali"))
+                        SmoothIconButton(onClick = { if (open != null) openId = null else onBack() }) {
+                            Icon(IosIcons.ChevronLeft, contentDescription = t("Kembali"))
                         }
                     },
                 )
@@ -158,7 +158,7 @@ private fun InfoTile(icon: ImageVector, accent: Boolean, size: androidx.compose.
     Box(
         Modifier
             .size(size)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(if (accent) scheme.primaryContainer else scheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
@@ -240,13 +240,13 @@ private fun InfoRow(msg: InfoMessage, unread: Boolean, onClick: () -> Unit) {
 /** Ikon untuk butir fitur menurut labelnya; label lain jatuh ke ikon centang. */
 private fun bulletIcon(label: String): ImageVector = when (label.trim().lowercase()) {
     "temukan" -> Icons.Rounded.Explore
-    "pencarian" -> Icons.Rounded.Search
+    "pencarian" -> IosIcons.Search
     "koleksi" -> Icons.Rounded.LibraryMusic
-    "disukai" -> Icons.Rounded.Favorite
+    "disukai" -> IosIcons.HeartFilled
     "riwayat" -> Icons.Rounded.History
     "playlist", "playlist pintar" -> Icons.Rounded.PlaylistPlay
     "notifikasi", "pengumuman" -> Icons.Rounded.Notifications
-    else -> Icons.Rounded.Check
+    else -> IosIcons.Check
 }
 
 @Composable

@@ -18,6 +18,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import app.tunes.i18n.t
 import app.tunes.i18n.userMessage
+import app.tunes.i18n.withPeriod
 
 data class PlayerState(
     val current: SongItem? = null,
@@ -326,5 +327,5 @@ private fun describeError(e: androidx.media3.common.PlaybackException): String {
         inner = c as? app.tunes.innertube.InnerTubeException
         c = c.cause
     }
-    return (inner ?: e).userMessage("Gagal memutar lagu, coba lagi")
+    return (inner ?: e).userMessage("Gagal memutar lagu, coba lagi").withPeriod()
 }

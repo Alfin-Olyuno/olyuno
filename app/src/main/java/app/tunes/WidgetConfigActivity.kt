@@ -1,5 +1,6 @@
 package app.tunes
 
+import app.tunes.ui.IosIcons
 import kotlin.math.roundToInt
 import android.app.Activity
 import android.appwidget.AppWidgetManager
@@ -7,7 +8,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
+import app.tunes.ui.SystemToast
+import app.tunes.ui.SoftButton
+import app.tunes.ui.softClickable
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -111,14 +114,13 @@ class WidgetConfigActivity : ComponentActivity() {
                             if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
                             Text(t("Pilih widget"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp),
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp),
                             ) {
                                 listOf("4×1", "1×1").forEachIndexed { i, label ->
                                     val on = kind == i
                                     Box(
-                                        Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(12.dp))
-                                            .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
-                                            .clickable { kind = i },
+                                        Modifier.weight(1f).height(38.dp).softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(12.dp)) { kind = i }.clip(RoundedCornerShape(12.dp))
+                                            .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
@@ -154,10 +156,10 @@ class WidgetConfigActivity : ComponentActivity() {
                                 valueLabel = { "${it.roundToInt()}%" },
                             )
                         }
-                        Button(
+                        SoftButton(
                             onClick = { finishWith(look, kind) },
                             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp).height(52.dp),
-                            shape = RoundedCornerShape(26.dp),
+                            shape = RoundedCornerShape(28.dp),
                         ) { Text(t("Selesai"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
                     }
                 }
@@ -195,7 +197,7 @@ class WidgetConfigActivity : ComponentActivity() {
             if (mgr.isRequestPinAppWidgetSupported) {
                 mgr.requestPinAppWidget(provider, null, null)
             } else {
-                Toast.makeText(ctx, t("Tahan layar utama, pilih Widget, lalu cari Olyuno"), Toast.LENGTH_LONG).show()
+                SystemToast.show(t("Tahan layar utama, pilih Widget, lalu cari Olyuno."), long = true)
             }
         }
     }
@@ -205,20 +207,20 @@ class WidgetConfigActivity : ComponentActivity() {
 private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = checked, onCheckedChange = onChange)
+        app.tunes.ui.SmoothSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
 /** Tiruan widget asli (4x1) dengan data contoh, mengikuti pilihan di bawahnya. */
 @Composable
 private fun WidgetPreview(look: OlyunoWidget.Companion.Look, playing: Boolean, onPlayPause: () -> Unit) {
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF3A4458).copy(alpha = 0.35f)).padding(14.dp)) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xFF3A4458).copy(alpha = 0.35f)).padding(14.dp)) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .height(76.dp)
                 .alpha(look.opacity / 100f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(28.dp))
                 .background(Color(0xFF1B1B20))
                 .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -240,13 +242,13 @@ private fun WidgetPreview(look: OlyunoWidget.Companion.Look, playing: Boolean, o
                 if (look.title) Text(t("Judul lagu"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (look.artist) Text(t("Nama artis"), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (look.like) Icon(Icons.Rounded.FavoriteBorder, null, tint = Color.White, modifier = Modifier.size(24.dp))
-            if (look.buttons) Icon(Icons.Rounded.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(28.dp))
+            if (look.like) Icon(IosIcons.Heart, null, tint = Color.White, modifier = Modifier.size(24.dp))
+            if (look.buttons) Icon(IosIcons.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(28.dp))
             Icon(
-                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White,
-                modifier = Modifier.size(36.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPlayPause() },
+                if (playing) IosIcons.Pause else IosIcons.Play, null, tint = Color.White,
+                modifier = Modifier.size(36.dp).softClickable(pressedScale = 0.9f, shape = CircleShape) { onPlayPause() },
             )
-            if (look.buttons) Icon(Icons.Rounded.SkipNext, null, tint = Color.White, modifier = Modifier.size(32.dp))
+            if (look.buttons) Icon(IosIcons.SkipNext, null, tint = Color.White, modifier = Modifier.size(32.dp))
         }
     }
 }
@@ -259,25 +261,24 @@ private fun SquarePreview(look: OlyunoWidget.Companion.Look, playing: Boolean, o
     LaunchedEffect(tick) {
         if (show) { delay(3000); show = false }
     }
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF3A4458).copy(alpha = 0.35f)).padding(14.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xFF3A4458).copy(alpha = 0.35f)).padding(14.dp), contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .size(76.dp)
                 .alpha(look.opacity / 100f)
+                .softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(20.dp)) { show = true; tick++ }
                 .clip(RoundedCornerShape(20.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF3B2A8F), Color(0xFFC2379D), Color(0xFFFF8A5B))))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { show = true; tick++ },
+                .background(Brush.linearGradient(listOf(Color(0xFF3B2A8F), Color(0xFFC2379D), Color(0xFFFF8A5B)))),
             contentAlignment = Alignment.Center,
         ) {
             if (!show) Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(28.dp))
             if (show) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)))
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f))
-                        .clickable { onPlayPause(); tick++ },
+                    Modifier.size(40.dp).softClickable(pressedScale = 0.95f, shape = CircleShape) { onPlayPause(); tick++ }.clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    Icon(if (playing) IosIcons.Pause else IosIcons.Play, null, tint = Color.White, modifier = Modifier.size(24.dp))
                 }
             }
         }

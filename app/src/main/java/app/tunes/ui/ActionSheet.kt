@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 /** Satu pilihan di [ChoiceActionSheet]: [value] yang dikembalikan, [label] di tengah, [subtitle] kecil di bawahnya. */
 class ChoiceOption<T>(val value: T, val label: String, val subtitle: String? = null)
 
-private val ActionCardShape = RoundedCornerShape(26.dp)
+private val ActionCardShape = RoundedCornerShape(28.dp)
 
 /**
  * Sheet pilihan satu dari beberapa. Memilih memanggil [onPick] (pemanggil yang menutup sheet lewat state-nya);
@@ -135,9 +135,9 @@ fun <T> ChoiceActionSheet(
                 Box(
                     Modifier
                         .fillMaxWidth()
+                        .softClickable(pressedScale = 0.98f, shape = ActionCardShape, onClick = cancel)
                         .clip(ActionCardShape)
                         .background(card)
-                        .clickable(onClick = cancel)
                         .padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -167,7 +167,7 @@ private fun ChoiceRow(label: String, subtitle: String?, selected: Boolean, onCli
         animationSpec = if (LocalSmoothAnim.current) tween(180) else snap(),
         label = "choiceRow",
     )
-    Box(Modifier.fillMaxWidth().background(tint).clickable(onClick = onClick)) {
+    Box(Modifier.fillMaxWidth().softClickable(pressedScale = 0.98f, onClick = onClick).background(tint)) {
         // Tepi kiri-kanan 56dp: teks tetap di tengah dan tidak menabrak lencana centang di kanan.
         Column(
             Modifier.align(Alignment.Center).padding(horizontal = 56.dp, vertical = 14.dp),
@@ -200,7 +200,7 @@ private fun ChoiceRow(label: String, subtitle: String?, selected: Boolean, onCli
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Rounded.Check,
+                    IosIcons.Check,
                     contentDescription = null,
                     tint = sheetInk,
                     modifier = Modifier.size(16.dp),
@@ -232,7 +232,7 @@ fun ActionSheetFooterRow(
         )
         if (chevron) {
             Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                IosIcons.ChevronRight,
                 contentDescription = null,
                 tint = sheetInk.copy(alpha = 0.6f),
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = 16.dp).size(24.dp),

@@ -93,7 +93,7 @@ fun LyricsMenuSheet(
                 Modifier.fillMaxWidth().padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ActionTile(Icons.Rounded.Refresh, t("Muat ulang"), onRefresh, Modifier.weight(1f))
+                ActionTile(IosIcons.Refresh, t("Muat ulang"), onRefresh, Modifier.weight(1f))
                 ActionTile(Icons.Rounded.ContentCopy, t("Salin lirik"), onCopy, Modifier.weight(1f))
             }
             SearchLyricsButton(onSearch, ios = true)
@@ -105,7 +105,7 @@ fun LyricsMenuSheet(
             ToggleRow(t("Romanisasi lirik"), romanize, ios = true, onChange = onRomanizeChange)
             SourceButton(t(sourceLabel), onOpenSource, ios = true)
             OffsetRow(offsetMs, onNudgeOffset, onResetOffset, ios = true)
-            IosActionRow(t("Bagikan"), Icons.Rounded.Share, onClick = onShare)
+            IosActionRow(t("Bagikan"), IosIcons.Share, onClick = onShare)
         }
     }
 }
@@ -143,7 +143,7 @@ internal fun DownloadButton(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.width(8.dp))
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = sheetInk.copy(alpha = 0.72f))
+                Icon(IosIcons.Check, contentDescription = null, tint = sheetInk.copy(alpha = 0.72f))
             }
             busy -> {
                 Text(
@@ -197,7 +197,7 @@ private fun SourceButton(label: String, onClick: () -> Unit, ios: Boolean = fals
         )
         if (ios) {
             Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                IosIcons.ChevronRight,
                 contentDescription = null,
                 tint = sheetInk.copy(alpha = 0.5f),
                 modifier = Modifier.size(20.dp),
@@ -273,7 +273,7 @@ private fun LanguagePicker(selected: String, onSelect: (String) -> Unit, ios: Bo
             )
             if (ios) {
                 Icon(
-                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    IosIcons.ChevronRight,
                     contentDescription = null,
                     tint = sheetInk.copy(alpha = 0.5f),
                     modifier = Modifier.size(20.dp),
@@ -286,8 +286,8 @@ private fun LanguagePicker(selected: String, onSelect: (String) -> Unit, ios: Bo
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .softClickable(pressedScale = 0.98f, shape = RoundedCornerShape(16.dp)) { expanded = true }
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable { expanded = true }
                     .heightIn(min = 56.dp)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -300,7 +300,10 @@ private fun LanguagePicker(selected: String, onSelect: (String) -> Unit, ios: Bo
             modifier = Modifier.heightIn(max = 320.dp),
         ) {
             Languages.all.forEach { lang ->
+                val pressSrc1 = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 DropdownMenuItem(
+                    modifier = Modifier.pressScale(pressSrc1, 0.97f),
+                    interactionSource = pressSrc1,
                     text = {
                         Text(
                             lang.name,
@@ -310,7 +313,7 @@ private fun LanguagePicker(selected: String, onSelect: (String) -> Unit, ios: Bo
                     },
                     trailingIcon = {
                         if (lang.code == selected) {
-                            Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(IosIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         }
                     },
                     onClick = {
@@ -415,7 +418,7 @@ internal fun SearchLyricsButton(onClick: () -> Unit, ios: Boolean = false) {
             modifier = Modifier.weight(1f),
         )
         Icon(
-            Icons.Rounded.Search,
+            IosIcons.Search,
             contentDescription = null,
             tint = if (ios) sheetInk.copy(alpha = 0.72f) else sheetInk,
             modifier = Modifier.size(if (ios) 22.dp else 24.dp),
@@ -480,7 +483,7 @@ internal fun OffsetControls(offsetMs: Int, ink: Color, onNudge: (Int) -> Unit) {
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.width(72.dp),
         )
-        OffsetStepButton(Icons.Rounded.Add, t("Lebih cepat"), ink, enabled = offsetMs < max) { onNudge(step) }
+        OffsetStepButton(IosIcons.Add, t("Lebih cepat"), ink, enabled = offsetMs < max) { onNudge(step) }
     }
 }
 

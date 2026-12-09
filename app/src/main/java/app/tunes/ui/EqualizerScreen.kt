@@ -115,7 +115,10 @@ fun EqualizerPage(
             ) {
                 val solid = solidColors()
                 EqPreset.values().forEach { p ->
+                    val pressSrc1 = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     FilterChip(
+                        modifier = Modifier.pressScale(pressSrc1, 0.95f),
+                        interactionSource = pressSrc1,
                         selected = state.preset == p.id,
                         onClick = { vm.applyEqPreset(p) },
                         enabled = state.enabled,
@@ -125,7 +128,10 @@ fun EqualizerPage(
                                 fontWeight = if (state.preset == p.id) androidx.compose.ui.text.font.FontWeight.Bold else null,
                             )
                         },
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        border = null,
                         colors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f),
                             selectedContainerColor = solid.container,
                             selectedLabelColor = solid.content,
                             selectedTrailingIconColor = solid.content,
@@ -134,7 +140,10 @@ fun EqualizerPage(
                 }
                 state.customPresets.forEach { cp ->
                     val selected = state.preset == cp.id
+                    val pressSrc2 = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     FilterChip(
+                        modifier = Modifier.pressScale(pressSrc2, 0.95f),
+                        interactionSource = pressSrc2,
                         selected = selected,
                         onClick = { vm.applyCustomEqPreset(cp.id) },
                         enabled = state.enabled,
@@ -143,12 +152,15 @@ fun EqualizerPage(
                         },
                         trailingIcon = {
                             Icon(
-                                Icons.Rounded.Close,
+                                IosIcons.Close,
                                 contentDescription = t("Hapus"),
-                                modifier = Modifier.size(18.dp).clickable(enabled = state.enabled) { deleting = cp },
+                                modifier = Modifier.size(18.dp).softClickable(pressedScale = 0.9f, enabled = state.enabled) { deleting = cp },
                             )
                         },
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        border = null,
                         colors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f),
                             selectedContainerColor = solid.container,
                             selectedLabelColor = solid.content,
                             selectedTrailingIconColor = solid.content,

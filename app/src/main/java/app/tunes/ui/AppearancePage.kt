@@ -81,7 +81,7 @@ fun AppearancePage(
     val uiFont by vm.appFont.collectAsStateWithLifecycle()
     val uiAccent by vm.uiAccent.collectAsStateWithLifecycle()
     val uiShimmer by vm.shimmerLevel.collectAsStateWithLifecycle()
-    val activePreset = app.tunes.data.activeUiPreset(mode, custom, style, uiFont, uiAccent, uiShimmer)
+    val activePreset = app.tunes.data.activeUiPreset(style, uiFont, uiAccent, uiShimmer)
     val smoothAnim by vm.smoothAnim.collectAsStateWithLifecycle()
     val highRefresh by vm.highRefresh.collectAsStateWithLifecycle()
     val batterySaver by vm.batterySaver.collectAsStateWithLifecycle()
@@ -129,7 +129,8 @@ fun AppearancePage(
                 MenuRow(
                     leading = { MenuBadge(Icons.Rounded.Brush) },
                     label = t("Gaya tampilan"),
-                    onClick = { showStyleSheet = true },
+                    dimmed = batterySaver,
+                    onClick = { if (batterySaver) TopMessages.show(t("Matikan Penghemat baterai.")) else showStyleSheet = true },
                 ) { ValueText(t(style.label)) }
                 MenuDivider()
                 // Animasi smooth [toggle]: mati = bilah navigasi & pemutar mini tidak beranimasi / mengecil.
@@ -137,7 +138,8 @@ fun AppearancePage(
                     leading = { MenuBadge(Icons.Rounded.GraphicEq) },
                     label = t("Animasi smooth"),
                     checked = smoothAnim,
-                    onChange = vm::setSmoothAnim,
+                    dimmed = batterySaver,
+                    onChange = { on -> if (batterySaver) TopMessages.show(t("Matikan Penghemat baterai.")) else vm.setSmoothAnim(on) },
                 )
                 MenuDivider()
                 MenuItem(Icons.Rounded.Palette, t("Tema"), onOpenTheme)
@@ -147,7 +149,8 @@ fun AppearancePage(
                     leading = { MenuBadge(Icons.Rounded.Speed) },
                     label = t("Refresh rate tinggi"),
                     checked = highRefresh,
-                    onChange = vm::setHighRefresh,
+                    dimmed = batterySaver,
+                    onChange = { on -> if (batterySaver) TopMessages.show(t("Matikan Penghemat baterai.")) else vm.setHighRefresh(on) },
                 )
                 MenuDivider()
                 MenuItemWithDescription(
@@ -166,17 +169,18 @@ fun AppearancePage(
                     leading = { MenuBadge(Icons.Rounded.Image) },
                     label = t("Background thumbnail"),
                     checked = bgThumbnail,
-                    onChange = vm::setBgThumbnail,
+                    dimmed = batterySaver,
+                    onChange = { on -> if (batterySaver) TopMessages.show(t("Matikan Penghemat baterai.")) else vm.setBgThumbnail(on) },
                 )
                 MenuDivider()
-                // Kustom warna background: hanya bisa dipakai saat Background thumbnail mati (abu-abu + toast kalau nyala).
+                // Warna background thumbnail: hanya bisa dipakai saat Background thumbnail mati (abu-abu + toast kalau nyala).
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.FormatColorFill) },
-                    label = t("Kustom warna background"),
+                    label = t("Warna background thumbnail"),
                     dimmed = bgThumbnail,
                     onClick = {
                         if (bgThumbnail) {
-                            TopMessages.show(t("Matikan Background thumbnail"))
+                            TopMessages.show(t("Matikan Background thumbnail."))
                         } else {
                             showPlayerBgDialog = true
                         }
@@ -196,7 +200,7 @@ fun AppearancePage(
                         ValueText("Otomatis")
                     }
                     Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        IosIcons.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -222,7 +226,7 @@ fun AppearancePage(
                     dimmed = lyricsBg,
                     onClick = {
                         if (lyricsBg) {
-                            TopMessages.show(t("Matikan Background tampilan lirik"))
+                            TopMessages.show(t("Matikan Background tampilan lirik."))
                         } else {
                             showLyricsPanelSheet = true
                         }
@@ -241,7 +245,7 @@ fun AppearancePage(
                         ValueText("Otomatis")
                     }
                     Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        IosIcons.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -375,7 +379,7 @@ internal fun DialogChoiceRow(
                 )
             }
         }
-        RadioButton(selected = selected, onClick = onClick)
+        IosCheck(selected, onClick)
     }
 }
 
@@ -418,19 +422,19 @@ internal fun CustomColorPicker(
                 Box(
                     Modifier
                         .size(swatchSize)
+                        .softClickable(pressedScale = 0.95f, shape = CircleShape) {
+                            val hsv = FloatArray(3)
+                            android.graphics.Color.colorToHSV(c, hsv)
+                            h = hsv[0]; s = hsv[1]; v = hsv[2].coerceAtMost(maxValue)
+                            emit(true)
+                        }
                         .clip(CircleShape)
                         .background(Color(c))
                         .border(
                             if (selected) 2.dp else 1.dp,
                             if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                             CircleShape,
-                        )
-                        .clickable {
-                            val hsv = FloatArray(3)
-                            android.graphics.Color.colorToHSV(c, hsv)
-                            h = hsv[0]; s = hsv[1]; v = hsv[2].coerceAtMost(maxValue)
-                            emit(true)
-                        },
+                        ),
                 )
             }
         }
@@ -489,7 +493,7 @@ private val PlayerBgPresets = listOf(
 private const val PlayerBgMaxValue = 0.7f
 
 /**
- * Modal pemilih warna kustom yang dipakai bersama oleh "Kustom warna background" dan "Warna tampilan lirik":
+ * Modal pemilih warna kustom yang dipakai bersama oleh "Warna background thumbnail" dan "Warna tampilan lirik":
  * pratinjau di atas, lalu warna siap pakai dan slider Rona / Kejenuhan / Kecerahan. "Atur ulang" mengembalikan
  * Di bagian bawah ada baris "Otomatis" dengan toggle: nyala = warna dari cover lagu (pemilih warna disembunyikan),
  * mati = warna kustom. [onReset] (opsional) menambah tombol "Atur ulang"; "Selesai" menutup modal.
@@ -517,31 +521,20 @@ private fun ColorCustomDialog(
     ) {
         Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 16.dp)) {
             run {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .clip(shape)
-                        .background(
-                            if (color != null) {
+                if (color == null) {
+                    AutoCoverPreview()
+                } else {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(72.dp)
+                            .clip(shape)
+                            .background(
                                 androidx.compose.ui.graphics.Brush.verticalGradient(
                                     listOf(Color(color), androidx.compose.ui.graphics.lerp(Color(color), Color.Black, 0.5f)),
-                                )
-                            } else {
-                                androidx.compose.ui.graphics.Brush.verticalGradient(
-                                    listOf(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.surfaceContainer),
-                                )
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (color == null) {
-                        Text(
-                            t("Otomatis dari cover lagu"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                                ),
+                            ),
+                    )
                 }
                 SmoothVisibility(visible = color != null) {
                     Column {
@@ -562,7 +555,7 @@ private fun ColorCustomDialog(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable(onClick = auto::flip)
+                        .softClickable(pressedScale = 0.95f, onClick = auto::flip)
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -574,7 +567,44 @@ private fun ColorCustomDialog(
     }
 }
 
-/** Modal "Kustom warna background" (warna latar layar pemutar). */
+/**
+ * Pratinjau "Otomatis dari cover lagu": kartu polos mengikuti tema, berisi kotak sampul kecil lalu teks.
+ * Tanpa gradasi dan tanpa animasi.
+ */
+@Composable
+private fun AutoCoverPreview() {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(scheme.surfaceContainerHighest)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(scheme.onSurface.copy(alpha = 0.08f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Image,
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(t("Otomatis dari cover lagu"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Text(t("Mengikuti tiap lagu"), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Modal "Warna background thumbnail" (warna latar layar pemutar). */
 @Composable
 private fun PlayerBgDialog(
     color: Int?,
@@ -582,14 +612,14 @@ private fun PlayerBgDialog(
     onDismiss: () -> Unit,
 ) {
     ColorCustomDialog(
-        title = t("Kustom warna background"),
+        title = t("Warna background thumbnail"),
         color = color,
         fallback = PlayerBgPresets.first(),
         presets = PlayerBgPresets,
         maxValue = PlayerBgMaxValue,
         onChange = { argb, persist -> onChange(argb, persist) },
         onAutoChange = { auto -> onChange(if (auto) null else PlayerBgPresets.first(), true) },
-        onReset = null,
+        onReset = { onChange(null, true); onDismiss() },
         onDismiss = onDismiss,
     )
 }
@@ -633,7 +663,7 @@ private val LyricsPresets = listOf(0, 3, 5, 8, 10, 12, 14).map { LyricsPanelPres
 private const val LyricsPanelMaxValue = 0.7f
 
 /**
- * Modal "Warna tampilan lirik" (sama dengan modal "Kustom warna background"): pratinjau + pemilih warna.
+ * Modal "Warna tampilan lirik" (sama dengan modal "Warna background thumbnail"): pratinjau + pemilih warna.
  * Menggeser slider atau memilih warna otomatis menjadikan warna Kustom; "Atur ulang" mengembalikan ke Otomatis
  * (sesuai cover lagu) dan warna kustom ke bawaan.
  */

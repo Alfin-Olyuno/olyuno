@@ -218,7 +218,7 @@ fun SongFinderPage(
         Column(Modifier.fillMaxSize().padding(top = LocalTopInset.current)) {
         CompositionLocalProvider(LocalTopInset provides 0.dp) {
         if (mode == "music") {
-            RecognizePanel(vm, currentId)
+            RecognizePanel(vm, currentId, player.isPlaying)
         } else {
         val hasSearch = findState !is SearchState.Idle
         if (!hasSearch) {
@@ -276,7 +276,7 @@ fun SongFinderPage(
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { submitEdit() }),
                             trailing = {
-                                SearchFieldIconButton(Icons.Rounded.Search, t("Cari lagu")) { submitEdit() }
+                                SearchFieldIconButton(IosIcons.Search, t("Cari lagu")) { submitEdit() }
                             },
                         )
                     } else {
@@ -284,11 +284,11 @@ fun SongFinderPage(
                             Modifier
                                 .weight(1f)
                                 .padding(start = 16.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable(enabled = !listening) {
+                                .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(12.dp), enabled = !listening) {
                                     draft = heardText
                                     editing = true
-                                },
+                                }
+                                .clip(RoundedCornerShape(12.dp)),
                         ) {
                             Text(
                                 text = if (listening) t("Mendengarkan…") else t("Terdengar") + ". " + t("Ketuk untuk mengedit"),
@@ -387,9 +387,9 @@ internal fun MicButton(listening: Boolean, level: Float, size: androidx.compose.
         Box(
             Modifier
                 .size(size)
+                .softClickable(pressedScale = 0.97f, shape = CircleShape, onClick = onClick)
                 .clip(CircleShape)
-                .background(color)
-                .clickable(onClick = onClick),
+                .background(color),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -415,9 +415,9 @@ private fun LanguageChips(selected: String, onSelect: (String) -> Unit, modifier
     Box(modifier) {
         Row(
             Modifier
+                .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(50)) { open = true }
                 .clip(RoundedCornerShape(50))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable { open = true }
                 .padding(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -427,7 +427,7 @@ private fun LanguageChips(selected: String, onSelect: (String) -> Unit, modifier
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Icon(
-                Icons.Rounded.ChevronRight,
+                IosIcons.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),

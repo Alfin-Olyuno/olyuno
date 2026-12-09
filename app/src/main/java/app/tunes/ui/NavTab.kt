@@ -96,7 +96,7 @@ fun NavTabItem(
                     scaleY = sc
                     alpha = pill.coerceIn(0f, 1f)
                 }
-                .background(if (inverted != null) colors.onSurface.copy(alpha = 0.16f) else colors.secondaryContainer, RoundedCornerShape(30.dp)),
+                .background(if (inverted != null) colors.onSurface.copy(alpha = 0.16f) else colors.secondaryContainer, RoundedCornerShape(28.dp)),
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             BadgedBox(badge = { if (badgeCount > 0) Badge { Text(badgeCount.toString()) } }) {

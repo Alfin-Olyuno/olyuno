@@ -27,6 +27,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
@@ -615,9 +617,23 @@ class PlaybackService : MediaSessionService() {
         registerOnlineWatcher(player)
         setupResumeLast(player, container)
 
+        // Gangguan / perbaikan dari admin: hentikan pemutaran dan tolak semua perintah putar (island, notifikasi, widget, headset).
+        mainScope.launch { app.tunes.data.ServiceBlock.watch(this@PlaybackService) }
+        mainScope.launch {
+            app.tunes.data.ServiceBlock.blocked.collect { if (it) { player.pause(); incoming?.pause() } }
+        }
+        player.addListener(object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playWhenReady && app.tunes.data.ServiceBlock.blocked.value) player.pause()
+            }
+        })
+        val islandEnabled = container.islandPrefs.enabled
+            .combine(app.tunes.data.ServiceBlock.blocked) { e, b -> e && !b }
+            .stateIn(mainScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+
         // Dynamic Island: kartu lagu melayang; nyala/mati mengikuti pengaturan, muncul hanya saat Olyuno tidak dibuka.
         island = IslandOverlay(
-            this, player, mainScope, container.islandPrefs.enabled, (application as OlyunoApp).appVisible,
+            this, player, mainScope, islandEnabled, (application as OlyunoApp).appVisible,
             container.islandPrefs.style,
             container.islandPrefs.color,
             container.islandPrefs.custom,
@@ -1115,7 +1131,7 @@ class PlaybackService : MediaSessionService() {
             is app.tunes.data.StreakEvent.FreezeUsed -> t("Freeze terpakai, streak kamu aman.")
             is app.tunes.data.StreakEvent.Record -> t("Rekor streak baru: %d hari.", event.days)
         }
-        android.widget.Toast.makeText(applicationContext, text, android.widget.Toast.LENGTH_SHORT).show()
+        app.tunes.ui.SystemToast.show(text)
     }
 
     override fun onDestroy() {

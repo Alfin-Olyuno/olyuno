@@ -145,7 +145,7 @@ fun StoragePage(
                     bytes = u?.audioCache ?: 0L,
                     loading = busy == "audio",
                     enabled = busy == null,
-                ) { run("audio", t("Cache audio dihapus")) { storage.clearAudioCache() } }
+                ) { run("audio", t("Cache audio dihapus.")) { storage.clearAudioCache() } }
                 MenuDivider()
                 CacheRow(
                     icon = LyricsBubbleIcon,
@@ -154,7 +154,7 @@ fun StoragePage(
                     bytes = u?.lyricsCache ?: 0L,
                     loading = busy == "lyrics",
                     enabled = busy == null,
-                ) { run("lyrics", t("Cache lirik dihapus")) { storage.clearLyricsCache() } }
+                ) { run("lyrics", t("Cache lirik dihapus.")) { storage.clearLyricsCache() } }
                 MenuDivider()
                 CacheRow(
                     icon = Icons.Rounded.Image,
@@ -163,7 +163,7 @@ fun StoragePage(
                     bytes = u?.imageCache ?: 0L,
                     loading = busy == "images",
                     enabled = busy == null,
-                ) { run("images", t("Cache gambar dihapus")) { storage.clearImageCache() } }
+                ) { run("images", t("Cache gambar dihapus.")) { storage.clearImageCache() } }
                 MenuDivider()
                 val cacheBytes = u?.cache ?: 0L
                 MenuRow(
@@ -172,7 +172,7 @@ fun StoragePage(
                     description = t("Unduhan, riwayat, dan pengaturan tidak ikut terhapus."),
                     bold = true,
                     dimmed = cacheBytes <= 0L && busy != "all",
-                    onClick = if (cacheBytes > 0L && busy == null) ({ run("all", t("Semua cache dihapus")) { storage.clearAllCache() } }) else null,
+                    onClick = if (cacheBytes > 0L && busy == null) ({ run("all", t("Semua cache dihapus.")) { storage.clearAllCache() } }) else null,
                 ) {
                     if (busy == "all") BusySpinner() else Text(
                         sizeText(context, cacheBytes),
@@ -196,7 +196,7 @@ fun StoragePage(
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        IosIcons.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -238,12 +238,12 @@ fun StoragePage(
             SectionTitle(t("Riwayat"))
             MenuGroup {
                 MenuRow(
-                    leading = { MenuBadge(Icons.Rounded.Search) },
+                    leading = { MenuBadge(IosIcons.Search) },
                     label = t("Hapus riwayat pencarian"),
                     description = if (searches.isEmpty()) t("Belum ada riwayat pencarian") else t("%d pencarian tersimpan", searches.size),
                     dimmed = searches.isEmpty(),
                     onClick = if (searches.isNotEmpty() && busy == null) ({
-                        run("search", t("Riwayat pencarian dihapus")) { vm.clearSearchHistory() }
+                        run("search", t("Riwayat pencarian dihapus.")) { vm.clearSearchHistory() }
                     }) else null,
                 ) {
                     if (searches.isNotEmpty()) TrashHint()
@@ -270,7 +270,7 @@ fun StoragePage(
                     scope.launch {
                         runCatching { storage.setAudioCacheLimit(mb) }
                         tick++
-                        SystemToast.show(t("Batas cache audio: %s", limitLabel(mb)))
+                        SystemToast.show(t("Batas cache audio: %s.", limitLabel(mb)))
                     }
                 }
             },
@@ -284,7 +284,7 @@ fun StoragePage(
             message = t("Semua unduhan dihapus dari perangkat."),
             onConfirm = {
                 showDeleteDownloads = false
-                run("downloads", t("Semua unduhan dihapus")) { storage.removeAllDownloads() }
+                run("downloads", t("Semua unduhan dihapus.")) { storage.removeAllDownloads() }
             },
             onDismiss = { showDeleteDownloads = false },
         )
@@ -296,7 +296,7 @@ fun StoragePage(
             message = t("Riwayat, jumlah putar, dan statistik dihapus. Lagu Disukai tetap ada."),
             onConfirm = {
                 showDeleteHistory = false
-                run("history", t("Riwayat putar dihapus")) { vm.clearHistory() }
+                run("history", t("Riwayat putar dihapus.")) { vm.clearHistory() }
             },
             onDismiss = { showDeleteHistory = false },
         )
@@ -341,7 +341,7 @@ private fun CacheRow(
 @Composable
 private fun TrashHint() {
     Icon(
-        Icons.Rounded.Delete,
+        IosIcons.Delete,
         contentDescription = t("Hapus"),
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.size(20.dp),
@@ -350,7 +350,7 @@ private fun TrashHint() {
 
 @Composable
 private fun BusySpinner() {
-    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+    OlyunoSpinner(size = 20.dp, color = MaterialTheme.colorScheme.primary)
 }
 
 /** Ringkasan: total dipakai, bar bersegmen per jenis, legenda berukuran, dan ruang kosong perangkat. */
@@ -382,7 +382,7 @@ private fun UsageSummary(usage: StorageUsage?) {
             Modifier
                 .fillMaxWidth()
                 .height(12.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(scheme.surfaceVariant),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {

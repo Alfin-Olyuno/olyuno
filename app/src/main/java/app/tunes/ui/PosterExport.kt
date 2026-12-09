@@ -211,12 +211,17 @@ internal suspend fun savePosterLive(
     val r = withContext(Dispatchers.IO) {
         try {
             if (jpg == null) PosterSave.Failed else writePosterFile(app, jpg, "olyuno-live-" + System.currentTimeMillis(), "jpg", "image/jpeg")
-        } finally {
+        } catch (e: Exception) {
             file.delete()
+            throw e
         }
     }
     val t = thumb
-    if (r != PosterSave.Failed && t != null) PosterGallery.add(app, name, t)
+    try {
+        if (r != PosterSave.Failed && t != null) PosterGallery.add(app, name, t, file.takeIf { it.exists() })
+    } finally {
+        file.delete()
+    }
     return r
 }
 
