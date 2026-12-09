@@ -26,6 +26,7 @@ import app.tunes.i18n.t
 import app.tunes.i18n.failMessage
 import app.tunes.i18n.userMessage
 import app.tunes.innertube.SongItem
+import app.tunes.ui.SystemToast
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -241,7 +242,7 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
 
     private fun toast(text: String, length: Int) {
         // Hasil simpan atau gagal: selalu Toast bawaan perangkat, baik aplikasi tampil maupun di latar belakang.
-        app.tunes.ui.SystemToast.show(text, long = length == Toast.LENGTH_LONG)
+        SystemToast.show(text, long = length == Toast.LENGTH_LONG)
     }
 
     // ------------------------------------------------------------- notifikasi
