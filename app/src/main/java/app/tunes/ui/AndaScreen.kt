@@ -40,6 +40,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
@@ -134,7 +135,7 @@ fun AndaScreen(
         }
         // Menu dipisah per kelompok, tiap kelompok satu kartu (gaya sama dengan halaman Pengaturan).
         MenuGroup {
-            MenuItem(Icons.Rounded.Mic, t("Kenali musik"), onOpenFindSong)
+            MenuItem(Icons.Rounded.Mic, t("Pengenal lagu"), onOpenFindSong)
             MenuDivider()
             MenuItem(OlyunoAiIcon, t("Olyuno AI"), onOpenLyricsAnalysis)
             MenuDivider()
@@ -203,7 +204,10 @@ private fun GoogleBadge() {
         Modifier
             .size(30.dp)
             .clip(shape)
-            .background(androidx.compose.ui.graphics.Color.White),
+            .background(
+                if (MaterialTheme.colorScheme.background.luminance() < 0.5f) MaterialTheme.colorScheme.surfaceVariant
+                else androidx.compose.ui.graphics.Color.White,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.foundation.Image(
@@ -367,18 +371,17 @@ internal fun MenuRow(
     }
 }
 
-/** Tampilan Hitam: latar hitam pekat dan aksen putih asli (bukan Kustom, bukan terang). */
+/** Tampilan gelap netral (Arang Lembut): latar gelap dan aksen abu bawaan (bukan terang, bukan aksen pilihan). */
 @Composable
 internal fun isHitamTheme(): Boolean {
     val cs = MaterialTheme.colorScheme
-    return cs.background == androidx.compose.ui.graphics.Color.Black &&
-        cs.primary == androidx.compose.ui.graphics.Color.White
+    return cs.background.luminance() < 0.5f && cs.primary == app.tunes.ui.theme.OlyunoSoftAccent
 }
 
 /** Ikon di dalam kotak kecil berwarna aksen (gaya Pengaturan iOS); dipakai sebagai `leading` baris menu. */
 @Composable
 internal fun MenuBadge(icon: ImageVector, destructive: Boolean = false) {
-    // Di tampilan Hitam kotak ikon putih asli dengan ikon hitam.
+    // Di tampilan gelap netral kotak ikon abu arang dengan ikon abu terang (tanpa putih).
     val hitam = !destructive && isHitamTheme()
     Box(
         Modifier
@@ -387,7 +390,7 @@ internal fun MenuBadge(icon: ImageVector, destructive: Boolean = false) {
             .background(
                 when {
                     destructive -> MaterialTheme.colorScheme.error
-                    hitam -> androidx.compose.ui.graphics.Color.White
+                    hitam -> MaterialTheme.colorScheme.surfaceVariant
                     else -> MaterialTheme.colorScheme.primary
                 },
             ),
@@ -399,7 +402,7 @@ internal fun MenuBadge(icon: ImageVector, destructive: Boolean = false) {
             modifier = Modifier.size(18.dp),
             tint = when {
                 destructive -> MaterialTheme.colorScheme.onError
-                hitam -> androidx.compose.ui.graphics.Color.Black
+                hitam -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.onPrimary
             },
         )

@@ -75,8 +75,8 @@ fun OlyunoRoot(
     onOpenSearchConsumed: () -> Unit = {},
     openInfoRequest: Boolean = false,
     onOpenInfoConsumed: () -> Unit = {},
-    openAboutRequest: Boolean = false,
-    onOpenAboutConsumed: () -> Unit = {},
+    openUpdateRequest: Boolean = false,
+    onOpenUpdateConsumed: () -> Unit = {},
     welcomeReady: Boolean = true,
     vm: MainViewModel = viewModel(),
 ) {
@@ -148,7 +148,6 @@ fun OlyunoRoot(
     var showRecap by rememberSaveable { mutableStateOf(false) }
     // Halaman Tentang Olyuno (andaPage == 12) bisa dibuka dari tab Anda atau Pengaturan; ini halaman tujuan saat kembali (-1 atau 3).
     var aboutBackTo by rememberSaveable { mutableIntStateOf(-1) }
-    var aboutOpenUpdate by rememberSaveable { mutableStateOf(false) }
     // Halaman Profil Anda (andaPage == 19) bisa dibuka dari tab Anda atau Pengaturan; ini halaman tujuan saat kembali (-1 atau 3).
     var profileBackTo by rememberSaveable { mutableIntStateOf(-1) }
     var showLogin by rememberSaveable { mutableStateOf(false) }
@@ -255,20 +254,9 @@ fun OlyunoRoot(
             onOpenSearchConsumed()
         }
     }
-    // Ketukan notifikasi versi baru: tutup halaman yang terbuka, lalu buka Tentang Olyuno.
-    LaunchedEffect(openAboutRequest) {
-        if (openAboutRequest) {
-            showPlayer = false
-            libraryPage = -1
-            showLogin = false
-            accountPage = false
-            vm.closeCollection()
-            aboutBackTo = -1
-            aboutOpenUpdate = true
-            andaPage = 12
-            onOpenAboutConsumed()
-        }
-    }
+    // Pembaruan: modal versi baru langsung tampil saat aplikasi dibuka dan saat notifikasi pembaruan diketuk,
+    // di atas halaman apa pun yang sedang terbuka (tidak pindah ke Tentang Olyuno).
+    AppUpdatePrompt(ready = welcomeReady, forceCheck = openUpdateRequest, onForceConsumed = onOpenUpdateConsumed)
     // Ketukan notifikasi pengumuman: tutup halaman yang terbuka, lalu buka halaman Informasi.
     LaunchedEffect(openInfoRequest) {
         if (openInfoRequest) {
@@ -494,7 +482,7 @@ fun OlyunoRoot(
                 bottomInset = padding.calculateBottomPadding(),
                 onClick = { andaPage = 15 },
                 icon = Icons.Rounded.Mic,
-                description = t("Kenali musik"),
+                description = t("Pengenal lagu"),
                 slot = 1,
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd),
             )
@@ -848,8 +836,6 @@ fun OlyunoRoot(
                 player = player,
                 onBack = { andaPage = aboutBackTo },
                 onOpenPlayer = { showPlayer = true },
-                openUpdate = aboutOpenUpdate,
-                onUpdateOpened = { aboutOpenUpdate = false },
             )
         }
 

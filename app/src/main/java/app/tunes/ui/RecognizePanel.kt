@@ -203,10 +203,10 @@ internal fun RecognizePanel(vm: MainViewModel, currentId: String?, isPlaying: Bo
                 Spacer(Modifier.height(16.dp))
                 val title = when {
                     listening -> t("Mendengarkan…")
-                    denied -> t("Butuh izin mikrofon untuk mengenali musik")
+                    denied -> t("Butuh izin mikrofon untuk mengenali lagu")
                     s is RecognizeState.Error -> s.message
                     s == RecognizeState.NotFound -> t("Lagu tidak dikenali")
-                    else -> t("Ketuk untuk mengenali musik")
+                    else -> t("Ketuk untuk mengenali lagu")
                 }
                 val hint = when {
                     listening -> t("Dekatkan sumber lagu")

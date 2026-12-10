@@ -38,43 +38,72 @@ import androidx.compose.runtime.CompositionLocalProvider
 
 /**
  * Palet Olyuno: hitam & putih netral, tanpa semburat warna (bukan warna wallpaper).
- * Gelap = latar hitam pekat, aksen putih. Terang = latar putih bersih, aksen hitam.
+ * Gelap = latar hitam pekat, permukaan dan aksen abu netral (Arang Lembut), tanpa putih murni. Terang = latar putih bersih, aksen hitam.
  * Permukaan bertingkat gaya iOS: halaman -> kartu/sheet (Low, Container, High) -> isi di dalamnya (surfaceVariant, Highest).
  * Tiap lapis bersarang naik satu langkah, jadi tidak ada yang sama warnanya dengan wadahnya.
  */
+/** Teks utama dan aksen tampilan gelap: abu terang lembut, bukan putih murni. */
+internal val OlyunoSoftInk = Color(0xFFE4E4E4)
+internal val OlyunoSoftAccent = Color(0xFFBDBDBD)
+private val SoftActive = Color(0xFF3A3A3A)
+
 private val DarkScheme = darkColorScheme(
-    primary = Color(0xFFFFFFFF),
-    onPrimary = Color(0xFF000000),
-    primaryContainer = Color(0xFF2E2E2E),
-    onPrimaryContainer = Color(0xFFFFFFFF),
-    secondary = Color(0xFFFFFFFF),
-    onSecondary = Color(0xFF000000),
-    secondaryContainer = Color(0xFF2E2E2E),
-    onSecondaryContainer = Color(0xFFFFFFFF),
-    tertiary = Color(0xFFFFFFFF),
-    onTertiary = Color(0xFF000000),
-    tertiaryContainer = Color(0xFF2E2E2E),
-    onTertiaryContainer = Color(0xFFFFFFFF),
+    primary = OlyunoSoftAccent,
+    onPrimary = Color(0xFF141414),
+    primaryContainer = SoftActive,
+    onPrimaryContainer = Color(0xFFECECEC),
+    secondary = Color(0xFFA8A8A8),
+    onSecondary = Color(0xFF141414),
+    secondaryContainer = SoftActive,
+    onSecondaryContainer = Color(0xFFECECEC),
+    tertiary = Color(0xFFA8A8A8),
+    onTertiary = Color(0xFF141414),
+    tertiaryContainer = SoftActive,
+    onTertiaryContainer = Color(0xFFECECEC),
     background = Color(0xFF000000),
-    onBackground = Color(0xFFFFFFFF),
+    onBackground = OlyunoSoftInk,
     surface = Color(0xFF000000),
-    onSurface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFF2C2C2C),
-    onSurfaceVariant = Color(0xFFA6A6A6),
-    surfaceTint = Color(0xFFFFFFFF),
-    inverseSurface = Color(0xFFFFFFFF),
-    inverseOnSurface = Color(0xFF000000),
-    inversePrimary = Color(0xFF000000),
-    outline = Color(0xFF5E5E5E),
-    outlineVariant = Color(0xFF3A3A3A),
+    onSurface = OlyunoSoftInk,
+    surfaceVariant = Color(0xFF242424),
+    onSurfaceVariant = Color(0xFF8C8C8C),
+    surfaceTint = OlyunoSoftAccent,
+    inverseSurface = OlyunoSoftInk,
+    inverseOnSurface = Color(0xFF141414),
+    inversePrimary = SoftActive,
+    outline = Color(0xFF555555),
+    outlineVariant = Color(0xFF303030),
     surfaceDim = Color(0xFF000000),
-    surfaceBright = Color(0xFF3A3A3A),
+    surfaceBright = Color(0xFF2E2E2E),
     surfaceContainerLowest = Color(0xFF000000),
-    surfaceContainerLow = Color(0xFF1C1C1C),
-    surfaceContainer = Color(0xFF1C1C1C),
-    surfaceContainerHigh = Color(0xFF1C1C1C),
-    surfaceContainerHighest = Color(0xFF2C2C2C),
+    surfaceContainerLow = Color(0xFF181818),
+    surfaceContainer = Color(0xFF181818),
+    surfaceContainerHigh = Color(0xFF181818),
+    surfaceContainerHighest = Color(0xFF242424),
 )
+
+/**
+ * Tampilan gelap "Arang Lembut": permukaan (kartu, menu, sheet) selalu abu netral, tanpa semburat warna latar,
+ * dan dihitung dari kecerahan [bg] supaya selalu lebih terang dari latar (tidak menyatu), apa pun warna latarnya.
+ */
+private fun ColorScheme.softOn(bg: Color): ColorScheme {
+    val g = bg.red * 0.2126f + bg.green * 0.7152f + bg.blue * 0.0722f
+    fun gray(d: Float): Color { val v = (g + d).coerceIn(0f, 1f); return Color(v, v, v) }
+    val low = gray(0.094f)
+    val high = gray(0.141f)
+    return copy(
+        background = bg,
+        surface = bg,
+        surfaceDim = bg,
+        surfaceContainerLowest = bg,
+        surfaceContainerLow = low,
+        surfaceContainer = low,
+        surfaceContainerHigh = low,
+        surfaceContainerHighest = high,
+        surfaceVariant = high,
+        surfaceBright = gray(0.18f),
+        outlineVariant = gray(0.19f),
+    )
+}
 
 private val LightScheme = lightColorScheme(
     primary = Color(0xFF000000),
@@ -272,6 +301,17 @@ private fun applyRefreshRate(window: Window, display: Display?, high: Boolean) {
 @Composable
 fun systemLightScheme(): ColorScheme = LightScheme
 
+/** Skema warna aplikasi yang asli. Diisi layar pemutar (yang memakai skema berwarna lagu) supaya sheet dan modal tetap memakai tema Olyuno. Null di luar pemutar. */
+val LocalAppColorScheme = androidx.compose.runtime.staticCompositionLocalOf<ColorScheme?> { null }
+
+/** Jalankan [content] dengan skema warna aplikasi (bukan skema berwarna lagu); tidak berpengaruh di luar layar pemutar. */
+@Composable
+fun AppSchemeScope(content: @Composable () -> Unit) {
+    val app = LocalAppColorScheme.current
+    if (app == null) content()
+    else MaterialTheme(colorScheme = app, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, content = content)
+}
+
 @Composable
 fun OlyunoTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -305,9 +345,15 @@ fun OlyunoTheme(content: @Composable () -> Unit) {
             accentOverride?.let { base.withAccent(base.background, base.onBackground, dark, Color(it)) } ?: base
         ColorMode.Custom -> {
             val bg = Color(custom)
-            val onBg = if (dark) Paper else Ink
-            fixedBase.withBackground(bg, onBg, dark = dark, strength = if (dark) 1.7f else 1.3f)
-                .tunedTo(bg, onBg, dark, accentFallback = neutralAccent, accentOverride = accentOverride?.let { Color(it) })
+            if (dark) {
+                // Gelap: permukaan abu netral dan aksen abu (kecuali aksen pilihan Gaya UI), tidak berwarna seperti latar.
+                val soft = DarkScheme.softOn(bg)
+                accentOverride?.let { soft.withAccent(bg, OlyunoSoftInk, true, Color(it)) } ?: soft
+            } else {
+                val onBg = Ink
+                fixedBase.withBackground(bg, onBg, dark = false, strength = 1.3f)
+                    .tunedTo(bg, onBg, false, accentFallback = neutralAccent, accentOverride = accentOverride?.let { Color(it) })
+            }
         }
     }
 

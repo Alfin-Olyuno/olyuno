@@ -72,12 +72,14 @@ fun NavTabItem(
         label = "navTabColor",
     )
 
+    val tabSource = remember { MutableInteractionSource() }
     Box(
         modifier
             .fillMaxHeight()
+            .pressScale(tabSource, 0.9f)
             .selectable(
                 selected = selected,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = tabSource,
                 indication = null,
                 role = Role.Tab,
                 onClick = onClick,

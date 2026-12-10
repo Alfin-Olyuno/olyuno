@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -108,7 +109,8 @@ fun SearchableTopBar(
                 OlyunoSearchField(
                     value = search.query,
                     onValueChange = { search.query = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    // Jarak kanan 16dp (4dp dari tombol Batal + 12dp ini) supaya "Batal" tidak mepet tepi layar, sama seperti di Cari dan Koleksi.
+                    modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
                     fieldModifier = Modifier.focusRequester(focus),
                     placeholder = { SearchPlaceholder(lead = t("Cari"), words = hintWords ?: songSearchWords(0)) },
                     onCancel = search::close,

@@ -59,7 +59,7 @@ class IosAction(
 )
 
 @Composable
-fun IosDialog(
+private fun IosDialogBody(
     onDismiss: () -> Unit,
     title: String,
     actions: List<IosAction>,
@@ -80,7 +80,7 @@ fun IosDialog(
                     .heightIn(max = 640.dp)
                     .smoothContentSize()
                     .clip(RoundedCornerShape(28.dp))
-                    .background(windowContainer(scheme.surfaceContainerHigh)),
+                    .background(modalSurface(scheme.surfaceContainerHigh)),
             ) {
                 Column(
                     Modifier
@@ -266,4 +266,16 @@ fun IosTextField(
         ),
         modifier = modifier.fillMaxWidth(),
     )
+}
+
+/** Modal khas Olyuno: di dalam layar pemutar tetap memakai tema aplikasi, tidak ikut warna lagu. */
+@Composable
+fun IosDialog(
+    onDismiss: () -> Unit,
+    title: String,
+    actions: List<IosAction>,
+    message: String? = null,
+    content: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    app.tunes.ui.theme.AppSchemeScope { IosDialogBody(onDismiss, title, actions, message, content) }
 }

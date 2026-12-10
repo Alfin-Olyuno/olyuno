@@ -125,7 +125,12 @@ fun MoodScreen(
                                         MoodSongCard(
                                             song = song,
                                             isCurrent = song.videoId == currentId,
-                                            onClick = { vm.playList(songs, songs.indexOf(song).coerceAtLeast(0)) },
+                                            isPlaying = player.isPlaying,
+                                            // Lagu yang sedang aktif: ketuk = jeda/lanjut (seperti tombol utama di Playlist), bukan mulai ulang.
+                                            onClick = {
+                                                if (song.videoId == currentId) vm.togglePlay()
+                                                else vm.playList(songs, songs.indexOf(song).coerceAtLeast(0))
+                                            },
                                             vm = vm,
                                         )
                                     }
@@ -183,6 +188,7 @@ private fun MoodRows(count: Int, content: androidx.compose.foundation.lazy.grid.
 private fun MoodSongCard(
     song: SongItem,
     isCurrent: Boolean,
+    isPlaying: Boolean,
     onClick: () -> Unit,
     vm: MainViewModel,
 ) {
@@ -212,7 +218,9 @@ private fun MoodSongCard(
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                     shape = RoundedCornerShape(12.dp),
                 )
-                // Ikon putar kecil di pojok kiri atas (seperti di halaman referensi).
+                // Lencana putar kecil di pojok kiri atas, hidup mengikuti pemutar: sedang diputar = ikon Jeda,
+                // dijeda atau belum aktif = ikon Putar. Warnanya tetap netral (tanpa aksen biru).
+                val live = isCurrent && isPlaying
                 Box(
                     modifier = Modifier
                         .padding(6.dp)
@@ -221,11 +229,10 @@ private fun MoodSongCard(
                         .background(Color.Black.copy(alpha = 0.45f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        IosIcons.Play,
-                        contentDescription = null,
-                        tint = Color.White,
+                    PlayPauseIcon(
+                        playing = live,
                         modifier = Modifier.size(15.dp),
+                        tint = Color.White,
                     )
                 }
             }
@@ -236,7 +243,7 @@ private fun MoodSongCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelLarge,
-                color = songTitleColor(if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface),
+                color = songTitleColor(MaterialTheme.colorScheme.onSurface),
                 fontWeight = songTitleWeight(),
             )
             Text(

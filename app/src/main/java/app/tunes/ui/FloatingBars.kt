@@ -69,6 +69,16 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.tunes.i18n.t
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 
 /**
  * Status mengecil / membesarnya bilah bawah, digerakkan oleh scroll isi halaman.
@@ -124,6 +134,9 @@ private const val DOT = 56
 private const val SIDE = 12
 private const val BOTTOM = 8
 private const val GAP = 8
+
+// Lama menahan tab sebelum gelembung nama tab muncul (ms).
+private const val TIP_HOLD_MS = 160L
 
 private fun lerpI(a: Int, b: Int, t: Float): Int = (a + (b - a) * t).toInt()
 
@@ -494,6 +507,26 @@ fun FloatingBars(
     val miniH = with(density) { MINI_H.dp.roundToPx() }
     val dot = with(density) { DOT.dp.roundToPx() }
 
+    // Tekan-tahan di bilah tab: gelembung nama tab muncul di atas tab itu; geser jari untuk pindah tab, lepas untuk memilih.
+    val tabCount = tabs.size
+    var tipIndex by remember { mutableIntStateOf(-1) }
+    var tipLast by remember { mutableIntStateOf(0) }
+    val tipAlpha by animateFloatAsState(
+        targetValue = if (tipIndex >= 0) 1f else 0f,
+        animationSpec = if (smooth) tween(140) else snap(),
+        label = "tabTipAlpha",
+    )
+    val tipPos = remember { Animatable(0f) }
+    LaunchedEffect(tipIndex) {
+        if (tipIndex >= 0) {
+            tipLast = tipIndex
+            if (!smooth || tipAlpha < 0.05f) tipPos.snapTo(tipIndex.toFloat())
+            else tipPos.animateTo(tipIndex.toFloat(), tween(300, easing = FastOutSlowInEasing))
+        }
+    }
+    val haptic = LocalHapticFeedback.current
+    val onTabNow by rememberUpdatedState(onTab)
+
     Box(modifier.fillMaxWidth().height(barHeight)) {
         if (song != null) {
             // Pembungkus diam yang menangkap tarikan; kartunya sendiri ikut bergerak mengikuti jari (followPlayerSheet).
@@ -551,10 +584,72 @@ fun FloatingBars(
                         .align(Alignment.Center)
                         .graphicsLayer { alpha = (1f - progress.value * 2.4f).coerceIn(0f, 1f) },
                 ) {
-                    Row(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                    Row(
+                        Modifier
+                            .fillMaxSize()
+                            .pointerInput(tabCount) {
+                                val padPx = 8.dp.toPx()
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                    val tabW = (size.width - 2 * padPx) / tabCount
+                                    fun at(x: Float) = ((x - padPx) / tabW).toInt().coerceIn(0, tabCount - 1)
+                                    var idx = at(down.position.x)
+                                    // 0 = ditahan, 1 = dilepas sebelum ditahan (ketukan biasa), 2 = jari pindah ke tab lain.
+                                    var phase = 0
+                                    withTimeoutOrNull(TIP_HOLD_MS) {
+                                        var go = true
+                                        while (go) {
+                                            val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                            val c = ev.changes.firstOrNull { it.id == down.id }
+                                            if (c == null || !c.pressed) {
+                                                phase = 1
+                                                go = false
+                                            } else {
+                                                val i = at(c.position.x)
+                                                if (i != idx) {
+                                                    idx = i
+                                                    phase = 2
+                                                    go = false
+                                                }
+                                            }
+                                        }
+                                    }
+                                    // Ketukan biasa dipilih oleh tab itu sendiri, tanpa gelembung.
+                                    if (phase == 1) return@awaitEachGesture
+                                    try {
+                                        tipIndex = idx
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        var go = true
+                                        while (go) {
+                                            val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                            val c = ev.changes.firstOrNull { it.id == down.id }
+                                            if (c == null) {
+                                                go = false
+                                            } else {
+                                                c.consume()
+                                                if (!c.pressed) {
+                                                    onTabNow(idx)
+                                                    go = false
+                                                } else {
+                                                    val i = at(c.position.x)
+                                                    if (i != idx) {
+                                                        idx = i
+                                                        tipIndex = i
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    } finally {
+                                        tipIndex = -1
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 8.dp),
+                    ) {
                         tabs.forEachIndexed { index, (icon, label) ->
                             NavTabItem(
-                                selected = selectedTab == index,
+                                selected = (if (tipIndex >= 0) tipIndex else selectedTab) == index,
                                 icon = icon,
                                 label = label,
                                 onClick = { onTab(index) },
@@ -581,6 +676,37 @@ fun FloatingBars(
                         Icon(icon, contentDescription = t("Buka bilah navigasi (%s)", label), tint = MaterialTheme.colorScheme.primary)
                     }
                 }
+            }
+        }
+
+        // Gelembung nama tab: putih di tampilan gelap, hitam di tampilan terang; meluncur mengikuti jari.
+        if (showFull && (tipIndex >= 0 || tipAlpha > 0.001f)) {
+            val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            Box(
+                Modifier
+                    .layout { measurable, c ->
+                        val p = measurable.measure(c.copy(minWidth = 0, minHeight = 0))
+                        val edge = 8.dp.roundToPx()
+                        val tabW = (c.maxWidth - 2 * side - 2 * edge).toFloat() / tabCount
+                        val cx = side + edge + tabW * (tipPos.value + 0.5f)
+                        val maxX = (c.maxWidth - edge - p.width).coerceAtLeast(edge)
+                        val x = (cx - p.width / 2f).roundToInt().coerceIn(edge, maxX)
+                        val navTop = c.maxHeight - bottom - navH
+                        layout(c.maxWidth, c.maxHeight) { p.place(x, navTop - p.height - 8.dp.roundToPx()) }
+                    }
+                    .graphicsLayer { alpha = tipAlpha }
+                    .animateContentSize(if (smooth) tween(300, easing = FastOutSlowInEasing) else snap())
+                    .background(if (dark) Color.White else Color.Black, RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = tabs[tipLast.coerceIn(0, tabCount - 1)].second,
+                    color = if (dark) Color.Black else Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
             }
         }
     }

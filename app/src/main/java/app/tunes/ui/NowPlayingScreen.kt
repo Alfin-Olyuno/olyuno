@@ -271,6 +271,7 @@ fun NowPlayingScreen(
 
     androidx.compose.runtime.CompositionLocalProvider(
         LocalPlayerBackdrop provides lerp(palette.top, palette.bottom, 0.7f),
+        app.tunes.ui.theme.LocalAppColorScheme provides base,
     ) {
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
         Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = Color.White) {

@@ -1865,7 +1865,8 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
 
     /**
      * Sentuhan yang mulai di tombol (Love, sebelumnya, putar/jeda, berikutnya) ditandai oleh tombol itu sendiri lewat
-     * [exempt] saat ACTION_DOWN: seluruh sentuhan itu tidak boleh memicu geseran, tarikan, atau sapuan kartu.
+     * [exempt] saat ACTION_DOWN: sentuhan itu tidak memicu sapuan mendatar atau sapuan kartu kecil; di kartu besar
+     * tarik ke bawah dan geser ke atas tetap jalan (lihat [gestureFor]).
      * Direset tiap ACTION_DOWN baru.
      */
     var exempt = false
@@ -1953,6 +1954,16 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
         }
     }
 
+    /**
+     * Seperti [classify], tapi sentuhan yang mulai di tombol ([exempt]) di kartu besar tetap boleh menarik kartu
+     * ke bawah (1) atau menggesernya ke atas (2), supaya menarik dari atas tombol tidak mati. Ketukan biasa tetap
+     * jadi klik tombol, dan sapuan mendatar dari tombol tetap tidak dihitung.
+     */
+    private fun gestureFor(e: MotionEvent): Int {
+        val k = classify(e)
+        return if (exempt && !(dragEnabled() && (k == 1 || k == 2))) 0 else k
+    }
+
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -1964,8 +1975,8 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
                 hSwiping = false
                 exempt = false
             }
-            MotionEvent.ACTION_MOVE -> if (!exempt && !pulling && !dismissed && !miniSwiping && !hSwiping) {
-                when (classify(e)) {
+            MotionEvent.ACTION_MOVE -> if (!pulling && !dismissed && !miniSwiping && !hSwiping) {
+                when (gestureFor(e)) {
                     1 -> pulling = true
                     2 -> {
                         dismissed = true
@@ -1990,8 +2001,8 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
                 dismissed = false
                 hSwiping = false
             }
-            MotionEvent.ACTION_MOVE -> if (!exempt && !pulling && !dismissed && !miniSwiping && !hSwiping) {
-                val k = classify(e)
+            MotionEvent.ACTION_MOVE -> if (!pulling && !dismissed && !miniSwiping && !hSwiping) {
+                val k = gestureFor(e)
                 if (k != 0) {
                     // Batalkan "klik" yang sedang menunggu supaya gerakan ini tidak ikut jadi ketukan.
                     val c = MotionEvent.obtain(e)

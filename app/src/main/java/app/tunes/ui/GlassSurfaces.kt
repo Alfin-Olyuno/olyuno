@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,9 +112,24 @@ fun windowContainer(solid: Color): Color {
     return base.copy(alpha = 1f)
 }
 
+/**
+ * Warna sheet, modal, dan menu di tampilan gelap: tetap warna klasik (abu #1C1C1C di Hitam, turunan latar di Kustom),
+ * bukan Arang Lembut yang dipakai kartu halaman. Tampilan terang memakai [solid] seperti biasa.
+ */
+@Composable
+fun modalSurface(solid: Color, step: Float = 0.17f): Color {
+    val cs = MaterialTheme.colorScheme
+    if (cs.background.luminance() >= 0.5f) return windowContainer(solid)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val appearance = androidx.compose.runtime.remember(context) { (context.applicationContext as app.tunes.OlyunoApp).container.appearance }
+    val mode by appearance.mode.collectAsState()
+    val classic = if (mode == app.tunes.data.ColorMode.Custom) lerp(cs.background, Color.White, step) else Color(0xFF1C1C1C)
+    return windowContainer(classic)
+}
+
 /** Warna menu titik tiga: solid, sama dengan bawaan Material (gaya Kaca hanya memutihkan di tema terang). */
 @Composable
-fun glassMenuColor(): Color = windowContainer(MaterialTheme.colorScheme.surfaceContainer)
+fun glassMenuColor(): Color = modalSurface(MaterialTheme.colorScheme.surfaceContainer, 0.12f)
 
 /** Tanpa garis tepi pada menu / kartu hanya di gaya Kaca (menegaskan tepi kaca); null di gaya Biasa. */
 @Composable

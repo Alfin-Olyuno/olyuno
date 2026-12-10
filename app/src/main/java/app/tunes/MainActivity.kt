@@ -39,7 +39,9 @@ class MainActivity : ComponentActivity() {
 
     /** True selama ada permintaan membuka halaman Informasi (dari ketukan notifikasi pengumuman). */
     private var openInfoRequest by mutableStateOf(false)
-    private var openAboutRequest by mutableStateOf(false)
+
+    /** True selama ada permintaan menampilkan modal pembaruan (dari ketukan notifikasi pembaruan). */
+    private var openUpdateRequest by mutableStateOf(false)
 
     /** Animasi logo saat aplikasi baru dibuka; tidak diulang setelah layar diputar / aktivitas dipulihkan. */
     private var showSplash by mutableStateOf(true)
@@ -66,7 +68,7 @@ class MainActivity : ComponentActivity() {
         showSplash = savedInstanceState == null
         openPlayerRequest = intent?.getBooleanExtra(EXTRA_OPEN_PLAYER, false) == true
         openInfoRequest = intent?.getBooleanExtra(EXTRA_OPEN_INFO, false) == true
-        openAboutRequest = intent?.getBooleanExtra(EXTRA_OPEN_ABOUT, false) == true
+        openUpdateRequest = intent?.getBooleanExtra(EXTRA_OPEN_UPDATE, false) == true
 
         // Android 13+: tanpa izin ini notifikasi kontrol media tidak muncul.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -92,8 +94,8 @@ class MainActivity : ComponentActivity() {
                         onOpenSearchConsumed = { openSearchRequest = false },
                         openInfoRequest = openInfoRequest,
                         onOpenInfoConsumed = { openInfoRequest = false },
-                        openAboutRequest = openAboutRequest,
-                        onOpenAboutConsumed = { openAboutRequest = false },
+                        openUpdateRequest = openUpdateRequest,
+                        onOpenUpdateConsumed = { openUpdateRequest = false },
                         welcomeReady = !showSplash,
                     )
                     PlaybackFailureScreen()
@@ -115,7 +117,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         if (intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false)) openPlayerRequest = true
         if (intent.getBooleanExtra(EXTRA_OPEN_INFO, false)) openInfoRequest = true
-        if (intent.getBooleanExtra(EXTRA_OPEN_ABOUT, false)) openAboutRequest = true
+        if (intent.getBooleanExtra(EXTRA_OPEN_UPDATE, false)) openUpdateRequest = true
         handleLink(intent)
         handleShortcut(intent)
     }
@@ -148,7 +150,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_OPEN_PLAYER = "app.tunes.OPEN_PLAYER"
         const val EXTRA_OPEN_INFO = "app.tunes.OPEN_INFO"
-        const val EXTRA_OPEN_ABOUT = "app.tunes.OPEN_ABOUT"
+        const val EXTRA_OPEN_UPDATE = "app.tunes.OPEN_UPDATE"
         const val ACTION_PLAY_LIKED = "app.tunes.action.PLAY_LIKED"
         const val ACTION_SHUFFLE_LIKED = "app.tunes.action.SHUFFLE_LIKED"
         const val ACTION_SEARCH = "app.tunes.action.SEARCH"

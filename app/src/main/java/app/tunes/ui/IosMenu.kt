@@ -61,7 +61,7 @@ private val IosMenuShape = RoundedCornerShape(16.dp)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun IosSheet(
+private fun IosSheetBody(
     onDismiss: () -> Unit,
     closeLabel: String = t("Batal"),
     content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit,
@@ -200,6 +200,7 @@ fun IosDropdownMenu(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    app.tunes.ui.theme.AppSchemeScope {
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
@@ -211,6 +212,7 @@ fun IosDropdownMenu(
         border = glassEdge(),
         content = content,
     )
+    }
 }
 
 /** Satu pilihan di [IosDropdownMenu]: label kiri, ikon kanan, garis tipis di atas, [destructive] = merah. */
@@ -250,4 +252,14 @@ fun IosMenuItem(
             modifier = Modifier.size(20.dp),
         )
     }
+}
+
+/** Sheet khas Olyuno: di dalam layar pemutar tetap memakai tema aplikasi, tidak ikut warna lagu. */
+@Composable
+fun IosSheet(
+    onDismiss: () -> Unit,
+    closeLabel: String = t("Batal"),
+    content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit,
+) {
+    app.tunes.ui.theme.AppSchemeScope { IosSheetBody(onDismiss, closeLabel, content) }
 }

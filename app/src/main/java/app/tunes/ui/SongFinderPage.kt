@@ -209,7 +209,7 @@ fun SongFinderPage(
     }
 
     SubPage(
-        title = t("Kenali musik"),
+        title = t("Pengenal lagu"),
         vm = vm,
         player = player,
         onBack = onBack,

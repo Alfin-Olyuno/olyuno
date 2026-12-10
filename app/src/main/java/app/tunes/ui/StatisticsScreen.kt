@@ -548,7 +548,7 @@ private fun RecapEntryCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
         Icon(Icons.Rounded.TrendingUp, null, tint = cs.onSurface, modifier = Modifier.size(20.dp))
         Column(Modifier.weight(1f).padding(start = 14.dp, end = 10.dp)) {
             Text(t("Recap kamu %d", java.time.Year.now().value), color = cs.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(t("Ringkasan musik dan artis teratas kamu"), color = cs.onSurfaceVariant, fontSize = 13.sp)
+            Text(t("Ringkasan lagu dan artis teratas kamu"), color = cs.onSurfaceVariant, fontSize = 13.sp)
         }
         Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
     }

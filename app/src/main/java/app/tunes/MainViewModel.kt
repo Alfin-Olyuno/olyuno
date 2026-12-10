@@ -371,7 +371,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
 
     // ------------------------------------------------ Cari lagu (lewat suara)
     // Terpisah dari state pencarian biasa supaya kolom Cari di tab Cari tidak ikut berubah.
-    // ------------------------------------------------------------- kenali musik
+    // ------------------------------------------------------------- pengenal lagu
     private val musicRecognizer = app.tunes.recognize.MusicRecognizer()
     private val _recognizeState = MutableStateFlow<RecognizeState>(RecognizeState.Idle)
     val recognizeState: StateFlow<RecognizeState> = _recognizeState.asStateFlow()
@@ -410,7 +410,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             } catch (e: java.io.IOException) {
                 RecognizeState.Error(t("Gagal menghubungi, periksa koneksi lalu coba lagi"))
             } catch (e: Exception) {
-                RecognizeState.Error(t("Pengenalan musik gagal, coba lagi"))
+                RecognizeState.Error(t("Pengenalan lagu gagal, coba lagi"))
             }
             _recognizeLevel.value = 0f
         }

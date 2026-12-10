@@ -84,9 +84,10 @@ internal object IosIcons {
 internal fun IosCheck(selected: Boolean, onClick: (() -> Unit)? = null) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val base = androidx.compose.ui.Modifier.size(40.dp)
+    val checkSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     androidx.compose.foundation.layout.Box(
-        modifier = if (onClick != null) base.clickable(
-            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+        modifier = if (onClick != null) base.pressScale(checkSource, 0.82f).clickable(
+            interactionSource = checkSource,
             indication = null,
             onClick = {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
@@ -124,13 +125,15 @@ internal fun IosSegmented(
     ) {
         labels.forEachIndexed { i, label ->
             val on = i == selected
+            val segSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             androidx.compose.foundation.layout.Box(
                 modifier = androidx.compose.ui.Modifier
                     .weight(1f)
+                    .pressScale(segSource, 0.94f)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
                     .background(if (on) cs.surface else Color.Transparent)
                     .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        interactionSource = segSource,
                         indication = null,
                     ) { onSelect(i) }
                     .padding(vertical = 7.dp),

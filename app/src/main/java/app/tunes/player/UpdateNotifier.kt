@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Notifikasi pembaruan: pekerja latar belakang (WorkManager) tiap ~6 jam memakai [UpdateChecker] yang sama
  * dengan Periksa pembaruan (rilis terbaru GitHub Olyuno). Satu notifikasi per versi: versi yang sudah diberi tahu
- * dicatat, jadi tidak diulang tiap pemeriksaan. Ketuk membuka Tentang Olyuno dan langsung memunculkan modal pembaruan.
+ * dicatat, jadi tidak diulang tiap pemeriksaan. Ketuk membuka Olyuno dan langsung memunculkan modal pembaruan (tanpa pindah ke Tentang Olyuno).
  */
 object UpdateNotifier {
     private const val WORK_NAME = "app_update_check"
@@ -40,6 +40,7 @@ object UpdateNotifier {
     /** Jadwalkan pemeriksaan berkala (aman dipanggil berulang). */
     fun schedule(context: Context) {
         ensureChannel(context)
+        clearIfCurrent(context)
         val req = PeriodicWorkRequestBuilder<UpdateWorker>(6, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
@@ -53,6 +54,22 @@ object UpdateNotifier {
         mgr.createNotificationChannel(NotificationChannel(CHANNEL, t("Pembaruan Olyuno"), NotificationManager.IMPORTANCE_DEFAULT))
     }
 
+    /** Hapus notifikasi pembaruan dari bilah notifikasi (mis. versinya sudah terpasang). */
+    internal fun dismiss(context: Context) {
+        runCatching { NotificationManagerCompat.from(context).cancel(NOTIF_ID) }
+    }
+
+    /**
+     * Setelah Olyuno diperbarui, notifikasi "Olyuno x.y.z sudah tersedia" yang belum diketuk tidak ikut hilang dan
+     * menipu seolah masih ada pembaruan. Dipanggil tiap aplikasi dimulai: kalau versi yang diberitahukan sudah
+     * terpasang (atau lebih lama), notifikasinya dibuang.
+     */
+    private fun clearIfCurrent(context: Context) {
+        val notified = prefs(context).getString(KEY_NOTIFIED, null) ?: return
+        val current = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: return
+        if (UpdateChecker.compareNames(notified, current) <= 0) dismiss(context)
+    }
+
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** Tampilkan notifikasi untuk [info] kalau versi ini belum pernah diberi tahu. */
@@ -64,7 +81,7 @@ object UpdateNotifier {
             context,
             REQ_OPEN,
             Intent(context, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_OPEN_ABOUT, true)
+                .putExtra(MainActivity.EXTRA_OPEN_UPDATE, true)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -96,7 +113,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         return when (val r = UpdateChecker.check(current)) {
             is UpdateResult.Available -> { UpdateNotifier.notifyOnce(ctx, r.info); Result.success() }
             UpdateResult.Failed -> if (runAttemptCount < 2) Result.retry() else Result.success()
-            UpdateResult.Latest -> Result.success()
+            UpdateResult.Latest -> { UpdateNotifier.dismiss(ctx); Result.success() }
         }
     }
 }

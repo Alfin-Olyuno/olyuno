@@ -102,7 +102,7 @@ private fun highlighted(text: String, q: String, color: Color): AnnotatedString 
  * bawah, hanya daftar hasil di tengah yang bisa digulir.
  */
 @Composable
-fun LyricsSearchSheet(
+private fun LyricsSearchSheetBody(
     lines: List<LyricLine>,
     translations: List<String>?,
     synced: Boolean,
@@ -136,7 +136,7 @@ fun LyricsSearchSheet(
                         .heightIn(max = (LocalConfiguration.current.screenHeightDp * 2f / 3f).dp)
                         .smoothContentSize()
                         .clip(RoundedCornerShape(28.dp))
-                        .background(windowContainer(scheme.surfaceContainerHigh)),
+                        .background(modalSurface(scheme.surfaceContainerHigh)),
                 ) {
                     // ---- Bagian atas: judul + kolom cari, tetap, tidak ikut tergulir ----
                     Text(
@@ -242,4 +242,16 @@ private fun CenteredHint(text: String) {
             textAlign = TextAlign.Center,
         )
     }
+}
+
+/** Modal cari lirik: di dalam layar pemutar tetap memakai tema aplikasi, tidak ikut warna lagu. */
+@Composable
+fun LyricsSearchSheet(
+    lines: List<LyricLine>,
+    translations: List<String>?,
+    synced: Boolean,
+    onPick: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    app.tunes.ui.theme.AppSchemeScope { LyricsSearchSheetBody(lines, translations, synced, onPick, onDismiss) }
 }

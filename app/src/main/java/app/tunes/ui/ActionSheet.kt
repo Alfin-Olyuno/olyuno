@@ -61,7 +61,7 @@ private val ActionCardShape = RoundedCornerShape(28.dp)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun <T> ChoiceActionSheet(
+private fun <T> ChoiceActionSheetBody(
     title: String,
     options: List<ChoiceOption<T>>,
     selected: T?,
@@ -239,4 +239,19 @@ fun ActionSheetFooterRow(
             )
         }
     }
+}
+
+/** Sheet pilihan khas Olyuno: di dalam layar pemutar tetap memakai tema aplikasi, tidak ikut warna lagu. */
+@Composable
+fun <T> ChoiceActionSheet(
+    title: String,
+    options: List<ChoiceOption<T>>,
+    selected: T?,
+    onPick: (T) -> Unit,
+    onDismiss: () -> Unit,
+    message: String? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
+    showFooter: Boolean = footer != null,
+) {
+    app.tunes.ui.theme.AppSchemeScope { ChoiceActionSheetBody(title, options, selected, onPick, onDismiss, message, footer, showFooter) }
 }

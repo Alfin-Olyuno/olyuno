@@ -51,7 +51,7 @@ object UpdateChecker {
                 if (res.code == 404) return@runCatching UpdateResult.Latest
                 if (!res.isSuccessful) return@runCatching UpdateResult.Failed
                 val j = JSONObject(res.body?.string().orEmpty())
-                val name = j.getString("tag_name").trim().removePrefix("v").removePrefix("V")
+                val name = versionOf(j.getString("tag_name"))
                 if (compareNames(name, currentName) <= 0) return@runCatching UpdateResult.Latest
                 UpdateResult.Available(
                     UpdateInfo(name, formatDate(j.optString("published_at")), parseNotes(j.optString("body"))),
@@ -73,10 +73,19 @@ object UpdateChecker {
         DateFormat.getDateInstance(DateFormat.MEDIUM).format(d)
     }.getOrDefault("")
 
+    private val VERSION_RE = Regex("""\d+(?:\.\d+)*""")
+
+    /**
+     * Ambil angka versinya saja dari nama tag atau versionName: "v1.3.0", "V1.3.0-r150", "Olyuno 1.3.0 beta" -> "1.3.0".
+     * Akhiran seperti "-r150" tidak boleh ikut terhitung sebagai angka versi (dulu "1.3.0-r150" terbaca 1.3.150 dan
+     * membuat aplikasi yang sudah terbaru dikira punya pembaruan). Tanpa angka sama sekali, dikembalikan apa adanya.
+     */
+    internal fun versionOf(raw: String): String = VERSION_RE.find(raw)?.value ?: raw.trim()
+
     /** Bandingkan "1.0.10" vs "1.0.9" per angka; >0 kalau [a] lebih baru. */
     internal fun compareNames(a: String, b: String): Int {
-        val x = a.split('.').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
-        val y = b.split('.').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+        val x = versionOf(a).split('.').map { it.toIntOrNull() ?: 0 }
+        val y = versionOf(b).split('.').map { it.toIntOrNull() ?: 0 }
         for (i in 0 until maxOf(x.size, y.size)) {
             val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
             if (d != 0) return d

@@ -153,9 +153,6 @@ fun AboutPage(
     player: PlayerState,
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
-    /** Dari ketukan notifikasi pembaruan: cek pembaruan otomatis dan buka modalnya. */
-    openUpdate: Boolean = false,
-    onUpdateOpened: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val info = remember { readAboutInfo(context) }
@@ -172,7 +169,7 @@ fun AboutPage(
             val updatesOn by vm.notifyAppUpdates.collectAsStateWithLifecycle()
             val notifGranted = remember { androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled() }
             MenuGroup {
-                UpdateSection(info.versionName, autoCheck = openUpdate, onAutoChecked = onUpdateOpened)
+                UpdateSection(info.versionName)
                 MenuDivider()
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.NewReleases) },
@@ -391,8 +388,7 @@ private sealed interface UpState {
  * Sengaja tanpa goyang (gagal) dan tanpa gelombang hijau (ada pembaruan).
  */
 @Composable
-private fun UpdateSection(versionName: String, autoCheck: Boolean = false, onAutoChecked: () -> Unit = {}) {
-    val context = LocalContext.current
+private fun UpdateSection(versionName: String) {
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<UpState>(UpState.Idle) }
     var showDialog by remember { mutableStateOf(false) }
@@ -418,14 +414,6 @@ private fun UpdateSection(versionName: String, autoCheck: Boolean = false, onAut
                 UpdateResult.Failed -> TopMessages.show(t("Gagal memeriksa pembaruan. Periksa koneksi lalu coba lagi."))
                 else -> {}
             }
-        }
-    }
-
-    // Dibuka dari notifikasi pembaruan: langsung cek, modal muncul bila versi barunya ada.
-    LaunchedEffect(autoCheck) {
-        if (autoCheck) {
-            onAutoChecked()
-            check()
         }
     }
 
@@ -471,43 +459,9 @@ private fun UpdateSection(versionName: String, autoCheck: Boolean = false, onAut
         )
     }
 
-    // Ada versi baru: modal khas Olyuno (IosDialog) berisi catatan versi, bukan panel yang melebar di kartu (r142).
+    // Ada versi baru: modal yang sama dengan saat aplikasi dibuka dan saat notifikasi diketuk (UpdatePrompt.kt).
     val avail = state as? UpState.Available
-    if (showDialog && avail != null) {
-        val info = avail.r.info
-        val noteContent: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? =
-            if (info.notes.isEmpty()) null else {
-                {
-                    Text(
-                        t("Yang baru"),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 4.dp),
-                    )
-                    info.notes.forEachIndexed { i, n -> IosInfoRow(n, first = i == 0) }
-                }
-            }
-        IosDialog(
-            onDismiss = { showDialog = false },
-            title = t("Versi %s tersedia", info.versionName),
-            message = if (info.date.isNotBlank()) t("Dari %s · %s", versionName, info.date) else null,
-            content = noteContent,
-            actions = listOf(
-                IosAction(t("Nanti"), { showDialog = false }, tone = IosTone.Plain),
-                IosAction(
-                    t("Unduh"),
-                    {
-                        showDialog = false
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.DOWNLOAD_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }.onFailure { SystemToast.show(t("Tidak bisa membuka halaman unduhan.")) }
-                    },
-                    bold = true,
-                ),
-            ),
-        )
-    }
+    if (showDialog && avail != null) UpdateDialog(avail.r.info, versionName) { showDialog = false }
 }
 
 /** Lencana ikon: putar saat mengecek, hijau + centang memantul saat terbaru. */

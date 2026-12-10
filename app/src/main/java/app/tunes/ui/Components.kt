@@ -159,7 +159,7 @@ fun SongRow(
     enterIndex: Int = -1,
     /** Jeda antarbaris untuk [enterIndex] (ms). Hasil Cari memakai 70. */
     enterStepMs: Long = 40L,
-    /** Isi tambahan di kanan, sebelum menu titik tiga (dipakai persen kecocokan di Kenali musik). */
+    /** Isi tambahan di kanan, sebelum menu titik tiga (dipakai persen kecocokan di Pengenal lagu). */
     trailing: (@Composable () -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -570,7 +570,7 @@ fun playCircleColors(): PlayCircleColors? {
     }
     return when (mode) {
         app.tunes.data.ColorMode.System -> null
-        app.tunes.data.ColorMode.Dark -> PlayCircleColors(Color.White, Color.Black)
+        app.tunes.data.ColorMode.Dark -> PlayCircleColors(scheme.primary, scheme.onPrimary)
         app.tunes.data.ColorMode.Light -> PlayCircleColors(Color.Black, Color.White)
         app.tunes.data.ColorMode.Custom -> PlayCircleColors(scheme.primary, scheme.onPrimary)
     }

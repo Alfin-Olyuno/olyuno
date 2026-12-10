@@ -23,7 +23,7 @@ import app.tunes.ui.theme.systemLightScheme
  */
 
 /** Warna teks / ikon / garis di dalam sheet: putih (sheet gelap) atau arang (sheet putih). */
-val LocalSheetInk = compositionLocalOf { Color.White }
+val LocalSheetInk = compositionLocalOf { app.tunes.ui.theme.OlyunoSoftInk }
 
 private val SheetInkOnLight = Color(0xFF000000)
 
@@ -52,14 +52,14 @@ fun sheetIsLight(): Boolean =
 @Composable
 fun sheetContainerColor(): Color =
     if (sheetIsSystemMode()) windowContainer(Color.White)
-    else windowContainer(MaterialTheme.colorScheme.surfaceContainerHigh)
+    else modalSurface(MaterialTheme.colorScheme.surfaceContainerHigh)
 
 /** Warna teks sheet: arang (Ikuti sistem), warna teks tema (tema terang lain), atau putih (tema gelap). */
 @Composable
 fun sheetInkColor(): Color = when {
     sheetIsSystemMode() -> SheetInkOnLight
     sheetIsLight() -> MaterialTheme.colorScheme.onSurface
-    else -> Color.White
+    else -> app.tunes.ui.theme.OlyunoSoftInk
 }
 
 /** Nilai contentColor untuk ModalBottomSheet. */
