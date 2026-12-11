@@ -86,6 +86,7 @@ fun PlaybackSettingsPage(
     var showSpeed by rememberSaveable { mutableStateOf(false) }
     var showDataQuality by rememberSaveable { mutableStateOf(false) }
     var showWifiQuality by rememberSaveable { mutableStateOf(false) }
+    var showAutoDlLimit by rememberSaveable { mutableStateOf(false) }
     var showSleep by rememberSaveable { mutableStateOf(false) }
     SubPage(title = t("Pemutaran"), vm = vm, player = player, onBack = onBack, onOpenPlayer = onOpenPlayer) {
         Column(
@@ -262,9 +263,15 @@ fun PlaybackSettingsPage(
                     MenuRow(
                         leading = { MenuBadge(Icons.Rounded.Wifi) },
                         label = t("Jumlah Favorit yang diunduh"),
-                        description = t("%d lagu terbaru. Ketuk untuk ganti.", autoDlLimit),
-                        onClick = vm::cycleAutoDownloadLimit,
-                    )
+                        description = t("%d lagu terbaru", autoDlLimit),
+                        onClick = { showAutoDlLimit = true },
+                    ) {
+                        Icon(
+                            IosIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 MenuDivider()
                 // Kualitas audio di Wi-Fi dan di Data berdiri sendiri: yang dipakai tergantung jaringan aktif.
@@ -359,6 +366,19 @@ fun PlaybackSettingsPage(
             onSpeed = vm::setPlaybackSpeed,
             onKeepPitch = vm::setKeepPitch,
             onDismiss = { showSpeed = false },
+        )
+    }
+
+    if (showAutoDlLimit) {
+        ChoiceActionSheet(
+            title = t("Jumlah Favorit yang diunduh"),
+            options = app.tunes.data.PlaybackPrefsStore.AUTO_DL_OPTIONS.map { ChoiceOption(it, t("%d lagu", it)) },
+            selected = autoDlLimit,
+            onPick = {
+                vm.setAutoDownloadLimit(it)
+                showAutoDlLimit = false
+            },
+            onDismiss = { showAutoDlLimit = false },
         )
     }
 

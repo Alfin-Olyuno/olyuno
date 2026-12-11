@@ -101,6 +101,8 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -311,8 +313,8 @@ fun NowPlayingScreen(
                 val sharedScope = this
                 AnimatedVisibility(
                     visible = !showLyrics,
-                    enter = smoothEnter(fadeIn(tween(300))),
-                    exit = smoothExit(fadeOut(tween(200))),
+                    enter = smoothEnter(fadeIn(tween(320, delayMillis = 80))),
+                    exit = smoothExit(fadeOut(tween(160))),
                 ) {
                     PlayerPage(
                         sharedScope = sharedScope,
@@ -339,8 +341,8 @@ fun NowPlayingScreen(
 
                 AnimatedVisibility(
                     visible = showLyrics,
-                    enter = smoothEnter(fadeIn(tween(260))),
-                    exit = smoothExit(fadeOut(tween(220))),
+                    enter = smoothEnter(fadeIn(tween(320, delayMillis = 80))),
+                    exit = smoothExit(fadeOut(tween(160))),
                 ) {
                     LyricsPage(
                         sharedScope = sharedScope,
@@ -404,10 +406,11 @@ fun NowPlayingScreen(
                                 onClick = {
                                     selectedTab = NavTab.Queue
                                     if (showLyrics) {
-                                        showLyrics = false
+                                        // Daftar pemutar sedang tidak tampil: lompat ke Antrean lebih dulu, baru kembali.
+                                        // Sampul / seek / kontrol tidak terbang melintasi daftar yang sedang digulir.
                                         scope.launch {
-                                            delay(150) // tunggu daftar pemutar tampil lagi
-                                            if (smoothNav) listState.animateScrollToItem(queueIndex) else listState.scrollToItem(queueIndex)
+                                            listState.scrollToItem(queueIndex)
+                                            showLyrics = false
                                         }
                                     } else {
                                         scope.launch {
@@ -636,25 +639,41 @@ private fun PlayerPage(
                         scaleX = coverScale.value
                         scaleY = coverScale.value
                     }
-                    .shadow(14.dp, shape)
-                    .clip(shape),
             ) {
-                Artwork(url = song.thumbnail, modifier = Modifier.fillMaxSize(), shape = shape)
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = showVideo,
-                    enter = smoothEnter(fadeIn(tween(450))),
-                    exit = smoothExit(fadeOut(tween(300))),
+                // Tata letak (kotak 16:9 di mode Video) tidak berubah selama gerak ke/dari pemutar mini. Yang tampil
+                // dipotong jadi persegi (sampul) di awal gerak lalu melebar ke 16:9 di akhir, dan video memudar
+                // lebih dulu, jadi yang masuk ke pemutar mini selalu sampul persegi, bukan frame video.
+                val morphSheet = LocalPlayerSheet.current
+                Box(
+                    Modifier
+                        .layout { measurable, c ->
+                            val t = morphSheet?.pose(MorphSlot.COVER)?.t ?: 1f
+                            val h = (c.maxWidth + (c.maxHeight - c.maxWidth) * t).roundToInt()
+                            val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth, h))
+                            layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
+                        }
+                        .shadow(14.dp, shape)
+                        .clip(shape),
                 ) {
-                    lastHolder?.let { h ->
-                        VideoStage(
-                            vm = vm,
-                            holder = h,
-                            isPlaying = state.isPlaying,
-                            surfaceEnabled = !videoFullscreen,
-                            onFullscreen = onVideoFullscreen,
-                            onRetry = onVideoRetry,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                    Artwork(url = song.thumbnail, modifier = Modifier.fillMaxSize(), shape = shape)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showVideo,
+                        enter = smoothEnter(fadeIn(tween(450))),
+                        exit = smoothExit(fadeOut(tween(300))),
+                    ) {
+                        lastHolder?.let { h ->
+                            VideoStage(
+                                vm = vm,
+                                holder = h,
+                                isPlaying = state.isPlaying,
+                                surfaceEnabled = !videoFullscreen,
+                                onFullscreen = onVideoFullscreen,
+                                onRetry = onVideoRetry,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { alpha = (((morphSheet?.e() ?: 1f) - 0.75f) / 0.2f).coerceIn(0f, 1f) },
+                            )
+                        }
                     }
                 }
             }
@@ -1160,6 +1179,7 @@ private fun LyricsPage(
     val toolRow: @Composable () -> Unit = {
         Row(
             Modifier
+                .playerStage(0.65f, 0.2f)
                 .fillMaxWidth()
                 .heightIn(min = 46.dp)
                 .padding(start = 12.dp, end = 12.dp),
@@ -1208,14 +1228,15 @@ private fun LyricsPage(
                     .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SmoothIconButton(onClick = onClose, modifier = Modifier.sharedEl("close", sharedScope, visScope)) {
+                SmoothIconButton(onClick = onClose, modifier = Modifier.playerStage(0.55f, 0.2f).sharedEl("close", sharedScope, visScope)) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = t("Tutup"))
                 }
-                Artwork(song.thumbnail, Modifier.coverShared(sharedScope, visScope).size(44.dp).alpha(chrome), RoundedCornerShape(12.dp))
+                Artwork(song.thumbnail, Modifier.coverShared(sharedScope, visScope).size(44.dp).morphFromMini(MorphSlot.COVER_L).alpha(chrome), RoundedCornerShape(12.dp))
                 Column(
                     Modifier
                         .weight(1f)
                         .padding(horizontal = 12.dp)
+                        .morphFromMini(MorphSlot.TITLE_L)
                         .alpha(chrome),
                 ) {
                     Text(
@@ -1241,12 +1262,12 @@ private fun LyricsPage(
                 SmoothIconButton(
                     onClick = { vm.toggleLike(song) },
                     enabled = !immersive,
-                    modifier = Modifier.sharedEl("like", sharedScope, visScope).alpha(chrome),
+                    modifier = Modifier.playerStage(0.55f, 0.2f).sharedEl("like", sharedScope, visScope).alpha(chrome),
                 ) { LikedIcon(liked) }
                 SmoothIconButton(
                     onClick = { showMenuSheet = true },
                     enabled = !immersive,
-                    modifier = Modifier.sharedEl("more", sharedScope, visScope).alpha(chrome),
+                    modifier = Modifier.playerStage(0.55f, 0.2f).sharedEl("more", sharedScope, visScope).alpha(chrome),
                 ) {
                     Icon(Icons.Rounded.MoreHoriz, contentDescription = t("Menu lirik"))
                 }
@@ -1281,6 +1302,7 @@ private fun LyricsPage(
     val lyricsBox: @Composable (Modifier) -> Unit = { mod ->
         Box(
             mod
+                .playerStage(0.5f, 0.3f)
                 .fillMaxWidth()
                 // Panel warna hanya di sekitar area teks lirik, bukan seluruh layar.
                 .then(
@@ -1292,14 +1314,26 @@ private fun LyricsPage(
                     } else Modifier,
                 ),
         ) {
-            LyricsView(
+            // Daftar lirik (berat) baru disusun setelah dua frame pertama transisi, lalu memudar masuk, supaya gerak
+            // sampul / kontrol di awal transisi tidak tersendat.
+            val smoothReveal = LocalSmoothAnim.current
+            var ready by remember { mutableStateOf(!smoothReveal) }
+            if (!ready) {
+                LaunchedEffect(Unit) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    androidx.compose.runtime.withFrameNanos { }
+                    ready = true
+                }
+            }
+            val reveal by animateFloatAsState(if (ready) 1f else 0f, smoothSpec(tween(260)), label = "lyricsReveal")
+            if (ready) LyricsView(
                 state = lyrics,
                 songKey = song.videoId,
                 isPlaying = state.isPlaying,
                 positionProvider = vm::positionNow,
                 onSeek = vm::seekTo,
                 onRetry = vm::retryLyrics,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = reveal },
                 follow = followLine,
                 translations = translatedLines,
                 romanization = romanLines,
@@ -1337,7 +1371,7 @@ private fun LyricsPage(
                 } else {
                     toolRow()
                 }
-                SeekSection(vm, state, segment = true, modifier = Modifier.sharedEl("seek", sharedScope, visScope))
+                Box(Modifier.playerStage(0.65f, 0.2f, 10f)) { SeekSection(vm, state, segment = true, modifier = Modifier.sharedEl("seek", sharedScope, visScope)) }
                 ControlsRow(vm, state, Modifier.sharedEl("controls", sharedScope, visScope))
                 // Ruang untuk bilah tombol melayang (tinggi 68dp + jarak).
                 Spacer(Modifier.height(navBottom + 12.dp + 68.dp + 8.dp))
@@ -1609,7 +1643,7 @@ private fun Modifier.coverShared(
     visScope: androidx.compose.animation.AnimatedVisibilityScope,
 ): Modifier = sharedEl("player-cover", sharedScope, visScope)
 
-private val sharedBoundsSpec = tween<androidx.compose.ui.geometry.Rect>(420, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f))
+private val sharedBoundsSpec = tween<androidx.compose.ui.geometry.Rect>(480, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 0f, 0.1f, 1f))
 
 /** Elemen yang sama persis di kedua halaman (ikon, sampul): berpindah tanpa berubah isi. */
 @Composable

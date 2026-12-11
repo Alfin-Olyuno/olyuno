@@ -366,8 +366,10 @@ private fun VideoFullscreenBody(
 ) {
     var controls by remember { mutableStateOf(true) }
     var touch by remember { mutableStateOf(0) }
-    LaunchedEffect(controls, touch) {
-        if (controls) {
+    // Garis durasi sedang ditekan / digeser: kontrol tidak boleh memudar. Hitungan 3 detik mulai lagi setelah dilepas.
+    var scrubbing by remember { mutableStateOf(false) }
+    LaunchedEffect(controls, touch, scrubbing) {
+        if (controls && !scrubbing) {
             delay(3000)
             controls = false
         }
@@ -467,6 +469,7 @@ private fun VideoFullscreenBody(
                             trackBase = Color.White,
                             baseTrackAlpha = 0.28f,
                             onSeek = { vm.seekTo(it); touch++ },
+                            onActiveChange = { scrubbing = it },
                         )
                     }
                 }

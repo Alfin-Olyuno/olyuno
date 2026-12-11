@@ -36,7 +36,7 @@ enum class AppFont(val label: String) {
 /**
  * Gaya UI: paket pengaturan (kaca, font, kilau, aksen) yang diterapkan sekaligus.
  * Warna tampilan terpisah dari gaya: [mode] = null berarti Warna tampilan pengguna TIDAK diubah (gaya jalan di warna apa pun);
- * kalau tidak null, mode itu ikut dipasang saat gaya dipilih (mis. AMOLED Hemat = Hitam). [bg] != null = latar Kustom [bg].
+ * kalau tidak null, mode itu ikut dipasang saat gaya dipilih (mis. Minimal Putih = Putih). [bg] != null = latar Kustom [bg].
  * Dikenali tidaknya sebuah gaya hanya dari kaca, font, aksen, dan kilau ([activeUiPreset]), bukan dari warna.
  */
 enum class UiPreset(
@@ -52,10 +52,7 @@ enum class UiPreset(
     Default("Bawaan", "Bilah kaca dan font sistem", null, UiStyle.Glass, AppFont.System),
     IosGlass("iOS Kaca", "Bilah blur dan font iOS", null, UiStyle.Glass, AppFont.Ios),
     ClassicSolid("Solid Klasik", "Bilah solid, ringan dan stabil", null, UiStyle.Normal, AppFont.System),
-    AmoledSaver("AMOLED Hemat", "Hitam pekat tanpa blur", ColorMode.Dark, UiStyle.Normal, AppFont.System, shimmerOff = true),
-    MaterialYou("Material You", "Aksen ungu lembut", ColorMode.Custom, UiStyle.Normal, AppFont.System, bg = 0xFFFEF7FF.toInt(), accent = 0xFF6750A4.toInt()),
     MinimalWhite("Minimal Putih", "Putih bersih, font iOS", ColorMode.Light, UiStyle.Normal, AppFont.Ios),
-    Neon("Neon", "Gelap dengan aksen magenta", ColorMode.Custom, UiStyle.Glass, AppFont.System, bg = 0xFF0B0618.toInt(), accent = 0xFFFF3DF0.toInt()),
 }
 
 /**
@@ -160,10 +157,8 @@ class AppearanceStore(context: Context) {
         _lyricsPanelCustom.value = false
     }
 
-    /** Warna teks lirik: System = seperti bawaan (putih), Light = putih, Dark = hitam, Custom = [lyricsTextCustom]. */
-    private val _lyricsTextMode = MutableStateFlow(
-        runCatching { ColorMode.valueOf(prefs.getString(LYRICS_TEXT_MODE, null) ?: "") }.getOrDefault(ColorMode.System),
-    )
+    /** Warna teks lirik: System = seperti bawaan (putih), Light = putih, Dark = hitam. Pilihan Kustom sudah dihapus; yang tersimpan kembali ke System. */
+    private val _lyricsTextMode = MutableStateFlow(readLyricsTextMode())
     val lyricsTextMode: StateFlow<ColorMode> = _lyricsTextMode.asStateFlow()
 
     fun setLyricsTextMode(mode: ColorMode) {
@@ -266,8 +261,27 @@ class AppearanceStore(context: Context) {
         }
     }
 
-    private fun readMode(): ColorMode =
-        runCatching { ColorMode.valueOf(prefs.getString(MODE, null) ?: "") }.getOrDefault(ColorMode.System)
+    private fun readLyricsTextMode(): ColorMode {
+        val m = runCatching { ColorMode.valueOf(prefs.getString(LYRICS_TEXT_MODE, null) ?: "") }.getOrDefault(ColorMode.System)
+        if (m == ColorMode.Custom) {
+            prefs.edit().putString(LYRICS_TEXT_MODE, ColorMode.System.name).apply()
+            return ColorMode.System
+        }
+        return m
+    }
+
+    private fun readMode(): ColorMode {
+        val m = runCatching { ColorMode.valueOf(prefs.getString(MODE, null) ?: "") }.getOrDefault(ColorMode.System)
+        // Pilihan Kustom dan Gaya UI AMOLED Hemat, Material You, Neon sudah dihapus. Kustom (dari pilihan sendiri atau dari
+        // Material You / Neon) dikembalikan ke Ikuti sistem, dan aksen sisa Material You / Neon dibuang. Warna Hitam
+        // dari AMOLED Hemat dibiarkan: itu pilihan Warna tampilan yang masih ada.
+        if (prefs.contains(ACCENT)) prefs.edit().remove(ACCENT).apply()
+        if (m == ColorMode.Custom) {
+            prefs.edit().putString(MODE, ColorMode.System.name).apply()
+            return ColorMode.System
+        }
+        return m
+    }
 
     fun setMode(mode: ColorMode) {
         prefs.edit().putString(MODE, mode.name).apply()

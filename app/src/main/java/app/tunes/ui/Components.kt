@@ -75,6 +75,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import kotlin.math.roundToInt
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.geometry.Offset
@@ -304,6 +310,8 @@ internal fun MiniPlayerBody(
     /** Tombol love (suka) di sebelah tombol putar. Kartu tetangga saat digeser hanya menyisakan ruangnya ([reserveLike]). */
     showLike: Boolean = false,
     reserveLike: Boolean = false,
+    /** 0 = penuh, 1 = ringkas (pil mengecil). Dibaca di fase layout / gambar supaya tidak merekomposisi tiap frame. */
+    collapse: () -> Float = { 0f },
 ) {
     // Saat garis durasi ditekan/digeser, garis membesar ke bawah; isi pil (sampul, judul, tombol) ikut turun sedikit
     // supaya garis tidak menempel ke sampul dan teks.
@@ -319,7 +327,10 @@ internal fun MiniPlayerBody(
         key(song.videoId) {
             MiniProgressLine(
                 state, onSeek,
-                Modifier.align(Alignment.TopCenter).padding(horizontal = 26.dp),
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = 26.dp)
+                    .graphicsLayer { alpha = (1f - collapse() * 2f).coerceIn(0f, 1f) },
                 onActiveChange = { scrubbing = it },
             )
         }
@@ -331,9 +342,9 @@ internal fun MiniPlayerBody(
             .graphicsLayer { translationY = contentShift.dp.toPx() }
             .padding(start = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Artwork(song.thumbnail, Modifier.size(40.dp), RoundedCornerShape(12.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 song.title,
@@ -351,17 +362,54 @@ internal fun MiniPlayerBody(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (showLike) {
-            MiniLikeButton(song)
-        } else if (reserveLike) {
-            Spacer(Modifier.size(48.dp))
+        // Love dan Berikutnya menyempit ke lebar nol saat pil mengecil. Tombol putar / jeda tetap satu komposabel
+        // dengan ukuran tetap dan hanya ikut bergeser halus bersama tepi kanan pil (tanpa salinan yang saling memudar).
+        if (showLike || reserveLike) {
+            CollapseSlot(collapse) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(12.dp))
+                    if (showLike) MiniLikeButton(song) else Spacer(Modifier.size(48.dp))
+                }
+            }
         }
-        PlayPauseButton(state, onToggle)
-        SmoothIconButton(onClick = onNext, enabled = state.hasNext) {
-            Icon(BoldIcons.SkipNext, contentDescription = t("Berikutnya"))
+        Spacer(Modifier.width(12.dp))
+        // Posisi tombol ini dicatat (saat layar pemutar tertutup) sebagai titik awal gerak tombol putar di layar pemutar.
+        val sheet = LocalPlayerSheet.current
+        PlayPauseButton(
+            state, onToggle,
+            if (showLike && sheet != null) Modifier.onGloballyPositioned { c ->
+                if (sheet.progress.value <= 0.001f && c.size.width > 0) {
+                    val p = c.positionInRoot()
+                    sheet.miniPlayRect = androidx.compose.ui.geometry.Rect(p.x, p.y, p.x + c.size.width, p.y + c.size.height)
+                }
+            } else Modifier,
+        )
+        CollapseSlot(collapse) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(12.dp))
+                SmoothIconButton(onClick = onNext, enabled = state.hasNext) {
+                    Icon(BoldIcons.SkipNext, contentDescription = t("Berikutnya"))
+                }
+            }
         }
     }
     }
+}
+
+/** Slot selebar isi (60dp: celah 12 + tombol 48) yang menyempit ke nol dan memudar mengikuti [collapse]. */
+@Composable
+private fun CollapseSlot(collapse: () -> Float, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .layout { measurable, c ->
+                val full = 60.dp.roundToPx()
+                val placeable = measurable.measure(Constraints(full, full, 0, c.maxHeight))
+                val w = (full * (1f - collapse().coerceIn(0f, 1f))).roundToInt()
+                layout(w, placeable.height) { placeable.place(0, 0) }
+            }
+            .clipToBounds()
+            .graphicsLayer { alpha = (1f - collapse() * 1.6f).coerceIn(0f, 1f) },
+    ) { content() }
 }
 
 /** Status suka terakhir per lagu, supaya mini player yang dibuat ulang di halaman baru langsung tahu statusnya (tanpa berkedip). */
@@ -644,9 +692,9 @@ fun lightFillInk(container: Color): Color =
     if (isLightFill(container)) Color.Black else Color.Unspecified
 
 @Composable
-private fun PlayPauseButton(state: PlayerState, onToggle: () -> Unit) {
+private fun PlayPauseButton(state: PlayerState, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val tint = invertedIconColor()
-    SmoothIconButton(onClick = onToggle) {
+    SmoothIconButton(onClick = onToggle, modifier = modifier) {
         PlayPauseIcon(state.isPlaying, tint = tint ?: androidx.compose.material3.LocalContentColor.current, bold = true)
     }
 }
@@ -735,6 +783,7 @@ fun LazyItemScope.smoothItem(): Modifier =
 @Composable
 fun LikedIcon(liked: Boolean, settled: Boolean = true, iconSize: androidx.compose.ui.unit.Dp? = null) {
     val smooth = LocalSmoothAnim.current
+    val inv = invertedIconColor()
     val scale = remember { Animatable(1f) }
     // Status pertama yang sudah pasti jadi acuan; hanya perubahan sesudahnya yang dianimasikan.
     var baseline by remember { mutableStateOf<Boolean?>(null) }
@@ -769,7 +818,9 @@ fun LikedIcon(liked: Boolean, settled: Boolean = true, iconSize: androidx.compos
                 if (isLiked) IosIcons.HeartFilled else IosIcons.Heart,
                 contentDescription = t("Suka"),
                 modifier = if (iconSize != null) Modifier.size(iconSize) else Modifier,
-                tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                // Warna tampilan Hitam = love putih, Putih = love hitam, Kustom = warna aksen (sama seperti ikon tombol lain);
+                // Ikuti sistem tetap warna bawaan. Suka atau belum dibedakan oleh bentuk ikon (penuh / garis).
+                tint = inv ?: if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

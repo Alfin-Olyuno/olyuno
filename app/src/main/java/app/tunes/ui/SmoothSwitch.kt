@@ -16,17 +16,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -106,9 +107,10 @@ fun rememberSmoothToggle(checked: Boolean, onChange: (Boolean) -> Unit): SmoothT
 }
 
 /**
- * Toggle gaya iOS: trek 51x31dp, jempol putih bulat 27dp berbayangan, tanpa garis tepi. Menyala = warna aksen
- * tema; mati = warna teks sekitar yang sangat tipis (jadi terbaca di sheet gelap maupun putih).
- * Parameter warna lama (SwitchColors) tidak dipakai lagi; semua toggle seragam.
+ * Toggle Olyuno: trek 52x32dp, jempol 28dp. Menyala = warna aksen tema (hitam di terang, putih di gelap), jempol
+ * berlawanan dengan trek. Mati = trek abu netral tanpa garis tepi; terang: jempol putih berbayang, gelap: jempol abu.
+ * Saat ditekan jempol melebar (28 jadi 34dp) lalu kembali, dan geser memakai pegas tanpa memantul, jadi terasa
+ * lembut dan tidak patah. Parameter warna lama (SwitchColors, offColor) tidak dipakai; semua toggle seragam.
  */
 @Composable
 fun IosSwitch(
@@ -116,42 +118,50 @@ fun IosSwitch(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onColor: Color = MaterialTheme.colorScheme.primary,
-    offColor: Color = LocalContentColor.current.copy(alpha = 0.16f),
+    @Suppress("UNUSED_PARAMETER") offColor: Color = Color.Unspecified,
 ) {
     val smooth = LocalSmoothAnim.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    // Tampilan gelap, toggle mati: jalur hitam bergaris, jempol putih lembut (bukan putih murni).
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val offDark = !checked && isDark
-    // Kebalikannya (tampilan terang atau selain gelap): jalur putih bergaris, jempol hitam lembut.
-    val offLight = !checked && !isDark
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+
+    val trackOff = if (isDark) Color(0xFF333333) else Color(0xFFD9D9D9)
+    val thumbOn = if (onColor.luminance() > 0.35f) Color(0xFF141414) else app.tunes.ui.theme.OlyunoSoftInk
+    val thumbOff = if (isDark) Color(0xFF9C9C9C) else Color.White
+
     val track by animateColorAsState(
-        if (checked) onColor else if (offDark) Color.Black else if (offLight) Color.White else offColor,
-        animationSpec = if (smooth) tween(200) else snap(),
+        if (checked) onColor else trackOff,
+        animationSpec = if (smooth) tween(220) else snap(),
         label = "iosSwitchTrack",
     )
-    val x by animateDpAsState(
-        if (checked) 22.dp else 2.dp,
-        animationSpec = if (smooth) tween(200) else snap(),
-        label = "iosSwitchThumb",
-    )
-    // Jalur terang (mis. putih di tampilan Hitam) → jempol gelap supaya tetap terlihat; selain itu jempol putih.
     val thumbColor by animateColorAsState(
-        if (offDark) Color(0xFFD6D6D6) else if (offLight) Color(0xFF2B2B2B) else if (track.luminance() > 0.35f) Color(0xFF141414) else app.tunes.ui.theme.OlyunoSoftInk,
-        animationSpec = if (smooth) tween(200) else snap(),
+        if (checked) thumbOn else thumbOff,
+        animationSpec = if (smooth) tween(220) else snap(),
         label = "iosSwitchThumbColor",
     )
+    val thumbW by animateDpAsState(
+        if (pressed) 34.dp else 28.dp,
+        animationSpec = if (smooth) spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium) else snap(),
+        label = "iosSwitchThumbW",
+    )
+    val base by animateDpAsState(
+        if (checked) 22.dp else 2.dp,
+        animationSpec = if (smooth) spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow) else snap(),
+        label = "iosSwitchThumbX",
+    )
+    // Saat menyala, jempol yang melebar tumbuh ke kiri supaya tepi kanannya tetap menempel di trek.
+    val x = if (checked) base - (thumbW - 28.dp) else base
     Box(
         modifier
-            .size(width = 51.dp, height = 31.dp)
+            .size(width = 52.dp, height = 32.dp)
             .clip(CircleShape)
             .background(track)
-            .border(2.dp, if (offDark) Color(0xFF6E6E6E) else if (offLight) Color(0xFF8E8E8E) else Color.Transparent, CircleShape)
             .toggleable(
                 value = checked,
                 role = Role.Switch,
                 indication = null,
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                interactionSource = source,
                 onValueChange = {
                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                     onCheckedChange(it)
@@ -162,8 +172,8 @@ fun IosSwitch(
         Box(
             Modifier
                 .offset(x = x)
-                .size(27.dp)
-                .shadow(2.dp, CircleShape)
+                .size(width = thumbW, height = 28.dp)
+                .shadow(1.5.dp, CircleShape)
                 .background(thumbColor, CircleShape),
         )
     }

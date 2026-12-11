@@ -45,16 +45,12 @@ private fun previewOf(p: UiPreset): PreviewColors = when (p) {
     UiPreset.Default -> PreviewColors(Color(0xFFF2F2F7), Color(0xFFFFFFFF), Color(0xFFE4E4EA), Color(0xFF000000), Color(0xFF000000))
     UiPreset.IosGlass -> PreviewColors(Color(0xFFF2F2F7), Color(0xFFFFFFFF), Color(0xFFE4E4EA), Color(0xFF000000), Color(0xFF000000))
     UiPreset.ClassicSolid -> PreviewColors(Color(0xFFF2F2F2), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFF000000), Color(0xFF000000))
-    UiPreset.AmoledSaver -> PreviewColors(Color(0xFF000000), Color(0xFF151515), Color(0xFF0C0C0C), Color(0xFFFFFFFF), Color(0xFFFFFFFF))
-    UiPreset.MaterialYou -> PreviewColors(Color(0xFFFEF7FF), Color(0xFFF3EDF7), Color(0xFFF3EDF7), Color(0xFF6750A4), Color(0xFF1D1B20))
     UiPreset.MinimalWhite -> PreviewColors(Color(0xFFFFFFFF), Color(0xFFF1F1F1), Color(0xFFF1F1F1), Color(0xFF000000), Color(0xFF000000))
-    UiPreset.Neon -> PreviewColors(Color(0xFF0B0618), Color(0xFF28164E), Color(0xFF1E1040), Color(0xFFFF3DF0), Color(0xFFF5EEFF))
 }
 
 /**
  * Halaman Gaya UI (dibuka dari Tampilan): kartu pratinjau per gaya. Memilih satu kartu langsung menerapkan
- * kaca, font, kilau, dan aksen; warna ikut berubah hanya untuk gaya yang punya warna sendiri (AMOLED Hemat,
- * Material You, Minimal Putih, Neon). Gaya tetap dikenali di Warna tampilan apa pun; kalau kaca, font, kilau,
+ * kaca, font, kilau, dan aksen; warna ikut berubah hanya untuk gaya yang punya warna sendiri (Minimal Putih). Gaya tetap dikenali di Warna tampilan apa pun; kalau kaca, font, kilau,
  * atau aksen diubah satu per satu setelahnya, gaya aktif tampil sebagai "Kustom".
  */
 @Composable

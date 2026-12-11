@@ -59,7 +59,7 @@ private fun mix(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 private val OPEN_SPRING = spring<Float>(dampingRatio = 0.92f, stiffness = 230f, visibilityThreshold = 0.0005f)
 
 /** Elemen layar pemutar yang berpindah dari posisinya di pemutar mini ke posisi akhirnya. */
-enum class MorphSlot { COVER, TITLE, PLAY }
+enum class MorphSlot { COVER, TITLE, PLAY, COVER_L, TITLE_L } // *_L = versi kecil di header halaman lirik
 
 /** Posisi sementara elemen: geser ([dx], [dy]) dari posisi akhir, skala dari pojok kiri atas, dan kemajuan [t] 0..1. */
 class MorphPose(val dx: Float, val dy: Float, val scale: Float, val t: Float)
@@ -81,6 +81,9 @@ class PlayerSheetState(private val scope: CoroutineScope) {
 
     /** Kotak pil pemutar mini di layar (px), dicatat saat tertutup; titik awal animasi. */
     var miniRect: Rect = Rect.Zero
+
+    /** Kotak tombol putar / jeda di pemutar mini (px), dicatat saat tertutup; titik awal gerak tombol putar. */
+    var miniPlayRect: Rect = Rect.Zero
     var screenW = 0f
     var screenH = 0f
     var density = 1f
@@ -88,7 +91,7 @@ class PlayerSheetState(private val scope: CoroutineScope) {
     // pertama kali ditata. Kalau hanya array, lapisan gambar yang sudah terlanjur memakai nilai kosong
     // (transparan) tidak pernah digambar ulang saat progres sudah berhenti di 1, jadi ketiganya hilang
     // sampai pemutar ditarik lagi.
-    private val finals = Array(3) { mutableStateOf<Rect?>(null) }
+    private val finals = Array(MorphSlot.values().size) { mutableStateOf<Rect?>(null) }
 
     fun e(): Float = progress.value.coerceIn(0f, 1f)
 
@@ -110,11 +113,20 @@ class PlayerSheetState(private val scope: CoroutineScope) {
         val e = e()
         val m = mini()
         val d = density
-        val t = if (slot == MorphSlot.COVER) e else ((e - 0.1f) / 0.9f).coerceIn(0f, 1f)
+        val t = if (slot == MorphSlot.COVER || slot == MorphSlot.COVER_L) e else ((e - 0.1f) / 0.9f).coerceIn(0f, 1f)
         val (x0, y0, s0) = when (slot) {
-            MorphSlot.COVER -> Triple(m.left + 10f * d, m.top + 10f * d, 40f * d / fin.width)
+            MorphSlot.COVER, MorphSlot.COVER_L -> Triple(m.left + 10f * d, m.top + 10f * d, 40f * d / fin.width)
             MorphSlot.TITLE -> Triple(m.left + 62f * d, m.top + 13f * d, 0.6f)
-            MorphSlot.PLAY -> Triple(m.right - 100f * d, m.top + 6f * d, 48f * d / fin.width)
+            // Judul di header lirik (16sp) ke judul mini (14sp).
+            MorphSlot.TITLE_L -> Triple(m.left + 62f * d, m.top + 13f * d, 0.875f)
+            MorphSlot.PLAY -> {
+                // Mulai tepat di atas tombol putar mini yang sebenarnya, dengan ikon seukuran ikon mini (24dp dari
+                // ikon 48dp di layar pemutar), jadi tidak ada lonjakan ukuran atau tempat di awal / akhir gerak.
+                val s = 36f * d / fin.width
+                val pr = miniPlayRect
+                if (pr.width > 1f) Triple(pr.center.x - fin.width * s / 2f, pr.center.y - fin.width * s / 2f, s)
+                else Triple(m.right - 88f * d - fin.width * s / 2f, m.top + 30f * d - fin.width * s / 2f, s)
+            }
         }
         return MorphPose(mix(x0, fin.left, t) - fin.left, mix(y0, fin.top, t) - fin.top, mix(s0, 1f, t), t)
     }

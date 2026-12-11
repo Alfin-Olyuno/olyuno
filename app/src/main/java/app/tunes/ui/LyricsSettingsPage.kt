@@ -75,7 +75,6 @@ fun LyricsSettingsPage(
     onOpenPlayer: () -> Unit,
 ) {
     val mode by vm.lyricsTextMode.collectAsStateWithLifecycle()
-    val custom by vm.lyricsTextCustom.collectAsStateWithLifecycle()
     // Sama dengan toggle "Mengikuti per lirik" di menu titik tiga layar lirik (satu pengaturan yang sama).
     val followLine by vm.lyricsFollowLine.collectAsStateWithLifecycle()
     val translate by vm.lyricsTranslate.collectAsStateWithLifecycle()
@@ -120,21 +119,11 @@ fun LyricsSettingsPage(
                     onClick = { showSheet = true },
                 ) {
                     Spacer(Modifier.width(8.dp))
-                    if (mode == ColorMode.Custom) {
-                        Box(
-                            Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(Color(custom))
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                        )
-                    } else {
-                        Text(
-                            t(mode.label),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
+                    Text(
+                        t(mode.label),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                     Icon(
                         IosIcons.ChevronRight,
                         contentDescription = null,
@@ -359,29 +348,20 @@ fun LyricsSettingsPage(
     if (showSheet) {
         LyricsTextColorDialog(
             mode = mode,
-            custom = custom,
             onMode = vm::setLyricsTextMode,
-            onCustom = vm::setLyricsTextCustom,
             onDismiss = { showSheet = false },
         )
     }
 }
 
-/** Warna siap pakai untuk teks lirik (terang, supaya terbaca di atas latar pemutar yang gelap). */
-private val LyricsTextPresets = listOf(
-    0xFFFFFFFF, 0xFFFFE082, 0xFFFFAB91, 0xFFF48FB1, 0xFFCE93D8, 0xFF90CAF9, 0xFFA5D6A7,
-).map { it.toInt() }
-
 /**
  * Modal "Warna teks lirik" (gaya sama dengan modal "Warna Dynamic Island"): Ikuti sistem (seperti bawaan),
- * Putih, Hitam, Kustom. Kalau Kustom dipilih, modal melebar (animateContentSize) dan menampilkan pemilih warna.
+ * Putih, Hitam.
  */
 @Composable
 private fun LyricsTextColorDialog(
     mode: ColorMode,
-    custom: Int,
     onMode: (ColorMode) -> Unit,
-    onCustom: (Int, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     IosDialog(
@@ -392,17 +372,6 @@ private fun LyricsTextColorDialog(
         IosChoiceRow(t("Ikuti sistem"), mode == ColorMode.System) { onMode(ColorMode.System) }
         IosChoiceRow(t("Putih"), mode == ColorMode.Light) { onMode(ColorMode.Light) }
         IosChoiceRow(t("Hitam"), mode == ColorMode.Dark) { onMode(ColorMode.Dark) }
-        IosChoiceRow(t("Kustom"), mode == ColorMode.Custom) { onMode(ColorMode.Custom) }
-        if (mode == ColorMode.Custom) {
-            IosHairline()
-            CustomColorPicker(
-                argb = custom,
-                onChange = onCustom,
-                presets = LyricsTextPresets,
-                swatchSize = 32.dp,
-                horizontalPadding = 22.dp,
-            )
-        }
     }
 }
 

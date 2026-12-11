@@ -312,24 +312,20 @@ fun AppearancePage(
     if (showSheet) {
         ColorModeDialog(
             mode = mode,
-            custom = custom,
             onMode = vm::setColorMode,
-            onCustom = vm::setCustomColor,
             onDismiss = { showSheet = false },
         )
     }
 }
 
 /**
- * Modal "Warna tampilan" (gaya sama dengan modal "Warna Dynamic Island"): Ikuti sistem (bawaan), Putih, Hitam,
- * Kustom. Kalau Kustom dipilih, modal melebar (animateContentSize) dan menampilkan pemilih warna.
+ * Modal "Warna tampilan" (gaya sama dengan modal "Warna Dynamic Island"): Ikuti sistem (bawaan), Putih, Hitam.
+ * Pilihan Kustom dihapus; mode Kustom hanya dipakai internal oleh Gaya UI yang punya warna sendiri.
  */
 @Composable
 private fun ColorModeDialog(
     mode: ColorMode,
-    custom: Int,
     onMode: (ColorMode) -> Unit,
-    onCustom: (Int, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     IosDialog(
@@ -340,16 +336,6 @@ private fun ColorModeDialog(
         IosChoiceRow(t("Ikuti sistem"), mode == ColorMode.System) { onMode(ColorMode.System) }
         IosChoiceRow(t("Putih"), mode == ColorMode.Light) { onMode(ColorMode.Light) }
         IosChoiceRow(t("Hitam"), mode == ColorMode.Dark) { onMode(ColorMode.Dark) }
-        IosChoiceRow(t("Kustom"), mode == ColorMode.Custom) { onMode(ColorMode.Custom) }
-        if (mode == ColorMode.Custom) {
-            IosHairline()
-            CustomColorPicker(
-                argb = custom,
-                onChange = onCustom,
-                swatchSize = 32.dp,
-                horizontalPadding = 22.dp,
-            )
-        }
     }
 }
 

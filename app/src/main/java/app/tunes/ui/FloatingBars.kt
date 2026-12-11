@@ -187,10 +187,6 @@ private fun MiniPillContent(
     onPrevious: () -> Unit,
     onSeek: ((Long) -> Unit)? = null,
 ) {
-    val showFull by remember { derivedStateOf { progress.value < 0.999f } }
-    val showDot by remember { derivedStateOf { progress.value > 0.001f } }
-    // Pil sedang dalam bentuk ringkas (mengecil): lagu tetangga ikut tampil dalam bentuk ringkas juga.
-    val compactNeighbor by remember { derivedStateOf { progress.value > 0.5f } }
 
     val smooth = LocalSmoothAnim.current
     val scope = rememberCoroutineScope()
@@ -307,36 +303,23 @@ private fun MiniPillContent(
                     }
                 },
         ) {
-            if (showFull) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .requiredHeight(MINI_H.dp)
-                        .align(Alignment.Center)
-                        .graphicsLayer { alpha = (1f - progress.value * 2.4f).coerceIn(0f, 1f) },
-                ) { MiniPlayerBody(player, song, onToggle, onNext, onSeek = onSeek, showLike = true) }
-            }
-            if (showDot) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = (progress.value * 2.4f - 1.4f).coerceIn(0f, 1f) },
-                ) { MiniPlayerCompact(player, song, onToggle) }
+            // Satu isi untuk dua bentuk: tombol putar / jeda tidak diganti salinan lain, jadi ukurannya tetap dan
+            // geraknya menyatu dengan tepi pil yang mengecil.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .requiredHeight(MINI_H.dp)
+                    .align(Alignment.Center),
+            ) {
+                MiniPlayerBody(
+                    player, song, onToggle, onNext, onSeek = onSeek, showLike = true,
+                    collapse = { progress.value },
+                )
             }
         }
         // Lagu tetangga: meluncur masuk dari sisi berlawanan mengikuti geseran, berhenti di posisi 0.
         if (neighbor != null) {
-            if (compactNeighbor) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val w = size.width
-                            translationX = offsetX.value + if (swipeDir < 0) w else -w
-                            alpha = (0.55f + 0.45f * abs(offsetX.value) / w).coerceIn(0f, 1f)
-                        },
-                ) { MiniPlayerCompact(player, neighbor, {}) }
-            } else {
+            run {
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -347,7 +330,12 @@ private fun MiniPillContent(
                             translationX = offsetX.value + if (swipeDir < 0) w else -w
                             alpha = (0.55f + 0.45f * abs(offsetX.value) / w).coerceIn(0f, 1f)
                         },
-                ) { MiniPlayerBody(player, neighbor, {}, {}, showProgress = false, reserveLike = true) }
+                ) {
+                    MiniPlayerBody(
+                        player, neighbor, {}, {}, showProgress = false, reserveLike = true,
+                        collapse = { progress.value },
+                    )
+                }
             }
         }
     }

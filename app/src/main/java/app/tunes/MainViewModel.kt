@@ -2490,10 +2490,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     val autoDownloadFavorites: StateFlow<Boolean> = container.playbackPrefs.autoDownloadFavorites
     fun setAutoDownloadFavorites(on: Boolean) = container.playbackPrefs.setAutoDownloadFavorites(on)
     val autoDownloadLimit: StateFlow<Int> = container.playbackPrefs.autoDownloadLimit
-    fun cycleAutoDownloadLimit() {
-        val o = app.tunes.data.PlaybackPrefsStore.AUTO_DL_OPTIONS
-        container.playbackPrefs.setAutoDownloadLimit(o[(o.indexOf(autoDownloadLimit.value) + 1) % o.size])
-    }
+    fun setAutoDownloadLimit(n: Int) = container.playbackPrefs.setAutoDownloadLimit(n)
 
     private val autoDownloader = app.tunes.player.AutoDownloader(
         getApplication(), container.downloads, container.playbackPrefs, repo.liked, viewModelScope,

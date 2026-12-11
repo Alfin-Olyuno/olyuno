@@ -65,6 +65,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Android 12+: splash sistem langsung dilepas begitu frame pertama siap (tanpa memudar), supaya latar putih
+        // bawaannya tidak terlihat di atas splash Olyuno yang berwarna hitam / kustom.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { splashScreen.setOnExitAnimationListener { it.remove() } }
+        }
         enableEdgeToEdge()
         showSplash = savedInstanceState == null
         // Latar jendela mengikuti Warna tampilan sejak frame pertama, supaya tidak berkedip putih/hitam sebelum splash.

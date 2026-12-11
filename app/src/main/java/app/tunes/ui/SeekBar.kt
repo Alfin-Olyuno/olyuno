@@ -20,6 +20,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +79,8 @@ internal fun SeekBar(
     /** Awal dan akhir bagian lagu yang diulang: disorot di garis dengan dua penanda. null = tidak ada. */
     loopStartMs: Long? = null,
     loopEndMs: Long? = null,
+    /** Dipanggil true saat garis ditekan / digeser dan false saat dilepas (mis. supaya kontrol video tidak memudar saat menggeser). */
+    onActiveChange: (Boolean) -> Unit = {},
 ) {
     val duration = durationMs.coerceAtLeast(0L)
     val hasDuration = duration > 0L
@@ -89,6 +92,11 @@ internal fun SeekBar(
     var held by remember { mutableStateOf<Float?>(null) }
     var pressed by remember { mutableStateOf(false) }
     val active = pressed || dragFrac != null
+    val activeChanged by rememberUpdatedState(onActiveChange)
+    DisposableEffect(active) {
+        activeChanged(active)
+        onDispose { if (active) activeChanged(false) }
+    }
 
     // Pemutar melapor tiap 500 ms: geser linear selama diputar supaya garis jalan mulus, bukan melompat per setengah detik.
     LaunchedEffect(target, isPlaying) {
