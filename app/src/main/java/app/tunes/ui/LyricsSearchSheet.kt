@@ -136,7 +136,8 @@ private fun LyricsSearchSheetBody(
                         .heightIn(max = (LocalConfiguration.current.screenHeightDp * 2f / 3f).dp)
                         .smoothContentSize()
                         .clip(RoundedCornerShape(28.dp))
-                        .background(modalSurface(scheme.surfaceContainerHigh)),
+                        .background(modalSurface(scheme.surfaceContainerHigh))
+                        .pureEdge(RoundedCornerShape(28.dp)),
                 ) {
                     // ---- Bagian atas: judul + kolom cari, tetap, tidak ikut tergulir ----
                     Text(

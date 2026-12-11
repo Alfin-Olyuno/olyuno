@@ -226,7 +226,8 @@ private fun FontChip(label: String, selected: Boolean, onClick: () -> Unit) {
         Modifier
             .softClickable(pressedScale = 0.96f, shape = CircleShape, onClick = onClick)
             .clip(CircleShape)
-            .background(if (selected) solid.container else MaterialTheme.colorScheme.surfaceContainerHighest)
+            .background(if (selected) solid.container else (pureColor() ?: MaterialTheme.colorScheme.surfaceContainerHighest))
+            .let { if (selected) it else it.pureEdge(CircleShape) }
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {

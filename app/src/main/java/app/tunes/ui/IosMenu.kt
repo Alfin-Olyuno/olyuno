@@ -117,7 +117,7 @@ private fun IosSheetBody(
 @Composable
 fun IosCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(IosCardShape).background(sheetContainerColor()),
+        modifier.fillMaxWidth().clip(IosCardShape).background(sheetContainerColor()).pureEdge(IosCardShape),
         content = content,
     )
 }

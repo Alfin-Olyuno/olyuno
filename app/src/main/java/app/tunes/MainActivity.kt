@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.graphics.toArgb
 import app.tunes.ui.LaunchSplash
 import app.tunes.ui.OlyunoRoot
 import app.tunes.ui.PlaybackFailureScreen
@@ -66,6 +67,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         showSplash = savedInstanceState == null
+        // Latar jendela mengikuti Warna tampilan sejak frame pertama, supaya tidak berkedip putih/hitam sebelum splash.
+        runCatching {
+            val ap = (application as OlyunoApp).container.appearance
+            val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            window.setBackgroundDrawable(
+                android.graphics.drawable.ColorDrawable(
+                    app.tunes.ui.splashBackgroundFor(ap.mode.value, ap.custom.value, night).toArgb(),
+                ),
+            )
+        }
         openPlayerRequest = intent?.getBooleanExtra(EXTRA_OPEN_PLAYER, false) == true
         openInfoRequest = intent?.getBooleanExtra(EXTRA_OPEN_INFO, false) == true
         openUpdateRequest = intent?.getBooleanExtra(EXTRA_OPEN_UPDATE, false) == true

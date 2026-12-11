@@ -44,6 +44,9 @@ class InnerTubeException(message: String, cause: Throwable? = null) : IOExceptio
 /** Lagu ini memang tidak punya format video (bukan gagal jaringan). */
 class NoVideoException(message: String) : IOException(message)
 
+/** Judul, artis, dan durasi lagu: bahan untuk mencari versi videonya kalau id lagu ini tidak punya video. */
+data class VideoHint(val title: String, val artist: String, val durationSec: Int)
+
 /** Hasil cek video sebelum mode Video dibuka. */
 enum class VideoCheck { Available, None, Error }
 

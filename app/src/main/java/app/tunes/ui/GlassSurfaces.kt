@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -112,12 +113,42 @@ fun windowContainer(solid: Color): Color {
     return base.copy(alpha = 1f)
 }
 
+/** Warna asli tema: hitam #000 di mode Hitam, putih #FFF di mode Putih; null di Kustom dan Ikuti sistem. */
+@Composable
+fun pureColor(): Color? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val appearance = androidx.compose.runtime.remember(context) { (context.applicationContext as app.tunes.OlyunoApp).container.appearance }
+    val mode by appearance.mode.collectAsState()
+    return when (mode) {
+        app.tunes.data.ColorMode.Dark -> Color.Black
+        app.tunes.data.ColorMode.Light -> Color.White
+        else -> null
+    }
+}
+
+/** Warna outline tipis untuk elemen berwarna asli ([pureColor]); null kalau tema bukan Hitam atau Putih. */
+@Composable
+fun pureEdgeColor(): Color? = pureColor()?.let { if (it == Color.Black) Color.White.copy(alpha = 0.2f) else Color.Black.copy(alpha = 0.18f) }
+
+/** Kartu kecil (chip genre dan suasana): warna asli + outline di Hitam dan Putih, selain itu [glassCard] seperti biasa. */
+@Composable
+fun Modifier.pureOrGlassCard(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val pure = pureColor()
+    return if (pure != null) this.clip(shape).background(pure).pureEdge(shape) else this.glassCard(shape)
+}
+
+/** Outline 1dp mengikuti [shape] untuk elemen berwarna asli; tidak berbuat apa-apa di tema lain. */
+@Composable
+fun Modifier.pureEdge(shape: androidx.compose.ui.graphics.Shape): Modifier =
+    pureEdgeColor()?.let { this.border(1.dp, it, shape) } ?: this
+
 /**
  * Warna sheet, modal, dan menu di tampilan gelap: tetap warna klasik (abu #1C1C1C di Hitam, turunan latar di Kustom),
  * bukan Arang Lembut yang dipakai kartu halaman. Tampilan terang memakai [solid] seperti biasa.
  */
 @Composable
 fun modalSurface(solid: Color, step: Float = 0.17f): Color {
+    pureColor()?.let { return it }
     val cs = MaterialTheme.colorScheme
     if (cs.background.luminance() >= 0.5f) return windowContainer(solid)
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -134,7 +165,7 @@ fun glassMenuColor(): Color = modalSurface(MaterialTheme.colorScheme.surfaceCont
 /** Tanpa garis tepi pada menu / kartu hanya di gaya Kaca (menegaskan tepi kaca); null di gaya Biasa. */
 @Composable
 fun glassEdge(): BorderStroke? =
-    null // tanpa garis tepi
+    pureEdgeColor()?.let { BorderStroke(1.dp, it) } // outline hanya di tema Hitam dan Putih
 
 /**
  * Panggil di dalam isi dialog: menggelapkan isi di belakang jendela dialog (tanpa blur).

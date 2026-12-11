@@ -140,7 +140,8 @@ private fun SearchFieldFrame(
                 .weight(1f)
                 .height(SEARCH_FIELD_HEIGHT)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)),
+                .background(pureColor() ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f))
+                .pureEdge(CircleShape),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             when {

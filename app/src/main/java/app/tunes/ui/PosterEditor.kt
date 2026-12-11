@@ -265,7 +265,8 @@ internal fun PosterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primary else solidFill())
+            .background(if (selected) MaterialTheme.colorScheme.primary else (pureColor() ?: solidFill()))
+            .let { if (selected) it else it.pureEdge(RoundedCornerShape(16.dp)) }
             .softClickable(pressedScale = 0.96f, onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 9.dp),
     ) {

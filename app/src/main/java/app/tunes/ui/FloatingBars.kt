@@ -154,13 +154,14 @@ private fun Modifier.barSurface(
     motion: () -> Float = { 0f },
 ): Modifier {
     val sheet = LocalPlayerSheet.current
+    val fill = pureColor() ?: solid
     val base = if (config.enabled) {
         glass(
-            shape, glassBase(solid).copy(alpha = BAR_GLASS_ALPHA), config, minAlpha = BAR_GLASS_ALPHA,
+            shape, glassBase(fill).copy(alpha = BAR_GLASS_ALPHA), config, minAlpha = BAR_GLASS_ALPHA,
             motion = { (sheet?.progress?.value ?: 0f) + motion() },
         )
-    } else clip(shape).background(solid)
-    return base
+    } else clip(shape).background(fill)
+    return base.pureEdge(shape)
 }
 
 // Seberapa jauh isi pil memudar saat digeser tanpa lagu tetangga untuk ditampilkan (pecahan dari lebar pil).

@@ -320,7 +320,7 @@ private fun BadgeSheet(b: BadgeProgress, locale: Locale, onDismiss: () -> Unit) 
                     .smoothContentSize(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(Modifier.fillMaxWidth().clip(cardShape).background(card)) {
+                Column(Modifier.fillMaxWidth().clip(cardShape).background(card).pureEdge(cardShape)) {
                     Column(
                         Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,

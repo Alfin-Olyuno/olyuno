@@ -38,13 +38,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 
 /**
  * Palet Olyuno: hitam & putih netral, tanpa semburat warna (bukan warna wallpaper).
- * Gelap = latar hitam pekat, permukaan dan aksen abu netral (Arang Lembut), tanpa putih murni. Terang = latar putih bersih, aksen hitam.
+ * Gelap = latar hitam pekat, permukaan dan aksen abu netral (Arang Lembut), elemen aktif putih asli. Terang = latar putih bersih, aksen hitam.
  * Permukaan bertingkat gaya iOS: halaman -> kartu/sheet (Low, Container, High) -> isi di dalamnya (surfaceVariant, Highest).
  * Tiap lapis bersarang naik satu langkah, jadi tidak ada yang sama warnanya dengan wadahnya.
  */
-/** Teks utama dan aksen tampilan gelap: abu terang lembut, bukan putih murni. */
-internal val OlyunoSoftInk = Color(0xFFE4E4E4)
-internal val OlyunoSoftAccent = Color(0xFFBDBDBD)
+/** Teks utama dan aksen tampilan gelap: putih asli. */
+internal val OlyunoSoftInk = Color(0xFFFFFFFF)
+internal val OlyunoSoftAccent = Color(0xFFFFFFFF)
 private val SoftActive = Color(0xFF3A3A3A)
 
 private val DarkScheme = darkColorScheme(

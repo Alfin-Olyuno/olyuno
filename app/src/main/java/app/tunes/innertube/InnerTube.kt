@@ -123,15 +123,22 @@ class InnerTube(
 
     // -------------------------------------------------------------- Search
 
-    suspend fun search(query: String): List<SongItem> {
+    suspend fun search(query: String): List<SongItem> = searchTyped(query).map { it.first }
+
+    /** Seperti [search], tiap hasil disertai penanda: true kalau itu klip video (bukan trek audio album). */
+    suspend fun searchTyped(query: String): List<Pair<SongItem, Boolean>> {
         val root = post(Clients.WEB_REMIX, "search") { put("query", query) }
+        fun isVideo(endpoint: JsonElement?) = endpoint.path(
+            "watchEndpointMusicSupportedConfigs", "watchEndpointMusicConfig", "musicVideoType",
+        ).text.let { it != null && it != "MUSIC_VIDEO_TYPE_ATV" }
 
         // Kartu "top result" (kalau ada) ditaruh paling atas.
         val top = root.findAll("musicCardShelfRenderer").mapNotNull { card ->
             val id = card.path("title", "runs", 0, "navigationEndpoint", "watchEndpoint", "videoId").text
                 ?: return@mapNotNull null
             val title = card.path("title", "runs").objects().joinToString("") { it["text"].text.orEmpty() }
-            buildSong(id, title, card.path("subtitle", "runs").objects(), card.path("thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"))
+            val song = buildSong(id, title, card.path("subtitle", "runs").objects(), card.path("thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"))
+            song?.let { it to isVideo(card.path("title", "runs", 0, "navigationEndpoint", "watchEndpoint")) }
         }
 
         val items = root.findAll("musicResponsiveListItemRenderer").mapNotNull { item ->
@@ -145,10 +152,13 @@ class InnerTube(
             fun runs(i: Int) = cols.getOrNull(i)
                 .path("musicResponsiveListItemFlexColumnRenderer", "text", "runs").objects()
             val title = runs(0).joinToString("") { it["text"].text.orEmpty() }
-            buildSong(id, title, runs(1), item.path("thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"))
+            val song = buildSong(id, title, runs(1), item.path("thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"))
+            song?.let {
+                it to isVideo(item.path("overlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer", "playNavigationEndpoint", "watchEndpoint"))
+            }
         }
 
-        return (top + items).distinctBy { it.videoId }
+        return (top + items).distinctBy { it.first.videoId }
     }
 
     internal fun buildSong(
@@ -269,6 +279,57 @@ class InnerTube(
         if (video) android.util.Log.w("InnerTube", "video $videoId gagal: " + report.joinToString("; "))
         if (video && noVideo && !sawVideo && !hard) throw NoVideoException(t("Lagu ini tidak punya video"))
         throw InnerTubeException(t("Semua client ditolak -> %s", report.joinToString("; ")), lastError)
+    }
+
+    /**
+     * Id versi video dari lagu [videoId]. Banyak lagu di YouTube Music adalah "trek audio" (sampul diam) dan video
+     * klipnya punya id lain; YouTube Music sendiri menyimpannya sebagai `counterpart` di respons `next`. Kalau tidak
+     * ada, dan [hint] diberikan, cari klip resminya lewat pencarian (hanya hasil bertipe video musik yang judul
+     * dan durasinya cocok). Mengembalikan null kalau memang tidak ada. Error jaringan dilempar ke pemanggil.
+     */
+    suspend fun videoCounterpart(videoId: String, hint: VideoHint? = null): String? {
+        val root = post(Clients.WEB_REMIX, "next") {
+            put("videoId", videoId)
+            put("playlistId", "RDAMVM$videoId")
+            put("isAudioOnly", true)
+        }
+        val alt = root.findAll("playlistPanelVideoWrapperRenderer").firstOrNull()
+            ?.path("counterpart", 0, "counterpartRenderer", "playlistPanelVideoRenderer", "videoId").text
+        if (!alt.isNullOrBlank() && alt != videoId) return alt
+        if (hint == null || hint.title.isBlank()) return null
+        return searchVideoVersion(videoId, hint)
+    }
+
+    private fun normTitle(s: String): String =
+        s.lowercase().replace(Regex("\\(.*?\\)|\\[.*?\\]"), " ").filter { it.isLetterOrDigit() }
+
+    private suspend fun searchVideoVersion(videoId: String, hint: VideoHint): String? {
+        val root = post(Clients.WEB_REMIX, "search") { put("query", "${hint.title} ${hint.artist}".trim()) }
+        val want = normTitle(hint.title)
+        if (want.isEmpty()) return null
+        val wantArtist = hint.artist.lowercase().split(',', '&').first().trim()
+        var ugc: String? = null
+        for (item in root.findAll("musicResponsiveListItemRenderer")) {
+            val id = item.path("playlistItemData", "videoId").text ?: continue
+            if (id == videoId) continue
+            val type = item.path(
+                "overlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer",
+                "playNavigationEndpoint", "watchEndpoint", "watchEndpointMusicSupportedConfigs",
+                "watchEndpointMusicConfig", "musicVideoType",
+            ).text
+            if (type != "MUSIC_VIDEO_TYPE_OMV" && type != "MUSIC_VIDEO_TYPE_UGC") continue
+            val cols = item["flexColumns"] as? JsonArray ?: continue
+            fun runs(i: Int) = cols.getOrNull(i).path("musicResponsiveListItemFlexColumnRenderer", "text", "runs").objects()
+            val title = normTitle(runs(0).joinToString("") { it["text"].text.orEmpty() })
+            if (title.isEmpty() || !(title.contains(want) || want.contains(title))) continue
+            val subtitle = runs(1).joinToString("") { it["text"].text.orEmpty() }
+            val dur = subtitle.split(" • ").lastOrNull()?.let(::parseDuration) ?: 0
+            if (hint.durationSec > 0 && dur > 0 && kotlin.math.abs(dur - hint.durationSec) > 8) continue
+            if (type == "MUSIC_VIDEO_TYPE_OMV") return id
+            // Video unggahan pengguna: hanya kalau nama artisnya ada di keterangan.
+            if (ugc == null && wantArtist.isNotEmpty() && subtitle.lowercase().contains(wantArtist)) ugc = id
+        }
+        return ugc
     }
 
     /** Ada format bergambar (progresif atau adaptif) di respons player, walau URL-nya belum bisa dipakai. */

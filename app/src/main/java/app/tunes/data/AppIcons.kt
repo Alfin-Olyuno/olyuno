@@ -31,9 +31,9 @@ enum class AppIcon(
     val dark: Long,
 ) {
     Bawaan(
-        "IconBiru", "Bawaan", R.mipmap.ic_launcher, R.drawable.ic_launcher_foreground, 0xFF010D2D,
+        "IconBiru", "Bawaan", R.mipmap.ic_launcher, R.drawable.ic_launcher_foreground, 0xFF000000,
         R.drawable.ic_olyuno_logo, R.drawable.ic_olyuno_ring_open, R.drawable.ic_olyuno_play_open,
-        listOf(R.drawable.ic_olyuno_bar1_open, R.drawable.ic_olyuno_bar2_open, R.drawable.ic_olyuno_bar3_open), 0xFF010D2D,
+        listOf(R.drawable.ic_olyuno_bar1_open, R.drawable.ic_olyuno_bar2_open, R.drawable.ic_olyuno_bar3_open), 0xFF000000,
     ),
     Kaca(
         "IconKaca", "Kaca", R.mipmap.ic_launcher_kaca, R.drawable.ic_launcher_fg_kaca, 0xFFE9EEF4,

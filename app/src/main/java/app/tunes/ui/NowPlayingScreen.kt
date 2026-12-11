@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package app.tunes.ui
 
 import androidx.compose.ui.graphics.graphicsLayer
@@ -156,7 +158,7 @@ fun NowPlayingScreen(
             videoMode = false; videoFullscreen = false
         } else if (videoMode) {
             // Ganti lagu saat mode Video: cek lagu baru; kalau tidak punya video, balik ke Audio.
-            if (vm.checkVideo(song.videoId) == app.tunes.innertube.VideoCheck.None) {
+            if (vm.checkVideo(song.videoId, app.tunes.innertube.VideoHint(song.title, song.artist, song.durationSec)) == app.tunes.innertube.VideoCheck.None) {
                 noVideo.add(song.videoId); videoMode = false; videoFullscreen = false
                 TopMessages.show(noVideoMsg)
             }
@@ -168,9 +170,10 @@ fun NowPlayingScreen(
             checkJob?.cancel(); videoChecking = false; videoMode = false; videoFullscreen = false
         } else if (!videoMode && !videoChecking) {
             val id = song.videoId
+            val hint = app.tunes.innertube.VideoHint(song.title, song.artist, song.durationSec)
             videoChecking = true
             checkJob = videoScope.launch {
-                val r = vm.checkVideo(id)
+                val r = vm.checkVideo(id, hint)
                 videoChecking = false
                 if (r == app.tunes.innertube.VideoCheck.None) {
                     noVideo.add(id); TopMessages.show(noVideoMsg)
@@ -303,12 +306,17 @@ fun NowPlayingScreen(
                 BoxWithConstraints(Modifier.fillMaxSize().safeHorizontalPadding()) {
                 val paneWidth = maxWidth * LEFT_PANE
 
+                // Sampul pemutar dan sampul kecil di header lirik berbagi satu elemen: membesar / mengecil saat pindah halaman.
+                androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize()) {
+                val sharedScope = this
                 AnimatedVisibility(
                     visible = !showLyrics,
                     enter = smoothEnter(fadeIn(tween(300))),
                     exit = smoothExit(fadeOut(tween(200))),
                 ) {
                     PlayerPage(
+                        sharedScope = sharedScope,
+                        visScope = this@AnimatedVisibility,
                         vm = vm,
                         onPoster = { showPoster = true },
                         state = state,
@@ -331,10 +339,12 @@ fun NowPlayingScreen(
 
                 AnimatedVisibility(
                     visible = showLyrics,
-                    enter = smoothEnter(fadeIn(tween(350)) + slideInVertically(tween(450)) { it / 14 }),
+                    enter = smoothEnter(fadeIn(tween(260))),
                     exit = smoothExit(fadeOut(tween(220))),
                 ) {
                     LyricsPage(
+                        sharedScope = sharedScope,
+                        visScope = this@AnimatedVisibility,
                         vm = vm,
                         state = state,
                         song = song,
@@ -346,6 +356,7 @@ fun NowPlayingScreen(
                         onShareVideo = { showShareVideo = true },
                         onFullscreen = { lyricsImmersive = true },
                     )
+                }
                 }
 
                 // Bilah tombol melayang di bawah: Lirik (kiri), Antrean, Bagikan.
@@ -411,7 +422,6 @@ fun NowPlayingScreen(
                                 // Aksi sekali ketuk, bukan halaman: tab yang aktif tidak berubah.
                                 selected = false,
                                 onClick = shareSong,
-                                pressAnimated = true,
                             )
                         }
                     }
@@ -534,6 +544,8 @@ private fun leadArtist(artist: String): String =
 
 @Composable
 private fun PlayerPage(
+    sharedScope: androidx.compose.animation.SharedTransitionScope,
+    visScope: androidx.compose.animation.AnimatedVisibilityScope,
     vm: MainViewModel,
     state: PlayerState,
     song: SongItem,
@@ -585,7 +597,7 @@ private fun PlayerPage(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SmoothIconButton(onClick = onClose) {
+                SmoothIconButton(onClick = onClose, modifier = Modifier.sharedEl("close", sharedScope, visScope)) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = t("Tutup"), tint = invertedIconColor() ?: LocalContentColor.current)
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -594,7 +606,7 @@ private fun PlayerPage(
                         onChange = onVideoMode, onDisabledClick = onVideoDisabled,
                     )
                 }
-                SmoothIconButton(onClick = { showPlayerMenu = true }) {
+                SmoothIconButton(onClick = { showPlayerMenu = true }, modifier = Modifier.sharedEl("more", sharedScope, visScope)) {
                     Icon(Icons.Rounded.MoreHoriz, contentDescription = t("Pemutaran"), tint = invertedIconColor() ?: LocalContentColor.current)
                 }
             }
@@ -617,6 +629,7 @@ private fun PlayerPage(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = sidePad, vertical = 16.dp)
+                    .coverShared(sharedScope, visScope)
                     .aspectRatio(aspect)
                     .morphFromMini(MorphSlot.COVER)
                     .graphicsLayer {
@@ -657,32 +670,33 @@ private fun PlayerPage(
                 Column(Modifier.weight(1f).morphFromMini(MorphSlot.TITLE)) {
                     Text(
                         song.title,
-                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.sharedText("title", sharedScope, visScope),
+                        style = MaterialTheme.typography.headlineSmall.copy(textMotion = androidx.compose.ui.text.style.TextMotion.Animated),
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         song.artist,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.copy(textMotion = androidx.compose.ui.text.style.TextMotion.Animated),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         // Ketuk nama artis: tutup pemutar dan buka halaman artisnya.
-                        modifier = Modifier.softClickable(pressedScale = 0.98f, enabled = canOpenArtist(song)) {
+                        modifier = Modifier.sharedText("artist", sharedScope, visScope).softClickable(pressedScale = 0.98f, enabled = canOpenArtist(song)) {
                             vm.openArtist(leadArtist(song.artist))
                             onClose()
                         },
                     )
                 }
                 Box(Modifier.playerStage(0.55f, 0.2f)) {
-                    SmoothIconButton(onClick = { vm.toggleLike(song) }) { LikedIcon(liked) }
+                    SmoothIconButton(onClick = { vm.toggleLike(song) }, modifier = Modifier.sharedEl("like", sharedScope, visScope)) { LikedIcon(liked) }
                 }
             }
         }
 
-        item { Box(Modifier.playerStage(0.65f, 0.2f, 10f)) { SeekSection(vm, state) } }
-        item { ControlsRow(vm, state) }
+        item { Box(Modifier.playerStage(0.65f, 0.2f, 10f)) { SeekSection(vm, state, modifier = Modifier.sharedEl("seek", sharedScope, visScope)) } }
+        item { ControlsRow(vm, state, Modifier.sharedEl("controls", sharedScope, visScope)) }
         // Volume perangkat: tepat di bawah tombol kontrol, selebar slider durasi tapi lebih sempit
         // di kiri-kanan supaya terbaca sebagai kontrol sekunder.
         item {
@@ -889,6 +903,8 @@ private fun PlayerPage(
 
 @Composable
 private fun LyricsPage(
+    sharedScope: androidx.compose.animation.SharedTransitionScope,
+    visScope: androidx.compose.animation.AnimatedVisibilityScope,
     vm: MainViewModel,
     state: PlayerState,
     song: SongItem,
@@ -1192,10 +1208,10 @@ private fun LyricsPage(
                     .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SmoothIconButton(onClick = onClose) {
+                SmoothIconButton(onClick = onClose, modifier = Modifier.sharedEl("close", sharedScope, visScope)) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = t("Tutup"))
                 }
-                Artwork(song.thumbnail, Modifier.size(44.dp).alpha(chrome), RoundedCornerShape(12.dp))
+                Artwork(song.thumbnail, Modifier.coverShared(sharedScope, visScope).size(44.dp).alpha(chrome), RoundedCornerShape(12.dp))
                 Column(
                     Modifier
                         .weight(1f)
@@ -1204,18 +1220,19 @@ private fun LyricsPage(
                 ) {
                     Text(
                         song.title,
-                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.sharedText("title", sharedScope, visScope),
+                        style = MaterialTheme.typography.titleMedium.copy(textMotion = androidx.compose.ui.text.style.TextMotion.Animated),
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         song.artist,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(textMotion = androidx.compose.ui.text.style.TextMotion.Animated),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.softClickable(pressedScale = 0.98f, enabled = !immersive && canOpenArtist(song)) {
+                        modifier = Modifier.sharedText("artist", sharedScope, visScope).softClickable(pressedScale = 0.98f, enabled = !immersive && canOpenArtist(song)) {
                             vm.openArtist(leadArtist(song.artist))
                             onClose()
                         },
@@ -1224,12 +1241,12 @@ private fun LyricsPage(
                 SmoothIconButton(
                     onClick = { vm.toggleLike(song) },
                     enabled = !immersive,
-                    modifier = Modifier.alpha(chrome),
+                    modifier = Modifier.sharedEl("like", sharedScope, visScope).alpha(chrome),
                 ) { LikedIcon(liked) }
                 SmoothIconButton(
                     onClick = { showMenuSheet = true },
                     enabled = !immersive,
-                    modifier = Modifier.alpha(chrome),
+                    modifier = Modifier.sharedEl("more", sharedScope, visScope).alpha(chrome),
                 ) {
                     Icon(Icons.Rounded.MoreHoriz, contentDescription = t("Menu lirik"))
                 }
@@ -1320,8 +1337,8 @@ private fun LyricsPage(
                 } else {
                     toolRow()
                 }
-                SeekSection(vm, state, segment = true)
-                ControlsRow(vm, state)
+                SeekSection(vm, state, segment = true, modifier = Modifier.sharedEl("seek", sharedScope, visScope))
+                ControlsRow(vm, state, Modifier.sharedEl("controls", sharedScope, visScope))
                 // Ruang untuk bilah tombol melayang (tinggi 68dp + jarak).
                 Spacer(Modifier.height(navBottom + 12.dp + 68.dp + 8.dp))
             }
@@ -1447,7 +1464,7 @@ private fun RepeatAction(label: String, color: Color, onClick: () -> Unit) {
  * Di halaman pemutar biasa garis tetap penuh dan bagian yang diulang ditandai dengan dua penanda.
  */
 @Composable
-private fun SeekSection(vm: MainViewModel, state: PlayerState, segment: Boolean = false) {
+private fun SeekSection(vm: MainViewModel, state: PlayerState, segment: Boolean = false, modifier: Modifier = Modifier) {
     val position by vm.position.collectAsStateWithLifecycle()
     val abLoop by vm.abLoop.collectAsStateWithLifecycle()
     val inv = invertedIconColor()
@@ -1456,7 +1473,7 @@ private fun SeekSection(vm: MainViewModel, state: PlayerState, segment: Boolean 
     val segStart = abLoop.startMs.takeIf { segment && abLoop.open && abLoop.active }
     val segLen = if (segStart != null) abLoop.endMs!! - segStart else 0L
     // key(lagu): animasi dan posisi tertahan tidak terbawa ke lagu berikutnya.
-    androidx.compose.runtime.key(state.current?.videoId) {
+    Box(modifier) { androidx.compose.runtime.key(state.current?.videoId) {
         SeekBar(
             positionMs = if (segStart != null) (position - segStart).coerceIn(0L, segLen) else position,
             durationMs = if (segStart != null) segLen else state.durationMs,
@@ -1468,13 +1485,14 @@ private fun SeekSection(vm: MainViewModel, state: PlayerState, segment: Boolean 
             loopStartMs = if (segment) null else abLoop.startMs.takeIf { abLoop.open },
             loopEndMs = if (segment) null else abLoop.endMs.takeIf { abLoop.open },
         )
-    }
+    } }
 }
 
 @Composable
 private fun ControlsRow(
     vm: MainViewModel,
     state: PlayerState,
+    modifier: Modifier = Modifier,
 ) {
     // Warna tampilan Hitam = ikon putih, Putih = ikon hitam, Kustom = warna aksen; Ikuti sistem = bawaan (null).
     val inv = invertedIconColor()
@@ -1482,7 +1500,7 @@ private fun ControlsRow(
     val active = inv ?: MaterialTheme.colorScheme.primary
     val inactive = base.copy(alpha = if (inv != null) 0.6f else 0.65f)
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -1556,8 +1574,8 @@ private fun PillButton(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    /** Gerak tekan hanya untuk tombol aksi (Bagikan); tombol pembuka halaman (Lirik, Antrean) tanpa gerak. */
-    pressAnimated: Boolean = false,
+    /** Gerak tekan (mengecil lalu memantul) untuk semua tombol di bilah bawah: Lirik, Antrean, dan Bagikan. */
+    pressAnimated: Boolean = true,
 ) {
     val inv = invertedIconColor()
     val container = if (selected) (if (inv != null) inv.copy(alpha = 0.16f) else MaterialTheme.colorScheme.secondaryContainer) else Color.Transparent
@@ -1581,6 +1599,59 @@ private fun PillButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(24.dp))
+    }
+}
+
+/** Sampul layar pemutar dan header lirik: satu elemen yang berpindah ukuran dan posisi. */
+@Composable
+private fun Modifier.coverShared(
+    sharedScope: androidx.compose.animation.SharedTransitionScope,
+    visScope: androidx.compose.animation.AnimatedVisibilityScope,
+): Modifier = sharedEl("player-cover", sharedScope, visScope)
+
+private val sharedBoundsSpec = tween<androidx.compose.ui.geometry.Rect>(420, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f))
+
+/** Elemen yang sama persis di kedua halaman (ikon, sampul): berpindah tanpa berubah isi. */
+@Composable
+private fun Modifier.sharedEl(
+    key: String,
+    sharedScope: androidx.compose.animation.SharedTransitionScope,
+    visScope: androidx.compose.animation.AnimatedVisibilityScope,
+): Modifier {
+    val smooth = LocalSmoothAnim.current
+    return with(sharedScope) {
+        this@sharedEl.sharedElement(
+            rememberSharedContentState(key = key),
+            visScope,
+            boundsTransform = { _, _ -> if (smooth) sharedBoundsSpec else androidx.compose.animation.core.snap() },
+        )
+    }
+}
+
+/**
+ * Teks yang ukurannya beda di tiap halaman: kotaknya berpindah dan teksnya diskalakan dari sisi kiri (bukan ditarik
+ * melebar), dengan pertukaran tipis di awal supaya tidak terlihat dua salinan. `TextMotion.Animated` di stylenya
+ * menjaga huruf tetap tajam saat diskalakan.
+ */
+@Composable
+private fun Modifier.sharedText(
+    key: String,
+    sharedScope: androidx.compose.animation.SharedTransitionScope,
+    visScope: androidx.compose.animation.AnimatedVisibilityScope,
+): Modifier {
+    val smooth = LocalSmoothAnim.current
+    return with(sharedScope) {
+        this@sharedText.sharedBounds(
+            rememberSharedContentState(key = key),
+            visScope,
+            enter = fadeIn(tween(180, delayMillis = 90)),
+            exit = fadeOut(tween(140)),
+            boundsTransform = { _, _ -> if (smooth) sharedBoundsSpec else androidx.compose.animation.core.snap() },
+            resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.ScaleToBounds(
+                androidx.compose.ui.layout.ContentScale.FillWidth,
+                androidx.compose.ui.Alignment.CenterStart,
+            ),
+        )
     }
 }
 

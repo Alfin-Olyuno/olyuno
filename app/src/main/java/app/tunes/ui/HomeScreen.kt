@@ -743,7 +743,7 @@ private fun GenreChip(genre: CollectionRef, onClick: () -> Unit) {
         modifier = Modifier
             .size(width = GENRE_CHIP_WIDTH, height = GENRE_CHIP_HEIGHT)
             .softClickable(pressedScale = 0.94f, shape = RoundedCornerShape(16.dp), onClick = onClick)
-            .glassCard(RoundedCornerShape(16.dp)),
+            .pureOrGlassCard(RoundedCornerShape(16.dp)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -764,7 +764,7 @@ private fun MoodChip(genre: CollectionRef, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .softClickable(pressedScale = 0.94f, shape = RoundedCornerShape(12.dp), onClick = onClick)
-            .glassCard(RoundedCornerShape(12.dp))
+            .pureOrGlassCard(RoundedCornerShape(12.dp))
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {

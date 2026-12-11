@@ -11,7 +11,11 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -35,8 +41,19 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Latar splash putih; sama dengan windowSplashScreenBackground di themes.xml supaya menyambung dengan splash sistem. */
-private val SplashBackground = Color.White
+/**
+ * Warna latar splash mengikuti pilihan Warna tampilan: Ikuti sistem (putih / hitam sesuai tema sistem), Putih, Hitam,
+ * atau warna Kustom. Putih sama dengan windowSplashScreenBackground di themes.xml supaya menyambung dengan splash sistem.
+ */
+fun splashBackgroundFor(mode: app.tunes.data.ColorMode, custom: Int, systemDark: Boolean): Color = when (mode) {
+    app.tunes.data.ColorMode.Light -> Color.White
+    app.tunes.data.ColorMode.Dark -> Color.Black
+    app.tunes.data.ColorMode.System -> if (systemDark) Color.Black else Color.White
+    app.tunes.data.ColorMode.Custom -> Color(custom).copy(alpha = 1f)
+}
+
+/** True kalau teks putih lebih terbaca daripada hitam di atas [bg] (titik silang kontras WCAG). */
+fun splashIsDark(bg: Color): Boolean = bg.luminance() < 0.179f
 
 private const val APP_NAME = "Olyuno"
 
@@ -69,7 +86,14 @@ private val WaveBars = listOf(
 fun LaunchSplash(onFinished: () -> Unit) {
     // Gambar logo dan warna teks mengikuti ikon aplikasi yang dipilih (Pengaturan > Tampilan > Ikon aplikasi).
     val icon = remember { app.tunes.data.AppIcons.selected }
-    val splashText = Color(icon.dark)
+    val appearance = (LocalContext.current.applicationContext as app.tunes.OlyunoApp).container.appearance
+    val mode by appearance.mode.collectAsState()
+    val custom by appearance.custom.collectAsState()
+    val bg = splashBackgroundFor(mode, custom, isSystemDark())
+    val darkBg = splashIsDark(bg)
+    val splashText = if (darkBg) Color.White else Color(icon.dark)
+    // Logo Bawaan hitam: di latar gelap diputihkan supaya tetap terlihat. Ikon lain membawa cakramnya sendiri.
+    val logoTint = if (darkBg && icon == app.tunes.data.AppIcon.Bawaan) ColorFilter.tint(Color.White) else null
     val ringAlpha = remember { Animatable(0f) }
     val groupScale = remember { Animatable(0.9f) }
     val playAlpha = remember { Animatable(0f) }
@@ -108,7 +132,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
         Modifier
             .fillMaxSize()
             .graphicsLayer { alpha = 1f - exit.value }
-            .background(SplashBackground)
+            .background(bg)
             // Menelan ketukan selama splash tampil.
             .pointerInput(Unit) {},
         contentAlignment = Alignment.Center,
@@ -127,6 +151,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
             Image(
                 painter = painterResource(icon.ring),
                 contentDescription = null,
+                colorFilter = logoTint,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = ringAlpha.value },
@@ -135,6 +160,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
             Image(
                 painter = painterResource(icon.play),
                 contentDescription = null,
+                colorFilter = logoTint,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -148,6 +174,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
                 Image(
                     painter = painterResource(icon.bars[i]),
                     contentDescription = null,
+                    colorFilter = logoTint,
                     modifier = Modifier
                         .fillMaxSize()
                         .drawWithContent {
@@ -209,3 +236,6 @@ fun LaunchSplash(onFinished: () -> Unit) {
         )
     }
 }
+
+@Composable
+private fun isSystemDark(): Boolean = isSystemInDarkTheme()

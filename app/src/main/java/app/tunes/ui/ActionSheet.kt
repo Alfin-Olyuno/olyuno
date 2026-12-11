@@ -101,7 +101,7 @@ private fun <T> ChoiceActionSheetBody(
                     .smoothContentSize(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(Modifier.fillMaxWidth().clip(ActionCardShape).background(card)) {
+                Column(Modifier.fillMaxWidth().clip(ActionCardShape).background(card).pureEdge(ActionCardShape)) {
                     Column(
                         Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,

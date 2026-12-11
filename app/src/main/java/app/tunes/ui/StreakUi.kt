@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -212,9 +213,16 @@ fun StreakPage(
     }
 }
 
-/** Kartu putih asli di halaman Streak: tidak ikut warna Tampilan, jadi isinya selalu memakai teks gelap. */
+/** Kartu di halaman Streak dan Lencana: putih asli di tampilan terang; di tampilan gelap memakai abu arang seperti kartu lain. */
 @Composable
 internal fun WhiteCard(content: @Composable () -> Unit) {
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+        Box(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow),
+        ) { content() }
+        return
+    }
     val ink = Color(0xFF0E0E10)
     MaterialTheme(
         colorScheme = MaterialTheme.colorScheme.copy(

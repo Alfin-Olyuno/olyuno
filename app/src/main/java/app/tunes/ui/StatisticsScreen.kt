@@ -412,13 +412,14 @@ private fun StatChip(
 ) {
     val colors = MaterialTheme.colorScheme
     val solid = solidColors()
-    val container = if (selected) solid.container else colors.surfaceContainerHigh
+    val container = if (selected) solid.container else (pureColor() ?: colors.surfaceContainerHigh)
     val content = if (selected) solid.content else colors.onSurface
     Row(
         modifier = Modifier
             .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(12.dp), onClick = onClick)
             .clip(RoundedCornerShape(12.dp))
             .background(container)
+            .let { if (selected) it else it.pureEdge(RoundedCornerShape(12.dp)) }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -52,7 +52,11 @@ fun Modifier.glassCard(
 @Composable
 fun Modifier.glassChip(shape: Shape, selected: Boolean, plainBorder: Boolean = false): Modifier {
     val scheme = MaterialTheme.colorScheme
-    if (!selected) return this.glassCard(shape, scheme.surfaceContainerHigh, plainBorder)
+    if (!selected) {
+        val pure = pureColor()
+        if (pure != null) return this.clip(shape).background(pure).pureEdge(shape)
+        return this.glassCard(shape, scheme.surfaceContainerHigh, plainBorder)
+    }
     if (!LocalGlass.current.enabled) return this.clip(shape).background(scheme.primary)
     return this
         .clip(shape)

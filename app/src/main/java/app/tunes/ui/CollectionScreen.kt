@@ -270,10 +270,10 @@ fun CollectionScreen(
                             } else null,
                         )
                     } else {
-                        HeroIconButton(IosIcons.ChevronLeft, t("Kembali"), vm::closeCollection)
+                        HeroIconButton(IosIcons.ChevronLeft, t("Kembali"), plate = false, onClick = vm::closeCollection)
                         Spacer(Modifier.weight(1f))
                         if (state is CollectionState.Loaded) {
-                            HeroIconButton(IosIcons.Search, t("Cari")) { searching = true }
+                            HeroIconButton(IosIcons.Search, t("Cari"), plate = false) { searching = true }
                         }
                     }
                 }
@@ -284,16 +284,33 @@ fun CollectionScreen(
 
 /** Tombol bulat semi-transparan supaya ikon tetap terbaca di atas gambar apa pun. */
 @Composable
-private fun HeroIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+private fun HeroIconButton(icon: ImageVector, description: String, plate: Boolean = true, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(44.dp)
             .softClickable(pressedScale = 0.97f, shape = CircleShape, onClick = onClick)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)),
+            .then(if (plate) Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = description)
+    }
+}
+
+/**
+ * Gambar hero tanpa shimmer dan tanpa memuat ulang: gambar kecil dari [ref] (yang sudah tampil di daftar)
+ * tetap terlihat di bawah, jadi saat versi besar dari [url] datang tidak ada kotak kosong atau kedipan.
+ */
+@Composable
+private fun HeroArtwork(url: String, earlyUrl: String?, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val main = remember(url) { coil.request.ImageRequest.Builder(context).data(url).crossfade(false).build() }
+    val early = remember(earlyUrl) { earlyUrl?.let { coil.request.ImageRequest.Builder(context).data(it).crossfade(false).build() } }
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+        if (early != null && earlyUrl != url) {
+            coil.compose.AsyncImage(early, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        }
+        coil.compose.AsyncImage(main, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
     }
 }
 
@@ -330,7 +347,7 @@ private fun CollectionHeader(
             Spacer(Modifier.fillMaxWidth().statusBarsPadding().height(68.dp))
         } else Box(Modifier.fillMaxWidth().aspectRatio(if (thumb != null) 1f else 1.7f)) {
             if (thumb != null) {
-                Artwork(thumb, Modifier.fillMaxSize(), RectangleShape)
+                HeroArtwork(thumb, ref.thumbnail, Modifier.fillMaxSize())
             } else {
                 // Genre / kata kunci tidak punya gambar: pakai warna aksen dari YouTube Music kalau ada.
                 val tint = ref.accent?.let { Color(it.toInt()).copy(alpha = 1f) } ?: MaterialTheme.colorScheme.primaryContainer

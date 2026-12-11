@@ -120,7 +120,8 @@ internal fun IosSegmented(
     androidx.compose.foundation.layout.Row(
         modifier = modifier
             .clip(shape)
-            .background(cs.onSurface.copy(alpha = 0.08f))
+            .background(pureColor() ?: cs.onSurface.copy(alpha = 0.08f))
+            .pureEdge(shape)
             .padding(2.dp),
     ) {
         labels.forEachIndexed { i, label ->
@@ -131,7 +132,7 @@ internal fun IosSegmented(
                     .weight(1f)
                     .pressScale(segSource, 0.94f)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                    .background(if (on) cs.surface else Color.Transparent)
+                    .background(if (on) (if (pureColor() != null) cs.surfaceContainerHighest else cs.surface) else Color.Transparent)
                     .clickable(
                         interactionSource = segSource,
                         indication = null,

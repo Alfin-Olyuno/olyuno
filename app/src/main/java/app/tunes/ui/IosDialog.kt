@@ -80,7 +80,8 @@ private fun IosDialogBody(
                     .heightIn(max = 640.dp)
                     .smoothContentSize()
                     .clip(RoundedCornerShape(28.dp))
-                    .background(modalSurface(scheme.surfaceContainerHigh)),
+                    .background(modalSurface(scheme.surfaceContainerHigh))
+                    .pureEdge(RoundedCornerShape(28.dp)),
             ) {
                 Column(
                     Modifier

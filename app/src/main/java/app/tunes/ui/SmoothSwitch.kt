@@ -20,6 +20,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -119,8 +120,13 @@ fun IosSwitch(
 ) {
     val smooth = LocalSmoothAnim.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    // Tampilan gelap, toggle mati: jalur hitam bergaris, jempol putih lembut (bukan putih murni).
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val offDark = !checked && isDark
+    // Kebalikannya (tampilan terang atau selain gelap): jalur putih bergaris, jempol hitam lembut.
+    val offLight = !checked && !isDark
     val track by animateColorAsState(
-        if (checked) onColor else offColor,
+        if (checked) onColor else if (offDark) Color.Black else if (offLight) Color.White else offColor,
         animationSpec = if (smooth) tween(200) else snap(),
         label = "iosSwitchTrack",
     )
@@ -131,7 +137,7 @@ fun IosSwitch(
     )
     // Jalur terang (mis. putih di tampilan Hitam) → jempol gelap supaya tetap terlihat; selain itu jempol putih.
     val thumbColor by animateColorAsState(
-        if (track.luminance() > 0.35f) Color(0xFF141414) else app.tunes.ui.theme.OlyunoSoftInk,
+        if (offDark) Color(0xFFD6D6D6) else if (offLight) Color(0xFF2B2B2B) else if (track.luminance() > 0.35f) Color(0xFF141414) else app.tunes.ui.theme.OlyunoSoftInk,
         animationSpec = if (smooth) tween(200) else snap(),
         label = "iosSwitchThumbColor",
     )
@@ -140,6 +146,7 @@ fun IosSwitch(
             .size(width = 51.dp, height = 31.dp)
             .clip(CircleShape)
             .background(track)
+            .border(2.dp, if (offDark) Color(0xFF6E6E6E) else if (offLight) Color(0xFF8E8E8E) else Color.Transparent, CircleShape)
             .toggleable(
                 value = checked,
                 role = Role.Switch,

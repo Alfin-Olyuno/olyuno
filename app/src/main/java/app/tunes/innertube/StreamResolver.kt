@@ -17,11 +17,36 @@ class StreamResolver(
     private val cache = ConcurrentHashMap<String, AudioStream>()
     private val videoCache = ConcurrentHashMap<String, AudioStream>()
 
-    /** Stream video progresif (gambar + suara) untuk mode Video di pemutar; suaranya tidak dipakai. */
-    suspend fun resolveVideo(videoId: String): AudioStream {
+    /** Id versi video tiap lagu ("" = sudah dicari dan memang tidak ada). Hasilnya tetap dipakai saat URL kedaluwarsa. */
+    private val counterparts = ConcurrentHashMap<String, String>()
+
+    /**
+     * Stream video progresif (gambar + suara) untuk mode Video di pemutar; suaranya tidak dipakai.
+     * Id lagu sering hanya trek audio (sampul diam), jadi dicari dulu id klip videonya; kalau tidak ada
+     * dipakai id lagu itu sendiri. Hasil di-cache atas id lagu supaya pemutar video tidak perlu tahu bedanya.
+     */
+    suspend fun resolveVideo(videoId: String, hint: VideoHint? = null): AudioStream {
         val now = System.currentTimeMillis()
         videoCache[videoId]?.takeIf { it.expiresAtMs > now }?.let { return it }
-        return innerTube.resolveStream(videoId, quality(), video = true).also { videoCache[videoId] = it }
+        val alt = counterparts[videoId] ?: try {
+            (innerTube.videoCounterpart(videoId, hint) ?: "").also { counterparts[videoId] = it }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            "" // gagal mencari (mis. jaringan): coba id sendiri, dan cari lagi lain kali
+        }
+        val stream = if (alt.isNotEmpty()) {
+            try {
+                innerTube.resolveStream(alt, quality(), video = true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                innerTube.resolveStream(videoId, quality(), video = true)
+            }
+        } else {
+            innerTube.resolveStream(videoId, quality(), video = true)
+        }
+        return stream.also { videoCache[videoId] = it }
     }
 
     fun invalidateVideo(videoId: String) {

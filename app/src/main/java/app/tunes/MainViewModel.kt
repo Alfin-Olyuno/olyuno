@@ -392,15 +392,17 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                     RecognizeState.NotFound
                 } else {
                     val songs = try {
-                        innerTube.search("${track.title} ${track.artist}".trim())
+                        innerTube.searchTyped("${track.title} ${track.artist}".trim())
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         emptyList()
                     }
-                    val ranked = songs.map {
-                        it to app.tunes.recognize.MatchScore.score(track.title, track.artist, it.title, it.artist)
-                    }.sortedByDescending { it.second }.take(5)
+                    // Judul yang sama sering muncul dua kali: trek album (sampul album, seperti yang dikenali) dan klip
+                    // videonya. Klip diberi pengurang 6 poin saat mengurutkan supaya trek album menang kalau skornya seri.
+                    val ranked = songs.map { (s, video) ->
+                        Triple(s, app.tunes.recognize.MatchScore.score(track.title, track.artist, s.title, s.artist), video)
+                    }.sortedByDescending { it.second - if (it.third) 6 else 0 }.take(5).map { it.first to it.second }
                     RecognizeState.Found(track, ranked.map { it.first }, ranked.map { it.second })
                 }
             } catch (e: CancellationException) {
@@ -2782,8 +2784,8 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     fun videoDataSourceFactory() = container.caches.videoFactory()
 
     /** Cek dulu apakah lagu punya video sebelum layout berubah. Hasil stream disimpan di cache untuk pemutar video. */
-    suspend fun checkVideo(videoId: String): app.tunes.innertube.VideoCheck = try {
-        container.streamResolver.resolveVideo(videoId)
+    suspend fun checkVideo(videoId: String, hint: app.tunes.innertube.VideoHint? = null): app.tunes.innertube.VideoCheck = try {
+        container.streamResolver.resolveVideo(videoId, hint)
         app.tunes.innertube.VideoCheck.Available
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e

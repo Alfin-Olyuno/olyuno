@@ -652,8 +652,8 @@ private fun RatioChip(r: VideoRatio, selected: Boolean, modifier: Modifier, onCl
         modifier
             .softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(16.dp), onClick = onClick)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) accent.copy(alpha = 0.18f) else solidFill())
-            .border(BorderStroke(1.5.dp, if (selected) accent else Color.Transparent), RoundedCornerShape(16.dp))
+            .background(if (selected) accent.copy(alpha = 0.18f) else (pureColor() ?: solidFill()))
+            .border(BorderStroke(1.5.dp, if (selected) accent else (pureEdgeColor() ?: Color.Transparent)), RoundedCornerShape(16.dp))
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -673,7 +673,8 @@ private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> U
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+            .background(pureColor() ?: MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+            .pureEdge(RoundedCornerShape(12.dp))
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
