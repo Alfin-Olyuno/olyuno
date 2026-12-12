@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ProvideTextStyle
 import app.tunes.OlyunoApp
+import app.tunes.player.ChunkedYoutubeDataSource
 import app.tunes.innertube.SongItem
 import app.tunes.i18n.t
 import app.tunes.innertube.isLocal
