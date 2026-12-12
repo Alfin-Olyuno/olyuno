@@ -79,11 +79,15 @@ internal fun PosterSaveSheet(
     val ratio = state.format.ratio
     val h = if (live) Math.round(w / ratio / 2f) * 2 else Math.round(w / ratio)
     val song = if (live && sound) songs.getOrNull(songI) else null
-    val maxStart = ((song?.durationSec ?: 0) - durList[durI]).coerceAtLeast(0)
+    // durI == durList.size berarti sepanjang lagu (butuh lagu yang durasinya diketahui)
+    val songSec = song?.durationSec ?: 0
+    val full = durI == durList.size && songSec > 0
+    val secs = if (full) songSec.coerceAtMost(LIVE_FULL_MAX_SEC) else durList[durI.coerceAtMost(durList.lastIndex)]
+    val maxStart = if (full) 0 else (songSec - secs).coerceAtLeast(0)
     val startSec = start.coerceAtMost(maxStart)
     val info = if (!live) "$w × $h px · " + (if (jpg) "JPG" else "PNG") else {
-        val mb = (liveBitrate(w, h, fpsList[fpsI], qualI) / 8.0 * durList[durI] + (if (song != null) 16_000.0 * durList[durI] else 0.0)) / 1_000_000.0
-        "$w × $h px · ${fpsList[fpsI]} fps · ${durList[durI]} " + t("dtk") + " · ± " + Math.max(1, Math.round(mb)) + " MB"
+        val mb = (liveFileBitrate(w, h, fpsList[fpsI], qualI, full) / 8.0 * secs + (if (song != null) 16_000.0 * secs else 0.0)) / 1_000_000.0
+        "$w × $h px · ${fpsList[fpsI]} fps · $secs " + t("dtk") + " · ± " + Math.max(1, Math.round(mb)) + " MB"
     }
     val ratioLabel = when (state.format) { PosterFormat.Story -> t("9:16 Story"); PosterFormat.Feed -> t("4:5 Feed"); PosterFormat.Square -> t("1:1 Kotak") }
     if (!pickSong) ModalBottomSheet(
@@ -144,7 +148,8 @@ internal fun PosterSaveSheet(
                         }
                         SheetLabel(t("Durasi"))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            durList.forEachIndexed { i, v -> PosterChip("$v " + t("dtk"), durI == i) { durI = i } }
+                            durList.forEachIndexed { i, v -> PosterChip("$v " + t("dtk"), durI == i || (!full && i == durList.lastIndex && durI > i)) { durI = i } }
+                            if (songSec > 0) PosterChip(t("Sepanjang lagu"), full) { durI = durList.size }
                         }
                         SheetLabel(t("Kualitas video"))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -189,7 +194,7 @@ internal fun PosterSaveSheet(
                             .clip(RoundedCornerShape(24.dp))
                             .background(MaterialTheme.colorScheme.primary)
                             .softClickable(pressedScale = 0.98f) {
-                                if (live) onLive(PosterLiveOpts(w, fpsList[fpsI], durList[durI], qualI, song, startSec))
+                                if (live) onLive(PosterLiveOpts(w, fpsList[fpsI], secs, qualI, song, startSec, full))
                                 else onImage(PosterImageOpts(w, jpg, jq))
                             }
                             .padding(vertical = 14.dp),

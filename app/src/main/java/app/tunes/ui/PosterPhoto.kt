@@ -222,7 +222,7 @@ internal class PosterPhoto(val bitmap: Bitmap) {
     var cutJob: kotlinx.coroutines.Job? = null
     var s by mutableFloatStateOf(100f)
     /** Keburaman latar foto 0..100 (objek potongan tetap tajam) */
-    var blur by mutableFloatStateOf(18f)
+    var blur by mutableFloatStateOf(10f)
     /** Gelapkan latar foto 0..70 persen (objek potongan tidak ikut) */
     var dim by mutableFloatStateOf(0f)
     var bgX by mutableFloatStateOf(0f)

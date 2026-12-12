@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -121,7 +122,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
         Box(
             Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(8.dp),
             contentAlignment = Alignment.Center,
-        ) { PosterPreview(state, editing = true) }
+        ) { PosterPreview(state, editing = true, frozen = busy != 0) }
         val panelH = (LocalConfiguration.current.screenHeightDp * 0.4f).dp
         Column(
             Modifier
@@ -151,7 +152,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
                     .softClickable(pressedScale = 0.98f) { if (busy == 0 && state.photo?.cutting != true) naming = 1 }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
-            ) { PosterButtonLabel(busy == 1, t("Bagikan"), t("Menyiapkan…"), MaterialTheme.colorScheme.onSurface) }
+            ) { PosterButtonLabel(busy == 1, t("Bagikan"), t("Menyiapkan…"), MaterialTheme.colorScheme.onSurface, run.progress) }
             Box(
                 Modifier
                     .weight(1.4f)
@@ -160,7 +161,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
                     .softClickable(pressedScale = 0.98f) { if (busy == 0 && state.photo?.cutting != true) naming = 2 }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
-            ) { PosterButtonLabel(busy == 2, t("Simpan"), t("Menyimpan…"), MaterialTheme.colorScheme.onPrimary) }
+            ) { PosterButtonLabel(busy == 2, t("Simpan"), t("Menyimpan…"), MaterialTheme.colorScheme.onPrimary, run.progress) }
         }
     }
     // Modal progres di tengah layar: render Foto biasa/live dan potong foto
@@ -228,7 +229,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
             title = if (mode == 1) t("Bagikan sebagai") else t("Simpan sebagai"),
             options = listOf(
                 ChoiceOption(false, t("Foto biasa"), t("Gambar diam")),
-                ChoiceOption(true, t("Foto live"), t("Foto bergerak")),
+                ChoiceOption(true, t("Foto live"), t("Foto bergerak dengan kilau di kartu")),
             ),
             selected = null,
             onPick = { live -> cfg = mode to live; pending = 0 },
@@ -254,10 +255,12 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
 }
 
 @Composable
-private fun PosterButtonLabel(loading: Boolean, label: String, loadingLabel: String, color: androidx.compose.ui.graphics.Color) {
+private fun PosterButtonLabel(loading: Boolean, label: String, loadingLabel: String, color: androidx.compose.ui.graphics.Color, progress: Float = 0f) {
+    // Saat render tombol hanya menampilkan spinner dan persen progres, mis. "45%"
+    val shown by androidx.compose.animation.core.animateFloatAsState(progress.coerceIn(0f, 1f), label = "posterBtnProgress")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (loading) OlyunoSpinner(size = 18.dp, color = color)
-        Text(if (loading) loadingLabel else label, color = color, fontWeight = FontWeight.Bold)
+        Text(if (loading) (shown * 100f).roundToInt().coerceIn(0, 100).toString() + "%" else label, color = color, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -386,17 +389,18 @@ private fun rememberGrainBrush(): ShaderBrush = remember {
 
 /** Poster (rasio sesuai format) yang pas di area yang tersedia */
 @Composable
-internal fun PosterPreview(state: PosterState, editing: Boolean = false) {
+internal fun PosterPreview(state: PosterState, editing: Boolean = false, frozen: Boolean = false) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val r = state.format.ratio
         val w = if (maxWidth / maxHeight < r) maxWidth else maxHeight * r
         val h = w / r
-        PosterCanvas(state, w, h, editing)
+        PosterCanvas(state, w, h, editing, frozen = frozen)
     }
 }
 
 @Composable
-internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = false, export: PosterExport? = null) {
+/** [frozen]: animasi editor dihentikan selama render supaya tidak berebut tenaga dengan proses simpan */
+internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = false, export: PosterExport? = null, frozen: Boolean = false) {
     val grain = rememberGrainBrush()
     val density = LocalDensity.current
     val wPx = with(density) { w.toPx() }
@@ -430,7 +434,7 @@ internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = f
                     .then(if (editing) Modifier.cardGestures(state, c, wPx, hPx) else Modifier),
                 selected = editing && state.tab == 1 && state.sel === c,
                 artBitmap = export?.art?.get(c.song.thumbnail),
-                glow = export == null && state.animate,
+                glow = export == null && state.animate && !frozen,
                 lightPhase = export?.lightPhase,
                 bobIndex = ci,
                 sway = if (state.sway) state.swayStr / 50f else 0f,
@@ -477,52 +481,60 @@ private fun cardRy(c: PosterCard, sp: androidx.compose.runtime.State<Float>?, sw
     if (sp == null || sway <= 0f) return c.ry
     val tau2 = 2.0 * Math.PI
     val d2 = bobIndex * 0.1375 + 0.3
-    return c.ry + (SWAY_RY * sway * (Math.sin(tau2 * (sp.value * 2.0 + d2)) - Math.sin(tau2 * d2))).toFloat()
+    return c.ry + (SWAY_RY * sway * (Math.sin(tau2 * (sp.value * 1.0 + d2)) - Math.sin(tau2 * d2))).toFloat()
 }
 
 /** Kartu pemutar tanpa header dan ikon hati */
 @Composable
 internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modifier, selected: Boolean = false, artBitmap: Bitmap? = null, glow: Boolean = false, lightPhase: androidx.compose.runtime.State<Float>? = null, bobIndex: Int = 0, sway: Float = 0f) {
     val em = width / 21f
-    // Fase 0..1 per 12 detik: gerak kartu tiap 6 detik, merambat ke kanan menurut posisi kartu
+    // Fase 0..1 per 12 detik: gerak kartu tiap 12 detik, merambat ke kanan menurut posisi kartu
     val phaseT: androidx.compose.runtime.State<Float>? = when {
         lightPhase != null -> lightPhase
         glow -> rememberInfiniteTransition(label = "cardLight").animateFloat(0f, 1f, infiniteRepeatable(tween(12000, easing = LinearEasing)), label = "p")
         else -> null
     }
+    val glowT = if (c.light) phaseT else null
     val shape = RoundedCornerShape(em * (c.corner / 10f))
     val tint = c.tint
     val light = (c.color == Color(0xFFF2F2F2) || c.color == Color(0xFFE8E6DF)) && c.style != CardStyle.Glass
     val ink = if (light) Color.Black else Color.White
     val base: Modifier = when (c.style) {
-        CardStyle.Glass -> Modifier.background(tint.copy(alpha = c.opacity / 100f))
-        CardStyle.Solid -> Modifier.background(tint)
+        CardStyle.Glass -> {
+            val a = c.opacity / 100f
+            Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
+                lerp(tint, Color.White, 0.16f).copy(alpha = a), tint.copy(alpha = a), lerp(tint, Color.Black, 0.2f).copy(alpha = a),
+            )))
+        }
+        CardStyle.Solid -> Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
+            lerp(tint, Color.White, 0.1f), lerp(tint, Color.Black, 0.12f), lerp(tint, Color.Black, 0.3f),
+        )))
     }
     Column(
         modifier
             .onSizeChanged { c.wPx = it.width.toFloat(); c.hPx = it.height.toFloat() }
             .graphicsLayer {
                 rotationZ = c.rz
-                // Putar 3D pelan: ke kiri-kanan dan sedikit atas-bawah, satu putaran per 6 detik
+                // Putar 3D pelan: ke kiri-kanan dan sedikit atas-bawah, satu putaran per 12 detik
                 val sp = phaseT
                 if (sp != null && sway > 0f) {
                     val tau2 = 2.0 * Math.PI
                     val d2 = bobIndex * 0.1375 + 0.3
-                    rotationY = c.ry + (SWAY_RY * sway * (Math.sin(tau2 * (sp.value * 2.0 + d2)) - Math.sin(tau2 * d2))).toFloat()
-                    rotationX = c.rx + (SWAY_RX * sway * (Math.cos(tau2 * (sp.value * 2.0 + d2)) - Math.cos(tau2 * d2))).toFloat()
+                    rotationY = c.ry + (SWAY_RY * sway * (Math.sin(tau2 * (sp.value * 1.0 + d2)) - Math.sin(tau2 * d2))).toFloat()
+                    rotationX = c.rx + (SWAY_RX * sway * (Math.cos(tau2 * (sp.value * 1.0 + d2)) - Math.cos(tau2 * d2))).toFloat()
                 } else {
                     rotationX = c.rx
                     rotationY = c.ry
                 }
                 // Jarak kamera = 2,5 lebar kartu
                 cameraDistance = size.width * CARD_CAMERA_WIDTHS / 72f
-                // Naik turun satu putaran per 6 detik, jarak 8% lebar kartu, fase tiap kartu bergeser
+                // Naik turun satu putaran per 12 detik, jarak 8% lebar kartu, fase tiap kartu bergeser
                 val bt = phaseT
                 if (bt != null && c.bob) {
                     val d = bobIndex * 0.1375f
                     val tau = 2.0 * Math.PI
                     translationY = 0.04f * size.width *
-                        (Math.cos(tau * (bt.value * 2f + d)) - Math.cos(tau * d)).toFloat()
+                        (Math.cos(tau * (bt.value * 1f + d)) - Math.cos(tau * d)).toFloat()
                 }
             }
             .drawBehind {
@@ -552,13 +564,17 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
             .shadow(em * 3.6f * (c.shadowAmt / 50f), shape, ambientColor = Color.Black, spotColor = lerp(tint, Color.Black, 0.35f))
             .clip(shape)
             .then(base)
+            .then(if (c.shine) Modifier.cardShine(em, em * (c.corner / 10f), light) else Modifier)
+            .then(if (glowT != null) Modifier.cardLight { ((glowT.value * 3f - c.x / 100f * 0.225f) % 1f + 1f) % 1f } else Modifier)
             .padding(em * 1.35f),
     ) {
         // Isi kartu dibuat satu lapisan tekstur agar tidak digambar ulang tiap frame
         Column(Modifier.graphicsLayer { if (glow) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
         val coverR = em * (c.corner / 10f) * 0.55f
         val coverShape = RoundedCornerShape(coverR)
-        val coverMod = Modifier.fillMaxWidth().aspectRatio(1f).clip(coverShape)
+        val coverMod = Modifier.fillMaxWidth().aspectRatio(1f).let {
+            if (c.shine) it.shadow(em * 1.0f, coverShape).clip(coverShape).coverShine(coverR) else it.clip(coverShape)
+        }
         if (artBitmap != null) {
             Image(
                 bitmap = artBitmap.asImageBitmap(),
@@ -659,6 +675,8 @@ internal fun PosterPhotoLayer(bmp: Bitmap, p: PosterPhoto, pw: Float, ph: Float,
         contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
         colorFilter = if (dim > 0f) androidx.compose.ui.graphics.ColorFilter.tint(Color.Black.copy(alpha = dim), androidx.compose.ui.graphics.BlendMode.SrcOver) else null,
         modifier = Modifier
+            // TopStart tanpa batas: requiredSize tidak lagi memusatkan ulang (sebelumnya foto bergeser ke kiri dan sisi kanan hitam)
+            .wrapContentSize(Alignment.TopStart, unbounded = true)
             .offset { IntOffset((pw / 2f - dw / 2f + offPct / 100f * pw).roundToInt(), (ph - dh).roundToInt()) }
             .requiredSize(with(density) { dw.toDp() }, with(density) { dh.toDp() }),
     )

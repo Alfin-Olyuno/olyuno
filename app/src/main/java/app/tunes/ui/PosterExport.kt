@@ -40,6 +40,7 @@ import coil.Coil
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -54,11 +55,18 @@ internal enum class PosterSave { Gallery, AppFolder, Failed }
 internal class PosterImageOpts(val width: Int, val jpg: Boolean, val quality: Int)
 
 /** Pilihan Foto live: lebar video px, fps, durasi detik, kualitas 0..2, lagu dan detik mulainya */
-internal class PosterLiveOpts(val width: Int, val fps: Int, val seconds: Int, val quality: Int, val song: SongItem?, val startSec: Int)
+internal class PosterLiveOpts(val width: Int, val fps: Int, val seconds: Int, val quality: Int, val song: SongItem?, val startSec: Int, val full: Boolean = false)
 
 /** Bitrate video H.264 menurut ukuran, fps, dan kualitas */
 internal fun liveBitrate(w: Int, h: Int, fps: Int, quality: Int): Int =
     (w.toLong() * h * fps * doubleArrayOf(0.10, 0.20, 0.35)[quality.coerceIn(0, 2)]).toInt().coerceIn(1_000_000, 20_000_000)
+
+/** Batas Foto live sepanjang lagu */
+internal const val LIVE_FULL_MAX_SEC = 600
+
+/** Bitrate dibatasi 3 Mbps untuk sepanjang lagu supaya file tidak terlalu besar */
+internal fun liveFileBitrate(w: Int, h: Int, fps: Int, quality: Int, full: Boolean): Int =
+    liveBitrate(w, h, fps, quality).let { if (full) it.coerceAtMost(3_000_000) else it }
 
 /** Tata letak selalu dihitung di lebar 360 dp */
 private const val EXPORT_DP_W = 360f
@@ -193,6 +201,8 @@ internal suspend fun savePosterLive(
     val file = java.io.File(app.cacheDir, "olyuno-live-" + System.currentTimeMillis() + ".mp4")
     val fps = opts.fps
     val total = fps * opts.seconds
+    // Sepanjang lagu: cukup rekam satu putaran animasi, sisanya diulang dari hasil encode
+    val captured = if (opts.full) minOf(total, (fps * LIVE_LOOP_SEC).toInt()) else total
     val audio: AudioClip? = opts.song?.let { song ->
         withContext(Dispatchers.IO) { runCatching { readAudioClip(app, song, opts.startSec * 1_000_000L, opts.seconds * 1_000_000L) }.getOrNull() }
     }
@@ -207,28 +217,34 @@ internal suspend fun savePosterLive(
         var vh0 = Math.round(vw0 / state.format.ratio / 2f) * 2
         for (cand in listOf(opts.width, 1080, 720).distinct().filter { it <= opts.width }) {
             val ch = Math.round(cand / state.format.ratio / 2f) * 2
-            enc0 = withContext(Dispatchers.IO) { runCatching { LiveEncoder(file, cand, ch, fps, liveBitrate(cand, ch, fps, opts.quality), audio) }.getOrNull() }
+            enc0 = withContext(Dispatchers.IO) { runCatching { LiveEncoder(file, cand, ch, fps, liveFileBitrate(cand, ch, fps, opts.quality, opts.full), audio, opts.full) }.getOrNull() }
             if (enc0 != null) { vw0 = cand; vh0 = ch; break }
         }
         val enc = enc0 ?: return@withPosterLayer null
         val vw = vw0
         val vh = vh0
+        // Frame berikutnya diambil di layar sambil frame sebelumnya diperkecil dan di-encode di latar (tidak saling menunggu)
+        var pending: kotlinx.coroutines.Deferred<Unit>? = null
         try {
-            for (i in 0 until total) {
-                run?.waitIfPaused()
-                run?.progress = 0.1f + 0.8f * i / total
-                phase.floatValue = ((i / fps.toFloat()) % LIVE_LOOP_SEC) / LIVE_LOOP_SEC
-                delay(45)
-                val full = runCatching { layer.toImageBitmap().asAndroidBitmap() }.getOrNull() ?: throw java.io.IOException("capture")
-                withContext(Dispatchers.IO) {
-                    val small = if (full.width == vw && full.height == vh) full else Bitmap.createScaledBitmap(full, vw, vh, true)
-                    enc.add(small)
-                    if (small !== full) full.recycle()
-                    small.recycle()
+            kotlinx.coroutines.coroutineScope {
+                for (i in 0 until captured) {
+                    run?.waitIfPaused()
+                    run?.progress = 0.1f + 0.8f * i / captured
+                    phase.floatValue = ((i / fps.toFloat()) % LIVE_LOOP_SEC) / LIVE_LOOP_SEC
+                    delay(45)
+                    val full = runCatching { layer.toImageBitmap().asAndroidBitmap() }.getOrNull() ?: throw java.io.IOException("capture")
+                    pending?.await()
+                    pending = async(Dispatchers.IO) {
+                        val small = if (full.width == vw && full.height == vh) full else Bitmap.createScaledBitmap(full, vw, vh, true)
+                        enc.add(small)
+                        if (small !== full) full.recycle()
+                        small.recycle()
+                    }
                 }
+                pending?.await()
             }
             run?.progress = 0.92f
-            val done = withContext(Dispatchers.IO) { enc.finish() }
+            val done = withContext(Dispatchers.IO) { enc.finish(total) }
             if (!done) return@withPosterLayer null
         } catch (e: Exception) {
             withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { enc.abort() }
@@ -238,7 +254,7 @@ internal suspend fun savePosterLive(
         withContext(Dispatchers.IO) {
             val bos = java.io.ByteArrayOutputStream()
             still.compress(Bitmap.CompressFormat.JPEG, 95, bos)
-            motionPhotoBytes(bos.toByteArray(), file.readBytes())
+            bos.toByteArray()
         }
     } } catch (e: kotlinx.coroutines.CancellationException) {
         file.delete()
@@ -246,7 +262,7 @@ internal suspend fun savePosterLive(
     }
     val r = withContext(Dispatchers.IO) {
         try {
-            if (jpg == null) PosterSave.Failed else writePosterFile(app, jpg, "olyuno-live-" + System.currentTimeMillis(), "jpg", "image/jpeg")
+            if (jpg == null) PosterSave.Failed else writePosterFile(app, "olyuno-live-" + System.currentTimeMillis(), "jpg", "image/jpeg") { writeMotionPhoto(it, jpg, file) }
         } catch (e: Exception) {
             file.delete()
             throw e
@@ -450,21 +466,19 @@ private fun transcodeAudio(ex: android.media.MediaExtractor, startUs: Long, durU
 }
 
 /** Sisipkan XMP Motion Photo setelah penanda SOI JPEG */
-private fun motionPhotoBytes(jpeg: ByteArray, mp4: ByteArray): ByteArray {
-    val xmp = """<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Olyuno"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:GCamera="http://ns.google.com/photos/1.0/camera/" xmlns:Container="http://ns.google.com/photos/1.0/container/" xmlns:Item="http://ns.google.com/photos/1.0/container/item/" GCamera:MotionPhoto="1" GCamera:MotionPhotoVersion="1" GCamera:MotionPhotoPresentationTimestampUs="0"><Container:Directory><rdf:Seq><rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="image/jpeg" Item:Semantic="Primary" Item:Length="0" Item:Padding="0"/></rdf:li><rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="video/mp4" Item:Semantic="MotionPhoto" Item:Length="${mp4.size}" Item:Padding="0"/></rdf:li></rdf:Seq></Container:Directory></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>"""
+private fun writeMotionPhoto(out: java.io.OutputStream, jpeg: ByteArray, mp4: java.io.File) {
+    val xmp = """<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Olyuno"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:GCamera="http://ns.google.com/photos/1.0/camera/" xmlns:Container="http://ns.google.com/photos/1.0/container/" xmlns:Item="http://ns.google.com/photos/1.0/container/item/" GCamera:MotionPhoto="1" GCamera:MotionPhotoVersion="1" GCamera:MotionPhotoPresentationTimestampUs="0"><Container:Directory><rdf:Seq><rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="image/jpeg" Item:Semantic="Primary" Item:Length="0" Item:Padding="0"/></rdf:li><rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="video/mp4" Item:Semantic="MotionPhoto" Item:Length="${mp4.length()}" Item:Padding="0"/></rdf:li></rdf:Seq></Container:Directory></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>"""
     val head = "http://ns.adobe.com/xap/1.0/\u0000".toByteArray(Charsets.ISO_8859_1) + xmp.toByteArray(Charsets.UTF_8)
     val len = head.size + 2
-    val out = java.io.ByteArrayOutputStream(jpeg.size + len + mp4.size + 4)
     out.write(jpeg, 0, 2) // FF D8
     out.write(0xFF); out.write(0xE1); out.write(len shr 8); out.write(len and 0xFF)
     out.write(head)
     out.write(jpeg, 2, jpeg.size - 2)
-    out.write(mp4)
-    return out.toByteArray()
+    mp4.inputStream().use { it.copyTo(out) }
 }
 
 /** Penyandi H.264 dengan input Surface */
-private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: Int, bitrate: Int, private val audio: AudioClip?) {
+private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: Int, bitrate: Int, private val audio: AudioClip?, private val keep: Boolean) {
     private val codec = android.media.MediaCodec.createEncoderByType("video/avc")
     private val surface: android.view.Surface = try {
         val fmt = android.media.MediaFormat.createVideoFormat("video/avc", w, h).apply {
@@ -486,6 +500,8 @@ private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: I
     private var track = -1
     private var audioTrack = -1
     private var frames = 0
+    /** Frame hasil encode (data, flag) untuk diulang */
+    private val kept = ArrayList<Pair<ByteArray, Int>>()
 
     fun add(bmp: Bitmap) {
         val c = surface.lockHardwareCanvas()
@@ -493,10 +509,11 @@ private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: I
         drain(false)
     }
 
-    fun finish(): Boolean {
+    fun finish(total: Int): Boolean {
         return try {
             codec.signalEndOfInputStream()
             drain(true)
+            repeatKept(total)
             writeAudio()
             release(true)
             track >= 0 && frames > 0
@@ -507,6 +524,20 @@ private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: I
     }
 
     fun abort() = release(false)
+
+    /** Ulangi putaran yang sudah di-encode sampai [total] frame; tiap putaran mulai dari keyframe */
+    private fun repeatKept(total: Int) {
+        if (kept.isEmpty()) return
+        val bi = android.media.MediaCodec.BufferInfo()
+        while (frames < total) {
+            val (data, flags) = kept[frames % kept.size]
+            val pts = frames * 1_000_000L / fps
+            bi.set(0, data.size, pts, flags)
+            muxer.writeSampleData(track, java.nio.ByteBuffer.wrap(data), bi)
+            writeAudioUpTo(pts)
+            frames++
+        }
+    }
 
     private fun drain(end: Boolean) {
         var idle = 0
@@ -523,6 +554,11 @@ private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: I
                         frames++
                         buf.position(info.offset); buf.limit(info.offset + info.size)
                         muxer.writeSampleData(track, buf, info)
+                        if (keep) {
+                            val data = ByteArray(info.size)
+                            buf.position(info.offset); buf.get(data)
+                            kept.add(data to (info.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv()))
+                        }
                         writeAudioUpTo(info.presentationTimeUs)
                     }
                     val eos = info.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
@@ -566,11 +602,11 @@ private fun writePosterImage(app: Context, bmp: Bitmap, opts: PosterImageOpts): 
     val bos = java.io.ByteArrayOutputStream()
     val ok = if (opts.jpg) bmp.compress(Bitmap.CompressFormat.JPEG, opts.quality.coerceIn(50, 100), bos) else bmp.compress(Bitmap.CompressFormat.PNG, 100, bos)
     if (!ok) return PosterSave.Failed
-    return writePosterFile(app, bos.toByteArray(), "olyuno-poster-" + System.currentTimeMillis(), if (opts.jpg) "jpg" else "png", if (opts.jpg) "image/jpeg" else "image/png")
+    return writePosterFile(app, "olyuno-poster-" + System.currentTimeMillis(), if (opts.jpg) "jpg" else "png", if (opts.jpg) "image/jpeg" else "image/png") { it.write(bos.toByteArray()) }
 }
 
-/** Simpan [bytes] ke Galeri atau folder aplikasi */
-private fun writePosterFile(app: Context, bytes: ByteArray, name: String, ext: String, mime: String): PosterSave {
+/** Simpan file ke Galeri atau folder aplikasi, isinya ditulis oleh [write] */
+private fun writePosterFile(app: Context, name: String, ext: String, mime: String, write: (java.io.OutputStream) -> Unit): PosterSave {
     return try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = app.contentResolver
@@ -582,7 +618,7 @@ private fun writePosterFile(app: Context, bytes: ByteArray, name: String, ext: S
             }
             val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return PosterSave.Failed
             try {
-                val ok = resolver.openOutputStream(uri)?.use { it.write(bytes); true } ?: false
+                val ok = resolver.openOutputStream(uri)?.use { write(it); true } ?: false
                 if (!ok) throw java.io.IOException("write")
                 values.clear()
                 values.put(MediaStore.Images.Media.IS_PENDING, 0)
@@ -595,7 +631,7 @@ private fun writePosterFile(app: Context, bytes: ByteArray, name: String, ext: S
             }
         } else {
             val dir = java.io.File(app.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: app.filesDir, "Olyuno").apply { mkdirs() }
-            java.io.File(dir, "$name.$ext").outputStream().use { it.write(bytes) }
+            java.io.File(dir, "$name.$ext").outputStream().use { write(it) }
             PosterSave.AppFolder
         }
     } catch (e: Exception) {

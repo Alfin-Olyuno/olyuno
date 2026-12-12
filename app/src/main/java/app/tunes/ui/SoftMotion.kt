@@ -47,6 +47,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 
+/** Skala tekan otomatis: mengecil sekitar 10dp, dibatasi 0,94..0,985 (tombol kecil lebih terasa, baris lebar tetap halus) */
+internal fun autoPressScale(w: Float, h: Float, density: Float): Float {
+    val m = maxOf(w, h)
+    if (m <= 0f) return 1f
+    return (1f - 10f * density / m).coerceIn(0.94f, 0.985f)
+}
+
 /** clickable dengan umpan tekan lembut */
 @Composable
 fun Modifier.softClickable(
@@ -68,8 +75,8 @@ fun Modifier.softClickable(
         animationSpec = if (pressed) tween(70) else tween(320, easing = FastOutSlowInEasing),
         label = "softPressGlow",
     )
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) pressedScale else 1f,
+    val press by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
         animationSpec = if (pressed) tween(90, easing = FastOutSlowInEasing)
         else spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
         label = "softPressScale",
@@ -77,6 +84,9 @@ fun Modifier.softClickable(
     return this
         .clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = guarded)
         .graphicsLayer {
+            // pressedScale 1 (bawaan) = skala otomatis menurut ukuran, supaya semua tombol terasa tertekan
+            val target = if (pressedScale < 1f) pressedScale else autoPressScale(size.width, size.height, density)
+            val scale = 1f - (1f - target) * press
             scaleX = scale
             scaleY = scale
         }
@@ -108,8 +118,8 @@ fun Modifier.softCombinedClickable(
         animationSpec = if (pressed) tween(70) else tween(320, easing = FastOutSlowInEasing),
         label = "softPressGlow",
     )
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) pressedScale else 1f,
+    val press by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
         animationSpec = if (pressed) tween(90, easing = FastOutSlowInEasing)
         else spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
         label = "softPressScale",
@@ -117,6 +127,9 @@ fun Modifier.softCombinedClickable(
     return this
         .combinedClickable(interactionSource = source, indication = null, enabled = enabled, onLongClick = onLongClick, onClick = onClick)
         .graphicsLayer {
+            // pressedScale 1 (bawaan) = skala otomatis menurut ukuran, supaya semua tombol terasa tertekan
+            val target = if (pressedScale < 1f) pressedScale else autoPressScale(size.width, size.height, density)
+            val scale = 1f - (1f - target) * press
             scaleX = scale
             scaleY = scale
         }

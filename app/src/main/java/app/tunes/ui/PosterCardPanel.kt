@@ -139,6 +139,8 @@ internal fun PosterTabCard(state: PosterState) {
     PosterSwitchRow(t("Progress dan waktu"), c.showProgress) { c.showProgress = it }
     PosterSwitchRow(t("Tombol kontrol"), c.showControls) { c.showControls = it }
     PosterSwitchRow(t("Ikon hati"), c.showHeart) { c.showHeart = it }
+    PosterSwitchRow(t("Kilau dan titik terang"), c.shine) { c.shine = it }
+    PosterSwitchRow(t("Cahaya menyapu"), c.light) { c.light = it }
     PosterSwitchRow(t("Kartu naik turun"), c.bob) { c.bob = it }
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -146,7 +148,7 @@ internal fun PosterTabCard(state: PosterState) {
         PosterChip(t("Gaya ke semua"), false) {
             state.cards.forEach { x ->
                 x.style = c.style; x.opacity = c.opacity; x.color = c.color; x.corner = c.corner
-                x.showProgress = c.showProgress; x.showControls = c.showControls; x.showHeart = c.showHeart; x.bob = c.bob
+                x.showProgress = c.showProgress; x.showControls = c.showControls; x.showHeart = c.showHeart; x.bob = c.bob; x.shine = c.shine; x.light = c.light
                 x.shadowAmt = c.shadowAmt
             }
             SystemToast.show(appliedMsg)

@@ -50,6 +50,10 @@ internal class PosterCard(val song: SongItem) {
     var showHeart by mutableStateOf(true)
     /** Kartu melayang naik turun pelan, tampil di editor dan masuk ke video Foto live */
     var bob by mutableStateOf(true)
+    /** Kilap dan titik terang */
+    var shine by mutableStateOf(true)
+    /** Cahaya menyapu */
+    var light by mutableStateOf(true)
     /** Kekuatan bayangan 0..100 */
     var shadowAmt by mutableIntStateOf(50)
 
