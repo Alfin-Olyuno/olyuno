@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -97,7 +98,7 @@ internal fun IslandPreviewDialog(
     val look = remember(style, color, custom, dark, corner) { islandLook(style, color, custom, dark, true, corner) }
 
     // Pratinjau selalu memakai lagu contoh (judul tetap + sampul buatan sendiri), bukan lagu yang sedang diputar.
-    val palette = remember { SongPalette(top = Color(0xFF6A3FB5), bottom = Color(0xFF1B1038), accent = Color(0xFFFF9BD0)) }
+    val palette = remember { SongPalette(top = Color(0xFF5A5A62), bottom = Color(0xFF2A2A2F), accent = Color(0xFFF2F2F5)) }
     val (topInt, bottomInt) = remember(look, palette) { islandBackground(look, palette) }
     val raw = palette.accent
     val accent = if (look.lightSurface) androidx.compose.ui.graphics.lerp(raw, Color.Black, 0.5f) else raw
@@ -141,11 +142,11 @@ internal fun IslandPreviewDialog(
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
             StageLabel(t("Kartu kecil"))
             Spacer(Modifier.height(8.dp))
-            PreviewStage(Modifier.height(76.dp), glow = null, statusLine = true) { IslandMini(data) }
+            PreviewStage(Modifier.height(76.dp), dark = dark, glow = null, statusLine = true) { IslandMini(data) }
             Spacer(Modifier.height(18.dp))
             StageLabel(t("Kartu diperluas"))
             Spacer(Modifier.height(8.dp))
-            PreviewStage(Modifier, glow = data.accent, statusLine = false, extraV = bigExtra(data)) { IslandBig(data) }
+            PreviewStage(Modifier, dark = dark, glow = data.accent, statusLine = false, extraV = bigExtra(data)) { IslandBig(data) }
         }
     }
 }
@@ -194,6 +195,7 @@ private class PreviewData(
 @Composable
 private fun PreviewStage(
     modifier: Modifier,
+    dark: Boolean,
     glow: Color?,
     statusLine: Boolean,
     extraV: androidx.compose.ui.unit.Dp = 0.dp,
@@ -203,14 +205,14 @@ private fun PreviewStage(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF2A303D), Color(0xFF0E1015))))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp)),
+            .background(Brush.verticalGradient(if (dark) listOf(Color(0xFF3C3C41), Color(0xFF28282C)) else listOf(Color(0xFFE6E6EB), Color(0xFFD0D0D6))))
+            .border(1.dp, (if (dark) Color.White else Color.Black).copy(alpha = if (dark) 0.08f else 0.06f), RoundedCornerShape(20.dp)),
         contentAlignment = Alignment.Center,
     ) {
         if (glow != null) {
             Box(
                 Modifier.matchParentSize().background(
-                    Brush.radialGradient(listOf(glow.copy(alpha = 0.22f), Color.Transparent)),
+                    Brush.radialGradient(listOf(glow.copy(alpha = 0.05f), Color.Transparent)),
                 ),
             )
         }
@@ -226,6 +228,7 @@ private fun islandSurface(d: PreviewData, radiusDp: Float): Modifier {
     val shape = RoundedCornerShape(radiusDp.dp)
     return Modifier
         .alpha(d.opacity)
+        .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
         .clip(shape)
         .background(Brush.verticalGradient(listOf(d.top, d.bottom)))
         .border(1.dp, Color(d.look.stroke), shape)
@@ -362,13 +365,13 @@ private fun PreviewArt(d: PreviewData, sizeDp: Int, radiusDp: Int) {
         Modifier
             .size(sizeDp.dp)
             .clip(RoundedCornerShape(radiusDp.dp))
-            .background(Color(0xFF3A3A3F)),
+            .background(Brush.linearGradient(listOf(Color(0xFF55555C), Color(0xFF2E2E33)))),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             Icons.Rounded.MusicNote,
             contentDescription = null,
-            tint = Color.White,
+            tint = Color.White.copy(alpha = 0.9f),
             modifier = Modifier.size((sizeDp * 0.42f).dp),
         )
     }

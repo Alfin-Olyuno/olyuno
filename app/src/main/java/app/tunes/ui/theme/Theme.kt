@@ -75,10 +75,10 @@ private val DarkScheme = darkColorScheme(
     surfaceDim = Color(0xFF000000),
     surfaceBright = Color(0xFF2E2E2E),
     surfaceContainerLowest = Color(0xFF000000),
-    surfaceContainerLow = Color(0xFF181818),
+    surfaceContainerLow = Color(0xFF141414),
     surfaceContainer = Color(0xFF181818),
-    surfaceContainerHigh = Color(0xFF181818),
-    surfaceContainerHighest = Color(0xFF242424),
+    surfaceContainerHigh = Color(0xFF1F1F1F),
+    surfaceContainerHighest = Color(0xFF282828),
 )
 
 /**

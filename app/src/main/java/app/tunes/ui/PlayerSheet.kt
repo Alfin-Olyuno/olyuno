@@ -244,6 +244,23 @@ fun Modifier.playerStage(start: Float, len: Float = 0.2f, riseDp: Float = 0f, sl
     }
 }
 
+/** Jendela kemajuan layar pemutar tempat nama artis memudar (muncul setelah judul hampir sampai, hilang lebih dulu saat menutup). */
+const val ARTIST_FADE_START = 0.72f
+const val ARTIST_FADE_LEN = 0.23f
+
+/**
+ * Muncul atau hilang di tempat, tanpa bergeser dan tanpa berubah ukuran: transparansi mengikuti kemajuan layar pemutar
+ * antara [start] dan [start] + [len] dengan kurva halus (smoothstep). Dipakai nama artis di layar pemutar dan header lirik.
+ */
+@Composable
+fun Modifier.playerFade(start: Float, len: Float = 0.2f): Modifier {
+    val sheet = LocalPlayerSheet.current ?: return this
+    return graphicsLayer {
+        val x = sheet.stage(start, len)
+        alpha = x * x * (3f - 2f * x)
+    }
+}
+
 /** Bentuk sheet: persegi membulat yang tumbuh dari kotak pil pemutar mini ke seluruh layar. */
 private class MorphShape(val from: Rect, val e: Float, val radius: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {

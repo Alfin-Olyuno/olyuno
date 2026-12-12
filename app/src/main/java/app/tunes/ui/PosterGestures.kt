@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -40,10 +41,6 @@ import kotlin.math.sin
 
 /** Batas ukuran kartu (persen lebar poster 9:16). Ukuran terkecil = ukuran awal kartu ([PosterCard.w0]), tidak bisa lebih kecil (r131). */
 internal const val CARD_W_MAX = 90f
-
-/** Batas ukuran foto (persen lebar poster). */
-internal const val PHOTO_S_MIN = 10f
-internal const val PHOTO_S_MAX = 250f
 
 /** Lebar kartu = 9/16 x tinggi poster x w/100, jadi dalam persen lebar poster = 9/16 x w / (lebar:tinggi poster). */
 private const val CARD_K = 9f / 16f
@@ -99,22 +96,23 @@ internal fun Modifier.cardGestures(state: PosterState, c: PosterCard, pw: Float,
         }
     }
 
-/** Gestur satu jari di foto: seret = pindah. Menyentuh foto memilihnya dan membuka tab Poster. */
-internal fun Modifier.photoGestures(state: PosterState, p: PosterPhoto, pw: Float, ph: Float): Modifier =
-    pointerInput(p, pw, ph) {
+/**
+ * Geser editor: seret satu jari di area poster yang tidak dikenai kartu = menggeser foto kiri-kanan sesuai [PosterPhoto.pan]
+ * (latar foto dan objek potongan, atau salah satunya). Kartu menangani geserannya sendiri, jadi tidak ikut bergeser.
+ * Terkunci selama foto masih dipotong.
+ */
+internal fun Modifier.photoPan(state: PosterState, pw: Float, ph: Float): Modifier =
+    pointerInput(pw, ph) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
-            state.selPhoto = true
-            if (state.tab != 0) state.tab = 0
             do {
                 val ev = awaitPointerEvent()
-                val down = ev.changes.count { it.pressed }
-                if (down == 1) {
-                    val pan = ev.calculatePan()
-                    p.x = (p.x + pan.x / pw * 100f).coerceIn(-30f, 130f)
-                    p.y = (p.y + pan.y / ph * 100f).coerceIn(-30f, 130f)
+                val p = state.photo
+                if (p != null && !p.cutting && ev.changes.count { it.pressed } == 1) {
+                    // positionChange() bernilai nol bila gesernya sudah dipakai kartu.
+                    val dx = ev.changes.first().positionChange().x
+                    if (dx != 0f) p.panBy(dx / pw * 100f, pw, ph)
                 }
-                ev.changes.forEach { if (it.positionChanged()) it.consume() }
             } while (ev.changes.any { it.pressed })
         }
     }
@@ -156,17 +154,6 @@ internal fun Modifier.pinchGestures(state: PosterState, pw: Float, ph: Float): M
 /** Fungsi yang menerapkan (zoom, putaran derajat) sejak awal pinch ke item terpilih dan mengembalikan zoom yang berlaku. */
 private fun pinchTarget(state: PosterState, pw: Float, ph: Float): ((Float, Float) -> Float)? {
     val ratio = pw / ph
-    if (state.selPhoto) {
-        val p = state.photo ?: return null
-        val s0 = p.s
-        val r0 = p.rot
-        return { z, t ->
-            val s = (s0 * z).coerceIn(PHOTO_S_MIN, PHOTO_S_MAX)
-            p.s = s
-            p.rot = normRot(r0 + t)
-            s / s0
-        }
-    }
     val c = state.sel ?: return null
     val ctr = c.centerPct(ratio)
     val w0 = c.w
@@ -339,23 +326,4 @@ internal fun PosterHandles(c: PosterCard, pw: Float, ph: Float) {
         },
     )
     TransformHandles(c, pw, ph, target)
-}
-
-/** Handle putar dan ukuran untuk foto terpilih (titik tengah foto = [PosterPhoto.x], [PosterPhoto.y]). */
-@Composable
-internal fun PosterPhotoHandles(p: PosterPhoto, pw: Float, ph: Float) {
-    val target = HandleTarget(
-        center = { Offset(p.x / 100f * pw, p.y / 100f * ph) },
-        half = {
-            val w = pw * p.s / 100f
-            Offset(w / 2f, w * p.bitmap.height / p.bitmap.width / 2f)
-        },
-        angle = { p.rot },
-        setAngle = { p.rot = it },
-        startResize = {
-            val s0 = p.s
-            ({ f -> p.s = (s0 * f).coerceIn(PHOTO_S_MIN, PHOTO_S_MAX) })
-        },
-    )
-    TransformHandles(p, pw, ph, target)
 }

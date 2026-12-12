@@ -686,10 +686,10 @@ private fun PlayerPage(
                     .padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f).morphFromMini(MorphSlot.TITLE)) {
+                Column(Modifier.weight(1f)) {
                     Text(
                         song.title,
-                        modifier = Modifier.sharedText("title", sharedScope, visScope),
+                        modifier = Modifier.morphFromMini(MorphSlot.TITLE).sharedText("title", sharedScope, visScope),
                         style = MaterialTheme.typography.headlineSmall.copy(textMotion = androidx.compose.ui.text.style.TextMotion.Animated),
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
@@ -702,7 +702,8 @@ private fun PlayerPage(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         // Ketuk nama artis: tutup pemutar dan buka halaman artisnya.
-                        modifier = Modifier.sharedText("artist", sharedScope, visScope).softClickable(pressedScale = 0.98f, enabled = canOpenArtist(song)) {
+                        // Nama artis tidak ikut bergerak atau berubah ukuran: hanya memudar di tempatnya, setelah judul hampir sampai.
+                        modifier = Modifier.playerFade(ARTIST_FADE_START, ARTIST_FADE_LEN).sharedText("artist", sharedScope, visScope).softClickable(pressedScale = 0.98f, enabled = canOpenArtist(song)) {
                             vm.openArtist(leadArtist(song.artist))
                             onClose()
                         },
@@ -1236,12 +1237,11 @@ private fun LyricsPage(
                     Modifier
                         .weight(1f)
                         .padding(horizontal = 12.dp)
-                        .morphFromMini(MorphSlot.TITLE_L)
                         .alpha(chrome),
                 ) {
                     Text(
                         song.title,
-                        modifier = Modifier.sharedText("title", sharedScope, visScope),
+                        modifier = Modifier.morphFromMini(MorphSlot.TITLE_L).sharedText("title", sharedScope, visScope),
                         style = MaterialTheme.typography.titleMedium.copy(textMotion = androidx.compose.ui.text.style.TextMotion.Animated),
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -1253,7 +1253,7 @@ private fun LyricsPage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.sharedText("artist", sharedScope, visScope).softClickable(pressedScale = 0.98f, enabled = !immersive && canOpenArtist(song)) {
+                        modifier = Modifier.playerFade(ARTIST_FADE_START, ARTIST_FADE_LEN).sharedText("artist", sharedScope, visScope).softClickable(pressedScale = 0.98f, enabled = !immersive && canOpenArtist(song)) {
                             vm.openArtist(leadArtist(song.artist))
                             onClose()
                         },

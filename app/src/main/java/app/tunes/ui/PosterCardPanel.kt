@@ -129,13 +129,16 @@ internal fun PosterTabCard(state: PosterState) {
     PanelLabel(t("Posisi dan bentuk"))
     PosterSliderRow(t("Ukuran"), c.w, c.w0..maxOf(CARD_W_MAX, c.w0)) { c.resizeKeepCenter(it, state.format.ratio) }
     PosterSliderRow(t("Rotasi"), c.rz, -180f..180f) { c.rz = it.roundToInt().toFloat() }
-    PosterSliderRow(t("Miring 3D"), c.ry, -45f..45f) { c.ry = it.roundToInt().toFloat() }
+    PosterSliderRow(t("Miring kiri-kanan"), c.ry, -45f..45f) { c.ry = it.roundToInt().toFloat() }
+    PosterSliderRow(t("Miring atas-bawah"), c.rx, -45f..45f) { c.rx = it.roundToInt().toFloat() }
+    PosterSliderRow(t("Bayangan"), c.shadowAmt.toFloat(), 0f..100f) { c.shadowAmt = it.roundToInt() }
     PosterSliderRow(t("Sudut"), c.corner.toFloat(), 4f..36f) { c.corner = it.roundToInt() }
     PanelLabel(t("Tampilkan"))
     PosterSwitchRow(t("Progress dan waktu"), c.showProgress) { c.showProgress = it }
     PosterSwitchRow(t("Tombol kontrol"), c.showControls) { c.showControls = it }
     PosterSwitchRow(t("Ikon hati"), c.showHeart) { c.showHeart = it }
     PosterSwitchRow(t("Kilau dan titik terang"), c.shine) { c.shine = it }
+    PosterSwitchRow(t("Cahaya menyapu"), c.light) { c.light = it }
     PosterSwitchRow(t("Kartu naik turun"), c.bob) { c.bob = it }
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -144,6 +147,7 @@ internal fun PosterTabCard(state: PosterState) {
             state.cards.forEach { x ->
                 x.style = c.style; x.opacity = c.opacity; x.color = c.color; x.corner = c.corner
                 x.showProgress = c.showProgress; x.showControls = c.showControls; x.showHeart = c.showHeart; x.shine = c.shine; x.bob = c.bob
+                x.light = c.light; x.shadowAmt = c.shadowAmt
             }
             SystemToast.show(appliedMsg)
         }

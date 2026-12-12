@@ -30,6 +30,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ProvideTextStyle
+import app.tunes.OlyunoApp
+import app.tunes.innertube.SongItem
+import app.tunes.i18n.t
+import app.tunes.innertube.isLocal
 import coil.Coil
 import coil.request.ImageRequest
 import coil.request.SuccessResult
@@ -44,9 +48,18 @@ internal class PosterExport(val art: Map<String, Bitmap>, val photoComp: Bitmap?
 
 internal enum class PosterSave { Gallery, AppFolder, Failed }
 
-/** Lebar hasil simpan (px). Tinggi mengikuti format: Story 1080x1920, Feed 1080x1350, Kotak 1080x1080. */
-private const val EXPORT_W = 1080
-private const val EXPORT_DENSITY = 3f
+/** Pilihan Foto biasa: lebar px (tinggi mengikuti rasio), format PNG/JPG, kualitas JPG 50..100. */
+internal class PosterImageOpts(val width: Int, val jpg: Boolean, val quality: Int)
+
+/** Pilihan Foto live: lebar video px, fps, durasi detik, kualitas 0..2 (Hemat/Normal/Tinggi), lagu (null = tanpa suara) dan detik mulainya. */
+internal class PosterLiveOpts(val width: Int, val fps: Int, val seconds: Int, val quality: Int, val song: SongItem?, val startSec: Int)
+
+/** Bitrate video H.264 menurut ukuran, fps, dan kualitas (dibatasi 20 Mbps supaya file tidak membengkak). */
+internal fun liveBitrate(w: Int, h: Int, fps: Int, quality: Int): Int =
+    (w.toLong() * h * fps * doubleArrayOf(0.10, 0.20, 0.35)[quality.coerceIn(0, 2)]).toInt().coerceIn(1_000_000, 20_000_000)
+
+/** Tata letak selalu dihitung di lebar 360 dp; lebar hasil (px) diatur lewat kepadatan layar render. */
+private const val EXPORT_DP_W = 360f
 
 private fun Context.activity(): Activity? {
     var c: Context? = this
@@ -55,7 +68,7 @@ private fun Context.activity(): Activity? {
 }
 
 /**
- * Render poster ke PNG 1080 px lalu simpan ke Galeri (Pictures/Olyuno, Android 10+ tanpa izin).
+ * Render poster ke PNG/JPG (lebar sesuai pilihan) lalu simpan ke Galeri (Pictures/Olyuno, Android 10+ tanpa izin).
  * Android 9 ke bawah: disimpan di folder aplikasi (tanpa izin penyimpanan).
  */
 internal suspend fun savePosterPng(
@@ -65,9 +78,10 @@ internal suspend fun savePosterPng(
     typo: Typography,
     textStyle: TextStyle,
     name: String,
+    opts: PosterImageOpts,
 ): PosterSave {
-    val bmp = renderPosterBitmap(context, state, scheme, typo, textStyle) ?: return PosterSave.Failed
-    val r = withContext(Dispatchers.IO) { writePosterPng(context.applicationContext, bmp) }
+    val bmp = renderPosterBitmap(context, state, scheme, typo, textStyle, opts.width) ?: return PosterSave.Failed
+    val r = withContext(Dispatchers.IO) { writePosterImage(context.applicationContext, bmp, opts) }
     if (r != PosterSave.Failed) PosterGallery.add(context.applicationContext, name, bmp)
     return r
 }
@@ -78,7 +92,8 @@ private suspend fun renderPosterBitmap(
     scheme: ColorScheme,
     typo: Typography,
     textStyle: TextStyle,
-): Bitmap? = withPosterLayer(context, state, scheme, typo, textStyle, null) { captureLayer(it) }
+    width: Int,
+): Bitmap? = withPosterLayer(context, state, scheme, typo, textStyle, null, width) { captureLayer(it) }
 
 /** Ambil gambar dari layer (dicoba sampai 2 detik, karena layer baru terisi setelah bingkai pertama tergambar). */
 private suspend fun captureLayer(layer: GraphicsLayer): Bitmap? {
@@ -92,7 +107,7 @@ private suspend fun captureLayer(layer: GraphicsLayer): Bitmap? {
 }
 
 /**
- * Pasang poster ukuran asli (1080 px) di belakang isi layar, jalankan [block] dengan layer-nya, lalu lepas lagi.
+ * Pasang poster ukuran asli ([exportW] px) di belakang isi layar, jalankan [block] dengan layer-nya, lalu lepas lagi.
  * [phase] != null = cahaya kartu dikendalikan dari luar (0..1) untuk Foto live; null = tanpa cahaya (PNG).
  */
 private suspend fun <T> withPosterLayer(
@@ -102,6 +117,7 @@ private suspend fun <T> withPosterLayer(
     typo: Typography,
     textStyle: TextStyle,
     phase: androidx.compose.runtime.State<Float>?,
+    exportW: Int,
     block: suspend (GraphicsLayer) -> T?,
 ): T? {
     val activity = context.activity() ?: return null
@@ -113,18 +129,17 @@ private suspend fun <T> withPosterLayer(
         val req = ImageRequest.Builder(context).data(url).allowHardware(false).size(900).build()
         ((loader.execute(req) as? SuccessResult)?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let { art[url] = it }
     }
-    val photoComp = state.photo?.let { p ->
-        withContext(Dispatchers.Default) { renderPhotoComposite(p.bitmap, p.stroke, p.shadow) }
-    }
+    val photoComp: Bitmap? = null
     val ex = PosterExport(art, photoComp, phase)
-    val wDp = EXPORT_W / EXPORT_DENSITY
+    val density = exportW / EXPORT_DP_W
+    val wDp = EXPORT_DP_W
     val hDp = wDp / state.format.ratio
-    val hPx = Math.round(hDp * EXPORT_DENSITY)
+    val hPx = Math.round(hDp * density)
     val holder = arrayOfNulls<GraphicsLayer>(1)
     val ready = CompletableDeferred<Unit>()
     val view = ComposeView(activity).apply {
         setContent {
-            CompositionLocalProvider(LocalDensity provides Density(EXPORT_DENSITY, 1f)) {
+            CompositionLocalProvider(LocalDensity provides Density(density, 1f)) {
                 MaterialTheme(colorScheme = scheme, typography = typo) {
                     ProvideTextStyle(textStyle) {
                         val layer = rememberGraphicsLayer()
@@ -143,8 +158,8 @@ private suspend fun <T> withPosterLayer(
         }
     }
     val decor = activity.window.decorView as ViewGroup
-    // Di belakang isi layar (tidak terlihat), ukuran asli 1080 px supaya hasilnya tajam di perangkat apa pun.
-    decor.addView(view, 0, FrameLayout.LayoutParams(EXPORT_W, hPx))
+    // Di belakang isi layar (tidak terlihat), ukuran asli sesuai pilihan supaya hasilnya tajam di perangkat apa pun.
+    decor.addView(view, 0, FrameLayout.LayoutParams(exportW, hPx))
     try {
         withTimeoutOrNull(5000) { ready.await() } ?: return null
         val layer = holder[0] ?: return null
@@ -156,14 +171,11 @@ private suspend fun <T> withPosterLayer(
 
 // ---------- Foto live (r89): Motion Photo = JPEG + video MP4 pendek di belakangnya ----------
 
-/** Lebar video (px); tinggi mengikuti format dan selalu genap (720x1280, 720x900, 720x720). */
-private const val LIVE_W = 720
-private const val LIVE_FPS = 24
-/** Satu putaran cahaya = 4 detik, sama dengan tampilan editor, jadi video bisa diulang mulus. */
-private const val LIVE_FRAMES = 96
+/** Satu putaran cahaya = 4 detik, sama dengan tampilan editor, jadi video bisa diulang mulus (durasi 8/12 detik = 2/3 putaran). */
+private const val LIVE_LOOP_SEC = 4f
 
 /**
- * Render Foto live: gambar diam (tanpa cahaya) + video satu putaran cahaya, digabung jadi satu file JPEG Motion Photo
+ * Render Foto live: gambar diam (tanpa cahaya) + video cahaya berdurasi [PosterLiveOpts.seconds], digabung jadi satu file JPEG Motion Photo
  * (metadata XMP Google, video ditempel di akhir file). Muncul sebagai foto gerak di Google Foto dan galeri yang mendukung.
  */
 internal suspend fun savePosterLive(
@@ -173,26 +185,34 @@ internal suspend fun savePosterLive(
     typo: Typography,
     textStyle: TextStyle,
     name: String,
+    opts: PosterLiveOpts,
 ): PosterSave {
     var thumb: Bitmap? = null
     val phase = androidx.compose.runtime.mutableFloatStateOf(0.9f)
     val app = context.applicationContext
     val file = java.io.File(app.cacheDir, "olyuno-live-" + System.currentTimeMillis() + ".mp4")
-    val jpg: ByteArray? = withPosterLayer(context, state, scheme, typo, textStyle, phase) { layer ->
+    val fps = opts.fps
+    val total = fps * opts.seconds
+    val audio: AudioClip? = opts.song?.let { song ->
+        withContext(Dispatchers.IO) { runCatching { readAudioClip(app, song, opts.startSec * 1_000_000L, opts.seconds * 1_000_000L) }.getOrNull() }
+    }
+    if (opts.song != null && audio == null) SystemToast.show(t("Lagu tidak bisa diambil, disimpan tanpa suara."))
+    val jpg: ByteArray? = withPosterLayer(context, state, scheme, typo, textStyle, phase, opts.width) { layer ->
         val still = captureLayer(layer) ?: return@withPosterLayer null
         thumb = still
-        val vw = LIVE_W
+        val vw = opts.width
         val vh = Math.round(vw / state.format.ratio / 2f) * 2
-        val enc = withContext(Dispatchers.IO) { runCatching { LiveEncoder(file, vw, vh, LIVE_FPS) }.getOrNull() }
+        val enc = withContext(Dispatchers.IO) { runCatching { LiveEncoder(file, vw, vh, fps, liveBitrate(vw, vh, fps, opts.quality), audio) }.getOrNull() }
             ?: return@withPosterLayer null
         try {
-            for (i in 0 until LIVE_FRAMES) {
-                phase.floatValue = i / LIVE_FRAMES.toFloat()
+            for (i in 0 until total) {
+                phase.floatValue = ((i / fps.toFloat()) % LIVE_LOOP_SEC) / LIVE_LOOP_SEC
                 delay(45)
                 val full = runCatching { layer.toImageBitmap().asAndroidBitmap() }.getOrNull() ?: return@withPosterLayer null
                 withContext(Dispatchers.IO) {
-                    val small = Bitmap.createScaledBitmap(full, vw, vh, true)
+                    val small = if (full.width == vw && full.height == vh) full else Bitmap.createScaledBitmap(full, vw, vh, true)
                     enc.add(small)
+                    if (small !== full) full.recycle()
                     small.recycle()
                 }
             }
@@ -225,6 +245,151 @@ internal suspend fun savePosterLive(
     return r
 }
 
+// ---------- Suara Foto live: potongan lagu (dekode lalu AAC) yang ditempel ke video ----------
+
+private class AudioSample(val data: ByteArray, val ptsUs: Long)
+private class AudioClip(val format: android.media.MediaFormat, val samples: List<AudioSample>)
+
+/** Ambil potongan [durUs] mikrodetik dari lagu mulai [startUs], diubah ke AAC. Lagu perangkat dibaca langsung, lagu YouTube lewat stream-nya. */
+private suspend fun readAudioClip(app: Context, song: SongItem, startUs: Long, durUs: Long): AudioClip? {
+    val ex = android.media.MediaExtractor()
+    try {
+        if (song.isLocal) {
+            ex.setDataSource(app, android.net.Uri.parse("content://media/external/audio/media/" + song.videoId.substringAfter(':')), null)
+        } else {
+            val st = (app as OlyunoApp).container.streamResolver.resolve(song.videoId)
+            ex.setDataSource(st.url, mapOf("User-Agent" to st.userAgent))
+        }
+        return transcodeAudio(ex, startUs, durUs)
+    } finally {
+        runCatching { ex.release() }
+    }
+}
+
+private fun transcodeAudio(ex: android.media.MediaExtractor, startUs: Long, durUs: Long): AudioClip? {
+    var dec: android.media.MediaCodec? = null
+    var enc: android.media.MediaCodec? = null
+    try {
+        var idx = -1
+        for (i in 0 until ex.trackCount) if (ex.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME)?.startsWith("audio/") == true) { idx = i; break }
+        if (idx < 0) return null
+        val inFmt = ex.getTrackFormat(idx)
+        ex.selectTrack(idx)
+        ex.seekTo(startUs, android.media.MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        val endUs = startUs + durUs
+        val d = android.media.MediaCodec.createDecoderByType(inFmt.getString(android.media.MediaFormat.KEY_MIME)!!)
+        dec = d
+        d.configure(inFmt, null, null, 0)
+        d.start()
+        val di = android.media.MediaCodec.BufferInfo()
+        val ei = android.media.MediaCodec.BufferInfo()
+        val out = ArrayList<AudioSample>()
+        var outFmt: android.media.MediaFormat? = null
+        var rate = 44100
+        var ch = 2
+        var pcmBytes = 0L
+        var inDone = false
+        var decDone = false
+        var encEos = false
+        var encDone = false
+        fun drainEnc() {
+            val e = enc ?: return
+            while (true) {
+                val o = e.dequeueOutputBuffer(ei, 0)
+                if (o == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    outFmt = e.outputFormat
+                } else if (o >= 0) {
+                    val b = e.getOutputBuffer(o)
+                    if (b != null && ei.size > 0 && ei.flags and android.media.MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                        val bytes = ByteArray(ei.size)
+                        b.position(ei.offset); b.limit(ei.offset + ei.size); b.get(bytes)
+                        out.add(AudioSample(bytes, ei.presentationTimeUs))
+                    }
+                    if (ei.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) encDone = true
+                    e.releaseOutputBuffer(o, false)
+                    if (encDone) return
+                } else return
+            }
+        }
+        var guard = 0
+        while (!encDone && guard++ < 400_000) {
+            if (!inDone) {
+                val ii = d.dequeueInputBuffer(0)
+                if (ii >= 0) {
+                    val b = d.getInputBuffer(ii)!!
+                    val n = ex.readSampleData(b, 0)
+                    val t = ex.sampleTime
+                    if (n < 0 || t > endUs) {
+                        d.queueInputBuffer(ii, 0, 0, 0, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true
+                    } else {
+                        d.queueInputBuffer(ii, 0, n, t, 0); ex.advance()
+                    }
+                }
+            }
+            if (!decDone) {
+                val o = d.dequeueOutputBuffer(di, 5_000)
+                if (o == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    val f = d.outputFormat
+                    rate = f.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE)
+                    ch = f.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT).coerceIn(1, 2)
+                } else if (o >= 0) {
+                    if (enc == null) {
+                        val ef = android.media.MediaFormat.createAudioFormat(android.media.MediaFormat.MIMETYPE_AUDIO_AAC, rate, ch).apply {
+                            setInteger(android.media.MediaFormat.KEY_AAC_PROFILE, android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                            setInteger(android.media.MediaFormat.KEY_BIT_RATE, 128_000)
+                            setInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE, 65536)
+                        }
+                        val e = android.media.MediaCodec.createEncoderByType(android.media.MediaFormat.MIMETYPE_AUDIO_AAC)
+                        enc = e
+                        e.configure(ef, null, null, android.media.MediaCodec.CONFIGURE_FLAG_ENCODE)
+                        e.start()
+                    }
+                    val e = enc!!
+                    val pcm = d.getOutputBuffer(o)
+                    val frameBytes = 2 * ch
+                    var off = di.offset
+                    var left = di.size
+                    // Buang bagian sebelum detik mulai (seek jatuh di sinkron sebelumnya) dan batasi sepanjang durasi.
+                    if (di.presentationTimeUs < startUs) {
+                        val dropB = minOf(left, ((startUs - di.presentationTimeUs) * rate / 1_000_000L).toInt() * frameBytes)
+                        off += dropB; left -= dropB
+                    }
+                    val cap = (durUs * rate / 1_000_000L) * frameBytes
+                    if (pcmBytes + left > cap) left = maxOf(0L, cap - pcmBytes).toInt()
+                    while (pcm != null && left > 0) {
+                        val ib = e.dequeueInputBuffer(10_000)
+                        if (ib < 0) { drainEnc(); continue }
+                        val eb = e.getInputBuffer(ib)!!
+                        eb.clear()
+                        val n = minOf(left, eb.remaining())
+                        pcm.position(off); pcm.limit(off + n)
+                        eb.put(pcm)
+                        e.queueInputBuffer(ib, 0, n, pcmBytes / frameBytes * 1_000_000L / rate, 0)
+                        pcmBytes += n; off += n; left -= n
+                        drainEnc()
+                    }
+                    d.releaseOutputBuffer(o, false)
+                    if (di.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) decDone = true
+                }
+            }
+            if (decDone && !encEos) {
+                val e = enc ?: return null
+                val ib = e.dequeueInputBuffer(10_000)
+                if (ib >= 0) {
+                    e.queueInputBuffer(ib, 0, 0, pcmBytes / (2 * ch) * 1_000_000L / rate, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                    encEos = true
+                }
+            }
+            drainEnc()
+        }
+        val f = outFmt ?: return null
+        return if (out.isEmpty()) null else AudioClip(f, out)
+    } finally {
+        runCatching { dec?.stop() }; runCatching { dec?.release() }
+        runCatching { enc?.stop() }; runCatching { enc?.release() }
+    }
+}
+
 /** Sisipkan XMP Motion Photo setelah penanda SOI JPEG, lalu tempel video di akhir file. */
 private fun motionPhotoBytes(jpeg: ByteArray, mp4: ByteArray): ByteArray {
     val xmp = """<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Olyuno"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:GCamera="http://ns.google.com/photos/1.0/camera/" xmlns:Container="http://ns.google.com/photos/1.0/container/" xmlns:Item="http://ns.google.com/photos/1.0/container/item/" GCamera:MotionPhoto="1" GCamera:MotionPhotoVersion="1" GCamera:MotionPhotoPresentationTimestampUs="0"><Container:Directory><rdf:Seq><rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="image/jpeg" Item:Semantic="Primary" Item:Length="0" Item:Padding="0"/></rdf:li><rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="video/mp4" Item:Semantic="MotionPhoto" Item:Length="${mp4.size}" Item:Padding="0"/></rdf:li></rdf:Seq></Container:Directory></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>"""
@@ -243,18 +408,19 @@ private fun motionPhotoBytes(jpeg: ByteArray, mp4: ByteArray): ByteArray {
  * Penyandi H.264 dengan input Surface. Stempel waktu keluaran ditulis ulang dari nomor bingkai (1/[fps] detik),
  * karena menggambar ke Surface memakai jam sistem yang tidak rata.
  */
-private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: Int) {
+private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: Int, bitrate: Int, private val audio: AudioClip?) {
     private val codec = android.media.MediaCodec.createEncoderByType("video/avc")
     private val surface: android.view.Surface
     private val muxer = android.media.MediaMuxer(file.absolutePath, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     private val info = android.media.MediaCodec.BufferInfo()
     private var track = -1
+    private var audioTrack = -1
     private var frames = 0
 
     init {
         val fmt = android.media.MediaFormat.createVideoFormat("video/avc", w, h).apply {
             setInteger(android.media.MediaFormat.KEY_COLOR_FORMAT, android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(android.media.MediaFormat.KEY_BIT_RATE, 5_000_000)
+            setInteger(android.media.MediaFormat.KEY_BIT_RATE, bitrate)
             setInteger(android.media.MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(android.media.MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
@@ -273,6 +439,7 @@ private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: I
         return try {
             codec.signalEndOfInputStream()
             drain(true)
+            writeAudio()
             release(true)
             track >= 0 && frames > 0
         } catch (e: Exception) {
@@ -289,7 +456,7 @@ private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: I
             val i = codec.dequeueOutputBuffer(info, 10_000)
             when {
                 i == android.media.MediaCodec.INFO_TRY_AGAIN_LATER -> { if (!end || ++idle > 300) return }
-                i == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> { track = muxer.addTrack(codec.outputFormat); muxer.start() }
+                i == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> { track = muxer.addTrack(codec.outputFormat); if (audio != null) audioTrack = muxer.addTrack(audio.format); muxer.start() }
                 i >= 0 -> {
                     val buf = codec.getOutputBuffer(i)
                     val isConfig = info.flags and android.media.MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
@@ -307,6 +474,17 @@ private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: I
         }
     }
 
+    /** Suara ditulis setelah semua bingkai video; stempel waktunya sudah mulai dari 0 seperti video. */
+    private fun writeAudio() {
+        val a = audio ?: return
+        if (audioTrack < 0) return
+        val bi = android.media.MediaCodec.BufferInfo()
+        for (s in a.samples) {
+            bi.set(0, s.data.size, s.ptsUs, android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME)
+            muxer.writeSampleData(audioTrack, java.nio.ByteBuffer.wrap(s.data), bi)
+        }
+    }
+
     private fun release(ok: Boolean) {
         runCatching { codec.stop() }
         runCatching { codec.release() }
@@ -319,10 +497,11 @@ private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: I
 /** Uri PNG terakhir yang disimpan ke Galeri (dipakai tombol Bagikan). */
 internal var lastPosterUri: android.net.Uri? = null
 
-private fun writePosterPng(app: Context, bmp: Bitmap): PosterSave {
+private fun writePosterImage(app: Context, bmp: Bitmap, opts: PosterImageOpts): PosterSave {
     val bos = java.io.ByteArrayOutputStream()
-    if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, bos)) return PosterSave.Failed
-    return writePosterFile(app, bos.toByteArray(), "olyuno-poster-" + System.currentTimeMillis(), "png", "image/png")
+    val ok = if (opts.jpg) bmp.compress(Bitmap.CompressFormat.JPEG, opts.quality.coerceIn(50, 100), bos) else bmp.compress(Bitmap.CompressFormat.PNG, 100, bos)
+    if (!ok) return PosterSave.Failed
+    return writePosterFile(app, bos.toByteArray(), "olyuno-poster-" + System.currentTimeMillis(), if (opts.jpg) "jpg" else "png", if (opts.jpg) "image/jpeg" else "image/png")
 }
 
 /** Simpan [bytes] ke Galeri (Pictures/Olyuno, Android 10+) atau folder aplikasi (Android 9 ke bawah). */

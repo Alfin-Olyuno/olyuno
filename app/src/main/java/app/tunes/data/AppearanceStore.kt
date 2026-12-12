@@ -67,7 +67,7 @@ fun activeUiPreset(
 }
 
 /** Menyimpan pilihan Warna tampilan: mode (Putih / Hitam / Kustom) dan warna kustomnya. */
-class AppearanceStore(context: Context) {
+class AppearanceStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
 
     private val _mode = MutableStateFlow(readMode())
@@ -222,7 +222,18 @@ class AppearanceStore(context: Context) {
 
     /** Menerapkan satu Gaya UI sekaligus: kaca, font, kilau, aksen; warna hanya diubah kalau gayanya punya warna sendiri. */
     fun applyPreset(p: UiPreset) {
-        p.mode?.let { setMode(it) }
+        // Warna tampilan dipertahankan; hanya gaya yang butuh putih (Minimal Putih) yang mengubahnya, dan hanya
+        // kalau tampilan saat ini gelap (Hitam, atau Ikuti sistem saat sistem gelap). Ikuti sistem / Putih tidak diubah.
+        p.mode?.let { want ->
+            val sysDark = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            val m = _mode.value
+            val needChange = when (want) {
+                ColorMode.Light -> m == ColorMode.Dark || m == ColorMode.Custom || (m == ColorMode.System && sysDark)
+                else -> m != want
+            }
+            if (needChange) setMode(want)
+        }
         p.bg?.let { setCustom(it) }
         setAccent(p.accent)
         setStyle(p.style)

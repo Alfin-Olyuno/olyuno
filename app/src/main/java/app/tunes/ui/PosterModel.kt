@@ -51,6 +51,9 @@ internal class PosterCard(val song: SongItem) {
     var shine by mutableStateOf(true)
     /** Kartu melayang naik turun pelan (r90), tampil di editor dan masuk ke video Foto live. */
     var bob by mutableStateOf(true)
+    /** Cahaya menyapu dan kekuatan bayangan 0..100. Watermark Olyuno selalu tampil di kartu (tanpa pengaturan). */
+    var light by mutableStateOf(true)
+    var shadowAmt by mutableIntStateOf(50)
 
     /** Ukuran terukur (px, sebelum rotasi); dipakai untuk posisi handle putar/ukuran. */
     var wPx by mutableFloatStateOf(0f)
@@ -94,8 +97,13 @@ private fun gridPlaces(layout: PosterLayout, n: Int, ratio: Float): List<CardPla
                     x = (left + j * (cw + gx)) / ratio * 100f,
                     y = (gy + row * (ch + gy) + if (scatter && n > 1) d * 0.012f else 0f) * 100f,
                     rz = if (scatter) d * 4f else 0f,
-                    rx = if (scatter) 6f else 0f,
-                    ry = if (scatter && k > 1) -d * 8f else 0f,
+                    rx = if (scatter) 6f else 3f,
+                    // Kartu kiri menghadap ke kanan (ke tengah), kartu kanan ke kiri; yang di tengah lurus.
+                    ry = if (k > 1) when {
+                        j < (k - 1) / 2f -> if (scatter) -12f else -6f
+                        j > (k - 1) / 2f -> if (scatter) 12f else 6f
+                        else -> 0f
+                    } else 0f,
                     w = cw / (9f / 16f) * 100f,
                 ),
             )
@@ -105,21 +113,22 @@ private fun gridPlaces(layout: PosterLayout, n: Int, ratio: Float): List<CardPla
 }
 
 private fun storyPlaces(layout: PosterLayout, n: Int): List<CardPlace> = when (layout) {
-    // Urutan lagu: 1 kiri atas, 2 kanan atas, 3 kiri bawah, 4 kanan bawah, 5 tengah.
+    // Urutan lagu: 1 kiri atas, 2 kanan atas, 3 kiri bawah, 4 kanan bawah, 5 tengah (digambar paling atas, menimpa sudut kartu lain).
+    // Tengah lurus; empat sudut miring ringan dan menghadap ke tengah (putar Z, miring Y dan X).
     PosterLayout.Sebar -> when (n) {
-        1 -> listOf(f(32, 33, -3))
-        2 -> listOf(f(7, 12, -4, 10), f(57, 44, 4, -10))
-        3 -> listOf(f(6, 8, -4, 10), f(58, 12, 4, -10), f(22, 52, -2))
-        4 -> listOf(f(5, 8, -4, 10), f(59, 10, 4, -10), f(6, 53, -3, 10), f(58, 55, 3, -10))
-        else -> listOf(f(4, 5, -4, 10), f(60, 7, 4, -10), f(4, 60, -3, 10), f(60, 62, 3, -10), f(32, 32, 0))
-    }.map { it.copy(rx = 6f) }
+        1 -> listOf(f(32, 28))
+        2 -> listOf(f(5, 12, -4, -12), f(59, 46, 5, 12))
+        3 -> listOf(f(4, 9, -4, -12), f(61, 7, 5, 12), f(32, 50))
+        4 -> listOf(f(4, 9, -4, -12), f(61, 7, 5, 12), f(3, 58, 6, -12), f(63, 53, -5, 12))
+        else -> listOf(f(4, 9, -4, -12), f(61, 7, 5, 12), f(3, 58, 6, -12), f(63, 53, -5, 12), f(32, 28))
+    }.map { it.copy(rx = if (it.ry == 0f) 3f else 6f) }
     PosterLayout.Rapi -> when (n) {
         1 -> listOf(f(32, 34))
         2 -> listOf(f(32, 12), f(32, 50))
-        3 -> listOf(f(8, 8), f(56, 8), f(32, 48))
-        4 -> listOf(f(8, 10), f(56, 10), f(8, 50), f(56, 50))
-        else -> listOf(f(6, 5), f(58, 5), f(6, 59), f(58, 59), f(32, 32))
-    }
+        3 -> listOf(f(8, 8, 0, -8), f(56, 8, 0, 8), f(32, 48))
+        4 -> listOf(f(8, 10, 0, -8), f(56, 10, 0, 8), f(8, 50, 0, -8), f(56, 50, 0, 8))
+        else -> listOf(f(6, 5, 0, -8), f(58, 5, 0, 8), f(6, 59, 0, -8), f(58, 59, 0, 8), f(32, 32))
+    }.map { it.copy(rx = 3f) }
 }
 
 private fun f(x: Int, y: Int, rz: Int = 0, ry: Int = 0) = CardPlace(x.toFloat(), y.toFloat(), rz.toFloat(), 0f, ry.toFloat())
@@ -147,6 +156,11 @@ internal class PosterState {
     /** Foto opsional (tab Foto); [selPhoto] = foto yang sedang dipilih, bukan kartu. [busy] = sedang memotong latar. */
     var photo by mutableStateOf<PosterPhoto?>(null)
     var selPhoto by mutableStateOf(false)
+    /** Putar 3D pelan (editor dan Foto live): nyala/mati dan kekuatannya 0..100. */
+    var sway by mutableStateOf(true)
+    var swayStr by mutableIntStateOf(50)
+    /** Animasi di editor (cahaya, naik turun, putar 3D). Mati = pratinjau diam. */
+    var animate by mutableStateOf(true)
     var busy by mutableStateOf(false)
     /** Mode geser: false = Pindah, true = Miring 3D. */
     var tilt by mutableStateOf(false)
@@ -158,6 +172,9 @@ internal class PosterState {
         sel = null
         photo = null
         selPhoto = false
+        sway = true
+        swayStr = 50
+        animate = true
         busy = false
         layout = PosterLayout.Sebar
         format = PosterFormat.Story

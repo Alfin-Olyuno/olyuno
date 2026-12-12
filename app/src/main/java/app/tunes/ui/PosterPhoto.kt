@@ -24,6 +24,8 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -35,22 +37,65 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Foto opsional di poster. [s] = lebar foto (persen lebar poster), [x]/[y] = titik tengah (persen). Batas bawah ukuran = [s0]. */
-internal class PosterPhoto(val bitmap: Bitmap) {
-    var x by mutableFloatStateOf(60f)
-    var y by mutableFloatStateOf(55f)
-    var s by mutableFloatStateOf(80f)
-    var s0 by mutableFloatStateOf(80f)
-    var rot by mutableFloatStateOf(0f)
-    var flip by mutableStateOf(false)
-    /** Garis tepi putih 0..8 dan bayangan 0..30 (relatif ke lebar foto, jadi sama di preview dan hasil simpan). */
-    var stroke by mutableFloatStateOf(0f)
-    var shadow by mutableFloatStateOf(14f)
-    var behind by mutableStateOf(false)
+/** Bitmap yang diburamkan: diperkecil lalu dibesarkan bertahap dengan filter bilinear (jalan di semua versi Android, ikut tersimpan di hasil). */
+internal fun blurBitmap(src: Bitmap, amount: Float): Bitmap {
+    if (amount <= 0f) return src
+    val f = 1f + amount / 100f * 8f
+    val w = maxOf(8, (src.width / f).toInt())
+    val h = maxOf(8, (src.height / f).toInt())
+    var cur = Bitmap.createScaledBitmap(src, w, h, true)
+    val mid = Bitmap.createScaledBitmap(cur, (w + src.width) / 2, (h + src.height) / 2, true)
+    cur = Bitmap.createScaledBitmap(mid, src.width, src.height, true)
+    return cur
 }
 
-/** Hasil [loadPosterPhoto]: foto sudah dipotong latarnya, atau dipakai apa adanya bila pemotongan gagal ([cut] false). */
-internal class PhotoLoad(val bitmap: Bitmap, val cut: Boolean)
+/** Bagian foto yang ikut bergeser saat editor digeser: keduanya, hanya latar foto, atau hanya objek potongan. */
+internal enum class PhotoPan { All, Bg, Fg }
+
+/**
+ * Foto opsional di poster. [bitmap] = foto utuh (latarnya tetap ada) dan jadi lapisan di belakang kartu; [cut] = objek hasil potong
+ * (ukuran sama dengan [bitmap]) yang digambar paling depan. [s] = zoom (persen, 100 = pas menutup poster). [bgX]/[fgX] = geseran
+ * kiri-kanan (persen lebar poster). Foto tidak bisa digeser sendiri; yang digeser adalah editornya ([photoPan]).
+ */
+internal class PosterPhoto(val bitmap: Bitmap) {
+    var cut by mutableStateOf<Bitmap?>(null)
+    var cutting by mutableStateOf(true)
+    var progress by mutableFloatStateOf(0f)
+    var s by mutableFloatStateOf(130f)
+    /** Keburaman latar foto 0..100 (objek potongan tetap tajam). */
+    var blur by mutableFloatStateOf(18f)
+    /** Gelapkan latar foto 0..70 persen (objek potongan tidak ikut). */
+    var dim by mutableFloatStateOf(0f)
+    var bgX by mutableFloatStateOf(0f)
+    var fgX by mutableFloatStateOf(0f)
+    var pan by mutableStateOf(PhotoPan.All)
+
+    private fun cover(pw: Float, ph: Float) = maxOf(pw / bitmap.width, ph / bitmap.height) * s / 100f
+
+    /** Batas geser latar foto (persen lebar poster) supaya tepi foto tidak terbuka. */
+    fun bgLimit(pw: Float, ph: Float): Float = maxOf(0f, (bitmap.width * cover(pw, ph) - pw) / 2f / pw * 100f)
+    fun bgOffset(pw: Float, ph: Float): Float = bgX.coerceIn(-bgLimit(pw, ph), bgLimit(pw, ph))
+    fun fgOffset(): Float = fgX.coerceIn(-FG_LIMIT, FG_LIMIT)
+
+    /** Geser editor sebesar [dx] persen lebar poster sesuai [pan]. */
+    fun panBy(dx: Float, pw: Float, ph: Float) {
+        val lim = bgLimit(pw, ph)
+        when (pan) {
+            PhotoPan.All -> {
+                val nb = (bgOffset(pw, ph) + dx).coerceIn(-lim, lim)
+                val moved = nb - bgOffset(pw, ph)
+                bgX = nb
+                fgX = (fgOffset() + moved).coerceIn(-FG_LIMIT, FG_LIMIT)
+            }
+            PhotoPan.Bg -> bgX = (bgOffset(pw, ph) + dx).coerceIn(-lim, lim)
+            PhotoPan.Fg -> fgX = (fgOffset() + dx).coerceIn(-FG_LIMIT, FG_LIMIT)
+        }
+    }
+
+    fun centerAll() { bgX = 0f; fgX = 0f }
+
+    private companion object { const val FG_LIMIT = 30f }
+}
 
 private suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { c ->
     addOnSuccessListener { c.resume(it) }
@@ -136,7 +181,7 @@ private object Cutout {
 }
 
 /** Potong latar dengan model ONNX: mask 1024px dinaikkan ke ukuran foto, tepinya dihaluskan lalu jadi alpha. */
-private fun cutWithModel(env: OrtEnvironment, session: OrtSession, src: Bitmap): Bitmap {
+private fun cutWithModel(env: OrtEnvironment, session: OrtSession, src: Bitmap, onProgress: (Float) -> Unit, running: (Boolean) -> Unit): Bitmap {
     val n = CUTOUT_SIZE
     val plane = n * n
     val scaled = Bitmap.createScaledBitmap(src, n, n, true)
@@ -151,11 +196,15 @@ private fun cutWithModel(env: OrtEnvironment, session: OrtSession, src: Bitmap):
         input.put(2 * plane + i, (c and 0xFF) / 255f - 0.406f)
     }
     val m = FloatArray(plane)
+    onProgress(0.3f)
+    running(true)
     OnnxTensor.createTensor(env, input, longArrayOf(1, 3, n.toLong(), n.toLong())).use { t ->
         session.run(mapOf(session.inputNames.first() to t)).use { res ->
             (res[0] as OnnxTensor).floatBuffer.get(m, 0, plane)
         }
     }
+    running(false)
+    onProgress(0.85f)
     var lo = Float.MAX_VALUE; var hi = -Float.MAX_VALUE
     for (v in m) { if (v < lo) lo = v; if (v > hi) hi = v }
     val range = (hi - lo).coerceAtLeast(1e-6f)
@@ -180,37 +229,64 @@ private fun cutWithModel(env: OrtEnvironment, session: OrtSession, src: Bitmap):
     return Bitmap.createBitmap(sp, w, h, Bitmap.Config.ARGB_8888)
 }
 
+/** Baca foto dari [uri] (orientasi EXIF dihormati). Null = foto tidak terbaca. Foto langsung bisa ditampilkan sebelum dipotong. */
+internal suspend fun readPosterPhoto(context: Context, uri: Uri): Bitmap? = withContext(Dispatchers.Default) { decodePhoto(context, uri) }
+
 /**
- * Baca foto lalu potong latarnya: model ONNX di perangkat, cadangan ML Kit Subject Segmentation (foto tidak dikirim ke server).
- * Bila segmentasi gagal (model belum terunduh, tanpa Play Services) foto dipakai apa adanya. Null = foto tidak terbaca.
+ * Potong objek dari [src] (ukuran hasil sama dengan [src], latar jadi transparan): model ONNX di perangkat, cadangan ML Kit Subject
+ * Segmentation (foto tidak dikirim ke server). [onProgress] 0..1 dipanggil per tahap; saat model berjalan nilainya naik pelan
+ * supaya persen terus bergerak. Null = pemotongan gagal, foto tetap dipakai utuh.
  */
-internal suspend fun loadPosterPhoto(context: Context, uri: Uri): PhotoLoad? = withContext(Dispatchers.Default) {
-    val src = decodePhoto(context, uri) ?: return@withContext null
-    // Utama: model ONNX di perangkat (presisi, tidak bergantung Play Services).
-    try {
-        val ort = Cutout.get(context)
-        if (ort != null) {
-            val fg = cutWithModel(ort.first, ort.second, src)
-            return@withContext PhotoLoad(trimTransparent(fg), true)
+internal suspend fun cutPosterPhoto(context: Context, src: Bitmap, onProgress: (Float) -> Unit): Bitmap? = withContext(Dispatchers.Default) {
+    onProgress(0.05f)
+    var running = false
+    var floor = 0.05f
+    val report: (Float) -> Unit = { floor = it; onProgress(it) }
+    kotlinx.coroutines.coroutineScope {
+        val ticker = launch {
+            var cur = 0f
+            while (true) {
+                delay(120)
+                if (running && floor < 0.82f) {
+                    cur = maxOf(cur, floor)
+                    cur += (0.82f - cur) * 0.05f
+                    onProgress(cur)
+                }
+            }
         }
-    } catch (e: kotlinx.coroutines.CancellationException) {
-        throw e
-    } catch (e: Throwable) {
-        // lanjut ke cadangan ML Kit
-    }
-    try {
-        val segmenter = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundBitmap().build())
         try {
-            val result = segmenter.process(InputImage.fromBitmap(src, 0)).awaitTask()
-            val fg = result.foregroundBitmap ?: return@withContext PhotoLoad(src, false)
-            PhotoLoad(trimTransparent(fg), true)
+            try {
+                val ort = Cutout.get(context)
+                report(0.15f)
+                if (ort != null) {
+                    val fg = cutWithModel(ort.first, ort.second, src, report) { running = it }
+                    report(1f)
+                    return@coroutineScope fg
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // lanjut ke cadangan ML Kit
+            }
+            running = true
+            try {
+                val segmenter = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundBitmap().build())
+                try {
+                    val result = segmenter.process(InputImage.fromBitmap(src, 0)).awaitTask()
+                    val fg = result.foregroundBitmap
+                    report(1f)
+                    fg
+                } finally {
+                    segmenter.close()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
         } finally {
-            segmenter.close()
+            ticker.cancel()
         }
-    } catch (e: kotlinx.coroutines.CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        PhotoLoad(src, false)
     }
 }
 
