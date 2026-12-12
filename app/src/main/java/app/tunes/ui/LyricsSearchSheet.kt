@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -178,7 +179,13 @@ private fun LyricsSearchSheetBody(
                                     modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 2.dp),
                                 )
                                 val accent = scheme.primary
-                                LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                                val searchList = rememberLazyListState()
+                                val tapGuard = remember { TapGuard() }
+                                CompositionLocalProvider(LocalTapGuard provides tapGuard) {
+                                LazyColumn(
+                                    state = searchList,
+                                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).tapGuard(searchList, tapGuard),
+                                ) {
                                     itemsIndexed(matches, key = { _, index -> index }) { pos, index ->
                                         val line = lines[index]
                                         val tr = translations?.getOrNull(index)
@@ -216,6 +223,7 @@ private fun LyricsSearchSheetBody(
                                             }
                                         }
                                     }
+                                }
                                 }
                             }
                         }

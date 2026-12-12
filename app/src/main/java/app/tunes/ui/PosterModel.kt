@@ -102,10 +102,10 @@ private fun gridPlaces(layout: PosterLayout, n: Int, ratio: Float): List<CardPla
                         else -> d * 4f
                     },
                     rx = if (scatter) 6f else 3f,
-                    // Kartu kiri menghadap ke kanan (ke tengah), kartu kanan ke kiri; yang di tengah lurus.
+                    // r216: arah miring dibalik. Kartu kiri menghadap ke kiri, kartu kanan ke kanan; yang di tengah lurus.
                     ry = if (k > 1) when {
-                        j < (k - 1) / 2f -> if (scatter) -12f else -6f
-                        j > (k - 1) / 2f -> if (scatter) 12f else 6f
+                        j < (k - 1) / 2f -> if (scatter) 12f else 6f
+                        j > (k - 1) / 2f -> if (scatter) -12f else -6f
                         else -> 0f
                     } else 0f,
                     w = cw / (9f / 16f) * 100f,
@@ -118,20 +118,20 @@ private fun gridPlaces(layout: PosterLayout, n: Int, ratio: Float): List<CardPla
 
 private fun storyPlaces(layout: PosterLayout, n: Int): List<CardPlace> = when (layout) {
     // Urutan lagu: 1 kiri atas, 2 kanan atas, 3 kiri bawah, 4 kanan bawah, 5 tengah (digambar paling atas, menimpa sudut kartu lain).
-    // Tengah lurus; empat sudut miring ringan dan menghadap ke tengah (putar Z, miring Y dan X).
+    // Tengah lurus; empat sudut miring ringan, sisi kiri menghadap kiri dan sisi kanan menghadap kanan (r216).
     PosterLayout.Sebar -> when (n) {
         1 -> listOf(f(32, 28))
-        2 -> listOf(f(5, 12, 4, -12), f(59, 46, -5, 12))
-        3 -> listOf(f(4, 9, 4, -12), f(61, 7, -5, 12), f(32, 50))
-        4 -> listOf(f(4, 9, 4, -12), f(61, 7, -5, 12), f(3, 58, 6, -12), f(63, 53, -5, 12))
-        else -> listOf(f(4, 9, 4, -12), f(61, 7, -5, 12), f(3, 58, 6, -12), f(63, 53, -5, 12), f(32, 28))
+        2 -> listOf(f(5, 12, 4, 12), f(59, 46, -5, -12))
+        3 -> listOf(f(4, 9, 4, 12), f(61, 7, -5, -12), f(32, 50))
+        4 -> listOf(f(4, 9, 4, 12), f(61, 7, -5, -12), f(3, 58, 6, 12), f(63, 53, -5, -12))
+        else -> listOf(f(4, 9, 4, 12), f(61, 7, -5, -12), f(3, 58, 6, 12), f(63, 53, -5, -12), f(32, 28))
     }.map { it.copy(rx = if (it.ry == 0f) 3f else 6f) }
     PosterLayout.Rapi -> when (n) {
         1 -> listOf(f(32, 34))
         2 -> listOf(f(32, 12), f(32, 50))
-        3 -> listOf(f(8, 8, 0, -8), f(56, 8, 0, 8), f(32, 48))
-        4 -> listOf(f(8, 10, 0, -8), f(56, 10, 0, 8), f(8, 50, 0, -8), f(56, 50, 0, 8))
-        else -> listOf(f(6, 5, 0, -8), f(58, 5, 0, 8), f(6, 59, 0, -8), f(58, 59, 0, 8), f(32, 32))
+        3 -> listOf(f(8, 8, 0, 8), f(56, 8, 0, -8), f(32, 48))
+        4 -> listOf(f(8, 10, 0, 8), f(56, 10, 0, -8), f(8, 50, 0, 8), f(56, 50, 0, -8))
+        else -> listOf(f(6, 5, 0, 8), f(58, 5, 0, -8), f(6, 59, 0, 8), f(58, 59, 0, -8), f(32, 32))
     }.map { it.copy(rx = 3f) }
 }
 

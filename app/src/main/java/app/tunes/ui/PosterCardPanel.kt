@@ -41,7 +41,7 @@ private fun PanelLabel(text: String) {
 }
 
 @Composable
-private fun PosterSliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+private fun PosterSliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, center: Float? = null, onChange: (Float) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -52,7 +52,8 @@ private fun PosterSliderRow(label: String, value: Float, range: ClosedFloatingPo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(104.dp))
-        GuardedSlider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, modifier = Modifier.weight(1f))
+        // r218: CleanSlider (garis bersih, sama dengan Ekualiser); center != null = isian mulai dari titik tengah (Rotasi, Miring).
+        CleanSlider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, center = center, valueLabel = { "${it.roundToInt()}" }, modifier = Modifier.weight(1f))
         Text(
             "${value.roundToInt()}",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -128,9 +129,9 @@ internal fun PosterTabCard(state: PosterState) {
     }
     PanelLabel(t("Posisi dan bentuk"))
     PosterSliderRow(t("Ukuran"), c.w, c.w0..maxOf(CARD_W_MAX, c.w0)) { c.resizeKeepCenter(it, state.format.ratio) }
-    PosterSliderRow(t("Rotasi"), c.rz, -180f..180f) { c.rz = it.roundToInt().toFloat() }
-    PosterSliderRow(t("Miring kiri-kanan"), c.ry, -45f..45f) { c.ry = it.roundToInt().toFloat() }
-    PosterSliderRow(t("Miring atas-bawah"), c.rx, -45f..45f) { c.rx = it.roundToInt().toFloat() }
+    PosterSliderRow(t("Rotasi"), c.rz, -180f..180f, center = 0f) { c.rz = it.roundToInt().toFloat() }
+    PosterSliderRow(t("Miring kiri-kanan"), c.ry, -45f..45f, center = 0f) { c.ry = it.roundToInt().toFloat() }
+    PosterSliderRow(t("Miring atas-bawah"), c.rx, -45f..45f, center = 0f) { c.rx = it.roundToInt().toFloat() }
     PosterSliderRow(t("Bayangan"), c.shadowAmt.toFloat(), 0f..100f) { c.shadowAmt = it.roundToInt() }
     PosterSliderRow(t("Sudut"), c.corner.toFloat(), 4f..36f) { c.corner = it.roundToInt() }
     PanelLabel(t("Tampilkan"))

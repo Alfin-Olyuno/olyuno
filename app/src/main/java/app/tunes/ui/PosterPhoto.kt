@@ -37,16 +37,61 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Bitmap yang diburamkan: diperkecil lalu dibesarkan bertahap dengan filter bilinear (jalan di semua versi Android, ikut tersimpan di hasil). */
+/**
+ * Bitmap yang diburamkan (r216): Gaussian blur sungguhan (3x box blur per sumbu, tepi dijepit) di ukuran kerja kecil,
+ * lalu dibesarkan halus. Tidak ada kotak/pola bergaris, jalan di semua versi Android, dan ikut tersimpan di hasil.
+ */
 internal fun blurBitmap(src: Bitmap, amount: Float): Bitmap {
     if (amount <= 0f) return src
-    val f = 1f + amount / 100f * 8f
-    val w = maxOf(8, (src.width / f).toInt())
-    val h = maxOf(8, (src.height / f).toInt())
-    var cur = Bitmap.createScaledBitmap(src, w, h, true)
-    val mid = Bitmap.createScaledBitmap(cur, (w + src.width) / 2, (h + src.height) / 2, true)
-    cur = Bitmap.createScaledBitmap(mid, src.width, src.height, true)
-    return cur
+    val sc = minOf(1f, 400f / maxOf(src.width, src.height))
+    val w = maxOf(8, Math.round(src.width * sc))
+    val h = maxOf(8, Math.round(src.height * sc))
+    val small = Bitmap.createScaledBitmap(src, w, h, true)
+    val px = IntArray(w * h)
+    small.getPixels(px, 0, w, 0, 0, w, h)
+    val r = maxOf(1, Math.round(amount / 100f * 0.075f * maxOf(w, h)))
+    val tmp = IntArray(w * h)
+    val ch = IntArray(w * h)
+    var outPx = IntArray(w * h)
+    for (shift in intArrayOf(24, 16, 8, 0)) {
+        for (i in px.indices) ch[i] = (px[i] ushr shift) and 255
+        repeat(3) {
+            boxBlurH(ch, tmp, w, h, r)
+            boxBlurV(tmp, ch, w, h, r)
+        }
+        for (i in outPx.indices) outPx[i] = outPx[i] or (ch[i].coerceIn(0, 255) shl shift)
+    }
+    val blurred = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    blurred.setPixels(outPx, 0, w, 0, 0, w, h)
+    if (small !== src) small.recycle()
+    val big = Bitmap.createScaledBitmap(blurred, src.width, src.height, true)
+    if (big !== blurred) blurred.recycle()
+    return big
+}
+
+private fun boxBlurH(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int) {
+    val d = 2 * r + 1
+    for (y in 0 until h) {
+        val row = y * w
+        var sum = src[row] * (r + 1)
+        for (i in 1..r) sum += src[row + minOf(i, w - 1)]
+        for (x in 0 until w) {
+            dst[row + x] = (sum + d / 2) / d
+            sum += src[row + minOf(x + r + 1, w - 1)] - src[row + maxOf(x - r, 0)]
+        }
+    }
+}
+
+private fun boxBlurV(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int) {
+    val d = 2 * r + 1
+    for (x in 0 until w) {
+        var sum = src[x] * (r + 1)
+        for (i in 1..r) sum += src[minOf(i, h - 1) * w + x]
+        for (y in 0 until h) {
+            dst[y * w + x] = (sum + d / 2) / d
+            sum += src[minOf(y + r + 1, h - 1) * w + x] - src[maxOf(y - r, 0) * w + x]
+        }
+    }
 }
 
 /** Pelebaran area [a] sejauh 1 piksel ke segala arah (kotak 3x3). */

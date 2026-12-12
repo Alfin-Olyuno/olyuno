@@ -60,7 +60,10 @@ fun Modifier.softClickable(
     role: Role? = null,
     onClick: () -> Unit,
 ): Modifier {
-    if (!LocalSmoothAnim.current) return this.clickable(enabled = enabled, role = role, onClick = onClick)
+    // r221: di area gulir bergaris TapGuard, sentuhan untuk menghentikan gulir tidak dihitung ketukan.
+    val tapGuard = LocalTapGuard.current
+    val guarded: () -> Unit = { if (tapGuard?.blocked != true) onClick() }
+    if (!LocalSmoothAnim.current) return this.clickable(enabled = enabled, role = role, onClick = guarded)
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val tint = MaterialTheme.colorScheme.onSurface
@@ -76,7 +79,7 @@ fun Modifier.softClickable(
         label = "softPressScale",
     )
     return this
-        .clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = onClick)
+        .clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = guarded)
         .graphicsLayer {
             scaleX = scale
             scaleY = scale

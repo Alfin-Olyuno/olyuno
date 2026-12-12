@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -327,10 +328,14 @@ private fun PosterTabPoster(state: PosterState) {
         }
     }
     SectionLabel(t("Rasio"))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(PosterFormat.Story to t("9:16 Story"), PosterFormat.Feed to t("4:5 Feed"), PosterFormat.Square to t("1:1 Kotak")).forEach { (v, l) ->
-            PosterChip(l, state.format == v) { state.applyFormat(v) }
-        }
+    // r220: rasio dikunci 9:16 Story, sama dengan sheet Foto biasa/Foto live (tidak bisa diganti).
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(solidFill()).padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(t("9:16 Story"), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+        Icon(Icons.Rounded.Lock, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     SectionLabel(t("Latar"))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -24,6 +24,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +62,8 @@ internal fun PosterSaveSheet(
     val listMaxH = (LocalConfiguration.current.screenHeightDp * 0.4f).dp
     val scope = rememberCoroutineScope()
     val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) onDismiss() } }
+    val saveScroll = rememberScrollState()
+    val tapGuard = remember { TapGuard() }
     var res by remember { mutableIntStateOf(1) }
     var jpg by remember { mutableStateOf(false) }
     var jq by remember { mutableIntStateOf(90) }
@@ -70,6 +73,7 @@ internal fun PosterSaveSheet(
     var sound by remember { mutableStateOf(true) }
     var songI by remember { mutableIntStateOf(0) }
     var start by remember { mutableIntStateOf(0) }
+    var pickSong by remember { mutableStateOf(false) }
     val songs = remember(state.cards.size) { state.cards.map { it.song }.distinctBy { it.videoId } }
     val widths = if (live) listOf(720, 1080, 1440) else listOf(480, 720, 1080)
     val fpsList = listOf(24, 30, 60)
@@ -111,7 +115,8 @@ internal fun PosterSaveSheet(
                         color = sheetInk.copy(alpha = 0.8f),
                         textAlign = TextAlign.Center,
                     )
-                    Column(Modifier.fillMaxWidth().heightIn(max = listMaxH).verticalScroll(rememberScrollState())) {
+                    CompositionLocalProvider(LocalTapGuard provides tapGuard) {
+                    Column(Modifier.fillMaxWidth().heightIn(max = listMaxH).sheetDragGuard().verticalScroll(saveScroll).tapGuard(saveScroll, tapGuard)) {
                     SheetLabel(t("Resolusi"))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         widths.forEachIndexed { i, v -> PosterChip(if (live) "${v}p" else "$v px", res == i) { res = i } }
@@ -155,13 +160,23 @@ internal fun PosterSaveSheet(
                         }
                         if (sound && songs.isNotEmpty()) {
                             SheetLabel(t("Lagu"))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                songs.forEachIndexed { i, s ->
-                                    PosterChip(if (s.title.length > 24) s.title.take(23) + "…" else s.title, songI == i) { songI = i }
+                            val cur = songs.getOrNull(songI) ?: songs.first()
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(solidFill())
+                                    .softClickable(pressedScale = 0.98f, shape = RoundedCornerShape(16.dp)) { pickSong = true }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(cur.title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    if (cur.artist.isNotBlank()) Text(cur.artist, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                 }
+                                Icon(IosIcons.UpDown, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (maxStart > 0) PhotoSliderRow(t("Mulai dari"), startSec.toFloat(), 0f..maxStart.toFloat(), format = { clock(Math.round(it)) }) { start = Math.round(it) }
                         }
+                    }
                     }
                     }
                     Text(
@@ -191,6 +206,14 @@ internal fun PosterSaveSheet(
             }
         }
     }
+    // r219: sheet pilih lagu memakai sheet pilihan khas Olyuno (sama dengan sheet Foto biasa/Foto live dan Timer tidur).
+    if (pickSong) ChoiceActionSheet(
+        title = t("Pilih lagu"),
+        options = songs.mapIndexed { i, s -> ChoiceOption(i, s.title, s.artist.takeIf { it.isNotBlank() }) },
+        selected = songI,
+        onPick = { songI = it; start = 0; pickSong = false },
+        onDismiss = { pickSong = false },
+    )
 }
 
 @Composable

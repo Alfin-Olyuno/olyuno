@@ -29,6 +29,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -91,11 +93,16 @@ private fun <T> ChoiceActionSheetBody(
     ) {
         SheetThemed {
             val card = sheetContainerColor()
+            val sheetScroll = rememberScrollState()
+            val tapGuard = remember { TapGuard() }
+            CompositionLocalProvider(LocalTapGuard provides tapGuard) {
             Column(
                 Modifier
                     .fillMaxWidth()
                     // Landscape: layar pendek, isi sheet harus bisa digulir.
-                    .verticalScroll(rememberScrollState())
+                    .sheetDragGuard()
+                    .verticalScroll(sheetScroll)
+                    .tapGuard(sheetScroll, tapGuard)
                     .navigationBarsPadding()
                     .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
                     .smoothContentSize(),
@@ -148,6 +155,7 @@ private fun <T> ChoiceActionSheetBody(
                         color = sheetInk,
                     )
                 }
+            }
             }
         }
     }

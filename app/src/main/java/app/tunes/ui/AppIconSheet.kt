@@ -25,6 +25,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,11 +94,16 @@ fun AppIconSheet(onDismiss: () -> Unit) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 4.dp),
             )
+            val iconScroll = rememberScrollState()
+            val tapGuard = remember { TapGuard() }
+            CompositionLocalProvider(LocalTapGuard provides tapGuard) {
             Column(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = listMaxHeight)
-                    .verticalScroll(rememberScrollState())
+                    .sheetDragGuard()
+                    .verticalScroll(iconScroll)
+                    .tapGuard(iconScroll, tapGuard)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
                 AppIcon.entries.chunked(4).forEach { rowItems ->
@@ -109,6 +116,7 @@ fun AppIconSheet(onDismiss: () -> Unit) {
                         repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+            }
             }
         }
     }

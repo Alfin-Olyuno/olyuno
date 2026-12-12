@@ -274,19 +274,66 @@ internal suspend fun savePosterLive(
 private class AudioSample(val data: ByteArray, val ptsUs: Long)
 private class AudioClip(val format: android.media.MediaFormat, val samples: List<AudioSample>)
 
-/** Ambil potongan [durUs] mikrodetik dari lagu mulai [startUs], diubah ke AAC. Lagu perangkat dibaca langsung, lagu YouTube lewat stream-nya. */
+/**
+ * Ambil potongan [durUs] mikrodetik dari lagu mulai [startUs], diubah ke AAC. Lagu perangkat dibaca langsung.
+ * Lagu YouTube (r217): diunduh dulu ke file sementara lewat jalur yang sama dengan pemutar (per potongan, otomatis
+ * diulang dan minta URL baru), baru dibaca. Sebelumnya MediaExtractor membuka URL googlevideo langsung dan sering ditolak.
+ * Gagal sekali diulang satu kali dengan URL baru.
+ */
 private suspend fun readAudioClip(app: Context, song: SongItem, startUs: Long, durUs: Long): AudioClip? {
-    val ex = android.media.MediaExtractor()
-    try {
-        if (song.isLocal) {
+    if (song.isLocal) {
+        val ex = android.media.MediaExtractor()
+        try {
             ex.setDataSource(app, android.net.Uri.parse("content://media/external/audio/media/" + song.videoId.substringAfter(':')), null)
-        } else {
-            val st = (app as OlyunoApp).container.streamResolver.resolve(song.videoId)
-            ex.setDataSource(st.url, mapOf("User-Agent" to st.userAgent))
+            return transcodeAudio(ex, startUs, durUs)
+        } finally {
+            runCatching { ex.release() }
         }
-        return transcodeAudio(ex, startUs, durUs)
+    }
+    val resolver = (app as OlyunoApp).container.streamResolver
+    for (attempt in 0..1) {
+        val f = java.io.File(app.cacheDir, "olyuno-song-" + System.nanoTime() + ".tmp")
+        val ex = android.media.MediaExtractor()
+        try {
+            downloadSongFile(app, song.videoId, f)
+            ex.setDataSource(f.absolutePath)
+            transcodeAudio(ex, startUs, durUs)?.let { return it }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            android.util.Log.w("PosterAudio", "lagu ${song.videoId} gagal (percobaan ${attempt + 1}): " + e)
+        } finally {
+            runCatching { ex.release() }
+            f.delete()
+        }
+        resolver.invalidate(song.videoId)
+    }
+    return null
+}
+
+/** Unduh seluruh audio lagu YouTube ke [dest] lewat [app.tunes.player.ChunkedYoutubeDataSource] (batas 60 MB). */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private fun downloadSongFile(app: Context, videoId: String, dest: java.io.File) {
+    val client = okhttp3.OkHttpClient.Builder()
+        .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
+    val ds = app.tunes.player.ChunkedYoutubeDataSource(client, (app as OlyunoApp).container.streamResolver)
+    try {
+        ds.open(androidx.media3.datasource.DataSpec(android.net.Uri.parse("tunes://$videoId")))
+        dest.outputStream().use { out ->
+            val buf = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val n = ds.read(buf, 0, buf.size)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                total += n
+                if (total > 60L * 1024 * 1024) break
+            }
+        }
     } finally {
-        runCatching { ex.release() }
+        runCatching { ds.close() }
     }
 }
 

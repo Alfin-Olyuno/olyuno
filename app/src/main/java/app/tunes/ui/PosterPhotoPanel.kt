@@ -42,7 +42,7 @@ internal fun PhotoSliderRow(label: String, value: Float, range: ClosedFloatingPo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(104.dp))
-        GuardedSlider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, modifier = Modifier.weight(1f))
+        CleanSlider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, valueLabel = { format?.invoke(it) ?: "${it.roundToInt()}" }, modifier = Modifier.weight(1f))
         Text(format?.invoke(value) ?: "${value.roundToInt()}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 34.dp))
     }
 }

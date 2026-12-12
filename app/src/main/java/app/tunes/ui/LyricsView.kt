@@ -645,6 +645,8 @@ private suspend fun safeScroll(block: suspend () -> Unit) {
         block()
     } catch (e: CancellationException) {
         currentCoroutineContext().ensureActive()
+    } catch (e: IllegalStateException) {
+        // Daftar lirik sedang berubah (ganti lagu / dimuat ulang) sehingga Compose menolak gulir ini. Lewati satu langkah, jangan menutup aplikasi.
     }
 }
 

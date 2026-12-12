@@ -87,6 +87,7 @@ private fun IosSheetBody(
                 Modifier
                     .fillMaxWidth()
                     // Landscape: layar pendek, isi sheet harus bisa digulir.
+                    .sheetDragGuard()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
                     .imePadding()
