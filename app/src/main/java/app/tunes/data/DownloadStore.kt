@@ -1,3 +1,4 @@
+// #Unduhan
 package app.tunes.data
 
 import android.content.Context
@@ -9,23 +10,17 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** Satu lagu di daftar unduhan. [done] false = masih antre / berjalan / gagal. */
+/** Satu lagu di daftar unduhan */
 data class DownloadEntry(
     val song: SongItem,
     val done: Boolean,
     val sizeBytes: Long,
     val addedAt: Long,
-    /**
-     * true = diunduh sendiri (tampil sebagai lagu di halaman Diunduh). false = hanya bagian dari satu
-     * atau lebih paket playlist/album ([DownloadedCollection]) sehingga tidak ditampilkan terpisah.
-     */
+    /** true = diunduh sendiri. false = hanya bagian dari satu atau lebih paket playlist/album sehingga tidak ditampilkan terpisah */
     val standalone: Boolean = true,
 )
 
-/**
- * Daftar unduhan (metadata saja; isi audionya ada di cache unduhan). Disimpan sebagai file JSON kecil
- * supaya skema database lagu tidak perlu diubah.
- */
+/** Daftar unduhan */
 class DownloadStore(context: Context) {
     private val file = File(context.filesDir, "downloads.json")
 
@@ -92,7 +87,7 @@ class DownloadStore(context: Context) {
     @Synchronized
     fun get(videoId: String): DownloadEntry? = _items.value.firstOrNull { it.song.videoId == videoId }
 
-    /** Tambah / ganti entri; yang terbaru di depan. */
+    /** Tambah / ganti entri; yang terbaru di depan */
     @Synchronized
     fun put(entry: DownloadEntry) =
         save(listOf(entry) + _items.value.filterNot { it.song.videoId == entry.song.videoId })

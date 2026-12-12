@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.ui.graphics.Color
@@ -14,7 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 
-/** Ikon bergaya iOS (garis bulat, chevron, ellipsis). Warna ditentukan oleh `tint` di Icon. */
+/** Ikon bergaya iOS (garis bulat, chevron, ellipsis) */
 internal object IosIcons {
     private fun stroke(name: String, data: String, w: Float, alpha: Float = 1f): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
@@ -79,7 +80,7 @@ internal object IosIcons {
     }
 }
 
-/** Pengganti RadioButton gaya iOS: centang di baris yang dipilih, kosong di baris lain. */
+/** Pengganti RadioButton gaya iOS */
 @androidx.compose.runtime.Composable
 internal fun IosCheck(selected: Boolean, onClick: (() -> Unit)? = null) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -107,7 +108,7 @@ internal fun IosCheck(selected: Boolean, onClick: (() -> Unit)? = null) {
     }
 }
 
-/** Segmented control gaya iOS, pengganti tab bergaris bawah. */
+/** Segmented control gaya iOS, pengganti tab bergaris bawah */
 @androidx.compose.runtime.Composable
 internal fun IosSegmented(
     labels: List<String>,

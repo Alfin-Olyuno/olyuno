@@ -1,3 +1,4 @@
+// #Bagikan
 package app.tunes.share
 
 import android.graphics.Bitmap
@@ -30,7 +31,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Ukuran video yang bisa dipilih. [w] x [h] = ukuran video hasil (kelipatan 16 supaya encoder tidak rewel). */
+/** Ukuran video yang bisa dipilih */
 enum class VideoRatio(val label: String, val sub: String, val w: Int, val h: Int) {
     Story("9:16", "Story", 720, 1280),
     Square("1:1", "Persegi", 960, 960),
@@ -38,18 +39,14 @@ enum class VideoRatio(val label: String, val sub: String, val w: Int, val h: Int
     Wide("16:9", "Lebar", 1280, 720),
 }
 
-/** Resolusi video = sisi terpendek (480p / 720p / 1080p). Tampilan sama di semua resolusi: ukuran dihitung proporsional. */
+/** Resolusi video = sisi terpendek (480p / 720p / 1080p) */
 enum class VideoResolution(val label: String, val short: Int) {
     P480("480p", 480),
     P720("720p", 720),
     P1080("1080p", 1080),
 }
 
-/**
- * Ukuran video ([w] x [h]) untuk [res] dengan rasio persis (9:16, 1:1, 4:5, 16:9 tanpa pembulatan ke kelipatan 16):
- * kedua sisi = kelipatan bilangan rasio dengan pengali genap (syarat H.264), sisi pendek sedekat mungkin dengan resolusi.
- * Contoh 9:16 = 486x864 / 720x1280 / 1080x1920, 4:5 = 480x600 / 720x900 / 1080x1350.
- */
+/** Ukuran video untuk [res] dengan rasio persis */
 fun VideoRatio.sizeFor(res: VideoResolution): Pair<Int, Int> {
     fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
     val g = gcd(w, h)
@@ -59,13 +56,10 @@ fun VideoRatio.sizeFor(res: VideoResolution): Pair<Int, Int> {
     return rw * k to rh * k
 }
 
-/** Latar video: [Lyrics] = sama seperti latar halaman lirik di pemutar. */
+/** Latar video: [Lyrics] = sama seperti latar halaman lirik di pemutar */
 enum class VideoBg { Lyrics, Color, Gradient }
 
-/**
- * Satu baris lirik untuk video. Sama persis dengan baris di halaman Lirik: teks kosong = jeda ("• • •"),
- * [translation] sejajar dengan barisnya, [words] = waktu per kata / suku kata (kosong = hanya waktu per baris).
- */
+/** Satu baris lirik untuk video */
 data class VideoLine(
     val startMs: Long,
     val text: String,
@@ -80,24 +74,10 @@ data class VideoStyle(
     val meta: Boolean = true,
 )
 
-/** Font yang sama dengan font aplikasi (sudah diselesaikan oleh Compose), per ketebalan yang dipakai halaman Lirik. */
+/** Font yang sama dengan font aplikasi, per ketebalan yang dipakai halaman Lirik */
 class VideoFonts(val bold: Typeface, val semiBold: Typeface, val medium: Typeface)
 
-/**
- * Menggambar frame video lirik di [Canvas] biasa, meniru halaman Lirik Olyuno (LyricsView) apa adanya:
- *  - semua baris lirik dalam satu daftar, baris aktif dipusatkan di 36% tinggi area lirik;
- *  - baris lain meredup (0,52 / 0,40 / 0,32), mengecil ke 0,91 (poros kiri-tengah) dan memburam sesuai jaraknya;
- *  - sorotan per huruf (waktu huruf dibagi rata di dalam tiap kata), teks belum dinyanyikan 50%;
- *  - gulir otomatis berupa pegas teredam kritis (omega 9), animasi alpha/skala/blur 450 ms (FastOutSlowIn);
- *  - baris aktif lebih awal 250 ms (LEAD_MS), tepi atas/bawah memudar, terjemahan di bawah barisnya.
- *
- * Semua ukuran dalam "dp" yang dihitung dari sisi terpendek video / 360, jadi video 9:16 berukuran
- * 360 x 640 dp: tampilan sama dengan layar HP biasa.
- *
- * Penting: keadaan gulir dan animasi dihitung maju mengikuti waktu, jadi satu instans hanya boleh dipakai
- * satu thread, dan frame sebaiknya digambar berurutan. Lompat waktu (geser slider, ulang klip) otomatis
- * memasang ulang keadaan tanpa animasi. Canvas tujuan harus bermatriks identitas.
- */
+/** Menggambar frame video lirik di [Canvas] biasa, meniru halaman Lirik Olyuno apa adanya */
 class LyricFrameRenderer(
     val width: Int,
     val height: Int,
@@ -116,7 +96,7 @@ class LyricFrameRenderer(
     private val w = width.toFloat()
     private val h = height.toFloat()
 
-    /** 1 dp (= 1 sp) dalam piksel video. */
+    /** 1 dp (= 1 sp) dalam piksel video */
     private val u = min(w, h) / 360f
     private fun d(v: Float) = v * u
 
@@ -127,9 +107,9 @@ class LyricFrameRenderer(
     private val cExtra2 = palette.extra2.toArgb()
     private val cExtra3 = palette.extra3.toArgb()
 
-    // ------------------------------------------------------------- area lirik
+    // #area lirik
 
-    /** Panel warna di sekitar teks lirik (pengaturan "Background tampilan lirik" mati): inset 12dp x 4dp. */
+    /** Panel warna di sekitar teks lirik: inset 12dp x 4dp */
     private val padX = if (panelColor != null) d(12f) else 0f
     private val padY = if (panelColor != null) d(4f) else 0f
     private val headerTop = d(16f)
@@ -142,7 +122,7 @@ class LyricFrameRenderer(
     private val vb = areaBottom - padY
     private val vh = (vb - vt).coerceAtLeast(1f)
 
-    // ------------------------------------------------------------------ cat
+    // #cat
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -175,7 +155,7 @@ class LyricFrameRenderer(
     )
     private val bgSmall: Bitmap? = cover?.let { runCatching { Bitmap.createScaledBitmap(it, 40, 40, true) }.getOrNull() }
 
-    /** Pudar tepi atas/bawah daftar (0 -> 1 di 7%, 1 -> 0 dari 90%), dalam koordinat video. */
+    /** Pudar tepi atas/bawah daftar, dalam koordinat video */
     private val rgb = textColor and 0xFFFFFF
     private val textAlpha = ((textColor ushr 24) and 0xFF) / 255f
     private val fade = LinearGradient(
@@ -188,7 +168,7 @@ class LyricFrameRenderer(
     private val invM = Matrix()
     private val blurCache = HashMap<Int, BlurMaskFilter>()
 
-    // ----------------------------------------------------------------- baris
+    // #baris
 
     private class Item(
         val gap: Boolean,
@@ -202,7 +182,7 @@ class LyricFrameRenderer(
         var cLine: IntArray? = null
     }
 
-    /** Waktu tiap huruf: huruf-huruf satu potongan membagi durasinya sama rata (sama dengan LyricsView). */
+    /** Waktu tiap huruf: huruf-huruf satu potongan membagi durasinya sama rata */
     private class CharTiming(text: String, words: List<LyricWord>) {
         val start = LongArray(text.length)
         val end = LongArray(text.length)
@@ -265,9 +245,9 @@ class LyricFrameRenderer(
             .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
             .build()
 
-    // -------------------------------------------------- keadaan gulir + animasi
+    // #keadaan gulir + animasi
 
-    /** Salinan keadaan gulir + animasi, supaya render yang dijeda bisa dilanjutkan tanpa lompatan. */
+    /** Salinan keadaan gulir + animasi */
     class RenderState internal constructor(
         internal val inited: Boolean,
         internal val lastT: Double,
@@ -285,7 +265,7 @@ class LyricFrameRenderer(
         fromA.clone(), toA.clone(), fromS.clone(), toS.clone(), fromB.clone(), toB.clone(), startT.clone(),
     )
 
-    /** Pulihkan keadaan dari [saveState]; null = keadaan awal (frame pertama dipasang langsung tanpa animasi). */
+    /** Pulihkan keadaan dari [saveState]; null = keadaan awal */
     fun restoreState(st: RenderState?) {
         if (st == null || st.fromA.size != n) {
             inited = false
@@ -358,7 +338,7 @@ class LyricFrameRenderer(
         inited = true
     }
 
-    /** Baris aktif berganti: tiap baris yang targetnya berubah beranimasi dari nilainya sekarang (seperti animateFloatAsState). */
+    /** Baris aktif berganti: tiap baris yang targetnya berubah beranimasi dari nilainya sekarang */
     private fun retarget(ts: Double, a: Int) {
         for (i in 0 until n) {
             val na = targetAlpha(i, a)
@@ -394,7 +374,7 @@ class LyricFrameRenderer(
         lastT = t
     }
 
-    /** Pengikut gulir: pegas teredam kritis, sama dengan LaunchedEffect di SyncedLyrics. */
+    /** Pengikut gulir: pegas teredam kritis */
     private fun spring(a: Int, dt: Float) {
         val delta = targetScroll(a) - scroll
         if (abs(delta) < 0.5f && abs(vel) < 8f) {
@@ -408,29 +388,29 @@ class LyricFrameRenderer(
         scroll = ns
     }
 
-    // ------------------------------------------------------------------ frame
+    // #frame
 
-    /** Gambar frame untuk posisi lagu [tMs] (milidetik dari awal lagu, bukan dari awal klip). */
+    /** Gambar frame untuk posisi lagu [tMs] */
     fun draw(canvas: Canvas, tMs: Long) {
         val raw = tMs.toDouble()
-        // Posisi pemutar bisa mundur beberapa milidetik: jangan dianggap loncat.
+        // Posisi pemutar bisa mundur beberapa milidetik: jangan dianggap loncat
         val t = if (inited && raw < lastT && lastT - raw < 150.0) lastT else raw
         advance(t)
         drawStatic(canvas, t.toLong())
         if (n > 0) drawLyrics(canvas, t)
     }
 
-    /** Lepas bitmap cadangan. Aman dipanggil berkali-kali. */
+    /** Lepas bitmap cadangan */
     fun release() {
         staticBmp?.recycle()
         staticBmp = null
     }
 
-    // ---------------------------------------------------- lapisan tak bergerak
+    // #lapisan tak bergerak
 
     private var staticBmp: Bitmap? = null
 
-    /** Latar + panel + judul + watermark. Selain latar "Gradasi" (berputar), semuanya digambar sekali lalu disalin. */
+    /** Latar + panel + judul + watermark */
     private fun drawStatic(c: Canvas, tMs: Long) {
         if (style.bg == VideoBg.Gradient) {
             drawBackground(c, tMs)
@@ -483,7 +463,7 @@ class LyricFrameRenderer(
         c.drawRect(0f, 0f, w, h, fill)
         val thumb = bgSmall
         if (style.bg == VideoBg.Lyrics && useThumbnail && thumb != null) {
-            // centerCrop dari sampul kecil (persegi) ke seluruh bingkai, alpha 0,55: sama dengan NowPlayingBackdrop.
+            // centerCrop dari sampul kecil ke seluruh bingkai, alpha 0,55
             val src = if (w >= h) {
                 val sh = (40f * h / w).toInt().coerceIn(1, 40)
                 Rect(0, (40 - sh) / 2, 40, (40 - sh) / 2 + sh)
@@ -494,28 +474,13 @@ class LyricFrameRenderer(
             bmpPaint.alpha = (0.55f * 255).toInt()
             c.drawBitmap(thumb, src, RectF(0f, 0f, w, h), bmpPaint)
             bmpPaint.alpha = 255
-        } else {
-            glow(c, cExtra1, 0.15f, 0.20f, 0.55f)
-            glow(c, cExtra2, 0.90f, 0.40f, 0.50f)
-            glow(c, cExtra3, 0.30f, 0.75f, 0.50f)
         }
         fill.shader = overlayShader
         c.drawRect(0f, 0f, w, h, fill)
         fill.shader = null
     }
 
-    private fun glow(c: Canvas, color: Int, fx: Float, fy: Float, fr: Float) {
-        fill.shader = RadialGradient(
-            w * fx, h * fy, max(w, h) * fr,
-            ColorUtils.setAlphaComponent(color, (0.75f * 255).toInt()),
-            ColorUtils.setAlphaComponent(color, 0),
-            Shader.TileMode.CLAMP,
-        )
-        c.drawRect(0f, 0f, w, h, fill)
-        fill.shader = null
-    }
-
-    /** Sampul 44dp (sudut 10dp) + judul (titleMedium) + artis (bodySmall), seperti baris atas halaman Lirik. */
+    /** Sampul 44dp + judul + artis, seperti baris atas halaman Lirik */
     private fun drawMeta(c: Canvas) {
         val x = d(24f)
         val size = headerH
@@ -544,7 +509,7 @@ class LyricFrameRenderer(
         c.drawText(tArtist, tx, baselineIn(top + titleH, artistH, pArtist), pArtist)
     }
 
-    /** Logo Olyuno + tulisan "Olyuno" di kanan bawah. Selalu tampil. */
+    /** Logo Olyuno + tulisan "Olyuno" di kanan bawah */
     private fun drawWatermark(c: Canvas) {
         val logoSize = d(22f)
         val label = "Olyuno"
@@ -567,7 +532,7 @@ class LyricFrameRenderer(
         return top + (boxH - (fm.descent - fm.ascent)) / 2f - fm.ascent
     }
 
-    // ------------------------------------------------------------------ lirik
+    // #lirik
 
     private fun drawLyrics(c: Canvas, t: Double) {
         val active = activeIndex(t + LEAD_MS)
@@ -579,7 +544,7 @@ class LyricFrameRenderer(
 
     private fun blurFilter(sigma: Float): BlurMaskFilter? {
         if (sigma <= 0.5f) return null
-        // BlurMaskFilter memakai "radius"; sigma Skia = 0,57735 * radius + 0,5.
+        // BlurMaskFilter memakai "radius"; sigma Skia = 0,57735 * radius + 0,5
         val radius = ((sigma - 0.5f) / 0.57735f).coerceAtLeast(0.5f)
         val key = (radius * 4f).roundToInt()
         return blurCache.getOrPut(key) { BlurMaskFilter(key / 4f, BlurMaskFilter.Blur.NORMAL) }
@@ -606,7 +571,7 @@ class LyricFrameRenderer(
         c.save()
         c.translate(vl, top)
         c.scale(sc, sc, 0f, it.h / 2f)
-        // Pudar tepi digambar lewat shader dalam koordinat video; samakan dengan transformasi baris ini.
+        // Pudar tepi digambar lewat shader dalam koordinat video
         rowM.setTranslate(vl, top)
         rowM.preScale(sc, sc, 0f, it.h / 2f)
         rowM.invert(invM)
@@ -680,7 +645,7 @@ class LyricFrameRenderer(
     private val litL = FloatArray(256)
     private val litR = FloatArray(256)
 
-    /** Lapisan terang karaoke: tiap huruf terisi dari kiri ke kanan sebesar kemajuan waktunya. */
+    /** Lapisan terang karaoke: tiap huruf terisi dari kiri ke kanan sebesar kemajuan waktunya */
     private fun drawLit(c: Canvas, it: Item, text: String, tm: CharTiming, pos: Long, x0: Float, y0: Float) {
         ensureBoxes(it, text)
         val cl = it.cl!!
@@ -743,19 +708,19 @@ class LyricFrameRenderer(
         }
     }
 
-    // ----------------------------------------------------------------- konstan
+    // #konstan
 
     private companion object {
-        /** Baris dianggap aktif 250 ms lebih awal (LEAD_MS di LyricsView). */
+        /** Baris dianggap aktif 250 ms lebih awal */
         const val LEAD_MS = 250.0
         const val CENTER_FRACTION = 0.36f
         const val FOLLOW_OMEGA = 9f
         const val UNSUNG_ALPHA = 0.5f
         const val ANIM_MS = 450.0
-        /** Langkah simulasi pegas (ms); lebih rapat dari 60 fps supaya hasilnya tidak bergantung frame rate. */
+        /** Langkah simulasi pegas; lebih rapat dari 60 fps supaya hasilnya tidak bergantung frame rate */
         const val STEP_MS = 8.0
 
-        /** FastOutSlowInEasing = cubic-bezier(0,4; 0; 0,2; 1). */
+        /** FastOutSlowInEasing = cubic-bezier(0,4; 0; 0,2; 1) */
         fun ease(x: Float): Float {
             if (x <= 0f) return 0f
             if (x >= 1f) return 1f

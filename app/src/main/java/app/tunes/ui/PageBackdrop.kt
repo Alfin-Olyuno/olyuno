@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,19 +13,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-/**
- * Warna semburat di bagian atas layar (mode "Ikuti sistem"). [Color.Unspecified] = latar polos satu warna.
- * Saat ini tidak dipakai (selalu Unspecified): tema Olyuno hitam-putih netral.
- */
+/** Warna semburat di bagian atas layar (mode "Ikuti sistem") */
 val LocalTopTint = staticCompositionLocalOf { Color.Unspecified }
 
-/** Tinggi semburat warna atas, sebagai bagian dari tinggi layar (setengah layar). */
+/** Tinggi semburat warna atas, sebagai bagian dari tinggi layar */
 private const val TINT_FRACTION = 0.5f
 
-/**
- * Latar halaman: warna latar tema, dan bila ada [LocalTopTint], setengah bagian atas layar memudar halus dari
- * warna semburat itu ke warna latar (putih di mode terang) ke bawah.
- */
+/** Latar halaman: warna latar tema */
 @Composable
 fun Modifier.pageBackdrop(): Modifier {
     val bg = MaterialTheme.colorScheme.background
@@ -32,12 +27,12 @@ fun Modifier.pageBackdrop(): Modifier {
     return drawBehind { drawPageBackdrop(bg, tint, size) }
 }
 
-/** Menggambar latar halaman (warna latar + semburat atas) di area [area]; dipakai juga sebagai alas blur kaca. */
+/** Menggambar latar halaman di area [area] */
 fun DrawScope.drawPageBackdrop(bg: Color, tint: Color, area: Size) {
     drawRect(bg, size = area)
     if (tint != Color.Unspecified) {
         val h = area.height * TINT_FRACTION
-        // Beberapa titik henti dengan kurva halus (bukan linear) supaya tidak ada garis tepi / banding.
+        // Beberapa titik henti dengan kurva halus supaya tidak ada garis tepi / banding
         val brush = Brush.verticalGradient(
             0.00f to tint,
             0.25f to tint.copy(alpha = tint.alpha * 0.72f),
@@ -51,7 +46,7 @@ fun DrawScope.drawPageBackdrop(bg: Color, tint: Color, area: Size) {
     }
 }
 
-/** Pengganti `Surface(color = background)` untuk halaman penuh: latarnya berupa [pageBackdrop]. */
+/** Pengganti `Surface(color = background)` untuk halaman penuh */
 @Composable
 fun PageSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(

@@ -1,3 +1,4 @@
+// #Pengaturan
 package app.tunes.ui
 
 import androidx.compose.foundation.clickable
@@ -22,10 +23,7 @@ import app.tunes.i18n.I18n
 import app.tunes.i18n.t
 import app.tunes.player.PlayerState
 
-/**
- * Halaman Bahasa: Default sistem (ikut bahasa perangkat: Indonesia -> Indonesia, selain itu -> English),
- * Bahasa Indonesia, dan English. Pilihan langsung berlaku di seluruh aplikasi dan tersimpan.
- */
+/** Halaman Bahasa: Default sistem, Bahasa Indonesia, dan English */
 @Composable
 fun LanguagePage(
     vm: MainViewModel,
@@ -49,7 +47,7 @@ fun LanguagePage(
                     selected = choice == AppLanguage.System,
                 ) { I18n.chooseLanguage(AppLanguage.System) }
                 MenuDivider()
-                // Nama bahasa memakai nama aslinya, tidak diterjemahkan.
+                // Nama bahasa memakai nama aslinya, tidak diterjemahkan
                 LanguageRow(
                     label = "Bahasa Indonesia",
                     selected = choice == AppLanguage.Indonesian,
@@ -64,7 +62,7 @@ fun LanguagePage(
     }
 }
 
-/** Satu pilihan bahasa dengan tombol radio di kanan (gaya sama dengan pilihan Warna tampilan). */
+/** Satu pilihan bahasa dengan tombol radio di kanan */
 @Composable
 private fun LanguageRow(
     label: String,

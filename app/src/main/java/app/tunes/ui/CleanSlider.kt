@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -44,17 +45,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * Slider bersih, gayanya sama dengan garis durasi pemutar: garis membulat 6dp yang membesar jadi 14dp saat
- * ditekan, isian mengikuti warna tombol terpilih ([solidColors]: hitam di tampilan terang, putih di gelap), tanpa
- * bulatan penanda. Ketuk dan geser memakai guard yang sama dengan [GuardedSlider] ([sliderGuard]).
- *
- *  - [steps] > 0: titik di tiap langkah (kecuali [stepDots] false); titik di dalam isian membalik warna.
- *  - [center] != null: isian mulai dari nilai itu (mis. 0 dB di Ekualiser) ke kiri atau kanan, dengan penanda
- *    tengah. Ujung di titik tengah rata; hanya ujung yang mengikuti jari yang membulat.
- *  - [valueLabel] != null: gelembung nilai di atas jari saat ditekan atau digeser.
- *  - [gradient] != null: garis berupa gradasi warna (pemilih warna) dengan gagang cincin berwarna [thumbColor].
- */
+/** Slider bersih, gayanya sama dengan garis durasi pemutar */
 @Composable
 fun CleanSlider(
     value: Float,
@@ -63,7 +54,7 @@ fun CleanSlider(
     enabled: Boolean = true,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
-    /** false = langkah tetap berlaku tapi titiknya tidak digambar (banyak langkah); gagang meluncur singkat antar langkah. */
+    /** false = langkah tetap berlaku tapi titiknya tidak digambar */
     stepDots: Boolean = true,
     center: Float? = null,
     valueLabel: ((Float) -> String)? = null,
@@ -83,7 +74,7 @@ fun CleanSlider(
     var active by remember { mutableStateOf(false) }
     val span = valueRange.endInclusive - valueRange.start
     val target = if (span > 0f) ((value - valueRange.start) / span).coerceIn(0f, 1f) else 0f
-    // Saat jari menyentuh, ikut jari tanpa animasi; ketukan (nilai berubah lalu jari terangkat) bergeser halus.
+    // Saat jari menyentuh, ikut jari tanpa animasi; ketukan bergeser halus
     val glide = steps > 0 && !stepDots
     val frac by animateFloatAsState(
         target,
@@ -124,7 +115,7 @@ fun CleanSlider(
                 enabled = enabled,
                 inset = inset,
                 onValueChange = { v ->
-                    // Getar halus tiap pindah langkah (hanya slider berlangkah).
+                    // Getar halus tiap pindah langkah (hanya slider berlangkah)
                     if (steps > 0 && v != value) {
                         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                     }
@@ -134,7 +125,7 @@ fun CleanSlider(
                 onActiveChange = { active = it },
             ),
     ) {
-        // Posisi dan tebal dibaca di fase gambar: geseran tidak merekomposisi tiap frame.
+        // Posisi dan tebal dibaca di fase gambar
         Canvas(Modifier.fillMaxSize()) {
             val insetPx = inset.toPx()
             val trackW = (size.width - 2f * insetPx).coerceAtLeast(1f)
@@ -152,7 +143,7 @@ fun CleanSlider(
                 drawRoundRect(trackColor, Offset(insetPx, top), Size(trackW, h), CornerRadius(r))
                 val x = insetPx + frac * trackW
                 if (centerFrac != null) {
-                    // Isian dari titik tengah: ujung di tengah rata, hanya ujung di jari yang membulat.
+                    // Isian dari titik tengah: ujung di tengah rata, hanya ujung di jari yang membulat
                     val mid = insetPx + centerFrac * trackW
                     val left = min(mid, x)
                     val right = max(mid, x)
@@ -174,7 +165,7 @@ fun CleanSlider(
                         drawPath(path, fillColor)
                     }
                 } else if (frac > 0f) {
-                    // Lebar minimal setebal garis supaya ujung tetap bulat di awal.
+                    // Lebar minimal setebal garis supaya ujung tetap bulat di awal
                     val w = max(frac * trackW, h).coerceAtMost(trackW)
                     drawRoundRect(fillColor, Offset(insetPx, top), Size(w, h), CornerRadius(r))
                 }

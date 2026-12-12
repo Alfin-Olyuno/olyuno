@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.animation.core.Animatable
@@ -42,10 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/**
- * Warna latar splash mengikuti pilihan Warna tampilan: Ikuti sistem (putih / hitam sesuai tema sistem), Putih, Hitam,
- * atau warna Kustom. Putih sama dengan windowSplashScreenBackground di themes.xml supaya menyambung dengan splash sistem.
- */
+/** Warna latar splash mengikuti pilihan Warna tampilan */
 fun splashBackgroundFor(mode: app.tunes.data.ColorMode, custom: Int, systemDark: Boolean): Color = when (mode) {
     app.tunes.data.ColorMode.Light -> Color.White
     app.tunes.data.ColorMode.Dark -> Color.Black
@@ -53,18 +51,15 @@ fun splashBackgroundFor(mode: app.tunes.data.ColorMode, custom: Int, systemDark:
     app.tunes.data.ColorMode.Custom -> Color(custom).copy(alpha = 1f)
 }
 
-/** True kalau teks putih lebih terbaca daripada hitam di atas [bg] (titik silang kontras WCAG). */
+/** True kalau teks putih lebih terbaca daripada hitam di atas [bg] */
 fun splashIsDark(bg: Color): Boolean = bg.luminance() < 0.179f
 
 private const val APP_NAME = "Olyuno"
 
-/** Ukuran sisi gambar logo (piksel); batang di bawah dinyatakan dalam pecahan dari ukuran ini. */
+/** Ukuran sisi gambar logo; batang di bawah dinyatakan dalam pecahan dari ukuran ini */
 private const val ART = 264f
 
-/**
- * Satu batang gelombang: gambarnya serta kotak batangnya (x0..x1 dan y0..y1, pecahan dari sisi gambar)
- * yang dipakai untuk menggambarnya dari atas ke bawah.
- */
+/** Satu batang gelombang: gambarnya serta kotak batangnya yang dipakai untuk menggambarnya dari atas ke bawah */
 private class WaveBar(val x0: Float, val x1: Float, val y0: Float, val y1: Float)
 
 private val WaveBars = listOf(
@@ -73,19 +68,10 @@ private val WaveBars = listOf(
     WaveBar(174f / ART, 191f / ART, 117f / ART, 155f / ART),
 )
 
-/**
- * Animasi logo Olyuno saat aplikasi baru dibuka (hanya dari awal, bukan saat layar diputar):
- * 1) bunderan logo langsung muncul (memudar masuk cepat, tanpa animasi menggambar), tanpa cahaya (memakai gambar *_open; Bawaan transparan di tengah, ikon lain sudah membawa cakram gelapnya supaya tiga garis tetap terbaca di latar putih);
- * 2) tombol play muncul dengan lembut (memudar masuk sambil membesar sedikit);
- * 3) tiga garis gelombang suara digambar satu per satu dari atas ke bawah;
- * 4) teks "Olyuno" tersingkap dari kiri ke kanan dengan tepi lembut sambil meluncur masuk dan memudar, sampai terlihat penuh;
- * 5) layar memudar dan membuka aplikasi.
- * Latar putih dan semua animasi dibuat cepat; total sekitar 1,5 detik. Selama tampil, ketukan tidak
- * diteruskan ke layar di belakangnya.
- */
+/** Animasi logo Olyuno saat aplikasi baru dibuka */
 @Composable
 fun LaunchSplash(onFinished: () -> Unit) {
-    // Gambar logo dan warna teks mengikuti ikon aplikasi yang dipilih (Pengaturan > Tampilan > Ikon aplikasi).
+    // Gambar logo dan warna teks mengikuti ikon aplikasi yang dipilih
     val icon = remember { app.tunes.data.AppIcons.selected }
     val appearance = (LocalContext.current.applicationContext as app.tunes.OlyunoApp).container.appearance
     val mode by appearance.mode.collectAsState()
@@ -93,7 +79,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
     val bg = splashBackgroundFor(mode, custom, isSystemDark())
     val darkBg = splashIsDark(bg)
     val splashText = if (darkBg) Color.White else Color(icon.dark)
-    // Logo Bawaan hitam: di latar gelap diputihkan supaya tetap terlihat. Ikon lain membawa cakramnya sendiri.
+    // Logo Bawaan hitam: di latar gelap diputihkan supaya tetap terlihat
     val logoTint = if (darkBg && icon == app.tunes.data.AppIcon.Bawaan) ColorFilter.tint(Color.White) else null
     val ringAlpha = remember { Animatable(0f) }
     val groupScale = remember { Animatable(0.9f) }
@@ -118,14 +104,14 @@ fun LaunchSplash(onFinished: () -> Unit) {
                     anim.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
                 }
             }
-            // Teks "Olyuno": terbuka dari kiri ke kanan sampai terlihat penuh.
+            // Teks "Olyuno": terbuka dari kiri ke kanan sampai terlihat penuh
             launch {
                 delay(500)
                 textReveal.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
             }
         }
         delay(250)
-        // Tunggu cek status layanan pertama (maks 2,5 dtk) supaya halaman gangguan/perbaikan sudah siap di bawah splash.
+        // Tunggu cek status layanan pertama supaya halaman gangguan/perbaikan sudah siap di bawah splash
         kotlinx.coroutines.withTimeoutOrNull(2_500) { app.tunes.data.AppStatus.firstCheckDone.first { it } }
         exit.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
         onFinished()
@@ -136,7 +122,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
             .fillMaxSize()
             .graphicsLayer { alpha = 1f - exit.value }
             .background(bg)
-            // Menelan ketukan selama splash tampil.
+            // Menelan ketukan selama splash tampil
             .pointerInput(Unit) {},
         contentAlignment = Alignment.Center,
     ) {
@@ -150,7 +136,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
                 },
             contentAlignment = Alignment.Center,
         ) {
-            // Bunderan: langsung muncul penuh (memudar masuk cepat), tanpa animasi menggambar.
+            // Bunderan: langsung muncul penuh, tanpa animasi menggambar
             Image(
                 painter = painterResource(icon.ring),
                 contentDescription = null,
@@ -159,7 +145,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
                     .fillMaxSize()
                     .graphicsLayer { alpha = ringAlpha.value },
             )
-            // Tombol play: memudar masuk dengan lembut.
+            // Tombol play: memudar masuk dengan lembut
             Image(
                 painter = painterResource(icon.play),
                 contentDescription = null,
@@ -172,7 +158,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
                         scaleY = playScale.value
                     },
             )
-            // Gelombang: tiap garis digambar dari atas ke bawah, satu per satu (tanpa gerak membal).
+            // Gelombang: tiap garis digambar dari atas ke bawah, satu per satu
             WaveBars.forEachIndexed { i, bar ->
                 Image(
                     painter = painterResource(icon.bars[i]),
@@ -185,7 +171,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
                             if (p >= 0.999f) {
                                 drawContent()
                             } else if (p > 0f) {
-                                // Kotak yang membuka dari atas batang ke bawah; ujung bawahnya dibulatkan seperti ujung pena.
+                                // Kotak yang membuka dari atas batang ke bawah
                                 val w = size.width
                                 val left = (bar.x0 - 0.008f) * w
                                 val right = (bar.x1 + 0.008f) * w
@@ -208,8 +194,7 @@ fun LaunchSplash(onFinished: () -> Unit) {
                 )
             }
         }
-        // Teks "Olyuno" di bawah logo: tersingkap dari kiri ke kanan dengan tepi lembut (feather),
-        // sambil meluncur dari kiri dan memudar masuk, sampai terlihat penuh.
+        // Teks "Olyuno" di bawah logo
         Text(
             text = APP_NAME,
             color = splashText,

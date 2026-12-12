@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.ui.graphics.Color
@@ -6,7 +7,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/** Ikon bulan dengan awan di depannya; ada celah di antara keduanya (bulan dipotong lewat clip). */
+/** Ikon bulan dengan awan di depannya; ada celah di antara keduanya */
 val MoonCloudIcon: ImageVector by lazy {
     ImageVector.Builder(
         name = "MoonCloud",

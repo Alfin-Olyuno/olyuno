@@ -1,3 +1,4 @@
+// #Olyuno AI
 package app.tunes.ai
 
 import app.tunes.i18n.userMessage
@@ -30,19 +31,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Alat (function calling) yang dipanggil Olyuno AI sendiri: cari lagu, cari lagu dari potongan lirik, cek / ambil lirik,
- * cari artis, album, playlist, dan isi sebuah koleksi, serta membuat playlist di Olyuno dan (atas permintaan pengguna,
- * kalau sudah login) mengirimnya ke akun YouTube Music. Hasilnya data nyata dari YouTube Music dan layanan lirik
- * (LRCLIB, Better Lyrics, BiniLyrics, Lyrics Plus lewat pilihan "Otomatis"), bukan tebakan AI.
- */
+/** Alat yang dipanggil Olyuno AI sendiri */
 class AiTools(
     private val innerTube: InnerTube,
     private val lyrics: LyricsRepository,
     private val playlists: PlaylistRepository,
     private val sync: YtSync,
 ) {
-    /** Teks indikator (bahasa Indonesia, lewat t() di UI) saat alat [name] sedang berjalan. */
+    /** Teks indikator (bahasa Indonesia, lewat t() di UI) saat alat [name] sedang berjalan */
     fun statusOf(name: String): String = when (name) {
         SEARCH_SONGS -> "Mencari lagu"
         SEARCH_LYRICS -> "Mencari lagu dari lirik"
@@ -61,7 +57,7 @@ class AiTools(
         else -> "Mencari"
     }
 
-    /** Daftar deklarasi alat untuk Gemini (functionDeclarations). */
+    /** Daftar deklarasi alat untuk Gemini (functionDeclarations) */
     fun declarations(): JSONArray = JSONArray()
         .put(
             decl(
@@ -201,7 +197,7 @@ class AiTools(
             ),
         )
 
-    /** Jalankan alat. Tidak pernah melempar kecuali dibatalkan: kegagalan dikembalikan sebagai {"error": ...} supaya AI bisa menjelaskannya. */
+    /** Jalankan alat */
     suspend fun run(name: String, args: JSONObject): JSONObject = try {
         when (name) {
             SEARCH_SONGS -> searchSongs(args.optString("query"), args.optInt("limit", 8))
@@ -227,14 +223,14 @@ class AiTools(
         JSONObject().put("error", "gagal: " + e.userMessage("kesalahan tidak dikenal"))
     }
 
-    // ------------------------------------------------------------------ pengetahuan musik (Wikipedia)
+    // #pengetahuan musik (Wikipedia)
 
     private val wikiHttp: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
 
-    /** Pengetahuan musik umum dari Wikipedia: fakta HANYA dari ringkasan yang dikembalikan, bukan dari ingatan AI. */
+    /** Pengetahuan musik umum dari Wikipedia */
     private suspend fun musicInfo(query: String, lang: String): JSONObject = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.isEmpty()) return@withContext JSONObject().put("error", "query kosong")
@@ -271,13 +267,13 @@ class AiTools(
                 .addQueryParameter("titles", title).addQueryParameter("format", "json").addQueryParameter("utf8", "1").build().toString()
             val pages = wikiGet(ext)?.optJSONObject("query")?.optJSONObject("pages") ?: continue
             val page = pages.keys().asSequence().firstOrNull()?.let { pages.optJSONObject(it) } ?: continue
-            // Artikel penuh (latar belakang, komposisi, personel), dipotong sebelum referensi / pranala luar.
+            // Artikel penuh, dipotong sebelum referensi / pranala luar
             val raw = page.optString("extract").trim()
             val tail = WIKI_TAIL.find(raw)?.range?.first ?: -1
             val text = (if (tail > 200) raw.substring(0, tail) else raw).replace(Regex("\\n{3,}"), "\n\n").trim()
             if (text.length < 60) continue
             val head = text.take(1500).lowercase()
-            // Lewati halaman disambiguasi dan halaman yang jelas bukan tentang musik (mis. lagu vs nama tempat).
+            // Lewati halaman disambiguasi dan halaman yang jelas bukan tentang musik
             if (DISAMBIG.containsMatchIn(head.take(300)) || !MUSIC_WORDS.containsMatchIn(head)) continue
             val summary = trimToSentence(text, MAX_WIKI_CHARS)
             return JSONObject()
@@ -299,7 +295,7 @@ class AiTools(
     }
 
 
-    // ------------------------------------------------------------------ data fakta musik (MusicBrainz)
+    // #data fakta musik (MusicBrainz)
 
     @Volatile private var lastMb = 0L
 
@@ -326,7 +322,7 @@ class AiTools(
         }.trim()
     }
 
-    /** Fakta terstruktur dari MusicBrainz: fakta HANYA dari hasil yang dikembalikan. */
+    /** Fakta terstruktur dari MusicBrainz */
     private suspend fun musicFacts(kind: String, name: String, artist: String): JSONObject = withContext(Dispatchers.IO) {
         val n = name.trim()
         if (n.isEmpty()) return@withContext JSONObject().put("error", "name kosong")
@@ -401,7 +397,7 @@ class AiTools(
 
     private fun mbSong(t0: String, artist0: String): JSONObject? {
         var t = t0.trim(); var artist = artist0.trim()
-        // Model kecil kadang mengirim "Judul - Artis" sebagai judul.
+        // Model kecil kadang mengirim "Judul - Artis" sebagai judul
         if (artist.isEmpty() && t.contains(" - ")) { artist = t.substringAfterLast(" - ").trim(); t = t.substringBeforeLast(" - ").trim() }
         else if (artist.isNotEmpty() && t.endsWith(" - $artist", true)) t = t.dropLast(artist.length + 3).trim()
         val query = "recording:" + lq(t) + if (artist.isNotEmpty()) " AND artist:" + lq(artist) else ""
@@ -417,7 +413,7 @@ class AiTools(
         val out = JSONObject().put("found", true).put("kind", "song").put("title", best.optString("title")).put("artist", mbCredit(best))
         val fr = best.optString("first-release-date")
         fr.takeIf { it.isNotBlank() }?.let { out.put("first_release_date", it) }
-        // Album = rilisan resmi tertua yang bukan kompilasi/live; kalau tak ada, jangan sebut album.
+        // Album = rilisan resmi tertua yang bukan kompilasi/live
         val rels = best.optJSONArray("releases")
         if (rels != null) {
             val ok = (0 until rels.length()).map { rels.getJSONObject(it) }.filter { r ->
@@ -442,7 +438,7 @@ class AiTools(
         return out.put("source", "MusicBrainz").put("note", MB_NOTE)
     }
 
-    // ------------------------------------------------------------------ kredit lagu (MusicBrainz)
+    // #kredit lagu (MusicBrainz)
 
     private suspend fun songCredits(title: String, artist: String): JSONObject = withContext(Dispatchers.IO) {
         val t = title.trim()
@@ -463,7 +459,7 @@ class AiTools(
                 it.optString("disambiguation").let { d -> !d.contains("live", true) && !d.contains("demo", true) && !d.contains("remix", true) && !d.contains("karaoke", true) }
         }.sortedBy { it.optString("first-release-date").ifBlank { "9999" } }
         if (cands.isEmpty()) return null
-        // Rekaman tertua belum tentu punya kredit: coba sampai 3 rekaman dan pakai yang pertama berisi kredit.
+        // Rekaman tertua belum tentu punya kredit
         for (c in cands.take(3)) {
             val rec = mbGet("recording/" + c.optString("id"), "inc" to "artist-rels work-rels work-level-rels") ?: continue
             val out = creditsOf(rec) ?: continue
@@ -524,13 +520,13 @@ class AiTools(
             .put("note", MB_NOTE + "; bagian yang tidak ada di hasil (mis. instrumen atau produser) berarti tidak tercatat, jangan ditebak; nama instrumen boleh diterjemahkan ke bahasa pengguna")
     }
 
-    // ------------------------------------------------------------------ pencarian
+    // #pencarian
 
     private suspend fun searchSongs(query: String, limit: Int): JSONObject {
         val q = query.trim()
         if (q.isEmpty()) return JSONObject().put("error", "query kosong")
         if (q.contains(';')) {
-            // Beberapa lagu sekaligus ("Judul Artis; Judul Artis"): satu hasil terbaik per bagian, kompilasi dilewati.
+            // Beberapa lagu sekaligus: satu hasil terbaik per bagian, kompilasi dilewati
             val parts = q.split(';').map { it.trim() }.filter { it.isNotEmpty() }.take(6)
             val found = parts.map { p ->
                 runCatching { innerTube.search(p) }.getOrNull().orEmpty().firstOrNull { !looksLikeCompilation(it) }
@@ -543,8 +539,7 @@ class AiTools(
             return out
         }
         val raw = innerTube.search(q).distinctBy { it.videoId }
-        // Kata suasana/genre ("lagu santai", "lagu galau") di YouTube Music menghasilkan video kompilasi dan nama channel,
-        // bukan lagu. Kompilasi dibuang supaya AI tidak merekomendasikannya sebagai lagu.
+        // Kata suasana/genre di YouTube Music menghasilkan video kompilasi dan nama channel
         val clean = raw.filterNot { looksLikeCompilation(it) }
         val songs = clean.take(limit.coerceIn(1, 10))
         remember(songs)
@@ -558,7 +553,7 @@ class AiTools(
         }
     }
 
-    /** Lagu populer saat ini dari tangga lagu YouTube Music (InnerTube.trendingSongs), bukan tebakan AI. */
+    /** Lagu populer saat ini dari tangga lagu YouTube Music, bukan tebakan AI */
     private suspend fun trendingNow(limit: Int): JSONObject {
         val songs = runCatching { innerTube.trendingSongs() }.getOrNull().orEmpty()
             .distinctBy { it.videoId }.take(limit.coerceIn(1, 20))
@@ -623,12 +618,9 @@ class AiTools(
         return out
     }
 
-    // ------------------------------------------------------------------ lirik
+    // #lirik
 
-    /**
-     * Cari lagu dari potongan lirik: kandidat dari pencarian YouTube Music, lalu tiap kandidat diperiksa liriknya
-     * lewat layanan lirik (pilihan Otomatis, jadi semua layanan ikut ditanya) dan dicocokkan dengan potongannya.
-     */
+    /** Cari lagu dari potongan lirik */
     private suspend fun searchLyrics(snippet: String): JSONObject {
         val s = snippet.trim()
         if (s.length < 4) return JSONObject().put("error", "potongan lirik terlalu pendek")
@@ -712,14 +704,10 @@ class AiTools(
         else -> "plain"
     }
 
-    /** Huruf dan angka saja, huruf kecil: "Play Date" dan "Playdate" dianggap sama. */
+    /** Huruf dan angka saja, huruf kecil */
     private fun squash(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
 
-    /**
-     * Cari lagu YouTube Music untuk judul + artis. Lagu yang tadi muncul di hasil alat (search_songs dst.) dipakai lebih dulu.
-     * [needArtist] = true (baca lirik): kalau artis disebut, hasil dengan artis lain TIDAK dipakai, supaya AI tidak
-     * menjelaskan lagu yang salah (mis. "Play Date" Melanie Martinez tertukar dengan "Playdates Song" CoComelon).
-     */
+    /** Cari lagu YouTube Music untuk judul + artis */
     private suspend fun resolveSong(title: String, artist: String, strict: Boolean = false, needArtist: Boolean = false): SongItem? {
         val t = title.trim()
         if (t.isEmpty()) return null
@@ -734,9 +722,9 @@ class AiTools(
             ?: (if (strict || (needArtist && a.isNotEmpty())) null else results.firstOrNull())
     }
 
-    // ------------------------------------------------------------------ playlist
+    // #playlist
 
-    /** Lagu dari hasil alat sebelumnya, supaya create_playlist tidak mencari ulang tiap lagu (dibatasi, yang terlama dibuang). */
+    /** Lagu dari hasil alat sebelumnya */
     private val seen = object : LinkedHashMap<String, SongItem>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SongItem>): Boolean = size > MAX_SEEN
     }
@@ -825,7 +813,7 @@ class AiTools(
         return out
     }
 
-    /** Kirim playlist lokal [id] ke YouTube Music dan taruh hasilnya di [out] ("youtube_music" + keterangan). Tidak pernah melempar kecuali dibatalkan. */
+    /** Kirim playlist lokal [id] ke YouTube Music dan taruh hasilnya di [out] */
     private suspend fun pushToYt(id: Long, out: JSONObject) {
         val pl = playlists.playlists.first().firstOrNull { it.id == id }
         if (pl == null) {
@@ -852,16 +840,13 @@ class AiTools(
         }
     }
 
-    // ------------------------------------------------------------------ pencocokan lirik
+    // #pencocokan lirik
 
     private class Match(val label: String, val score: Double, val line: String?)
 
     private fun words(s: String): List<String> = WORD.findAll(s.lowercase()).map { it.value }.toList()
 
-    /**
-     * Cocokkan [snippet] dengan baris-baris lirik: "exact" bila urutan kata potongan muncul utuh, "partial" bila
-     * sebagian besar pasangan kata berurutan (bigram) muncul, selain itu "none".
-     */
+    /** Cocokkan [snippet] dengan baris-baris lirik */
     private fun match(snippet: String, lines: List<String>): Match {
         val sw = words(snippet)
         if (sw.isEmpty() || lines.isEmpty()) return Match("none", 0.0, null)
@@ -891,7 +876,7 @@ class AiTools(
         return Match(if (partial) "partial" else "none", maxOf(bigramCov, wordCov * 0.5), if (partial) line else null)
     }
 
-    // ------------------------------------------------------------------ JSON
+    // #JSON
 
     private fun songJson(s: SongItem): JSONObject =
         JSONObject().put("title", s.title).put("artist", s.artist).put("duration_sec", s.durationSec)

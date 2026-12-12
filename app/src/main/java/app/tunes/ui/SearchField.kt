@@ -1,3 +1,4 @@
+// #Pencarian
 package app.tunes.ui
 
 import androidx.compose.foundation.background
@@ -29,14 +30,14 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Tinggi kolom cari Olyuno (Material bawaan 56dp, dikecilkan; lebar kiri-kanan tidak berubah). */
+/** Tinggi kolom cari Olyuno */
 private val SEARCH_FIELD_HEIGHT = 44.dp
 
-/** Teks di kolom cari dan placeholdernya: sedikit lebih kecil dari bodyLarge supaya pas di tinggi 44dp. */
+/** Teks di kolom cari dan placeholdernya */
 @Composable
 internal fun searchFieldTextStyle(): TextStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp)
 
-/** Ikon kiri kolom cari (bukan tombol). */
+/** Ikon kiri kolom cari (bukan tombol) */
 @Composable
 fun SearchFieldIcon(icon: ImageVector) {
     Box(Modifier.size(SEARCH_FIELD_HEIGHT), contentAlignment = Alignment.Center) {
@@ -44,12 +45,12 @@ fun SearchFieldIcon(icon: ImageVector) {
     }
 }
 
-/** Tombol ikon kecil di dalam kolom cari (panah kembali di kiri, hapus di kanan). */
+/** Tombol ikon kecil di dalam kolom cari */
 @Composable
 fun SearchFieldIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     SmoothIconButton(onClick = onClick, modifier = Modifier.size(SEARCH_FIELD_HEIGHT)) {
         if (icon === IosIcons.Close) {
-            // Tombol hapus gaya iOS: lingkaran abu-abu kecil berisi silang.
+            // Tombol hapus gaya iOS: lingkaran abu-abu kecil berisi silang
             Box(
                 Modifier.size(18.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)),
                 contentAlignment = Alignment.Center,
@@ -62,10 +63,7 @@ fun SearchFieldIconButton(icon: ImageVector, description: String, onClick: () ->
     }
 }
 
-/**
- * Kolom cari Olyuno: pil berlatar tipis setinggi 44dp dengan garis tepi super tipis (tidak menebal saat fokus).
- * [modifier] untuk bingkainya (lebar, padding), [fieldModifier] untuk isiannya (focusRequester, onFocusChanged).
- */
+/** Kolom cari Olyuno: pil berlatar tipis setinggi 44dp dengan garis tepi super tipis */
 @Composable
 fun OlyunoSearchField(
     value: String,
@@ -75,7 +73,7 @@ fun OlyunoSearchField(
     fieldModifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
-    /** Bila diberi, tombol teks "Batal" muncul di kanan kolom (gaya iOS) dan ikon cari jadi ikon kiri bawaan. */
+    /** Bila diberi, tombol teks "Batal" muncul di kanan kolom dan ikon cari jadi ikon kiri bawaan */
     onCancel: (() -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
@@ -94,7 +92,7 @@ fun OlyunoSearchField(
     }
 }
 
-/** Sama seperti di atas, untuk isian [TextFieldValue] (posisi kursor bisa diatur). */
+/** Sama seperti di atas, untuk isian [TextFieldValue] */
 @Composable
 fun OlyunoSearchField(
     value: TextFieldValue,
@@ -104,7 +102,7 @@ fun OlyunoSearchField(
     fieldModifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
-    /** Bila diberi, tombol teks "Batal" muncul di kanan kolom (gaya iOS) dan ikon cari jadi ikon kiri bawaan. */
+    /** Bila diberi, tombol teks "Batal" muncul di kanan kolom dan ikon cari jadi ikon kiri bawaan */
     onCancel: (() -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
@@ -134,7 +132,7 @@ private fun SearchFieldFrame(
     field: @Composable () -> Unit,
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        // Kapsul abu-abu iOS tanpa garis tepi; ikon cari di kiri, tombol hapus bulat di kanan.
+        // Kapsul abu-abu iOS tanpa garis tepi
         Row(
             Modifier
                 .weight(1f)

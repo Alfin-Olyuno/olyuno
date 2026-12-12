@@ -1,3 +1,4 @@
+// #Streak & Lencana
 package app.tunes.data
 
 import android.content.Context
@@ -10,7 +11,7 @@ import java.util.Calendar
 
 enum class BadgeIcon { FlameSmall, FlameMedium, FlameLarge, Note, Notes, Moon, Sunrise, CompassFilled, LyricNote, Playlist, Heart, Spark }
 
-/** Satu lencana. [group]: 0 Streak, 1 Mendengar, 2 Jelajah. Teks dalam bahasa Indonesia, diterjemahkan lewat t(). */
+/** Satu lencana */
 class BadgeDef(
     val id: String,
     val group: Int,
@@ -26,13 +27,7 @@ class BadgeProgress(val def: BadgeDef, val current: Double, val earnedDay: Long?
     val fraction: Float get() = if (done) 1f else (current / def.goal).coerceIn(0.0, 1.0).toFloat()
 }
 
-/**
- * Lencana pencapaian. Semua dihitung di perangkat (SharedPreferences), tidak ada data baru yang dikirim ke server.
- * - Streak, Penyuka setia, Kolektor playlist: dibaca dari data yang sudah ada; yang sudah terpenuhi saat pertama kali
- *   dihitung dicatat diam-diam (tanpa toast).
- * - Lagu, jam malam, hari pagi, lirik, genre, tanya AI: dihitung mulai fitur ini ada.
- * Saat sebuah lencana baru diraih, muncul toast sistem. Mode privat tidak menghitung apa pun (dijaga pemanggil).
- */
+/** Lencana pencapaian */
 class BadgeStore(context: Context, private val streakLongest: () -> Int) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("olyuno_badges", Context.MODE_PRIVATE)
@@ -47,7 +42,7 @@ class BadgeStore(context: Context, private val streakLongest: () -> Int) {
     private var liked = -1
     private var playlists = -1
 
-    // Pelacak lagu yang sedang diputar dan hari pagi berjalan (tidak disimpan).
+    // Pelacak lagu yang sedang diputar dan hari pagi berjalan
     private var curId: String? = null
     private var curMs = 0L
     private var curCounted = false
@@ -70,14 +65,14 @@ class BadgeStore(context: Context, private val streakLongest: () -> Int) {
         aiAsked = prefs.getInt(K_AI, 0)
         liked = prefs.getInt(K_LIKED, -1)
         playlists = prefs.getInt(K_PLAYLISTS, -1)
-        // Pertama kali: streak yang sudah ada dicatat diam-diam.
+        // Pertama kali: streak yang sudah ada dicatat diam-diam
         synchronized(this) { evaluate(silent = !prefs.getBoolean(K_SEEDED, false)) }
         prefs.edit().putBoolean(K_SEEDED, true).apply()
     }
 
-    // ------------------------------------------------------------- pemicu
+    // #pemicu
 
-    /** Dipanggil tiap detik oleh pemutar (hanya saat tidak dalam mode privat dan jam perangkat wajar). */
+    /** Dipanggil tiap detik oleh pemutar */
     fun onTick(playing: Boolean, durationMs: Long, mediaId: String?) {
         if (!playing || mediaId == null) return
         synchronized(this) {
@@ -115,7 +110,7 @@ class BadgeStore(context: Context, private val streakLongest: () -> Int) {
         }
     }
 
-    /** Streak baru terhitung: periksa lencana streak. */
+    /** Streak baru terhitung: periksa lencana streak */
     fun onStreakChanged() = synchronized(this) { commit(silent = false) }
 
     fun onLyricsOpened(videoId: String) = synchronized(this) {
@@ -133,7 +128,7 @@ class BadgeStore(context: Context, private val streakLongest: () -> Int) {
         }
     }
 
-    /** Jumlah lagu yang di-love. Panggilan pertama (belum ada catatan) tidak memunculkan toast. */
+    /** Jumlah lagu yang di-love */
     fun setLiked(n: Int) = synchronized(this) {
         if (n == liked) return@synchronized
         val first = liked < 0
@@ -148,7 +143,7 @@ class BadgeStore(context: Context, private val streakLongest: () -> Int) {
         commit(silent = first)
     }
 
-    /** Kemajuan lencana untuk disimpan ke akun Olyuno. */
+    /** Kemajuan lencana untuk disimpan ke akun Olyuno */
     fun toBackup(): BadgeBackup = synchronized(this) {
         BadgeBackup(
             earned = LinkedHashMap(earned),
@@ -161,7 +156,7 @@ class BadgeStore(context: Context, private val streakLongest: () -> Int) {
         )
     }
 
-    /** Gabungkan kemajuan dari akun: lencana yang diraih dan hitungan terbesar dipakai. Tanpa toast. */
+    /** Gabungkan kemajuan dari akun */
     fun mergeBackup(b: BadgeBackup) = synchronized(this) {
         val known = DEFS.map { it.id }.toSet()
         b.earned.forEach { (id, day) ->
@@ -188,7 +183,7 @@ class BadgeStore(context: Context, private val streakLongest: () -> Int) {
         publish()
     }
 
-    // ------------------------------------------------------------- hitung
+    // #hitung
 
     private fun value(id: String): Double = when (id) {
         "streak7", "streak30", "streak100" -> streakLongest().toDouble()

@@ -1,3 +1,4 @@
+// #Poster
 package app.tunes.ui
 
 import android.graphics.Bitmap
@@ -83,12 +84,12 @@ import app.tunes.i18n.t
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-/** Halaman "Buat poster": preview poster, panel bawah 2 tab (Poster termasuk foto, Kartu), tombol Simpan dan Bagikan. */
+/** Halaman "Buat poster": preview poster, panel bawah 2 tab, tombol Simpan dan Bagikan */
 @Composable
 internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { PosterGallery.load(context.applicationContext) }
-    // Warna otomatis tiap kartu dari cover lagunya.
+    // Warna otomatis tiap kartu dari cover lagunya
     LaunchedEffect(state.cards.map { it.song.videoId }) {
         state.cards.forEach { c ->
             app.tunes.ui.PaletteExtractor.load(context.applicationContext, c.song.thumbnail)?.let { c.autoColor = it.top }
@@ -101,13 +102,13 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
     val typo = MaterialTheme.typography
     val textStyle = androidx.compose.material3.LocalTextStyle.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    // 0 = diam, 1 = menyiapkan berbagi, 2 = menyimpan.
+    // 0 = diam, 1 = menyiapkan berbagi, 2 = menyimpan
     var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    // Sheet pilihan hasil: 0 = tertutup, 1 = Bagikan, 2 = Simpan.
+    // Sheet pilihan hasil: 0 = tertutup, 1 = Bagikan, 2 = Simpan
     var pending by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    // Sheet pengaturan hasil: (mode Bagikan=1/Simpan=2, live?) atau null = tertutup.
+    // Sheet pengaturan hasil: atau null = tertutup
     var cfg by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Pair<Int, Boolean>?>(null) }
-    // Modal nama poster (muncul dulu saat Simpan/Bagikan diketuk): 0 = tertutup, 1 = Bagikan, 2 = Simpan. Nama dipakai di halaman Poster.
+    // Modal nama poster: 0 = tertutup, 1 = Bagikan, 2 = Simpan
     var naming by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var posterName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val run = androidx.compose.runtime.remember { PosterRun() }
@@ -162,7 +163,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
             ) { PosterButtonLabel(busy == 2, t("Simpan"), t("Menyimpan…"), MaterialTheme.colorScheme.onPrimary) }
         }
     }
-    // Modal progres di tengah layar: render Foto biasa/live (Batal + Jeda) dan potong foto (Batal).
+    // Modal progres di tengah layar: render Foto biasa/live dan potong foto
     if (busy != 0) {
         PosterProgressModal(
             title = if (run.progress >= 0.6f) t("Menyimpan…") else t("Menyiapkan…"),
@@ -191,7 +192,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
             onDismiss = { naming = 0 },
         )
     }
-    // Sheet pilihan hasil (r89): Foto biasa (PNG/JPG) atau Foto live (Motion Photo); lalu sheet pengaturannya (r201).
+    // Sheet pilihan hasil: Foto biasa atau Foto live
     fun startSave(mode: Int, mime: String, job: suspend () -> PosterSave) {
         if (busy != 0) return
         run.progress = 0f
@@ -217,7 +218,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
             } else {
                 SystemToast.show(when (r) { PosterSave.Gallery -> okGallery; PosterSave.AppFolder -> okFolder; PosterSave.Failed -> fail })
             }
-            // Poster sudah tercatat di halaman Poster: kembali ke sana dengan editor yang kosong.
+            // Poster sudah tercatat di halaman Poster
             if (r != PosterSave.Failed) onSaved()
         }
     }
@@ -227,7 +228,7 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
             title = if (mode == 1) t("Bagikan sebagai") else t("Simpan sebagai"),
             options = listOf(
                 ChoiceOption(false, t("Foto biasa"), t("Gambar diam")),
-                ChoiceOption(true, t("Foto live"), t("Foto bergerak dengan kilau di kartu")),
+                ChoiceOption(true, t("Foto live"), t("Foto bergerak")),
             ),
             selected = null,
             onPick = { live -> cfg = mode to live; pending = 0 },
@@ -317,7 +318,7 @@ internal fun PosterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Tab Poster: tata letak kartu, format, latar, grain. Watermark Olyuno selalu ada (tanpa pengaturan). */
+/** Tab Poster: tata letak kartu, format, latar, grain */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PosterTabPoster(state: PosterState) {
@@ -328,7 +329,7 @@ private fun PosterTabPoster(state: PosterState) {
         }
     }
     SectionLabel(t("Rasio"))
-    // r220: rasio dikunci 9:16 Story, sama dengan sheet Foto biasa/Foto live (tidak bisa diganti).
+    // Rasio dikunci 9:16 Story, sama dengan sheet Foto biasa/Foto live
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(solidFill()).padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -360,7 +361,7 @@ private fun PosterTabPoster(state: PosterState) {
     PosterTabPhoto(state)
 }
 
-/** Latar poster. Warna cover = dasar gelap dengan pendar warna tiap cover di belakang kartunya. */
+/** Latar poster */
 private fun DrawScope.drawPosterBg(state: PosterState) {
     when (state.bg) {
         PosterBg.Black -> drawRect(Color.Black)
@@ -369,17 +370,11 @@ private fun DrawScope.drawPosterBg(state: PosterState) {
         PosterBg.Cover -> {
             val first = state.cards.firstOrNull()?.tint ?: Color(0xFF222222)
             drawRect(lerp(first, Color.Black, 0.82f))
-            state.cards.forEach { c ->
-                val cx = (c.x + c.w * 0.5f) / 100f * size.width
-                val cy = (c.y + c.w * 0.62f) / 100f * size.height
-                val r = size.width * 0.78f
-                drawRect(Brush.radialGradient(listOf(c.tint.copy(alpha = 0.62f), Color.Transparent), Offset(cx, cy), r))
-            }
         }
     }
 }
 
-/** Butiran halus 128 px yang diulang menutup poster (opasitas = nilai Grain / 160). */
+/** Butiran halus 128 px yang diulang menutup poster */
 @Composable
 private fun rememberGrainBrush(): ShaderBrush = remember {
     val size = 128
@@ -389,7 +384,7 @@ private fun rememberGrainBrush(): ShaderBrush = remember {
     ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
 }
 
-/** Poster (rasio sesuai format) yang pas di area yang tersedia. Lebar kartu mengikuti tinggi poster (basis 9:16). */
+/** Poster (rasio sesuai format) yang pas di area yang tersedia */
 @Composable
 internal fun PosterPreview(state: PosterState, editing: Boolean = false) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -415,9 +410,9 @@ internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = f
             .then(if (editing && export == null) Modifier.pinchGestures(state, wPx, hPx).photoPan(state, wPx, hPx) else Modifier)
             .drawBehind { drawPosterBg(state) },
     ) {
-        // Foto utuh (latarnya tetap ada) di belakang kartu.
+        // Foto utuh (latarnya tetap ada) di belakang kartu
         state.photo?.let { p ->
-            // Latar foto agak diburamkan setelah objeknya terpotong; objek potongan di depan tetap tajam.
+            // Latar foto agak diburamkan setelah objeknya terpotong
             val amt = if (p.cut != null) p.blur else 0f
             val base = (if (p.cut != null) p.bgFill else null) ?: p.bitmap
             val bgBmp = androidx.compose.runtime.remember(base, amt) { blurBitmap(base, amt) }
@@ -431,7 +426,7 @@ internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = f
                 Modifier
                     .offset { IntOffset((c.x / 100f * wPx).roundToInt(), (c.y / 100f * hPx).roundToInt()) }
                     .requiredWidth(cw)
-                    // pointerInput sebelum graphicsLayer di kartu: gestur dibaca di ruang poster (tidak ikut berputar).
+                    // pointerInput sebelum graphicsLayer di kartu
                     .then(if (editing) Modifier.cardGestures(state, c, wPx, hPx) else Modifier),
                 selected = editing && state.tab == 1 && state.sel === c,
                 artBitmap = export?.art?.get(c.song.thumbnail),
@@ -441,7 +436,7 @@ internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = f
                 sway = if (state.sway) state.swayStr / 50f else 0f,
             )
         }
-        // Objek potongan paling depan, menutupi kartu. Hanya watermark Olyuno yang tetap di atasnya.
+        // Objek potongan paling depan, menutupi kartu
         state.photo?.let { p -> p.cut?.let { PosterPhotoLayer(it, p, wPx, hPx, p.fgOffset()) } }
         Canvas(Modifier.fillMaxSize()) {
             drawRect(grain, alpha = state.grain / 160f)
@@ -452,7 +447,7 @@ internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = f
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             val ink = if (light) Color.Black else Color.White
-            // Logo ikon aplikasi (bawaan) + teks, sebagai watermark. Lapisan depan ikon adaptif diperbesar 1.5x supaya terpotong seperti ikon di layar utama.
+            // Logo ikon aplikasi (bawaan) + teks, sebagai watermark
             Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.5.dp)).background(Color(app.tunes.data.AppIcon.Bawaan.bg))) {
                 Image(
                     painter = androidx.compose.ui.res.painterResource(app.tunes.data.AppIcon.Bawaan.fg),
@@ -462,7 +457,7 @@ internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = f
             }
             Text("Olyuno", color = ink, fontWeight = FontWeight.SemiBold, fontSize = 9.sp, letterSpacing = 0.4.sp)
         }
-        // Handle putar dan ukuran selalu di lapisan paling atas.
+        // Handle putar dan ukuran selalu di lapisan paling atas
         if (editing && state.tab == 1) state.sel?.let { PosterHandles(it, wPx, hPx) }
     }
 }
@@ -470,53 +465,58 @@ internal fun PosterCanvas(state: PosterState, w: Dp, h: Dp, editing: Boolean = f
 @Composable
 private fun Dp.asSp(): TextUnit = with(LocalDensity.current) { this@asSp.toSp() }
 
-/** Jarak kamera 3D kartu dalam lebar kartu; makin kecil makin kuat perspektifnya (foto referensi: sekitar 2,5). */
-private const val CARD_CAMERA_WIDTHS = 2.5f
+/** Jarak kamera 3D kartu dalam lebar kartu */
+private const val CARD_CAMERA_WIDTHS = 1.8f
 
-/**
- * Kartu pemutar tanpa header dan ikon hati: cover, judul, artis, progress dan tombol kontrol.
- * Semua ukuran memakai "em" = lebar kartu / 21, seperti di preview, jadi kartu mengecil/membesar utuh.
- */
+/** Putar 3D pelan: amplitudo kiri-kanan dan atas-bawah, dalam derajat */
+private const val SWAY_RY = 12f
+private const val SWAY_RX = 3f
+
+/** Sudut putar kiri-kanan kartu saat ini */
+private fun cardRy(c: PosterCard, sp: androidx.compose.runtime.State<Float>?, sway: Float, bobIndex: Int): Float {
+    if (sp == null || sway <= 0f) return c.ry
+    val tau2 = 2.0 * Math.PI
+    val d2 = bobIndex * 0.1375 + 0.3
+    return c.ry + (SWAY_RY * sway * (Math.sin(tau2 * (sp.value * 2.0 + d2)) - Math.sin(tau2 * d2))).toFloat()
+}
+
+/** Kartu pemutar tanpa header dan ikon hati */
 @Composable
 internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modifier, selected: Boolean = false, artBitmap: Bitmap? = null, glow: Boolean = false, lightPhase: androidx.compose.runtime.State<Float>? = null, bobIndex: Int = 0, sway: Float = 0f) {
     val em = width / 21f
-    // Fase 0..1 per 12 detik: cahaya menyapu tiap 4 detik (tiga kali per fase), gerak kartu tiap 6 detik (dua kali), merambat ke kanan menurut posisi kartu; hanya di editor, tidak di PNG.
-    // Foto live: fase cahaya dikendalikan dari luar ([lightPhase], 0..1 per 4 detik) supaya tiap bingkai video bisa diambil.
+    // Fase 0..1 per 12 detik: gerak kartu tiap 6 detik, merambat ke kanan menurut posisi kartu
     val phaseT: androidx.compose.runtime.State<Float>? = when {
         lightPhase != null -> lightPhase
         glow -> rememberInfiniteTransition(label = "cardLight").animateFloat(0f, 1f, infiniteRepeatable(tween(12000, easing = LinearEasing)), label = "p")
         else -> null
     }
-    val glowT = if (c.light) phaseT else null
     val shape = RoundedCornerShape(em * (c.corner / 10f))
     val tint = c.tint
     val light = (c.color == Color(0xFFF2F2F2) || c.color == Color(0xFFE8E6DF)) && c.style != CardStyle.Glass
     val ink = if (light) Color.Black else Color.White
     val base: Modifier = when (c.style) {
         CardStyle.Glass -> Modifier.background(tint.copy(alpha = c.opacity / 100f))
-        CardStyle.Solid -> Modifier.background(lerp(tint, Color.Black, 0.12f))
+        CardStyle.Solid -> Modifier.background(tint)
     }
     Column(
         modifier
             .onSizeChanged { c.wPx = it.width.toFloat(); c.hPx = it.height.toFloat() }
             .graphicsLayer {
                 rotationZ = c.rz
-                // Putar 3D pelan: ke kiri-kanan (besar) dan sedikit atas-bawah (kecil), satu putaran per 6 detik (cahaya tetap 4 detik).
-                // Dikurangi nilai pada fase 0 supaya foto diam sama dengan bingkai pertama video.
+                // Putar 3D pelan: ke kiri-kanan dan sedikit atas-bawah, satu putaran per 6 detik
                 val sp = phaseT
                 if (sp != null && sway > 0f) {
                     val tau2 = 2.0 * Math.PI
                     val d2 = bobIndex * 0.1375 + 0.3
-                    rotationY = c.ry + (8f * sway * (Math.sin(tau2 * (sp.value * 2.0 + d2)) - Math.sin(tau2 * d2))).toFloat()
-                    rotationX = c.rx + (2f * sway * (Math.cos(tau2 * (sp.value * 2.0 + d2)) - Math.cos(tau2 * d2))).toFloat()
+                    rotationY = c.ry + (SWAY_RY * sway * (Math.sin(tau2 * (sp.value * 2.0 + d2)) - Math.sin(tau2 * d2))).toFloat()
+                    rotationX = c.rx + (SWAY_RX * sway * (Math.cos(tau2 * (sp.value * 2.0 + d2)) - Math.cos(tau2 * d2))).toFloat()
                 } else {
                     rotationX = c.rx
                     rotationY = c.ry
                 }
-                // r210: jarak kamera = 2,5 lebar kartu (satuan cameraDistance = piksel/72), jadi perspektif 3D sama persis di editor, Foto biasa, dan Foto live.
+                // Jarak kamera = 2,5 lebar kartu
                 cameraDistance = size.width * CARD_CAMERA_WIDTHS / 72f
-                // r211: naik turun satu putaran per 6 detik, jarak 8% lebar kartu, fase tiap kartu bergeser.
-                // Dikurangi nilai pada fase 0 supaya foto diam (tanpa fase) sama dengan bingkai pertama video.
+                // Naik turun satu putaran per 6 detik, jarak 8% lebar kartu, fase tiap kartu bergeser
                 val bt = phaseT
                 if (bt != null && c.bob) {
                     val d = bobIndex * 0.1375f
@@ -526,6 +526,21 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
                 }
             }
             .drawBehind {
+                // Ketebalan kartu
+                val rad = Math.toRadians(cardRy(c, phaseT, sway, bobIndex).toDouble())
+                val depth = em.toPx() * 0.65f
+                val dx = (Math.sin(rad) * depth).toFloat()
+                if (kotlin.math.abs(dx) > 0.5f) {
+                    val layers = 8
+                    val cr = androidx.compose.ui.geometry.CornerRadius(em.toPx() * c.corner / 10f)
+                    for (i in layers downTo 1) {
+                        val t = i / layers.toFloat()
+                        drawRoundRect(
+                            lerp(tint, Color.Black, 0.4f + 0.3f * t).copy(alpha = 1f),
+                            Offset(dx * t, depth * 0.15f * t), size, cr,
+                        )
+                    }
+                }
                 if (selected) {
                     val o = 3.dp.toPx()
                     drawRoundRect(
@@ -534,20 +549,16 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
                     )
                 }
             }
-            .shadow(em * 2.4f * (c.shadowAmt / 50f), shape, ambientColor = Color.Black, spotColor = lerp(tint, Color.Black, 0.45f))
+            .shadow(em * 3.6f * (c.shadowAmt / 50f), shape, ambientColor = Color.Black, spotColor = lerp(tint, Color.Black, 0.35f))
             .clip(shape)
             .then(base)
-            .then(if (c.shine) Modifier.cardShine(em, em * (c.corner / 10f), light) else Modifier)
-            .then(if (glowT != null) Modifier.cardLight { ((glowT.value * 3f - c.x / 100f * 0.225f) % 1f + 1f) % 1f } else Modifier)
             .padding(em * 1.35f),
     ) {
-        // Isi kartu dibuat satu lapisan tekstur (hanya di editor) supaya cahaya yang bergerak tidak menggambar ulang teks dan sampul tiap frame.
+        // Isi kartu dibuat satu lapisan tekstur agar tidak digambar ulang tiap frame
         Column(Modifier.graphicsLayer { if (glow) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
         val coverR = em * (c.corner / 10f) * 0.55f
         val coverShape = RoundedCornerShape(coverR)
-        val coverMod = Modifier.fillMaxWidth().aspectRatio(1f).let {
-            if (c.shine) it.shadow(em * 0.5f, coverShape).clip(coverShape).coverShine(coverR) else it.clip(coverShape)
-        }
+        val coverMod = Modifier.fillMaxWidth().aspectRatio(1f).clip(coverShape)
         if (artBitmap != null) {
             Image(
                 bitmap = artBitmap.asImageBitmap(),
@@ -562,9 +573,9 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
         Text(
             c.song.title,
             color = ink,
-            fontSize = (em * 1.9f).asSp(),
-            lineHeight = (em * 2.2f).asSp(),
-            fontWeight = FontWeight.Medium,
+            fontSize = (em * 2.0f).asSp(),
+            lineHeight = (em * 2.3f).asSp(),
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -590,6 +601,7 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
                 val cy = size.height / 2f
                 drawRoundRect(ink.copy(alpha = 0.26f), Offset(0f, cy - bar / 2), Size(size.width, bar), androidx.compose.ui.geometry.CornerRadius(bar))
                 drawRoundRect(ink, Offset(0f, cy - bar / 2), Size(size.width * 0.38f, bar), androidx.compose.ui.geometry.CornerRadius(bar))
+                drawCircle(ink.copy(alpha = 0.22f), em.toPx() * 0.62f, Offset(size.width * 0.38f, cy))
                 drawCircle(ink, em.toPx() * 0.36f, Offset(size.width * 0.38f, cy))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -605,11 +617,16 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.FastRewind, null, tint = ink, modifier = Modifier.size(em * 1.9f))
-                Icon(IosIcons.Pause, null, tint = ink, modifier = Modifier.size(em * 2.4f))
+                Box(
+                    Modifier.size(em * 3.5f).clip(RoundedCornerShape(50)).background(ink.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(IosIcons.Pause, null, tint = ink, modifier = Modifier.size(em * 2.2f))
+                }
                 Icon(Icons.Rounded.FastForward, null, tint = ink, modifier = Modifier.size(em * 1.9f))
             }
         }
-        // Watermark kecil di bawah tengah kartu: logo ikon aplikasi + teks Olyuno.
+        // Watermark kecil di bawah tengah kartu
         Spacer(Modifier.height(em * 0.9f))
         Row(
             Modifier.fillMaxWidth().graphicsLayer { alpha = 0.62f },
@@ -629,7 +646,7 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
     }
 }
 
-/** Satu lapisan foto: menutupi poster (zoom [PosterPhoto.s]), rata bawah, digeser [offPct] persen lebar poster. Latar dan objek memakai geometri sama. */
+/** Satu lapisan foto: menutupi poster, rata bawah, digeser [offPct] persen lebar poster */
 @Composable
 internal fun PosterPhotoLayer(bmp: Bitmap, p: PosterPhoto, pw: Float, ph: Float, offPct: Float, dim: Float = 0f) {
     val density = LocalDensity.current

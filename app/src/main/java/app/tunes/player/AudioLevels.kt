@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.player
 
 import android.os.SystemClock
@@ -10,15 +11,7 @@ import kotlin.math.exp
 import kotlin.math.log10
 import kotlin.math.sqrt
 
-/**
- * Pengukur kerasnya suara lagu yang SEBENARNYA. Dipasang sebagai [TeeAudioProcessor] di jalur audio ExoPlayer,
- * jadi yang diukur adalah sampel PCM hasil dekode lagu itu sendiri: tanpa izin rekam, tanpa mikrofon, dan tidak
- * terpengaruh volume perangkat (hanya mengikuti keras-lembutnya lagu).
- *
- * Sinyal dipecah jadi [BANDS] pita frekuensi (bass -> treble). Tiap 25 md audio dihitung RMS tiap pita lalu
- * diubah ke skala dB 0..1. Tiap bingkai diberi cap waktu kapan bunyinya terdengar (mengikuti jumlah sampel +
- * latensi perangkat), jadi [read] mengembalikan level yang cocok dengan suara yang sedang terdengar.
- */
+/** Pengukur kerasnya suara lagu yang SEBENARNYA */
 @OptIn(UnstableApi::class)
 class AudioLevels : TeeAudioProcessor.AudioBufferSink {
 
@@ -32,7 +25,7 @@ class AudioLevels : TeeAudioProcessor.AudioBufferSink {
     private var count = 0
     private val lock = Any()
 
-    // ---- state analisis (hanya diakses dari thread pemutaran)
+    // #state analisis (hanya diakses dari thread pemutaran)
     private var rate = 44_100
     private var channels = 2
     private var encoding = C.ENCODING_PCM_16BIT
@@ -60,7 +53,7 @@ class AudioLevels : TeeAudioProcessor.AudioBufferSink {
         val bytesPer = when (encoding) {
             C.ENCODING_PCM_16BIT -> 2
             C.ENCODING_PCM_FLOAT -> 4
-            else -> return // format lain tidak dianalisis (jarang; ExoPlayer memakai 16-bit / float)
+            else -> return // format lain tidak dianalisis
         }
         val b = buffer.asReadOnlyBuffer().order(ByteOrder.nativeOrder())
         var pos = b.position()
@@ -73,7 +66,7 @@ class AudioLevels : TeeAudioProcessor.AudioBufferSink {
                 pos += bytesPer
             }
             x /= channels
-            // Low-pass 2 tahap di 3 titik pisah; selisih antar-tahap = energi tiap pita.
+            // Low-pass 2 tahap di 3 titik pisah
             var prev = 0f
             for (i in 0 until 3) {
                 s1[i] += a[i] * (x - s1[i])
@@ -90,8 +83,7 @@ class AudioLevels : TeeAudioProcessor.AudioBufferSink {
 
     private fun emit() {
         val now = SystemClock.uptimeMillis()
-        // Awal / setelah seek / habis jeda: bunyi pertama terdengar sebentar lagi. Selanjutnya waktu
-        // dihitung dari jumlah sampel, jadi tetap akurat walau ExoPlayer mengisi buffer lebih dulu.
+        // Awal / setelah seek / habis jeda
         if (nextAtMs < now) nextAtMs = now + OUTPUT_LATENCY_MS
         synchronized(lock) {
             val f = ring[head]
@@ -109,10 +101,7 @@ class AudioLevels : TeeAudioProcessor.AudioBufferSink {
         sumSq.fill(0.0)
     }
 
-    /**
-     * Isi [out] (ukuran [BANDS]) dengan level 0..1 yang sedang terdengar pada waktu [nowMs]
-     * (SystemClock.uptimeMillis). Mengembalikan false kalau belum ada data (hening / baru mulai).
-     */
+    /** Isi [out] dengan level 0..1 yang sedang terdengar pada waktu [nowMs] */
     fun read(nowMs: Long, out: FloatArray): Boolean = synchronized(lock) {
         var i = (head - 1 + RING) % RING
         var n = 0

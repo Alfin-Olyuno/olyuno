@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import android.content.Context
@@ -22,16 +23,13 @@ import coil.request.SuccessResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * Warna turunan dari cover lagu.
- * [top] dan [bottom] membentuk gradien latar sheet (gelap, jenuh), [accent] terang untuk tombol/slider.
- */
+/** Warna turunan dari cover lagu */
 @Immutable
 data class SongPalette(
     val top: Color,
     val bottom: Color,
     val accent: Color,
-    /** Warna tambahan dari rona lain di cover (dipakai latar tanpa thumbnail); bawaannya sama dengan [top]. */
+    /** Warna tambahan dari rona lain di cover; bawaannya sama dengan [top] */
     val extra1: Color = top,
     val extra2: Color = top,
     val extra3: Color = top,
@@ -69,10 +67,7 @@ object PaletteExtractor {
         }
     }
 
-    /**
-     * Sampul yang diburamkan oleh Olyuno sendiri (bukan blur sistem HP): dikecilkan ke 32x32 lalu di-box-blur
-     * beberapa kali. Dipakai gaya Kaca Dynamic Island sebagai isi kaca; bitmap kecil ini diregangkan ke ukuran kartu.
-     */
+    /** Sampul yang diburamkan oleh Olyuno sendiri */
     suspend fun loadBlurred(context: Context, url: String?): Bitmap? {
         if (url == null) return null
         blurCache.get(url)?.let { return it }
@@ -128,11 +123,7 @@ object PaletteExtractor {
         }
     }
 
-    /**
-     * Cari rona dominan yang "hidup": piksel dikelompokkan per rona (24 keranjang), bobotnya
-     * saturasi x kecerahan, jadi latar abu-abu/hitam/putih tidak mengalahkan warna sebenarnya cover.
-     * Cover hampir monokrom menghasilkan palet abu-abu netral.
-     */
+    /** Cari rona dominan yang "hidup" */
     internal fun fromBitmap(src: Bitmap): SongPalette {
         val n = 40
         val bmp = Bitmap.createScaledBitmap(src, n, n, true)
@@ -158,7 +149,7 @@ object PaletteExtractor {
 
         if (colorful < px.size * 0.06f) return neutral()
 
-        // Skor keranjang = bobot sendiri + setengah bobot tetangga (rona yang berdekatan dianggap satu keluarga).
+        // Skor keranjang = bobot sendiri + setengah bobot tetangga
         var best = 0
         var bestScore = -1f
         for (b in 0 until buckets) {
@@ -173,7 +164,7 @@ object PaletteExtractor {
         val hue = sumHue[best] / w
         val sat = sumSat[best] / w
 
-        // Rona lain yang cukup kuat dan tidak bertetangga dengan rona utama -> warna tambahan latar.
+        // Rona lain yang cukup kuat dan tidak bertetangga dengan rona utama -> warna tambahan latar
         val extras = (0 until buckets)
             .filter { b ->
                 val d = minOf(abs(b - best), buckets - abs(b - best))
@@ -209,10 +200,7 @@ object PaletteExtractor {
         Color(android.graphics.Color.HSVToColor(floatArrayOf(h.coerceIn(0f, 359.9f), s, v)))
 }
 
-/**
- * Palet untuk cover [url]. Berganti halus (animasi warna) saat lagu berubah, dan tetap memakai
- * palet sebelumnya selama palet baru dihitung, jadi tidak ada kedipan ke warna default.
- */
+/** Palet untuk cover [url] */
 @Composable
 fun rememberSongPalette(url: String?): SongPalette {
     val context = LocalContext.current.applicationContext

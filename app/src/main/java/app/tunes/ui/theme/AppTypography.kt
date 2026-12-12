@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui.theme
 
 import android.content.Context
@@ -11,10 +12,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import app.tunes.data.AppFont
 
-/** Font gaya iOS (variable font) di app/src/main/assets/fonts/ios_font.ttf; diunduh otomatis saat build (Inter), atau ganti dengan SF Pro. */
+/** Font gaya iOS di app/src/main/assets/fonts/ios_font.ttf */
 private const val IOS_FONT_ASSET = "ios_font.ttf"
 
-/** Jarak ketebalan per langkah slider (langkah 4 = bawaan, jadi rentangnya -300..+300). */
+/** Jarak ketebalan per langkah slider */
 private const val WEIGHT_PER_STEP = 75
 
 private fun iosFamily(context: Context): FontFamily? {
@@ -32,11 +33,7 @@ private fun iosFamily(context: Context): FontFamily? {
     )
 }
 
-/**
- * Tipografi seluruh aplikasi dari pilihan font dan ketebalan (0..8, 4 = bawaan).
- * Sistem = font bawaan HP. iOS = font di assets (Inter / SF Pro) kalau berkasnya ada; kalau tidak ada, font sans bawaan HP
- * dengan jarak huruf sedikit dirapatkan seperti iOS.
- */
+/** Tipografi seluruh aplikasi dari pilihan font dan ketebalan */
 fun buildTypography(context: Context, font: AppFont, weightStep: Int): Typography {
     val delta = (weightStep - 4) * WEIGHT_PER_STEP
     val family: FontFamily? = when (font) {

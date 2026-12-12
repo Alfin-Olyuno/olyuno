@@ -1,3 +1,4 @@
+// #Lirik
 package app.tunes.ui
 
 import androidx.compose.foundation.background
@@ -56,13 +57,10 @@ import app.tunes.i18n.t
 import app.tunes.lyrics.LyricLine
 import kotlinx.coroutines.delay
 
-/**
- * Permintaan untuk membawa tampilan lirik ke baris [index] (dari hasil pencarian). [token] dibuat baru
- * setiap kali supaya memilih baris yang sama dua kali tetap memicu gulir.
- */
+/** Permintaan untuk membawa tampilan lirik ke baris [index] */
 data class LyricsJump(val index: Int, val token: Long)
 
-/** Indeks baris lirik (atau terjemahannya) yang memuat [query], tanpa membedakan huruf besar-kecil. */
+/** Indeks baris lirik yang memuat [query] */
 internal fun searchLyricLines(lines: List<LyricLine>, translations: List<String>?, query: String): List<Int> {
     val q = query.trim().replace(Regex("""\s+"""), " ")
     if (q.isEmpty()) return emptyList()
@@ -93,15 +91,7 @@ private fun highlighted(text: String, q: String, color: Color): AnnotatedString 
     }
 }
 
-/**
- * Modal "Cari lirik" bergaya dialog Olyuno (kartu membulat 22dp, garis tipis pemisah, kolom isian berlatar tipis,
- * tombol "Tutup" penuh lebar, sama seperti [IosDialog]): ketik bagian lirik, hasilnya daftar baris yang memuat
- * tulisan itu (kata yang cocok ditebalkan). Memilih satu hasil memanggil [onPick] dengan indeks barisnya.
- *
- * Ukuran modal mengikuti isi: pendek saat belum ada hasil (kosong / tidak ditemukan), tumbuh dengan halus sesuai
- * jumlah hasil sampai maksimal 2/3 tinggi layar. Judul + kolom cari menempel di atas, tombol "Tutup" menempel di
- * bawah, hanya daftar hasil di tengah yang bisa digulir.
- */
+/** Modal "Cari lirik" bergaya dialog Olyuno */
 @Composable
 private fun LyricsSearchSheetBody(
     lines: List<LyricLine>,
@@ -125,22 +115,21 @@ private fun LyricsSearchSheetBody(
             delay(150)
             runCatching { focus.requestFocus() }
         }
-        // Dialog tampil di jendela sendiri: warna teks harus ditetapkan di sini (sama seperti IosDialog).
+        // Dialog tampil di jendela sendiri: warna teks harus ditetapkan di sini
         CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp), contentAlignment = Alignment.Center) {
                 Column(
                     Modifier
                         .widthIn(max = 360.dp)
                         .fillMaxWidth()
-                        // Kartu pendek (secukupnya) saat belum ada hasil; tumbuh mengikuti jumlah hasil sampai
-                        // maksimal 2/3 tinggi layar, sesudah itu hanya daftar hasil yang bergulir.
+                        // Kartu pendek saat belum ada hasil
                         .heightIn(max = (LocalConfiguration.current.screenHeightDp * 2f / 3f).dp)
                         .smoothContentSize()
                         .clip(RoundedCornerShape(28.dp))
                         .background(modalSurface(scheme.surfaceContainerHigh))
                         .pureEdge(RoundedCornerShape(28.dp)),
                 ) {
-                    // ---- Bagian atas: judul + kolom cari, tetap, tidak ikut tergulir ----
+                    // #Bagian atas: judul + kolom cari, tetap, tidak ikut tergulir
                     Text(
                         t("Cari lirik"),
                         style = MaterialTheme.typography.titleMedium,
@@ -166,7 +155,7 @@ private fun LyricsSearchSheetBody(
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                     )
                     IosHairline()
-                    // ---- Bagian tengah: mengisi sisa tinggi, hanya daftar ini yang digulir ----
+                    // #Bagian tengah: mengisi sisa tinggi, hanya daftar ini yang digulir
                     Box(Modifier.weight(1f, fill = false).fillMaxWidth()) {
                         when {
                             q.isEmpty() -> CenteredHint(t("Ketik kata atau kalimat dari lirik yang ingin dicari."))
@@ -228,7 +217,7 @@ private fun LyricsSearchSheetBody(
                             }
                         }
                     }
-                    // ---- Bagian bawah: tombol Tutup penuh lebar, tetap ----
+                    // #Bagian bawah: tombol Tutup penuh lebar, tetap
                     IosHairline()
                     IosButton(
                         IosAction(t("Tutup"), onDismiss, tone = IosTone.Plain),
@@ -240,7 +229,7 @@ private fun LyricsSearchSheetBody(
     }
 }
 
-/** Keterangan di tengah kartu yang pendek (belum mengetik / tidak ditemukan). */
+/** Keterangan di tengah kartu yang pendek */
 @Composable
 private fun CenteredHint(text: String) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 28.dp), contentAlignment = Alignment.Center) {
@@ -253,7 +242,7 @@ private fun CenteredHint(text: String) {
     }
 }
 
-/** Modal cari lirik: di dalam layar pemutar tetap memakai tema aplikasi, tidak ikut warna lagu. */
+/** Modal cari lirik: di dalam layar pemutar tetap memakai tema aplikasi */
 @Composable
 fun LyricsSearchSheet(
     lines: List<LyricLine>,

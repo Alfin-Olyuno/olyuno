@@ -1,3 +1,4 @@
+// #Koleksi
 package app.tunes.ui
 
 import androidx.compose.foundation.layout.Column
@@ -28,7 +29,7 @@ import app.tunes.i18n.t
 import app.tunes.innertube.SongItem
 import app.tunes.player.PlayerState
 
-/** Ikon Favorit malam: bulan sabit kecil di kiri atas, awan di kanan bawah (gaya Material, 24 x 24). */
+/** Ikon Favorit malam: bulan sabit kecil di kiri atas, awan di kanan bawah */
 private val NightCloudIcon: ImageVector by lazy {
     ImageVector.Builder(
         name = "NightCloud",
@@ -54,30 +55,27 @@ private val NightCloudIcon: ImageVector by lazy {
     }.build()
 }
 
-/**
- * Playlist pintar: daftar lagu yang disusun otomatis dari riwayat putar dan Disukai, tanpa jaringan.
- * [id] disimpan di state halaman (rememberSaveable), jadi jangan ubah nilainya.
- */
+/** Playlist pintar: daftar lagu yang disusun otomatis dari riwayat putar dan Disukai */
 enum class SmartList(val id: String, val icon: ImageVector) {
-    /** Paling sering diputar dalam [SMART_TOP_DAYS] hari terakhir, dari log putaran (bukan hitungan seumur hidup). */
+    /** Paling sering diputar dalam [SMART_TOP_DAYS] hari terakhir, dari log putaran */
     Top("top", Icons.Rounded.BarChart),
 
-    /** Disukai tapi sudah lebih dari [SMART_FORGOTTEN_DAYS] hari tidak diputar. */
+    /** Disukai tapi sudah lebih dari [SMART_FORGOTTEN_DAYS] hari tidak diputar */
     Forgotten("forgotten", Icons.Rounded.Schedule),
 
-    /** Disukai tapi belum pernah diputar di Olyuno (mis. suka dari akun YouTube Music). */
+    /** Disukai tapi belum pernah diputar di Olyuno */
     Unplayed("unplayed", IosIcons.Heart),
 
-    /** Disukai dalam [SMART_NEW_LIKED_DAYS] hari terakhir. */
+    /** Disukai dalam [SMART_NEW_LIKED_DAYS] hari terakhir */
     RecentLiked("recent_liked", IosIcons.HeartFilled),
 
-    /** Paling sering diputar di pagi hari (05.00-11.59), dari log putaran 90 hari terakhir. */
+    /** Paling sering diputar di pagi hari, dari log putaran 90 hari terakhir */
     Morning("morning", Icons.Rounded.WbSunny),
 
-    /** Paling sering diputar di malam hari (18.00-04.59), dari log putaran 90 hari terakhir. */
+    /** Paling sering diputar di malam hari, dari log putaran 90 hari terakhir */
     Night("night", NightCloudIcon),
 
-    /** Sudah diunduh tapi belum pernah diputar. */
+    /** Sudah diunduh tapi belum pernah diputar */
     DownloadedUnplayed("downloaded_unplayed", Icons.Rounded.DownloadDone),
     ;
 
@@ -103,7 +101,7 @@ enum class SmartList(val id: String, val icon: ImageVector) {
             DownloadedUnplayed -> t("Semua lagu yang kamu unduh sudah pernah diputar")
         }
 
-    /** Nama urutan asli di sheet Urutkan. */
+    /** Nama urutan asli di sheet Urutkan */
     val sortLabel: String
         get() = when (this) {
             Top -> t("Paling sering")
@@ -114,11 +112,7 @@ enum class SmartList(val id: String, val icon: ImageVector) {
             DownloadedUnplayed -> t("Terbaru diunduh")
         }
 
-    /**
-     * Urutan yang ditawarkan di sheet Urutkan. "Paling sering diputar" (hitungan seumur hidup) disembunyikan di daftar
-     * yang urutan aslinya sudah menurut putaran, atau yang semua lagunya belum pernah diputar; hanya "Disukai 30 hari
-     * terakhir" yang tetap menawarkannya.
-     */
+    /** Urutan yang ditawarkan di sheet Urutkan */
     val sortOptions: List<SongSort>
         get() = when (this) {
             RecentLiked -> SongSort.entries
@@ -130,7 +124,7 @@ enum class SmartList(val id: String, val icon: ImageVector) {
     }
 }
 
-/** Daftar playlist pintar (judul saja, tanpa deskripsi). Mengetuk salah satunya memanggil [onOpen]. */
+/** Daftar playlist pintar (judul saja, tanpa deskripsi) */
 @Composable
 fun SmartListsPage(
     vm: MainViewModel,
@@ -152,7 +146,7 @@ fun SmartListsPage(
     }
 }
 
-/** Isi satu playlist pintar: daftar lagu yang sama dengan halaman daftar lain (urutkan, cari, putar). */
+/** Isi satu playlist pintar: daftar lagu yang sama dengan halaman daftar lain */
 @Composable
 fun SmartListDetailPage(
     list: SmartList,

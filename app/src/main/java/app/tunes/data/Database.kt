@@ -1,3 +1,4 @@
+// #Aplikasi
 package app.tunes.data
 
 import androidx.room.Dao
@@ -33,14 +34,11 @@ data class SongEntity(
     val likedAt: Long = 0,
     val lastPlayedAt: Long = 0,
     val playCount: Int = 0,
-    /** Kapan status suka terakhir berubah (suka ATAU batal suka); dipakai saat menggabung antar perangkat. 0 = data lama. */
+    /** Kapan status suka terakhir berubah */
     val likedChangedAt: Long = 0,
 )
 
-/**
- * Satu kali putar (log untuk halaman Statistik). Kolom ctx* terisi bila lagu diputar dari halaman album / playlist
- * (lihat [PlayContext]); kosong untuk pemutaran dari tempat lain.
- */
+/** Satu kali putar (log untuk halaman Statistik) */
 @Entity(tableName = "plays", indices = [Index("playedAt")])
 data class PlayEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -53,8 +51,8 @@ data class PlayEntity(
     val ctxThumb: String? = null,
 )
 
-/** Satu putaran digabung dengan info lagunya (hasil query untuk statistik). */
-/** Satu lagu dan jumlah putarnya. */
+/** Satu putaran digabung dengan info lagunya */
+/** Satu lagu dan jumlah putarnya */
 data class PlayCountRow(val videoId: String, val playCount: Int)
 
 data class PlayRow(
@@ -71,15 +69,12 @@ data class PlayRow(
     val thumbnail: String?,
 )
 
-/**
- * Koleksi (album / playlist) tempat antrean yang sedang berjalan dimulai. Diisi saat pengguna memutar dari
- * halaman koleksi, dikosongkan saat memutar dari tempat lain; dibaca layanan pemutar saat mencatat putaran.
- */
+/** Koleksi tempat antrean yang sedang berjalan dimulai */
 object PlayContext {
     @Volatile var current: CollectionRef? = null
 }
 
-/** Versi 1 -> 2: tabel log putaran. Riwayat lama dibawa sebagai satu putaran per lagu (waktu terakhir diputar). */
+/** Versi 1 -> 2: tabel log putaran */
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -92,27 +87,24 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-/** Playlist buatan pengguna (lokal, tidak terhubung ke akun YouTube Music). */
+/** Playlist buatan pengguna */
 @Entity(tableName = "playlists")
 data class PlaylistEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val createdAt: Long,
-    /** Kapan playlist terakhir diubah (dibuat, ganti nama, tambah/hapus/geser lagu). */
+    /** Kapan playlist terakhir diubah */
     val updatedAt: Long = 0,
 )
 
-/** Catatan \"sudah dihapus\": playlist bernama [nameKey] (huruf kecil) dihapus pada [deletedAt]. Ikut tersimpan di cadangan. */
+/** Catatan \"sudah dihapus\" */
 @Entity(tableName = "deleted_playlists")
 data class DeletedPlaylistEntity(
     @PrimaryKey val nameKey: String,
     val deletedAt: Long,
 )
 
-/**
- * Isi playlist: satu baris per lagu, urut menurut [position]. Info lagu disimpan di sini (bukan di tabel songs)
- * supaya playlist tetap tampil lengkap walau offline dan tidak ikut mencemari riwayat.
- */
+/** Isi playlist: satu baris per lagu, urut menurut [position] */
 @Entity(tableName = "playlist_songs", primaryKeys = ["playlistId", "videoId"], indices = [Index("playlistId")])
 data class PlaylistSongEntity(
     val playlistId: Long,
@@ -125,7 +117,7 @@ data class PlaylistSongEntity(
     val addedAt: Long,
 )
 
-/** Versi 2 -> 3: tabel playlist lokal. Data yang ada tidak disentuh. */
+/** Versi 2 -> 3: tabel playlist lokal */
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -141,10 +133,7 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
-/**
- * Versi 3 -> 4: waktu ubah suka di lagu, waktu ubah di playlist, dan tabel catatan playlist terhapus.
- * Data lama dibawa: waktu ubah suka = waktu suka (yang sedang disukai), waktu ubah playlist = waktu dibuat.
- */
+/** Versi 3 -> 4: waktu ubah suka di lagu, waktu ubah di playlist */
 val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `songs` ADD COLUMN `likedChangedAt` INTEGER NOT NULL DEFAULT 0")
@@ -157,20 +146,20 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
-/** Lagu baru masuk "Paling sering diputar" setelah diputar sebanyak ini. */
+/** Lagu baru masuk "Paling sering diputar" setelah diputar sebanyak ini */
 const val MOST_PLAYED_MIN_COUNT = 3
 
-/** "Dengarkan lagi": minimal putaran, dan berapa hari lagu harus tidak diputar supaya masuk. */
+/** "Dengarkan lagi": minimal putaran */
 const val REPLAY_MIN_COUNT = 2
 const val REPLAY_GAP_DAYS = 14L
 
-/** Playlist pintar: jendela waktu "paling sering" dan batas "lama tidak diputar" (hari), serta batas panjang daftar. */
+/** Playlist pintar: jendela waktu "paling sering" dan batas "lama tidak diputar", serta batas panjang daftar */
 const val SMART_TOP_DAYS = 30L
 const val SMART_FORGOTTEN_DAYS = 30L
 const val SMART_LIMIT = 200
 const val SMART_TOP_LIMIT = 50
 
-/** Playlist pintar tambahan: jendela "disukai baru-baru ini" (hari), serta jendela, batas minimal putaran, dan panjang daftar "favorit pagi / malam". */
+/** Playlist pintar tambahan: jendela "disukai baru-baru ini", serta jendela, batas minimal putaran */
 const val SMART_NEW_LIKED_DAYS = 30L
 const val SMART_DAYPART_DAYS = 90L
 const val SMART_DAYPART_MIN_PLAYS = 2
@@ -194,26 +183,26 @@ interface SongDao {
     @Query("SELECT * FROM songs")
     suspend fun all(): List<SongEntity>
 
-    /** Jumlah putar tiap lagu yang pernah diputar (untuk urutan "Paling sering diputar"). */
+    /** Jumlah putar tiap lagu yang pernah diputar */
     @Query("SELECT videoId, playCount FROM songs WHERE playCount > 0")
     fun playCounts(): Flow<List<PlayCountRow>>
 
-    /** Disukai tapi terakhir diputar sebelum [before]; yang dulu paling sering diputar lebih dulu. */
+    /** Disukai tapi terakhir diputar sebelum [before] */
     @Query(
         "SELECT * FROM songs WHERE liked = 1 AND lastPlayedAt > 0 AND lastPlayedAt < :before " +
             "ORDER BY playCount DESC, lastPlayedAt ASC LIMIT $SMART_LIMIT",
     )
     fun forgottenLiked(before: Long): Flow<List<SongEntity>>
 
-    /** Disukai tapi belum pernah diputar di Olyuno (mis. suka dari akun YouTube Music), yang terbaru disukai dulu. */
+    /** Disukai tapi belum pernah diputar di Olyuno, yang terbaru disukai dulu */
     @Query("SELECT * FROM songs WHERE liked = 1 AND lastPlayedAt = 0 ORDER BY likedAt DESC LIMIT $SMART_LIMIT")
     fun unplayedLiked(): Flow<List<SongEntity>>
 
-    /** Disukai sejak [since], yang terbaru disukai dulu. */
+    /** Disukai sejak [since], yang terbaru disukai dulu */
     @Query("SELECT * FROM songs WHERE liked = 1 AND likedAt >= :since ORDER BY likedAt DESC LIMIT $SMART_LIMIT")
     fun likedSince(since: Long): Flow<List<SongEntity>>
 
-    /** Lagu yang paling sering diputar sejak [since], dihitung dari log putaran (bukan hitungan seumur hidup). */
+    /** Lagu yang paling sering diputar sejak [since], dihitung dari log putaran */
     @Query(
         "SELECT s.* FROM songs s INNER JOIN (" +
             "SELECT videoId, COUNT(*) AS c, MAX(playedAt) AS m FROM plays WHERE playedAt >= :since " +
@@ -240,7 +229,7 @@ interface SongDao {
     @Query("UPDATE songs SET lastPlayedAt = 0, playCount = 0 WHERE videoId = :id")
     suspend fun removeFromHistory(id: String)
 
-    /** [at] = waktu suka (0 kalau batal suka); [changedAt] = kapan perubahan ini terjadi. */
+    /** [at] = waktu suka; [changedAt] = kapan perubahan ini terjadi */
     @Query("UPDATE songs SET liked = :liked, likedAt = :at, likedChangedAt = :changedAt WHERE videoId = :id")
     suspend fun setLiked(id: String, liked: Boolean, at: Long, changedAt: Long)
 
@@ -283,7 +272,7 @@ interface PlaylistDao {
     @Insert
     suspend fun insertPlaylist(p: PlaylistEntity): Long
 
-    /** Lagu yang sudah ada di playlist itu diabaikan (hasil -1). */
+    /** Lagu yang sudah ada di playlist itu diabaikan (hasil -1) */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSongs(items: List<PlaylistSongEntity>): List<Long>
 
@@ -353,7 +342,7 @@ fun SongEntity.toSong() = SongItem(videoId, title, artist, durationSec, thumbnai
 
 private fun SongItem.toEntity() = SongEntity(videoId, title, artist, durationSec, thumbnail)
 
-/** Satu baris riwayat: lagu dan kapan terakhir diputar (ms). */
+/** Satu baris riwayat: lagu dan kapan terakhir diputar (ms) */
 data class HistoryEntry(val song: SongItem, val playedAt: Long)
 
 class SongRepository(private val dao: SongDao) {
@@ -365,7 +354,7 @@ class SongRepository(private val dao: SongDao) {
 
     val playCounts: Flow<Map<String, Int>> = dao.playCounts().map { l -> l.associate { it.videoId to it.playCount } }
 
-    // Batas waktu playlist pintar dihitung ulang tiap jam, supaya aplikasi yang dibiarkan terbuka berhari-hari tidak basi.
+    // Batas waktu playlist pintar dihitung ulang tiap jam
     private val hourly: Flow<Long> = flow {
         while (true) {
             emit(System.currentTimeMillis())
@@ -373,28 +362,28 @@ class SongRepository(private val dao: SongDao) {
         }
     }
 
-    /** Paling sering diputar dalam [SMART_TOP_DAYS] hari terakhir. */
+    /** Paling sering diputar dalam [SMART_TOP_DAYS] hari terakhir */
     @OptIn(ExperimentalCoroutinesApi::class)
     val smartTop: Flow<List<SongItem>> =
         hourly.flatMapLatest { now -> dao.topSince(now - SMART_TOP_DAYS * DAY_MS) }.map { l -> l.map { it.toSong() } }
 
-    /** Disukai tapi sudah lebih dari [SMART_FORGOTTEN_DAYS] hari tidak diputar. */
+    /** Disukai tapi sudah lebih dari [SMART_FORGOTTEN_DAYS] hari tidak diputar */
     @OptIn(ExperimentalCoroutinesApi::class)
     val smartForgotten: Flow<List<SongItem>> =
         hourly.flatMapLatest { now -> dao.forgottenLiked(now - SMART_FORGOTTEN_DAYS * DAY_MS) }.map { l -> l.map { it.toSong() } }
 
-    /** Disukai dalam [SMART_NEW_LIKED_DAYS] hari terakhir, yang terbaru dulu. */
+    /** Disukai dalam [SMART_NEW_LIKED_DAYS] hari terakhir, yang terbaru dulu */
     @OptIn(ExperimentalCoroutinesApi::class)
     val smartRecentLiked: Flow<List<SongItem>> =
         hourly.flatMapLatest { now -> dao.likedSince(now - SMART_NEW_LIKED_DAYS * DAY_MS) }.map { l -> l.map { it.toSong() } }
 
-    /** Favorit pagi (05.00-11.59), dari log putaran [SMART_DAYPART_DAYS] hari terakhir, jam menurut zona waktu perangkat. */
+    /** Favorit pagi, dari log putaran [SMART_DAYPART_DAYS] hari terakhir, jam menurut zona waktu perangkat */
     val smartMorning: Flow<List<SongItem>> = daypartFavorites { hour -> hour in 5..11 }
 
-    /** Favorit malam (18.00-04.59), dengan dasar yang sama seperti [smartMorning]. */
+    /** Favorit malam, dengan dasar yang sama seperti [smartMorning] */
     val smartNight: Flow<List<SongItem>> = daypartFavorites { hour -> hour >= 18 || hour < 5 }
 
-    /** Lagu paling sering diputar pada jam-jam yang lolos [inPart]; minimal [SMART_DAYPART_MIN_PLAYS] putaran di jam itu. */
+    /** Lagu paling sering diputar pada jam-jam yang lolos [inPart] */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun daypartFavorites(inPart: (Int) -> Boolean): Flow<List<SongItem>> =
         hourly.flatMapLatest { now -> dao.plays(now - SMART_DAYPART_DAYS * DAY_MS) }
@@ -418,10 +407,10 @@ class SongRepository(private val dao: SongDao) {
             }
             .flowOn(Dispatchers.Default)
 
-    /** Disukai tapi belum pernah diputar. */
+    /** Disukai tapi belum pernah diputar */
     val smartUnplayed: Flow<List<SongItem>> = dao.unplayedLiked().map { l -> l.map { it.toSong() } }
 
-    /** Lagu yang dulu sering diputar tapi sudah lama tidak, paling sering lebih dulu. Dihitung ulang tiap tabel lagu berubah. */
+    /** Lagu yang dulu sering diputar tapi sudah lama tidak, paling sering lebih dulu */
     val replay: Flow<List<SongItem>> = dao.replayPool().map { l ->
         val cutoff = System.currentTimeMillis() - REPLAY_GAP_DAYS * 24L * 60L * 60L * 1000L
         l.filter { it.lastPlayedAt < cutoff }.take(30).map { it.toSong() }
@@ -429,7 +418,7 @@ class SongRepository(private val dao: SongDao) {
 
     fun isLiked(videoId: String): Flow<Boolean> = dao.isLiked(videoId).map { it == true }
 
-    /** Log putaran untuk halaman Statistik, terbaru di depan; hanya yang sejak [from] (ms). */
+    /** Log putaran untuk halaman Statistik, terbaru di depan */
     fun plays(from: Long): Flow<List<PlayRow>> = dao.plays(from)
 
     suspend fun markPlayed(song: SongItem) {
@@ -472,20 +461,20 @@ class SongRepository(private val dao: SongDao) {
 
     suspend fun exportPlays(): List<PlayEntity> = dao.allPlays()
 
-    /** Kosongkan semua lagu (suka, riwayat, hitungan putar) dan log putaran. Dipakai saat pindah ke akun Olyuno lain. */
+    /** Kosongkan semua lagu dan log putaran */
     suspend fun clearAll() {
         dao.clearSongs()
         dao.clearPlays()
     }
 
-    /** Gabungkan log putaran dari cadangan; putaran yang sama persis (lagu + waktu) tidak ditambah dua kali. */
+    /** Gabungkan log putaran dari cadangan */
     suspend fun mergePlays(items: List<PlayEntity>) {
         for (p in items) {
             if (dao.countPlay(p.videoId, p.playedAt) == 0) dao.insertPlay(p.copy(id = 0))
         }
     }
 
-    /** Balik status suka; mengembalikan status barunya. */
+    /** Balik status suka; mengembalikan status barunya */
     suspend fun toggleLike(song: SongItem): Boolean {
         val now = System.currentTimeMillis()
         val old = dao.get(song.videoId)
@@ -501,11 +490,7 @@ class SongRepository(private val dao: SongDao) {
 
     suspend fun exportAll(): List<SongEntity> = dao.all()
 
-    /**
-     * Gabungkan lagu dari file cadangan. Status suka: yang perubahannya paling baru menang (jadi batal suka di satu
-     * perangkat ikut terbawa). Data lama tanpa waktu ubah (0 di kedua sisi) memakai aturan lama: suka kalau salah
-     * satunya suka. Waktu dan hitungan putar diambil yang terbesar, info lagu yang sudah ada dipertahankan.
-     */
+    /** Gabungkan lagu dari file cadangan */
     suspend fun mergeImported(items: List<SongEntity>) {
         for (n in items) {
             val old = dao.get(n.videoId)
@@ -536,10 +521,7 @@ class SongRepository(private val dao: SongDao) {
 
     suspend fun likedSnapshot(): List<SongItem> = dao.likedNow().map { it.toSong() }
 
-    /**
-     * Terapkan daftar "Disukai" dari akun YouTube Music. [remote] terbaru di depan, jadi urutan di sini
-     * mengikuti akun. [unlikeIds] = lagu yang hanya disukai di sini dan sudah dicabut di akun.
-     */
+    /** Terapkan daftar "Disukai" dari akun YouTube Music */
     suspend fun applyRemoteLikes(remote: List<SongItem>, unlikeIds: Collection<String>) {
         val base = System.currentTimeMillis()
         remote.forEachIndexed { i, song ->

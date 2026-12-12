@@ -1,3 +1,4 @@
+// #Rekap & Statistik
 package app.tunes.ui
 
 import androidx.compose.animation.animateColorAsState
@@ -98,14 +99,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/*
- * Recap: halaman layar penuh ala story. Tampilan terang (Putih / Ikuti sistem terang) = putih modern dengan kartu abu
- * sangat muda dan aksen hitam. Tampilan gelap (Hitam / Ikuti sistem gelap) = tetap hitam, tapi latar, kartu, dan garis
- * tepi dibuat berlapis supaya tiap elemen terpisah dan tidak menyatu. Kustom ikut skema warna aktif.
- * Satu latar hidup (cahaya lembut yang melayang pelan, nuansa berganti halus tiap slide), isi tiap slide muncul
- * bertahap, angka menghitung naik, dan batang equalizer bergerak.
- * Periode dipilih di atas (Minggu ini / Bulan ini / Tahun ini / Semuanya). Ketuk kiri/kanan atau geser untuk pindah.
- */
+/* Recap: halaman layar penuh ala story */
 
 private enum class RecapPeriod(val label: String) {
     Week("Minggu ini"), Month("Bulan ini"), Year("Tahun ini"), All("Semuanya"),
@@ -140,7 +134,7 @@ private fun num(n: Long): String = NumberFormat.getIntegerInstance(Locale.getDef
 
 private const val SLIDES = 6
 
-/** Seluruh warna Recap untuk satu tampilan (terang / gelap / kustom); dibaca tiap slide lewat [LocalRecap]. */
+/** Seluruh warna Recap untuk satu tampilan */
 @Immutable
 private class RecapColors(
     val dark: Boolean,
@@ -149,11 +143,11 @@ private class RecapColors(
     val text: Color,
     val sub: Color,
     val faint: Color,
-    /** Isian kartu: abu sangat muda di terang, abu arang di gelap (selalu beda dari latar). */
+    /** Isian kartu: abu sangat muda di terang, abu arang di gelap */
     val card: Color,
     val border: Color,
     val track: Color,
-    /** Isian batang, segmen progres, dan kilau: hitam di terang, putih di gelap. */
+    /** Isian batang, segmen progres */
     val accent: Color,
     val glow: Color,
     val glowStrength: Float,
@@ -195,7 +189,7 @@ private fun buildRecapColors(custom: Boolean, light: Boolean, cs: ColorScheme): 
         ),
         bgBottoms = List(SLIDES) { Color(0xFF050506) },
         text = Color(0xFFF5F5F7), sub = Color(0xFFB0B3BA), faint = Color(0xFF7C7F86),
-        // Kartu jelas lebih terang dari latar + garis tepi tipis, supaya hitam tidak menyatu dengan hitam.
+        // Kartu jelas lebih terang dari latar + garis tepi tipis
         card = Color(0xFF1C1D21), border = Color(0x24FFFFFF), track = Color(0x24FFFFFF),
         accent = Color(0xFFFFFFFF), glow = Color(0xFFFFFFFF), glowStrength = 0.07f,
         solid = Color(0xFFFFFFFF), onSolid = Color.Black,
@@ -211,13 +205,13 @@ private fun rememberRecapColors(): RecapColors {
     return buildRecapColors(custom = mode == ColorMode.Custom, light = cs.background.luminance() > 0.5f, cs = cs)
 }
 
-/** Kartu Recap: isian + garis tepi tipis. */
+/** Kartu Recap: isian + garis tepi tipis */
 private fun Modifier.recapCard(rc: RecapColors, radius: Dp = 20.dp): Modifier {
     val shape = RoundedCornerShape(radius)
     return this.background(rc.card, shape)
 }
 
-/** 0..1 yang naik halus setelah [delayMs] saat [active]; kembali 0 saat tidak aktif, jadi tiap kunjungan memutar ulang. */
+/** 0..1 yang naik halus setelah [delayMs] saat [active] */
 @Composable
 private fun rememberReveal(active: Boolean, delayMs: Int = 0, durationMs: Int = 650): Float {
     val a = remember { Animatable(0f) }
@@ -233,7 +227,7 @@ private fun rememberReveal(active: Boolean, delayMs: Int = 0, durationMs: Int = 
     return a.value
 }
 
-/** Muncul: transparan -> penuh sambil naik sedikit. */
+/** Muncul: transparan -> penuh sambil naik sedikit */
 private fun Modifier.reveal(p: Float, rise: Float = 22f): Modifier =
     this.graphicsLayer {
         alpha = p
@@ -255,7 +249,7 @@ private fun rememberCountUp(target: Long, active: Boolean, delayMs: Int = 150, d
     return (target * a.value).toLong()
 }
 
-/** Latar hidup: gradasi tipis yang berganti halus + tiga cahaya lembut yang melayang (diam bila Animasi smooth mati). */
+/** Latar hidup: gradasi tipis yang berganti halus + tiga cahaya lembut yang melayang */
 @Composable
 private fun RecapBackground(page: Int, moving: Boolean) {
     val rc = LocalRecap.current
@@ -269,7 +263,7 @@ private fun RecapBackground(page: Int, moving: Boolean) {
     }
 }
 
-/** Batang equalizer kecil yang bergerak naik turun. */
+/** Batang equalizer kecil yang bergerak naik turun */
 @Composable
 private fun LiveBars(moving: Boolean, modifier: Modifier = Modifier, bars: Int = 24) {
     val rc = LocalRecap.current
@@ -313,10 +307,9 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
 
     val rc = rememberRecapColors()
 
-    // Digambar langsung di dalam layar utama (bukan jendela dialog), seperti layar pemutar: jendela dialog tidak
-    // mau menembus status bar dan bilah bawah di sebagian HP, sehingga mini player dan halaman di belakang terlihat.
+    // Digambar langsung di dalam layar utama, seperti layar pemutar
     BackHandler(onBack = onDismiss)
-    // Ikon status bar dan bilah navigasi mengikuti terang / gelapnya Recap; dikembalikan saat Recap ditutup.
+    // Ikon status bar dan bilah navigasi mengikuti terang / gelapnya Recap
     val hostView = LocalView.current
     DisposableEffect(rc.dark) {
         val window = generateSequence(hostView.context) { (it as? android.content.ContextWrapper)?.baseContext }
@@ -339,7 +332,7 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
         CompositionLocalProvider(LocalRecap provides rc) {
         val s = stats
         val pager = rememberPagerState(pageCount = { SLIDES })
-        // Ganti periode: kembali ke slide pertama supaya animasi pembuka diputar ulang.
+        // Ganti periode: kembali ke slide pertama supaya animasi pembuka diputar ulang
         LaunchedEffect(periodIdx) { if (pager.currentPage != 0) pager.scrollToPage(0) }
         val minutes = if (s != null && s.totalSec > 0) maxOf(1L, (s.totalSec + 30) / 60) else 0L
         val longest = if (from == 0L) streak.longest
@@ -348,8 +341,7 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
         Box(Modifier.fillMaxSize().background(rc.bgBottoms[0])) {
             RecapBackground(page = pager.currentPage, moving = moving)
 
-            // Ketuk kiri / kanan untuk pindah slide. Dipasang di pembungkus pager (bukan lapisan di atasnya) supaya
-            // tombol di dalam slide, seperti Bagikan Recap, menerima ketukan lebih dulu dan tidak tertelan.
+            // Ketuk kiri / kanan untuk pindah slide
             Box(
                 Modifier.fillMaxSize().pointerInput(pager, onDismiss) {
                     val edge = 150.dp.toPx()
@@ -463,7 +455,7 @@ fun RecapDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     }
 }
 
-// ------------------------------------------------------------------ slide
+// #slide
 
 @Composable
 private fun RecapIntro(periodText: String, plays: Long, active: Boolean, moving: Boolean) {
@@ -521,10 +513,6 @@ private fun RecapTopSong(top: app.tunes.data.StatSong?, active: Boolean, moving:
         Text(t("Lagu nomor 1 mu"), color = rc.sub, fontSize = 16.sp, modifier = Modifier.reveal(head))
         Spacer(Modifier.height(22.dp))
         Box(contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.size(250.dp).scale(breathe * (0.9f + 0.1f * art)).alpha(art * 0.6f).clip(RoundedCornerShape(28.dp))
-                    .background(rc.glow.copy(alpha = if (rc.dark) 0.08f else 0.16f)),
-            )
             Artwork(
                 url = top.song.thumbnail,
                 modifier = Modifier.size(224.dp).scale(breathe * (0.85f + 0.15f * art)).alpha(art),

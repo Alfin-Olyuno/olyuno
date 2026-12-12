@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import android.content.Context
@@ -12,11 +13,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import app.tunes.i18n.t
 
-/**
- * Munculkan toast "Kamu sedang offline." saat perangkat kehilangan internet (atau aplikasi dibuka dalam
- * keadaan offline), dan "Kamu kembali online." saat internet kembali. Ada jeda singkat supaya pindah
- * Wi-Fi <-> data seluler tidak dianggap offline, dan toast tidak diulang selama keadaannya sama.
- */
+/** Munculkan toast "Kamu sedang offline." saat perangkat kehilangan internet */
 @Composable
 fun OfflineToastEffect() {
     val context = LocalContext.current
@@ -51,7 +48,7 @@ fun OfflineToastEffect() {
 
             override fun onAvailable(network: Network) {
                 handler.removeCallbacks(check)
-                // Hanya kalau tadi sudah diberi tahu offline (pindah Wi-Fi <-> seluler tidak memicunya).
+                // Hanya kalau tadi sudah diberi tahu offline
                 if (shown) {
                     shown = false
                     TopMessages.show(t("Kamu kembali online."))

@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.animation.animateColorAsState
@@ -34,14 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/**
- * Satu tab di bilah bawah. Tab aktif dibungkus kapsul berwarna yang memuat ikon DAN nama tabnya
- * (bukan hanya ikon). Kapsul membesar dari tengah dengan sedikit membal saat tab dipilih dan menyusut
- * saat ditinggalkan; ikon sedikit membesar; warna ikon dan nama berubah halus. Semua gerak lewat
- * `graphicsLayer`, jadi tidak ada layout ulang selama animasi.
- *
- * [badgeCount] > 0 menampilkan lencana angka di ikon (mis. pesan Informasi yang belum dibuka).
- */
+/** Satu tab di bilah bawah */
 @Composable
 fun NavTabItem(
     selected: Boolean,
@@ -52,9 +46,9 @@ fun NavTabItem(
     badgeCount: Int = 0,
 ) {
     val colors = MaterialTheme.colorScheme
-    // Kapsul abu-abu transparan; ikon + nama tab terpilih: Hitam = putih, Putih = hitam, Kustom = warna aksen (null = Ikuti sistem, bawaan).
+    // Kapsul abu-abu transparan
     val inverted = playCircleColors()
-    // Animasi smooth mati: kapsul, ikon, dan warna langsung berpindah tanpa gerak.
+    // Animasi smooth mati: kapsul, ikon
     val smooth = LocalSmoothAnim.current
     val pill by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
@@ -86,7 +80,7 @@ fun NavTabItem(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        // Kapsul penanda: membungkus ikon + nama tab.
+        // Kapsul penanda: membungkus ikon + nama tab
         Box(
             Modifier
                 .fillMaxHeight()

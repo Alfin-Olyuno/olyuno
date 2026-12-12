@@ -1,3 +1,4 @@
+// #Beranda
 package app.tunes.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -57,14 +58,11 @@ import app.tunes.innertube.CollectionRef
 import app.tunes.innertube.SongItem
 import app.tunes.player.PlayerState
 
-// Ukuran kartu sama dengan "Sedang trending" di beranda: 2 baris, tumbuh ke kanan, bisa digeser.
+// Ukuran kartu sama dengan "Sedang trending" di beranda
 private val MOOD_CARD_HEIGHT = 204.dp
 private val MOOD_CARD_WIDTH = 140.dp
 
-/**
- * Halaman genre cepat (Feel good, Sad, dst.): bagian "Lagu" lalu "Playlist", masing-masing 2 baris kartu
- * yang tumbuh ke kanan dan bisa digeser (seperti "Sedang trending" di beranda).
- */
+/** Halaman genre cepat: bagian "Lagu" lalu "Playlist", masing-masing 2 baris kartu yang tumbuh ke kanan dan bisa digeser */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoodScreen(
@@ -79,7 +77,7 @@ fun MoodScreen(
     val bars = rememberBarsCollapse(countUnconsumed = true)
 
     PageSurface {
-        // Bar judul agak tembus (sama seperti halaman Pengaturan dll.); isi digulir di belakangnya.
+        // Bar judul agak tembus; isi digulir di belakangnya
         MiniPlayerScaffold(
             topBar = {
                 TopAppBar(
@@ -107,7 +105,7 @@ fun MoodScreen(
                 }
 
                 is CollectionState.Loaded -> {
-                    // Jumlah genap supaya grid 2 baris tidak menyisakan slot kosong di kolom terakhir.
+                    // Jumlah genap supaya grid 2 baris tidak menyisakan slot kosong di kolom terakhir
                     val songs = state.songs.evenCount()
                     val playlists = state.playlists.evenCount()
                     LazyColumn(
@@ -126,7 +124,7 @@ fun MoodScreen(
                                             song = song,
                                             isCurrent = song.videoId == currentId,
                                             isPlaying = player.isPlaying,
-                                            // Lagu yang sedang aktif: ketuk = jeda/lanjut (seperti tombol utama di Playlist), bukan mulai ulang.
+                                            // Lagu yang sedang aktif: ketuk = jeda/lanjut, bukan mulai ulang
                                             onClick = {
                                                 if (song.videoId == currentId) vm.togglePlay()
                                                 else vm.playList(songs, songs.indexOf(song).coerceAtLeast(0))
@@ -156,7 +154,7 @@ fun MoodScreen(
     }
 }
 
-/** Buang item terakhir bila jumlahnya ganjil (lebih dari 1); satu item tetap tampil. */
+/** Buang item terakhir bila jumlahnya ganjil; satu item tetap tampil */
 private fun <T> List<T>.evenCount(): List<T> = if (size > 1 && size % 2 == 1) dropLast(1) else this
 
 @Composable
@@ -168,10 +166,10 @@ private fun MoodSectionTitle(text: String) {
     )
 }
 
-/** Dua baris kartu yang tumbuh ke kanan; digeser bila layar tidak cukup. */
+/** Dua baris kartu yang tumbuh ke kanan; digeser bila layar tidak cukup */
 @Composable
 private fun MoodRows(count: Int, content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit) {
-    // Jumlah baris mengikuti jumlah kartu (maks. 2): satu kartu = satu baris, tanpa ruang kosong.
+    // Jumlah baris mengikuti jumlah kartu
     val rows = count.coerceIn(1, 2)
     LazyHorizontalGrid(
         rows = GridCells.Fixed(rows),
@@ -195,8 +193,7 @@ private fun MoodSongCard(
     var menuOpen by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     Box {
-        // Padding berada DI DALAM clip: kalau teks menempel ke tepi, sudut membulat bawah memotong
-        // huruf pertama ("L" pada "Lagu" tinggal serpihan).
+        // Padding berada DI DALAM clip
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -218,8 +215,7 @@ private fun MoodSongCard(
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                     shape = RoundedCornerShape(12.dp),
                 )
-                // Lencana putar kecil di pojok kiri atas, hidup mengikuti pemutar: sedang diputar = ikon Jeda,
-                // dijeda atau belum aktif = ikon Putar. Warnanya tetap netral (tanpa aksen biru).
+                // Lencana putar kecil di pojok kiri atas, hidup mengikuti pemutar
                 val live = isCurrent && isPlaying
                 Box(
                     modifier = Modifier
@@ -295,10 +291,7 @@ private fun MoodPlaylistCard(ref: CollectionRef, onClick: () -> Unit) {
     }
 }
 
-/**
- * Kerangka saat memuat: dua judul bagian, masing-masing 2 baris kartu. Ukuran judul, kartu, dan jarak antarbaris
- * sama dengan aslinya ([MoodSectionTitle], [MoodSongCard], [MoodRows]); isi yang melebihi layar dipotong.
- */
+/** Kerangka saat memuat: dua judul bagian, masing-masing 2 baris kartu */
 @Composable
 private fun MoodSkeleton() {
     ProvideShimmer {

@@ -1,3 +1,4 @@
+// #Notifikasi
 package app.tunes.player
 
 import android.content.Context
@@ -18,11 +19,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
-/**
- * Push pengumuman lewat Firebase Cloud Messaging. Server (Supabase) hanya mengirim "bangun" tanpa isi pengumuman;
- * isinya tetap diambil dari tabel pengumuman lewat [checkAnnouncementsNow], jadi logika notifikasi cuma ada satu.
- * Kalau google-services.json belum dipasang saat build, semua ini dilewati dan pemeriksaan berkala yang jalan.
- */
+/** Push pengumuman lewat Firebase Cloud Messaging */
 class AnnouncementPushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         PushRegistrar.register(applicationContext, token)
@@ -30,7 +27,7 @@ class AnnouncementPushService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val app = applicationContext as? OlyunoApp ?: return
-        // Layanan FCM hanya punya ~20 detik; batasi supaya tidak digantung jaringan lambat (pekerja berkala jadi cadangan).
+        // Layanan FCM hanya punya ~20 detik
         runCatching { runBlocking { withTimeoutOrNull(15_000L) { checkAnnouncementsNow(app) } } }
     }
 }
@@ -42,7 +39,7 @@ object PushRegistrar {
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    /** Ambil token FCM perangkat ini lalu daftarkan ke server. Aman dipanggil tiap app dibuka. */
+    /** Ambil token FCM perangkat ini lalu daftarkan ke server */
     fun init(context: Context) {
         val app = context.applicationContext
         if (runCatching { FirebaseApp.getApps(app).isEmpty() }.getOrDefault(true)) return // belum ada google-services.json

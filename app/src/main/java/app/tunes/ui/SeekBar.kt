@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.ui
 
 import androidx.compose.animation.core.Animatable
@@ -49,23 +50,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlinx.coroutines.delay
 
-/**
- * Garis durasi lagu di halaman pemutar (pengganti slider Material).
- *
- * Perilaku:
- *  - geser dari mana saja pada strip sentuhnya: begitu geseran mendatar jelas, garis langsung loncat ke jari lalu
- *    mengikutinya, dan nilai baru dikirim sekali saat jari dilepas;
- *  - ketuk di mana saja pada strip: langsung loncat ke titik itu, hanya kalau benar-benar ketukan (satu jari, tidak
- *    bergeser lebih dari ambang sentuh, dilepas sebelum batas tekan lama, dan tidak diambil scroll induk);
- *  - gerakan menegak (scroll / tarik tutup pemutar), sentuhan dua jari, tekan lama, dan gestur yang sudah
- *    diambil induk tidak mengubah posisi;
- *  - setelah dilepas, posisi hasil geseran ditahan sampai pemutar benar-benar pindah, jadi garis tidak kedip mundur;
- *  - progres bergeser mulus (pemutar hanya melapor tiap 500 ms) dan ujungnya membulat;
- *  - garis membesar saat ditekan atau digeser, waktu di bawahnya mengikuti jari dan menebal;
- *  - lagu tanpa durasi: garis kosong dan tidak bisa digeser (sebelumnya penuh).
- *
- * Panggil di dalam `key(idLagu)` supaya animasi dan posisi tertahan tidak terbawa ke lagu berikutnya.
- */
+/** Garis durasi lagu di halaman pemutar */
 @Composable
 internal fun SeekBar(
     positionMs: Long,
@@ -76,10 +61,10 @@ internal fun SeekBar(
     baseTrackAlpha: Float,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    /** Awal dan akhir bagian lagu yang diulang: disorot di garis dengan dua penanda. null = tidak ada. */
+    /** Awal dan akhir bagian lagu yang diulang */
     loopStartMs: Long? = null,
     loopEndMs: Long? = null,
-    /** Dipanggil true saat garis ditekan / digeser dan false saat dilepas (mis. supaya kontrol video tidak memudar saat menggeser). */
+    /** Dipanggil true saat garis ditekan / digeser dan false saat dilepas */
     onActiveChange: (Boolean) -> Unit = {},
 ) {
     val duration = durationMs.coerceAtLeast(0L)
@@ -98,11 +83,11 @@ internal fun SeekBar(
         onDispose { if (active) activeChanged(false) }
     }
 
-    // Pemutar melapor tiap 500 ms: geser linear selama diputar supaya garis jalan mulus, bukan melompat per setengah detik.
+    // Pemutar melapor tiap 500 ms
     LaunchedEffect(target, isPlaying) {
         anim.animateTo(target, tween(if (isPlaying) 500 else 150, easing = LinearEasing))
     }
-    // Lepas tahanan begitu pemutar sudah dekat dengan tujuan seek, atau paling lama 1,5 detik.
+    // Lepas tahanan begitu pemutar sudah dekat dengan tujuan seek, atau paling lama 1,5 detik
     LaunchedEffect(held, target) {
         val h = held ?: return@LaunchedEffect
         if (hasDuration && abs(target - h) * duration <= 1000f) {
@@ -132,7 +117,7 @@ internal fun SeekBar(
     val gate = Modifier.pointerInput(slop) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = true, pass = PointerEventPass.Main)
-            // Lagu belum punya durasi: abaikan seluruh gestur ini.
+            // Lagu belum punya durasi: abaikan seluruh gestur ini
             if (currentDuration <= 0L) return@awaitEachGesture
             pressed = true
             val width = size.width.toFloat().coerceAtLeast(1f)
@@ -142,7 +127,7 @@ internal fun SeekBar(
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Main)
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                // Jari kedua: batalkan tanpa seek.
+                // Jari kedua: batalkan tanpa seek
                 if (event.changes.size > 1) {
                     dragFrac = null
                     break
@@ -158,7 +143,7 @@ internal fun SeekBar(
                         (change.position - down.position).getDistance() <= slop &&
                         change.uptimeMillis - down.uptimeMillis <= tapTimeout
                     ) {
-                        // Ketukan murni: loncat ke titik yang diketuk.
+                        // Ketukan murni: loncat ke titik yang diketuk
                         change.consume()
                         val f = (down.position.x / width).coerceIn(0f, 1f)
                         dragFrac = null
@@ -175,7 +160,7 @@ internal fun SeekBar(
                     if (ay > slop && ay >= ax) break // menegak = scroll / tarik tutup, bukan seek
                     if (ax > slop && ax > ay * 1.5f) {
                         armed = true
-                        // Loncat ke jari lalu mengikutinya (bukan relatif).
+                        // Loncat ke jari lalu mengikutinya (bukan relatif)
                         dragFrac = (change.position.x / width).coerceIn(0f, 1f)
                     }
                     lastX = change.position.x
@@ -214,13 +199,13 @@ internal fun SeekBar(
                 .then(gate),
             contentAlignment = Alignment.Center,
         ) {
-            // Fraksi dan tebal dibaca di fase gambar: progres yang bergerak tidak merekomposisi tiap frame.
+            // Fraksi dan tebal dibaca di fase gambar
             Canvas(Modifier.fillMaxWidth().height(12.dp)) {
                 val h = thick.dp.toPx()
                 val top = (size.height - h) / 2f
                 val r = CornerRadius(h / 2f)
                 drawRoundRect(trackColor, topLeft = Offset(0f, top), size = Size(size.width, h), cornerRadius = r)
-                // Bagian yang diulang disorot di bawah progres.
+                // Bagian yang diulang disorot di bawah progres
                 if (hasDuration && loopStartMs != null && loopEndMs != null && loopEndMs > loopStartMs) {
                     val x0 = size.width * (loopStartMs.toFloat() / duration).coerceIn(0f, 1f)
                     val x1 = size.width * (loopEndMs.toFloat() / duration).coerceIn(0f, 1f)
@@ -233,11 +218,11 @@ internal fun SeekBar(
                 }
                 val fraction = fractionNow().coerceIn(0f, 1f)
                 if (fraction > 0f) {
-                    // Lebar minimal setebal garis supaya ujung tetap bulat di awal lagu.
+                    // Lebar minimal setebal garis supaya ujung tetap bulat di awal lagu
                     val w = max(size.width * fraction, h).coerceAtMost(size.width)
                     drawRoundRect(accent, topLeft = Offset(0f, top), size = Size(w, h), cornerRadius = r)
                 }
-                // Penanda awal dan akhir bagian: batang tipis yang lebih tinggi dari garis, jadi tetap terlihat di atas progres.
+                // Penanda awal dan akhir bagian
                 if (hasDuration) {
                     val tickW = 2.dp.toPx()
                     listOf(loopStartMs, loopEndMs).forEach { m ->

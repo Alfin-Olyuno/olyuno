@@ -1,3 +1,4 @@
+// #Lirik
 package app.tunes.ui
 
 import android.content.ClipData
@@ -9,10 +10,7 @@ import android.widget.Toast
 import app.tunes.lyrics.LyricLine
 import app.tunes.i18n.t
 
-/**
- * Lirik jadi teks biasa. Kalau ada terjemahan, tiap baris jadi "Who are you [Siapa kamu]".
- * Baris kosong (jeda bait) dipertahankan, tapi tidak lebih dari satu berturut-turut.
- */
+/** Lirik jadi teks biasa */
 fun lyricsAsText(lines: List<LyricLine>, translations: List<String>?): String {
     val out = ArrayList<String>()
     lines.forEachIndexed { i, line ->
@@ -30,7 +28,7 @@ fun lyricsAsText(lines: List<LyricLine>, translations: List<String>?): String {
 fun copyLyrics(context: Context, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText("Lirik", text))
-    // Android 13+ sudah menampilkan konfirmasi salin sendiri.
+    // Android 13+ sudah menampilkan konfirmasi salin sendiri
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
         SystemToast.show(t("Lirik disalin."))
     }
@@ -50,7 +48,7 @@ fun shareLyrics(context: Context, title: String, artist: String, text: String) {
     }
 }
 
-/** Bagikan judul, artis, dan tautan YouTube Music lagu lewat menu berbagi bawaan Android. */
+/** Bagikan judul, artis, dan tautan YouTube Music lagu lewat menu berbagi bawaan Android */
 fun shareSongLink(context: Context, title: String, artist: String, videoId: String) {
     val label = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" — ")
     val send = Intent(Intent.ACTION_SEND).apply {

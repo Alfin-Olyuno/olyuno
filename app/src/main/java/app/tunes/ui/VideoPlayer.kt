@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.ui
 
 import android.app.Activity
@@ -102,11 +103,7 @@ import app.tunes.player.PlayerState
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
-/**
- * Mode Video di halaman pemutar. Audio tetap dari pemutar utama (Ekualiser, latar belakang, notifikasi,
- * Dynamic Island tidak berubah). Gambarnya dari satu ExoPlayer kedua yang dibisukan dan diikutkan ke
- * posisi pemutar utama, jadi tidak ada suara ganda dan geser/jeda/ganti lagu selalu searah.
- */
+/** Mode Video di halaman pemutar */
 @Stable
 class VideoHolder(val player: ExoPlayer) {
     var ready by mutableStateOf(false)      // frame pertama sudah tampil
@@ -114,7 +111,7 @@ class VideoHolder(val player: ExoPlayer) {
     var failed by mutableStateOf(false)
 }
 
-/** Dibuat hanya saat [active]; dilepas otomatis saat tidak aktif, ganti lagu, atau [retryKey] berubah. */
+/** Dibuat hanya saat [active] */
 @OptIn(UnstableApi::class)
 @Composable
 fun rememberVideoHolder(vm: MainViewModel, song: SongItem, active: Boolean, retryKey: Int): VideoHolder? {
@@ -145,7 +142,7 @@ fun rememberVideoHolder(vm: MainViewModel, song: SongItem, active: Boolean, retr
     return holder
 }
 
-/** Menjaga video searah dengan audio. Berhenti sendiri saat app di latar (hemat data). */
+/** Menjaga video searah dengan audio */
 @Composable
 fun VideoSyncEffect(vm: MainViewModel, holder: VideoHolder?, isPlaying: Boolean) {
     val owner = LocalLifecycleOwner.current
@@ -166,7 +163,7 @@ fun VideoSyncEffect(vm: MainViewModel, holder: VideoHolder?, isPlaying: Boolean)
     }
 }
 
-/** Permukaan gambar. [enabled] false = dilepas (dipakai saat pindah ke layar penuh). */
+/** Permukaan gambar */
 @Composable
 fun VideoSurface(holder: VideoHolder, enabled: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -178,7 +175,7 @@ fun VideoSurface(holder: VideoHolder, enabled: Boolean, modifier: Modifier = Mod
     AndroidView(factory = { view }, modifier = modifier)
 }
 
-/** Tombol polos di atas video: hanya ikon putih (tanpa lingkaran / bingkai). [size] = area ketuk; ikon 80% darinya. */
+/** Tombol polos di atas video: hanya ikon putih */
 @Composable
 private fun GlassButton(
     icon: ImageVector,
@@ -186,10 +183,10 @@ private fun GlassButton(
     size: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Tidak null = tombol putar/jeda: ikon bergantian memudar mengikuti status, [icon] diabaikan. */
+    /** Tidak null = tombol putar/jeda */
     playing: Boolean? = null,
 ) {
-    // Mengecil sedikit saat ditekan (ikut Animasi smooth), lalu kembali dengan pegas lembut.
+    // Mengecil sedikit saat ditekan, lalu kembali dengan pegas lembut
     val source = remember { MutableInteractionSource() }
     val iconSize = size * 0.8f
     Box(
@@ -207,10 +204,7 @@ private fun GlassButton(
     }
 }
 
-/**
- * Video di halaman pemutar. Awalnya tanpa kontrol. Ketuk video = kontrol muncul; ketuk lagi = langsung hilang (tanpa menunggu).
- * Kalau dibiarkan, kontrol hilang sendiri setelah 3 detik. Cover tetap di bawah sampai frame pertama tampil.
- */
+/** Video di halaman pemutar */
 @Composable
 fun VideoStage(
     vm: MainViewModel,
@@ -221,7 +215,7 @@ fun VideoStage(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Awalnya tersembunyi: pindah ke Video tidak langsung memunculkan tombol; ketuk video untuk memunculkan.
+    // Awalnya tersembunyi: pindah ke Video tidak langsung memunculkan tombol
     var controls by remember { mutableStateOf(false) }
     var touch by remember { mutableStateOf(0) }
     LaunchedEffect(controls, touch) {
@@ -284,7 +278,7 @@ fun VideoStage(
     }
 }
 
-/** Layar penuh miring. Kontrol: Tutup, putar/jeda, sebelum/berikut, slider; lirik yang jalan jadi subtitle. */
+/** Layar penuh miring */
 @Composable
 fun VideoFullscreen(
     vm: MainViewModel,
@@ -300,9 +294,7 @@ fun VideoFullscreen(
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose { activity?.requestedOrientation = old }
     }
-    // Layar penuh digambar sebagai lapisan di atas jendela Activity (bukan Dialog), karena jendela Dialog
-    // di beberapa perangkat tetap menyisakan bingkai (tepi atas/bawah/samping bolong). Jendela Activity
-    // sudah edge-to-edge, jadi di sini cukup sembunyikan bar sistem dan izinkan layout sampai area notch.
+    // Layar penuh digambar sebagai lapisan di atas jendela Activity
     DisposableEffect(activity) {
         val act = activity ?: return@DisposableEffect onDispose {}
         val w = act.window
@@ -366,7 +358,7 @@ private fun VideoFullscreenBody(
 ) {
     var controls by remember { mutableStateOf(true) }
     var touch by remember { mutableStateOf(0) }
-    // Garis durasi sedang ditekan / digeser: kontrol tidak boleh memudar. Hitungan 3 detik mulai lagi setelah dilepas.
+    // Garis durasi sedang ditekan / digeser: kontrol tidak boleh memudar
     var scrubbing by remember { mutableStateOf(false) }
     LaunchedEffect(controls, touch, scrubbing) {
         if (controls && !scrubbing) {
@@ -398,7 +390,7 @@ private fun VideoFullscreenBody(
                 modifier = Modifier.align(Alignment.Center).softClickable(pressedScale = 0.95f, onClick = onRetry).padding(16.dp),
             )
         }
-        // Subtitle: naik-turun halus mengikuti kontrol, dan ganti baris dengan pudar silang (ikut Animasi smooth).
+        // Subtitle: naik-turun halus mengikuti kontrol
         val subtitleBottom by animateDpAsState(
             if (controls) 72.dp else 28.dp,
             smoothSpec(tween(250, easing = FastOutSlowInEasing)),
@@ -479,14 +471,14 @@ private fun VideoFullscreenBody(
 
 }
 
-/** Baris lirik yang sedang jalan di [posMs]; kosong kalau belum mulai atau lirik tidak tersinkron. */
+/** Baris lirik yang sedang jalan di [posMs] */
 private fun currentLyricLine(state: LyricsState, posMs: Long): String {
     val ready = state as? LyricsState.Ready ?: return ""
     if (!ready.synced) return ""
     return ready.lines.lastOrNull { it.timeMs in 0..posMs }?.text.orEmpty()
 }
 
-/** Pil "Audio | Video": thumb putih meluncur halus. [enabled] false (lagu perangkat) = Video redup dan tidak bisa diketuk. */
+/** Pil "Audio | Video": thumb putih meluncur halus */
 @Composable
 fun AudioVideoPill(
     video: Boolean,
@@ -559,10 +551,7 @@ private fun PillLabel(
     }
 }
 
-/**
- * Spinner khas Olyuno: cincin tipis samar di belakang, busur putih berujung bulat yang berputar halus
- * sambil memanjang dan memendek pelan (bukan lingkaran Material bawaan). Dipakai saat video memuat dan saat coba lagi.
- */
+/** Spinner khas Olyuno: cincin tipis samar di belakang, busur putih berujung bulat yang berputar halus sambil memanjang dan memendek pelan */
 @Composable
 fun OlyunoSpinner(modifier: Modifier = Modifier, size: Dp = 30.dp, color: Color = Color.White) {
     val tr = rememberInfiniteTransition(label = "olyunoSpinner")

@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.activity.compose.BackHandler
@@ -20,26 +21,19 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 
-/** True kalau halaman ini yang sedang paling atas dan aktif (bukan tertutup halaman lain). */
+/** True kalau halaman ini yang sedang paling atas dan aktif */
 val LocalPageActive = compositionLocalOf { true }
 
-/**
- * True hanya saat halaman penuh pertama baru saja dibuka dari tab dasar (bilah tab ikut hilang). Pemutar mini
- * di halaman itu memakainya untuk meluncur turun dari posisinya di atas bilah tab ke posisinya di halaman.
- */
+/** True hanya saat halaman penuh pertama baru saja dibuka dari tab dasar */
 val LocalMiniFromTabs = compositionLocalOf { false }
 
-/**
- * BackHandler untuk isi halaman penuh: hanya aktif kalau halamannya sedang paling atas. Halaman yang
- * tertutup halaman lain tidak menangkap tombol Kembali, jadi menekan Kembali dua kali dengan cepat
- * benar-benar mundur dua halaman.
- */
+/** BackHandler untuk isi halaman penuh */
 @Composable
 fun PageBackHandler(enabled: Boolean = true, onBack: () -> Unit) {
     BackHandler(enabled = enabled && LocalPageActive.current, onBack = onBack)
 }
 
-/** Menahan semua sentuhan (dikonsumsi sebelum sampai ke isi), dipakai saat halaman tertutup halaman lain. */
+/** Menahan semua sentuhan, dipakai saat halaman tertutup halaman lain */
 private fun Modifier.blockTouches(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) {
@@ -51,22 +45,15 @@ private fun Modifier.blockTouches(): Modifier = pointerInput(Unit) {
 
 private val NoCover = mutableStateOf(0f)
 
-/** Tidak ada lagi efek tertutup (geser / redup): halaman membuka dan menutup langsung, tanpa animasi. */
+/** Tidak ada lagi efek tertutup */
 @Composable
 fun rememberCoverProgress(covered: Boolean): State<Float> = NoCover
 
-/** Dipertahankan agar pemanggil lama tetap jalan; tanpa animasi jadi tidak berbuat apa-apa. */
+/** Dipertahankan agar pemanggil lama tetap jalan */
 @Suppress("UNUSED_PARAMETER")
 fun Modifier.pageCover(progress: () -> Float): Modifier = this
 
-/**
- * Halaman penuh bertumpuk TANPA animasi: halaman muncul langsung saat dibuka dan hilang langsung saat
- * ditutup. Halaman yang sedang tertutup halaman lain tetap tersusun (posisi scroll & isiannya terjaga),
- * tapi tidak menerima sentuhan dan tidak menangkap tombol Kembali.
- *
- * @param visible halaman sedang dibuka.
- * @param covered ada halaman lain yang dibuka di atas halaman ini.
- */
+/** Halaman penuh bertumpuk TANPA animasi */
 @Composable
 fun PageTransition(visible: Boolean, covered: Boolean = false, content: @Composable () -> Unit) {
     if (!visible) return
@@ -80,14 +67,10 @@ fun PageTransition(visible: Boolean, covered: Boolean = false, content: @Composa
     }
 }
 
-/**
- * Pergantian tab bawah: hanya satu tab yang tersusun (tab lama langsung dibuang, tidak ada dua layar berat
- * sekaligus), tab baru memudar masuk dengan geseran tipis. Gerakan lewat `graphicsLayer` saja (tanpa
- * rekomposisi) dan baru mulai setelah frame pertama tab itu selesai disusun, sama seperti [PageTransition].
- */
+/** Pergantian tab bawah: hanya satu tab yang tersusun, tab baru memudar masuk dengan geseran tipis */
 @Composable
 fun TabEnter(tab: Int, content: @Composable () -> Unit) {
-    // Animasi smooth mati: tab langsung berganti, tanpa memudar / geser.
+    // Animasi smooth mati: tab langsung berganti, tanpa memudar / geser
     val smooth = LocalSmoothAnim.current
     if (!smooth) {
         androidx.compose.runtime.key(tab) {

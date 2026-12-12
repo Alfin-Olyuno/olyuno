@@ -1,3 +1,4 @@
+// #Streak & Lencana
 package app.tunes.ui
 
 import androidx.compose.animation.core.LinearEasing
@@ -28,10 +29,7 @@ import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.sin
 
-/*
- * Logo streak (api) dan freeze (kristal es) yang digambar sendiri di Canvas, koordinat 0..100.
- * Semua gerakan memakai kelipatan bulat dari satu putaran (sin(a * n)), jadi loop-nya mulus tanpa lompatan.
- */
+/* Logo streak dan freeze yang digambar sendiri di Canvas, koordinat 0..100 */
 
 private const val TAU = 6.2831855f
 private val FlameTop = Color(0xFFFFB02E)
@@ -39,7 +37,7 @@ private val FlameMid = Color(0xFFFF7A1A)
 private val FlameBase = Color(0xFFE5391B)
 private val Ice = Color(0xFF6CC4F2)
 
-/** Satu putaran 0..1 yang berulang terus; dibaca di blok gambar supaya hanya Canvas yang digambar ulang. */
+/** Satu putaran 0..1 yang berulang terus */
 @Composable
 private fun rememberLoop(durationMs: Int, enabled: Boolean): State<Float> =
     if (enabled) {
@@ -60,10 +58,7 @@ private val FlamePath = Path().apply {
     close()
 }
 
-/**
- * Api streak. [on] = hari ini terhitung: tiga lapis api (merah-oranye, kuning, inti putih-kuning) yang meliuk
- * dan berkedip sebagai satu kesatuan, cahaya di belakangnya berdenyut, dan percikan naik (hanya di ukuran besar). Mati = api abu redup, diam.
- */
+/** Api streak */
 @Composable
 fun FlameLogo(on: Boolean, size: Dp, animated: Boolean = true, modifier: Modifier = Modifier) {
     val t = rememberLoop(3400, on && animated)
@@ -80,7 +75,7 @@ fun FlameLogo(on: Boolean, size: Dp, animated: Boolean = true, modifier: Modifie
             val a = t.value * TAU
             val pulse = 0.5f + 0.5f * sin(a)
             val glowC = Offset(50f, 64f)
-            // Satu gerakan untuk seluruh api: ketiga lapis ikut meliuk dan berkedip bersama, jadi terlihat satu api utuh.
+            // Satu gerakan untuk seluruh api
             val rot = 1.1f * sin(a * 2f)
             val sy = 1f + 0.018f * sin(a * 3f)
             withTransform({ rotate(rot, base); scale(1f, sy, base) }) {
@@ -113,14 +108,10 @@ fun FlameLogo(on: Boolean, size: Dp, animated: Boolean = true, modifier: Modifie
     }
 }
 
-/**
- * Freeze: kristal es enam lengan dengan cabang, gradasi putih-biru. Pelan berputar bolak-balik, "bernapas",
- * cahaya biru berdenyut, dan tiga kilau kecil berkelip bergantian. [animated] = false menggambarnya diam.
- */
+/** Freeze: kristal es enam lengan dengan cabang, gradasi putih-biru */
 @Composable
 fun FreezeLogo(size: Dp, animated: Boolean = true, modifier: Modifier = Modifier) {
     val t = rememberLoop(5200, animated)
-    val twinkle = size >= 24.dp
     Canvas(modifier.size(size)) {
         scale(this.size.minDimension / 100f, Offset.Zero) {
             val a = t.value * TAU
@@ -140,16 +131,6 @@ fun FreezeLogo(size: Dp, animated: Boolean = true, modifier: Modifier = Modifier
                 }
                 drawCircle(Color(0xFFEAFBFF), 6f, c)
                 drawCircle(Ice, 3f, c)
-            }
-            if (twinkle) {
-                val spots = listOf(Offset(82f, 20f) to 0f, Offset(18f, 72f) to 2.1f, Offset(78f, 80f) to 4.2f)
-                for ((p, ph) in spots) {
-                    val s = sin(a + ph)
-                    val al = max(0f, s) * max(0f, s)
-                    val r = 3f + 4f * al
-                    drawLine(Color.White, Offset(p.x - r, p.y), Offset(p.x + r, p.y), 1.6f, StrokeCap.Round, alpha = al)
-                    drawLine(Color.White, Offset(p.x, p.y - r), Offset(p.x, p.y + r), 1.6f, StrokeCap.Round, alpha = al)
-                }
             }
         }
     }

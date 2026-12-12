@@ -1,3 +1,4 @@
+// #Lirik
 package app.tunes.ui
 
 import androidx.compose.animation.AnimatedVisibility
@@ -60,11 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.tunes.i18n.t
 
-/**
- * Menu titik tiga di layar lirik: [Muat ulang] [Salin] di atas, garis pemisah, lalu pengaturan
- * "Mengikuti per lirik", "Terjemahkan lirik", dan "Bagikan lirik". Sementara baru tampilan;
- * fungsinya dihubungkan lewat callback.
- */
+/** Menu titik tiga di layar lirik */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LyricsMenuSheet(
@@ -110,18 +107,14 @@ fun LyricsMenuSheet(
     }
 }
 
-/**
- * Tombol "Unduh": mengunduh lagu yang sedang diputar. Setelah selesai lagunya muncul di halaman Diunduh.
- * Status di kanan: ikon unduh (belum), persen (sedang berjalan), "Gagal" (bisa diketuk lagi), atau
- * "Sudah diunduh" (tidak bisa diketuk lagi).
- */
+/** Tombol "Unduh": mengunduh lagu yang sedang diputar */
 @Composable
 internal fun DownloadButton(
     downloaded: Boolean,
     progress: Float?,
     failed: Boolean,
     onClick: () -> Unit,
-    /** true = baris gaya iOS (garis tipis di atas, tanpa sudut) untuk sheet Pemutaran. */
+    /** true = baris gaya iOS untuk sheet Pemutaran */
     ios: Boolean = false,
 ) {
     val busy = progress != null
@@ -179,7 +172,7 @@ internal fun DownloadButton(
     }
 }
 
-/** Baris "Sumber lirik" (tanpa kotak dan tanpa panah, seperti baris toggle) dengan nama layanan saat ini; diketuk membuka sheet pilihan layanan lirik. */
+/** Baris "Sumber lirik" dengan nama layanan saat ini */
 @Composable
 private fun SourceButton(label: String, onClick: () -> Unit, ios: Boolean = false) {
     val body: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
@@ -220,7 +213,7 @@ private fun SourceButton(label: String, onClick: () -> Unit, ios: Boolean = fals
     }
 }
 
-/** Tombol "Timer tidur" dengan status saat ini (Mati / sisa waktu / Akhir lagu); diketuk membuka sheet timer tidur. */
+/** Tombol "Timer tidur" dengan status saat ini */
 @Composable
 internal fun SleepTimerButton(label: String, onClick: () -> Unit, ios: Boolean = false) {
     val body: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
@@ -253,7 +246,7 @@ internal fun SleepTimerButton(label: String, onClick: () -> Unit, ios: Boolean =
     }
 }
 
-/** Tombol "Pilih bahasa" yang membuka dropdown bahasa tujuan terjemahan. */
+/** Tombol "Pilih bahasa" yang membuka dropdown bahasa tujuan terjemahan */
 @Composable
 private fun LanguagePicker(selected: String, onSelect: (String) -> Unit, ios: Boolean = false) {
     var expanded by remember { mutableStateOf(false) }
@@ -383,10 +376,7 @@ internal fun ToggleRow(label: String, checked: Boolean, ios: Boolean = false, in
     }
 }
 
-/**
- * Baris toggle yang tidak bisa dipakai (fitur belum aktif / terhalang): tampil abu-abu, posisi mati,
- * tidak bisa diketuk. [hint] menjelaskan kenapa dan apa yang perlu dilakukan.
- */
+/** Baris toggle yang tidak bisa dipakai */
 @Composable
 internal fun DisabledToggleRow(label: String, hint: String? = null, ink: Color? = null) {
     val inkC = ink ?: sheetInk
@@ -406,7 +396,7 @@ internal fun DisabledToggleRow(label: String, hint: String? = null, ink: Color? 
     }
 }
 
-/** Baris "Cari lirik": membuka sheet pencarian di dalam lirik lagu yang sedang diputar. */
+/** Baris "Cari lirik": membuka sheet pencarian di dalam lirik lagu yang sedang diputar */
 @Composable
 internal fun SearchLyricsButton(onClick: () -> Unit, ios: Boolean = false) {
     val body: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
@@ -440,10 +430,7 @@ internal fun SearchLyricsButton(onClick: () -> Unit, ios: Boolean = false) {
     }
 }
 
-/**
- * Geser waktu lirik untuk lagu ini. "+" membuat lirik tampil lebih cepat (untuk lirik yang terlambat),
- * "−" lebih lambat. Tahan tombol untuk menggeser terus. Nilai disimpan per lagu.
- */
+/** Geser waktu lirik untuk lagu ini */
 @Composable
 private fun OffsetRow(offsetMs: Int, onNudge: (Int) -> Unit, onReset: () -> Unit, ios: Boolean = false) {
     val inner: @Composable () -> Unit = {
@@ -468,7 +455,7 @@ private fun OffsetRow(offsetMs: Int, onNudge: (Int) -> Unit, onReset: () -> Unit
     }
 }
 
-/** Tombol − / nilai / + untuk geser waktu lirik; dipakai di menu layar lirik dan halaman Lirik. */
+/** Tombol − / nilai / + untuk geser waktu lirik */
 @Composable
 internal fun OffsetControls(offsetMs: Int, ink: Color, onNudge: (Int) -> Unit) {
     val step = app.tunes.data.LyricsOffsetStore.STEP_MS
@@ -487,7 +474,7 @@ internal fun OffsetControls(offsetMs: Int, ink: Color, onNudge: (Int) -> Unit) {
     }
 }
 
-/** Tautan "Atur ulang"; muncul hanya kalau geser waktunya bukan 0. */
+/** Tautan "Atur ulang"; muncul hanya kalau geser waktunya bukan 0 */
 @Composable
 internal fun OffsetResetLink(offsetMs: Int, onReset: () -> Unit) {
     SmoothVisibility(visible = offsetMs != 0) {
@@ -503,7 +490,7 @@ internal fun OffsetResetLink(offsetMs: Int, onReset: () -> Unit) {
     }
 }
 
-/** Tombol bulat +/−: satu ketukan = satu langkah; ditahan = berulang setelah jeda singkat. */
+/** Tombol bulat +/−: satu ketukan = satu langkah */
 @Composable
 private fun OffsetStepButton(icon: ImageVector, description: String, ink: Color, enabled: Boolean, onStep: () -> Unit) {
     val stepNow by androidx.compose.runtime.rememberUpdatedState(onStep)

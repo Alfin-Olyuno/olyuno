@@ -1,3 +1,4 @@
+// #Poster
 package app.tunes.ui
 
 import android.content.Context
@@ -15,11 +16,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/**
- * Simpan poster (gambar JPEG) ke akun Olyuno: bucket privat `user-posters`, folder `<id akun>/`, plus `index.json`
- * (nama, waktu, dan catatan poster yang dihapus). Video Foto live tidak ikut. Maksimal [MAX_SYNC] poster terbaru.
- * Melempar [IOException] kalau sesi, jaringan, atau server bermasalah (tidak ada yang dihapus kalau gagal di tengah).
- */
+/** Simpan poster ke akun Olyuno */
 internal class PosterCloud(private val auth: OlyunoAuth) {
     private class Entry(val id: String, val name: String, val time: Long)
     private class RemoteIndex(val posters: List<Entry>, val deleted: Set<String>, val raw: String?)
@@ -34,7 +31,7 @@ internal class PosterCloud(private val auth: OlyunoAuth) {
     private fun request(url: String, token: String) =
         Request.Builder().url(url).header("apikey", SUPABASE_ANON).header("Authorization", "Bearer $token")
 
-    /** Isi berkas; null = tidak ada (atau terlalu besar). */
+    /** Isi berkas; null = tidak ada (atau terlalu besar) */
     private fun getBytes(path: String, token: String): ByteArray? {
         val req = request("$SUPABASE_URL/storage/v1/object/authenticated/$BUCKET/$path", token).get().build()
         http.newCall(req).execute().use { r ->
@@ -54,7 +51,7 @@ internal class PosterCloud(private val auth: OlyunoAuth) {
         http.newCall(req).execute().use { r -> if (!r.isSuccessful) throw IOException("poster put ${r.code}") }
     }
 
-    /** Hapus berkas; kegagalan diabaikan (akan dicoba lagi pada sinkron berikutnya). */
+    /** Hapus berkas; kegagalan diabaikan */
     private fun delete(path: String, token: String) {
         runCatching {
             val req = request("$SUPABASE_URL/storage/v1/object/$BUCKET/$path", token).delete().build()
@@ -98,21 +95,21 @@ internal class PosterCloud(private val auth: OlyunoAuth) {
             .put("deleted", JSONArray(deleted.toList()))
             .toString()
 
-    /** Samakan poster perangkat ini dengan akun: unduh yang baru, unggah yang belum ada, dan terapkan penghapusan. */
+    /** Samakan poster perangkat ini dengan akun */
     suspend fun sync(app: Context) {
         val uid = auth.user.value?.id ?: return
         val token = auth.accessToken() ?: throw IOException("no session")
         PosterGallery.load(app)
         val remote = withContext(Dispatchers.IO) { fetchIndex(uid, token) }
 
-        // Catatan penghapusan gabungan (akun + perangkat ini), batas terbaru.
+        // Catatan penghapusan gabungan, batas terbaru
         val deleted = LinkedHashSet<String>().apply { addAll(remote.deleted); addAll(PosterGallery.deletedIds(app)) }
         while (deleted.size > MAX_DELETED) deleted.remove(deleted.first())
 
-        // Dihapus di perangkat lain: hapus di sini juga.
+        // Dihapus di perangkat lain: hapus di sini juga
         PosterGallery.items.toList().filter { it.id in deleted }.forEach { PosterGallery.removeLocalOnly(app, it.id) }
 
-        // Unduh poster akun yang belum ada di perangkat ini.
+        // Unduh poster akun yang belum ada di perangkat ini
         val have = PosterGallery.items.map { it.id }.toHashSet()
         val missingRemote = HashSet<String>()
         for (e in remote.posters.sortedByDescending { it.time }) {
@@ -125,7 +122,7 @@ internal class PosterCloud(private val auth: OlyunoAuth) {
             if (PosterGallery.importRemote(app, e.id, e.name, e.time, bytes)) have += e.id else missingRemote += e.id
         }
 
-        // Daftar akhir: poster di perangkat ini (nama dari perangkat ini menang), terbaru dulu, dibatasi.
+        // Daftar akhir: poster di perangkat ini, terbaru dulu, dibatasi
         val final = PosterGallery.items.toList()
             .filter { it.id !in deleted }
             .map { Entry(it.id, it.name, it.time) }
@@ -143,7 +140,7 @@ internal class PosterCloud(private val auth: OlyunoAuth) {
                 val json = indexJson(final, deleted)
                 if (json != remote.raw) put("$uid/index.json", token, json.toByteArray(Charsets.UTF_8), "application/json")
             }
-            // Bersihkan berkas di server yang sudah dihapus atau melewati batas.
+            // Bersihkan berkas di server yang sudah dihapus atau melewati batas
             val keep = final.map { it.id }.toHashSet()
             for (id in onServer + missingRemote) if (id !in keep) delete("$uid/$id.jpg", token)
         }

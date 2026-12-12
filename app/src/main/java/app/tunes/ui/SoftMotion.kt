@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.animation.core.Animatable
@@ -46,12 +47,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 
-/**
- * clickable dengan umpan tekan lembut: saat ditekan muncul lapisan tipis yang cepat menebal lalu memudar
- * pelan saat dilepas (opsional isi ikut mengecil sedikit lewat [pressedScale]). Gambar saja lewat
- * `graphicsLayer` / `drawWithContent`, tanpa layout ulang. Untuk chip bersudut bulat: pasang SEBELUM clip / background
- * dan isi [shape] sama dengan bentuk chip supaya lapisan tekan tidak keluar dari sudut. "Animasi smooth" mati = clickable biasa dengan ripple.
- */
+/** clickable dengan umpan tekan lembut */
 @Composable
 fun Modifier.softClickable(
     enabled: Boolean = true,
@@ -60,7 +56,7 @@ fun Modifier.softClickable(
     role: Role? = null,
     onClick: () -> Unit,
 ): Modifier {
-    // r221: di area gulir bergaris TapGuard, sentuhan untuk menghentikan gulir tidak dihitung ketukan.
+    // Di area gulir bergaris TapGuard, sentuhan untuk menghentikan gulir tidak dihitung ketukan
     val tapGuard = LocalTapGuard.current
     val guarded: () -> Unit = { if (tapGuard?.blocked != true) onClick() }
     if (!LocalSmoothAnim.current) return this.clickable(enabled = enabled, role = role, onClick = guarded)
@@ -93,7 +89,7 @@ fun Modifier.softClickable(
         }
 }
 
-/** Padanan [softClickable] untuk ketuk + tahan lama (mis. kartu lagu yang membuka menu). */
+/** Padanan [softClickable] untuk ketuk + tahan lama */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.softCombinedClickable(
@@ -133,11 +129,7 @@ fun Modifier.softCombinedClickable(
         }
 }
 
-/**
- * Masuk berurutan untuk daftar: memudar + naik 10dp dengan jeda [stepMs] per baris (hanya [index] 0..9;
- * lainnya langsung tampil). Diputar sekali per item (ingatan ikut item, tidak mengulang saat digulir kembali).
- * Mati / [index] di luar 0..9 = tanpa gerak.
- */
+/** Masuk berurutan untuk daftar */
 @Composable
 fun Modifier.staggerIn(index: Int, stepMs: Long = 40L): Modifier {
     if (!LocalSmoothAnim.current || index < 0 || index > 9) return this
@@ -156,7 +148,7 @@ fun Modifier.staggerIn(index: Int, stepMs: Long = 40L): Modifier {
     }
 }
 
-/** Menggambar lapisan tekan mengikuti bentuk [outline] (persegi, sudut bulat, atau jalur bebas). */
+/** Menggambar lapisan tekan mengikuti bentuk [outline] */
 private fun DrawScope.drawShapeOverlay(outline: Outline, color: Color) {
     when (outline) {
         is Outline.Rectangle -> drawRect(
@@ -169,11 +161,7 @@ private fun DrawScope.drawShapeOverlay(outline: Outline, color: Color) {
     }
 }
 
-/**
- * Tombol dengan gerak tekan [softClickable] (mengecil, kembali dengan pegas, lapisan tipis). Bentuk dan warna sama
- * dengan Button / FilledTonalButton / TextButton Material 3. "Animasi smooth" mati = ripple biasa yang terpotong
- * mengikuti [shape]. Tombol lebar pakai [pressedScale] 0.98, tombol kecil 0.94 sampai 0.96.
- */
+/** Tombol dengan gerak tekan [softClickable] */
 @Composable
 fun SoftButton(
     onClick: () -> Unit,
@@ -203,7 +191,7 @@ fun SoftButton(
     }
 }
 
-/** Padanan FilledTonalButton dengan gerak tekan lembut. */
+/** Padanan FilledTonalButton dengan gerak tekan lembut */
 @Composable
 fun SoftTonalButton(
     onClick: () -> Unit,
@@ -218,7 +206,7 @@ fun SoftTonalButton(
     pressedScale, content = content,
 )
 
-/** Padanan TextButton dengan gerak tekan lembut. */
+/** Padanan TextButton dengan gerak tekan lembut */
 @Composable
 fun SoftTextButton(
     onClick: () -> Unit,

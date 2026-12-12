@@ -1,3 +1,4 @@
+// #Unduhan
 package app.tunes.ui
 
 import android.content.Context
@@ -68,11 +69,7 @@ private fun sizeText(context: Context, bytes: Long): String = Formatter.formatSh
 
 private fun limitLabel(mb: Int): String = if (mb >= 1024) "${mb / 1024} GB" else "$mb MB"
 
-/**
- * Halaman Penyimpanan: ringkasan pemakaian Olyuno (unduhan, cache audio, lirik & terjemahan, gambar, data
- * aplikasi) + ruang kosong perangkat; hapus cache per jenis atau sekaligus; batas cache audio; hapus semua
- * unduhan; hapus riwayat pencarian / putar. Angka diukur langsung dari penyimpanan dan diperbarui otomatis.
- */
+/** Halaman Penyimpanan: ringkasan pemakaian Olyuno + ruang kosong perangkat */
 @Composable
 fun StoragePage(
     vm: MainViewModel,
@@ -90,7 +87,7 @@ fun StoragePage(
 
     var usage by remember { mutableStateOf<StorageUsage?>(null) }
     var tick by remember { mutableIntStateOf(0) }
-    // Ukur sekarang, lalu ulangi tiap beberapa detik (unduhan / streaming terus mengubah angkanya).
+    // Ukur sekarang, lalu ulangi tiap beberapa detik
     LaunchedEffect(tick) {
         while (true) {
             val u = runCatching { storage.measure() }.getOrNull()
@@ -303,7 +300,7 @@ fun StoragePage(
     }
 }
 
-/** Satu baris cache: ikon, nama, keterangan, ukuran + ikon sampah di kanan; diketuk = hapus. */
+/** Satu baris cache: ikon, nama, keterangan, ukuran + ikon sampah di kanan */
 @Composable
 private fun CacheRow(
     icon: ImageVector,
@@ -353,7 +350,7 @@ private fun BusySpinner() {
     OlyunoSpinner(size = 20.dp, color = MaterialTheme.colorScheme.primary)
 }
 
-/** Ringkasan: total dipakai, bar bersegmen per jenis, legenda berukuran, dan ruang kosong perangkat. */
+/** Ringkasan: total dipakai, bar bersegmen per jenis, legenda berukuran */
 @Composable
 private fun UsageSummary(usage: StorageUsage?) {
     val context = LocalContext.current
@@ -419,7 +416,7 @@ private fun UsageSummary(usage: StorageUsage?) {
     }
 }
 
-/** Sheet pilihan batas cache audio (gaya sama dengan sheet pilihan lain). */
+/** Sheet pilihan batas cache audio */
 @Composable
 private fun CacheLimitDialog(selected: Int, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
     ChoiceActionSheet(

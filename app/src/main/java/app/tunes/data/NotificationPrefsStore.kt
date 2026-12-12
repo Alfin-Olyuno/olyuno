@@ -1,3 +1,4 @@
+// #Pengaturan
 package app.tunes.data
 
 import android.content.Context
@@ -5,15 +6,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Pilihan notifikasi unduhan. Notifikasi progres tidak bisa dimatikan di sini: itu notifikasi foreground
- * service yang menjaga unduhan tetap berjalan.
- */
+/** Pilihan notifikasi unduhan */
 class NotificationPrefsStore(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("notification_prefs", Context.MODE_PRIVATE)
 
-    /** Beri tahu saat unduhan gagal. Bawaan nyala. */
+    /** Beri tahu saat unduhan gagal */
     private val _downloadFailed = MutableStateFlow(prefs.getBoolean(DOWNLOAD_FAILED, true))
     val downloadFailed: StateFlow<Boolean> = _downloadFailed.asStateFlow()
 
@@ -22,7 +20,7 @@ class NotificationPrefsStore(context: Context) {
         _downloadFailed.value = on
     }
 
-    /** Beri tahu saat unduhan selesai ("12 lagu siap offline"). Bawaan nyala. */
+    /** Beri tahu saat unduhan selesai ("12 lagu siap offline") */
     private val _downloadDone = MutableStateFlow(prefs.getBoolean(DOWNLOAD_DONE, true))
     val downloadDone: StateFlow<Boolean> = _downloadDone.asStateFlow()
 
@@ -31,10 +29,7 @@ class NotificationPrefsStore(context: Context) {
         _downloadDone.value = on
     }
 
-    /**
-     * Render video Bagikan video di latar belakang, dengan notifikasi progres dan hasil. Bawaan nyala.
-     * Kalau mati, render hanya jalan selama halaman Bagikan video terbuka dan tidak ada notifikasi.
-     */
+    /** Render video Bagikan video di latar belakang */
     private val _renderVideo = MutableStateFlow(prefs.getBoolean(RENDER_VIDEO, true))
     val renderVideo: StateFlow<Boolean> = _renderVideo.asStateFlow()
 
@@ -43,7 +38,7 @@ class NotificationPrefsStore(context: Context) {
         _renderVideo.value = on
     }
 
-    /** Beri tahu saat ada pengumuman baru dari Olyuno. Bawaan nyala. */
+    /** Beri tahu saat ada pengumuman baru dari Olyuno */
     private val _announcements = MutableStateFlow(prefs.getBoolean(ANNOUNCEMENTS, true))
     val announcements: StateFlow<Boolean> = _announcements.asStateFlow()
 
@@ -52,10 +47,7 @@ class NotificationPrefsStore(context: Context) {
         _announcements.value = on
     }
 
-    /**
-     * Beri tahu saat artis yang diikuti merilis album, single, atau EP baru. Bawaan nyala (hanya berlaku kalau ada artis
-     * yang diikuti). Saat dinyalakan, rilisan yang sudah ada dianggap lama dan tidak diberi notifikasi.
-     */
+    /** Beri tahu saat artis yang diikuti merilis album, single, atau EP baru */
     private val _newReleases = MutableStateFlow(prefs.getBoolean(NEW_RELEASES, true))
     val newReleases: StateFlow<Boolean> = _newReleases.asStateFlow()
 
@@ -65,7 +57,7 @@ class NotificationPrefsStore(context: Context) {
         if (on) app.tunes.player.ReleaseNotifier.forgetSeeded(appContext)
     }
 
-    /** Beri tahu saat ada versi baru Olyuno (rilis GitHub Olyuno). Bawaan nyala. */
+    /** Beri tahu saat ada versi baru Olyuno (rilis GitHub Olyuno) */
     private val _appUpdates = MutableStateFlow(prefs.getBoolean(APP_UPDATES, true))
     val appUpdates: StateFlow<Boolean> = _appUpdates.asStateFlow()
 
@@ -74,7 +66,7 @@ class NotificationPrefsStore(context: Context) {
         _appUpdates.value = on
     }
 
-    /** Pengingat streak: notifikasi sore kalau streak hari ini belum terhitung. Bawaan nyala, pukul 20:00. */
+    /** Pengingat streak: notifikasi sore kalau streak hari ini belum terhitung */
     private val _streakReminder = MutableStateFlow(prefs.getBoolean(STREAK_REMINDER, true))
     val streakReminder: StateFlow<Boolean> = _streakReminder.asStateFlow()
 
@@ -85,7 +77,7 @@ class NotificationPrefsStore(context: Context) {
     }
 
     private val _reminderMinuteOfDay = MutableStateFlow(prefs.getInt(REMINDER_TIME, 20 * 60))
-    /** Waktu pengingat, menit sejak 00:00. */
+    /** Waktu pengingat, menit sejak 00:00 */
     val reminderMinuteOfDay: StateFlow<Int> = _reminderMinuteOfDay.asStateFlow()
 
     fun setReminderTime(hour: Int, minute: Int) {
@@ -95,7 +87,7 @@ class NotificationPrefsStore(context: Context) {
         app.tunes.player.StreakReminder.schedule(appContext, this)
     }
 
-    /** Pengingat terakhir menjelang pergantian hari: saklar sendiri, bawaan nyala pukul 23:30. */
+    /** Pengingat terakhir menjelang pergantian hari */
     private val _lastReminder = MutableStateFlow(prefs.getBoolean(LAST_REMINDER, true))
     val lastReminder: StateFlow<Boolean> = _lastReminder.asStateFlow()
 
@@ -106,7 +98,7 @@ class NotificationPrefsStore(context: Context) {
     }
 
     private val _lastReminderMinuteOfDay = MutableStateFlow(prefs.getInt(LAST_REMINDER_TIME, 23 * 60 + 30).coerceIn(LAST_MIN, LAST_MAX))
-    /** Waktu pengingat terakhir, menit sejak 00:00 (20:00 sampai 23:55). */
+    /** Waktu pengingat terakhir, menit sejak 00:00 */
     val lastReminderMinuteOfDay: StateFlow<Int> = _lastReminderMinuteOfDay.asStateFlow()
 
     fun setLastReminderTime(hour: Int, minute: Int) {

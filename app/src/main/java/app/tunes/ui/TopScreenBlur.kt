@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.foundation.layout.Box
@@ -33,56 +34,38 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * Blur di ATAS LAYAR (area status bar / bar judul), dipakai semua halaman.
- *
- * Blur ini buatan sendiri, bukan RenderEffect / blur bawaan sistem, jadi sama di semua versi Android dan tidak
- * bergantung pada cache layer milik sistem. Itu penyebab bug "salinan basi": layer ber-RenderEffect yang disimpan
- * antar frame di beberapa HP tidak ikut diperbarui saat halaman digulir, sehingga isi lama menggantung di pita atas.
- *
- * Cara kerja ([topBlurSource]): isi halaman direkam sekali per frame ke satu layer. Di bawah pita, layer itu
- * digambar biasa. Di dalam pita, isi tajam dihapus oleh gradien, lalu diganti rata-rata beberapa salinan layer
- * yang sama yang digeser sedikit ke segala arah (blur gaussian kasar). Semuanya memakai saveLayer sesaat yang
- * dibuat dan dibuang di frame itu juga: tidak ada layer yang disimpan, jadi tidak ada yang bisa basi.
- *
- * Pita blur: paling kabur di atas, memudar mulus ke bawah, lalu dipucatkan tipis oleh warna latar tema
- * ([TopScreenBlur], hanya gradien warna, tanpa salinan isi).
- */
+/** Blur di ATAS LAYAR, dipakai semua halaman */
 
-/** Saklar blur atas-layar. false = hanya pemucat warna latar. */
+/** Saklar blur atas-layar. false = hanya pemucat warna latar */
 private const val TOP_BLUR_ENABLED = false
 
-/** Jangkauan blur (jari-jari sebaran salinan) di bagian paling atas pita. */
+/** Jangkauan blur di bagian paling atas pita */
 private val TOP_BLUR_RADIUS = 9.dp
 
-/** Sedikit warna aksen di pemucat (0 = murni warna latar). */
+/** Sedikit warna aksen di pemucat (0 = murni warna latar) */
 private const val TOP_TINT_MIX = 0.03f
 
-/** Kepekatan pemucat di bagian paling atas, dengan blur / tanpa blur (saklar dimatikan). */
+/** Kepekatan pemucat di bagian paling atas, dengan blur / tanpa blur */
 private const val TOP_TINT_ALPHA = 0.18f
 private const val TOP_TINT_ALPHA_NO_BLUR = 0.30f
 
-/** Panjang pudar di bawah area penuh (status bar / bar judul). */
+/** Panjang pudar di bawah area penuh (status bar / bar judul) */
 private val TOP_FADE = 14.dp
 
-/**
- * Ruang atas yang harus disisakan isi tab utama supaya tidak tertutup status bar waktu belum
- * digulir. Isi tab (Beranda, Anda, ...) memanjang sampai ke belakang status bar, jadi blur terlihat
- * saat digulir. 0 di luar tab utama.
- */
+/** Ruang atas yang harus disisakan isi tab utama supaya tidak tertutup status bar waktu belum digulir */
 val LocalTabTopInset = compositionLocalOf { 0.dp }
 
-/** True kalau blur atas-layar aktif. Blurnya buatan sendiri, jadi berlaku di semua versi Android. */
+/** True kalau blur atas-layar aktif */
 fun topBlurSupported(): Boolean = TOP_BLUR_ENABLED
 
-/** Tinggi status bar. */
+/** Tinggi status bar */
 @Composable
 fun statusBarHeight(): Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-/** Satu salinan geser untuk blur: [dx], [dy] dalam piksel, [weight] = bobot rata-rata (total semua = 1). */
+/** Satu salinan geser untuk blur */
 private class BlurTap(val dx: Float, val dy: Float, val weight: Float)
 
-/** Tengah + 6 salinan di lingkaran dalam + 6 di lingkaran luar (diputar 30°): pendekatan gaussian dengan 13 salinan. */
+/** Tengah + 6 salinan di lingkaran dalam + 6 di lingkaran luar */
 private fun buildBlurTaps(radiusPx: Float): List<BlurTap> {
     val taps = ArrayList<BlurTap>(13)
     taps += BlurTap(0f, 0f, 0.25f)
@@ -97,14 +80,7 @@ private fun buildBlurTaps(radiusPx: Float): List<BlurTap> {
     return taps
 }
 
-/**
- * Pasang di container isi halaman yang menjangkau tepi ATAS layar (ujung atas container = ujung atas layar).
- * [solid] = tinggi bagian atas yang diburamkan penuh; di bawahnya blur memudar sepanjang [fade].
- *
- * Sengaja TIDAK memegang warna apa pun (latar, tema, tint): bagian atas isi yang tajam dihapus lewat gradien,
- * lalu salinan buramnya digambar di atas latar halaman yang asli. Jadi saat tema / warna tampilan diganti,
- * pita atas ikut berubah seketika karena warnanya selalu dari latar halaman yang sedang tampil, bukan salinan lama.
- */
+/** Pasang di container isi halaman yang menjangkau tepi ATAS layar */
 @Composable
 fun Modifier.topBlurSource(solid: Dp, fade: Dp = TOP_FADE): Modifier {
     if (!topBlurSupported()) return this
@@ -117,7 +93,7 @@ fun Modifier.topBlurSource(solid: Dp, fade: Dp = TOP_FADE): Modifier {
     val plain = remember { Paint() }
     val tapPaint = remember { Paint().apply { blendMode = BlendMode.Plus } }
     return this.drawWithContent {
-        // 1) Isi halaman direkam SEKALI per frame.
+        // 1) Isi halaman direkam SEKALI per frame
         contentLayer.record { this@drawWithContent.drawContent() }
 
         val h = (solidPx + fadePx).coerceAtMost(size.height)
@@ -136,18 +112,17 @@ fun Modifier.topBlurSource(solid: Dp, fade: Dp = TOP_FADE): Modifier {
             endY = h,
         )
 
-        // 2) Di bawah pita: isi tajam seperti biasa.
+        // 2) Di bawah pita: isi tajam seperti biasa
         clipRect(top = h) { drawLayer(contentLayer) }
 
         drawIntoCanvas { canvas ->
-            // 3a) Di dalam pita: isi tajam dihapus makin ke atas (DstOut).
+            // 3a) Di dalam pita: isi tajam dihapus makin ke atas (DstOut)
             canvas.saveLayer(bounds, plain)
             drawLayer(contentLayer)
             drawRect(brush = mask, size = bandSize, blendMode = BlendMode.DstOut)
             canvas.restore()
 
-            // 3b) Salinan buram: rata-rata salinan layer yang sama (tiap salinan ditambah dengan bobotnya, BlendMode.Plus),
-            // lalu hanya yang di dalam mask yang tampil (DstIn). Semua layer sesaat, dibuang di akhir frame ini.
+            // 3b) Salinan buram: rata-rata salinan layer yang sama
             canvas.saveLayer(bounds, plain)
             for (tap in taps) {
                 tapPaint.alpha = tap.weight
@@ -161,7 +136,7 @@ fun Modifier.topBlurSource(solid: Dp, fade: Dp = TOP_FADE): Modifier {
     }
 }
 
-/** Pemucat atas-layar setinggi status bar + pudar. [barBelow] = tinggi tambahan yang ikut ditutup penuh di bawah status bar. */
+/** Pemucat atas-layar setinggi status bar + pudar */
 @Composable
 fun TopScreenBlur(modifier: Modifier = Modifier, barBelow: Dp = 0.dp) {
     if (!TOP_BLUR_ENABLED) return // blur / pemucat atas-layar dimatikan
@@ -169,7 +144,7 @@ fun TopScreenBlur(modifier: Modifier = Modifier, barBelow: Dp = 0.dp) {
     TopWash(solid = solid, height = solid + TOP_FADE, modifier = modifier)
 }
 
-/** Varian untuk halaman dengan bar judul yang tinggi totalnya sudah diketahui ([barHeight] termasuk status bar). */
+/** Varian untuk halaman dengan bar judul yang tinggi totalnya sudah diketahui */
 @Composable
 fun TopScreenBlurForBar(barHeight: Dp, modifier: Modifier = Modifier) {
     if (!TOP_BLUR_ENABLED) return // blur / pemucat atas-layar dimatikan
@@ -177,7 +152,7 @@ fun TopScreenBlurForBar(barHeight: Dp, modifier: Modifier = Modifier) {
     TopWash(solid = solid, height = solid + TOP_FADE + 10.dp, modifier = modifier)
 }
 
-/** Pemucat warna latar yang pekat di atas dan hilang ke bawah. Hanya gradien warna: tidak menyalin isi apa pun. */
+/** Pemucat warna latar yang pekat di atas dan hilang ke bawah */
 @Composable
 private fun TopWash(solid: Dp, height: Dp, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme

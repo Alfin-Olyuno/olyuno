@@ -1,3 +1,4 @@
+// #Poster
 package app.tunes.ui
 
 import androidx.compose.foundation.Canvas
@@ -39,24 +40,24 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Batas ukuran kartu (persen lebar poster 9:16). Ukuran terkecil = ukuran awal kartu ([PosterCard.w0]), tidak bisa lebih kecil (r131). */
+/** Batas ukuran kartu (persen lebar poster 9:16) */
 internal const val CARD_W_MAX = 90f
 
-/** Lebar kartu = 9/16 x tinggi poster x w/100, jadi dalam persen lebar poster = 9/16 x w / (lebar:tinggi poster). */
+/** Lebar kartu = 9/16 x tinggi poster x w/100 */
 private const val CARD_K = 9f / 16f
 
 private fun PosterCard.clampW(v: Float) = v.coerceIn(w0, maxOf(CARD_W_MAX, w0))
 
 private fun normRot(v: Float): Float = (((v + 540f) % 360f) - 180f).roundToInt().toFloat()
 
-/** Tinggi kartu per lebarnya. Tinggi ikut lebar (semua ukuran kartu memakai satuan em), jadi perbandingan ini tetap. */
+/** Tinggi kartu per lebarnya */
 private fun PosterCard.aspect() = if (wPx > 0f && hPx > 0f) hPx / wPx else 1.5f
 
-/** Titik tengah kartu dalam persen poster, dihitung dari [x], [y], dan [w] (bukan dari ukuran terukur, jadi tanpa jeda satu frame). */
+/** Titik tengah kartu dalam persen poster, dihitung dari [x], [y] */
 private fun PosterCard.centerPct(ratio: Float) =
     Offset(x + 0.5f * CARD_K * w / ratio, y + 0.5f * CARD_K * w * aspect())
 
-/** Ubah lebar dengan titik tengah kartu [ctr] (persen poster) tetap di tempat; sebelumnya kartu tumbuh dari sudut kiri atas dan bergeser. */
+/** Ubah lebar dengan titik tengah kartu [ctr] tetap di tempat */
 private fun PosterCard.setWidthAround(newW: Float, ctr: Offset, ratio: Float) {
     val asp = aspect()
     w = newW
@@ -64,13 +65,10 @@ private fun PosterCard.setWidthAround(newW: Float, ctr: Offset, ratio: Float) {
     y = ctr.y - 0.5f * CARD_K * newW * asp
 }
 
-/** Ubah lebar dari slider Ukuran: titik tengah kartu tetap. [ratio] = lebar : tinggi poster. */
+/** Ubah lebar dari slider Ukuran: titik tengah kartu tetap */
 internal fun PosterCard.resizeKeepCenter(newW: Float, ratio: Float) = setWidthAround(newW, centerPct(ratio), ratio)
 
-/**
- * Gestur satu jari di kartu: seret = pindah (atau miring 3D bila mode Miring 3D). Menyentuh kartu memilihnya dan membuka
- * tab Kartu. Dua jari (ukuran + rotasi) ditangani [pinchGestures] di seluruh poster, supaya jari kedua boleh di luar kartu.
- */
+/** Gestur satu jari di kartu: seret = pindah */
 internal fun Modifier.cardGestures(state: PosterState, c: PosterCard, pw: Float, ph: Float): Modifier =
     pointerInput(c, pw, ph) {
         awaitEachGesture {
@@ -96,11 +94,7 @@ internal fun Modifier.cardGestures(state: PosterState, c: PosterCard, pw: Float,
         }
     }
 
-/**
- * Geser editor: seret satu jari di area poster yang tidak dikenai kartu = menggeser foto kiri-kanan sesuai [PosterPhoto.pan]
- * (latar foto dan objek potongan, atau salah satunya). Kartu menangani geserannya sendiri, jadi tidak ikut bergeser.
- * Terkunci selama foto masih dipotong.
- */
+/** Geser editor: seret satu jari di area poster yang tidak dikenai kartu = menggeser foto kiri-kanan sesuai [PosterPhoto.pan] */
 internal fun Modifier.photoPan(state: PosterState, pw: Float, ph: Float): Modifier =
     pointerInput(pw, ph) {
         awaitEachGesture {
@@ -109,7 +103,7 @@ internal fun Modifier.photoPan(state: PosterState, pw: Float, ph: Float): Modifi
                 val ev = awaitPointerEvent()
                 val p = state.photo
                 if (p != null && !p.cutting && ev.changes.count { it.pressed } == 1) {
-                    // positionChange() bernilai nol bila gesernya sudah dipakai kartu.
+                    // positionChange() bernilai nol bila gesernya sudah dipakai kartu
                     val dx = ev.changes.first().positionChange().x
                     if (dx != 0f) p.panBy(dx / pw * 100f, pw, ph)
                 }
@@ -117,11 +111,7 @@ internal fun Modifier.photoPan(state: PosterState, pw: Float, ph: Float): Modifi
         }
     }
 
-/**
- * Dua jari di mana pun di poster = ukuran + rotasi untuk kartu atau foto yang terpilih. Dibaca di lapisan Initial, jadi
- * jari kedua tidak harus mendarat di dalam kartu. Zoom dibatasi di dalam hitungan (tidak menumpuk di luar batas), dan titik
- * tengah kartu tetap di tempat.
- */
+/** Dua jari di mana pun di poster = ukuran + rotasi untuk kartu atau foto yang terpilih */
 internal fun Modifier.pinchGestures(state: PosterState, pw: Float, ph: Float): Modifier =
     pointerInput(state, pw, ph) {
         awaitEachGesture {
@@ -151,7 +141,7 @@ internal fun Modifier.pinchGestures(state: PosterState, pw: Float, ph: Float): M
         }
     }
 
-/** Fungsi yang menerapkan (zoom, putaran derajat) sejak awal pinch ke item terpilih dan mengembalikan zoom yang berlaku. */
+/** Fungsi yang menerapkan sejak awal pinch ke item terpilih dan mengembalikan zoom yang berlaku */
 private fun pinchTarget(state: PosterState, pw: Float, ph: Float): ((Float, Float) -> Float)? {
     val ratio = pw / ph
     val c = state.sel ?: return null
@@ -166,13 +156,13 @@ private fun pinchTarget(state: PosterState, pw: Float, ph: Float): ((Float, Floa
     }
 }
 
-/** Yang dibutuhkan handle: kotak benda dalam px poster (titik tengah, setengah lebar, setengah tinggi), sudut, dan cara mengubahnya. */
+/** Yang dibutuhkan handle: kotak benda dalam px poster, sudut */
 private class HandleTarget(
     val center: () -> Offset,
     val half: () -> Offset,
     val angle: () -> Float,
     val setAngle: (Float) -> Unit,
-    /** Dipanggil saat handle ukuran mulai diseret; hasilnya menerapkan faktor skala relatif terhadap ukuran saat itu. */
+    /** Dipanggil saat handle ukuran mulai diseret */
     val startResize: () -> (Float) -> Unit,
 )
 
@@ -185,10 +175,7 @@ private fun corner(ctr: Offset, hw: Float, hh: Float, deg: Float, sx: Float, sy:
     return Offset(ctr.x + lx * cs - ly * sn, ctr.y + lx * sn + ly * cs)
 }
 
-/**
- * Handle putar (sudut kanan atas) dan ukuran (sudut kanan bawah) tepat di sudut benda yang terpilih, ikut berputar bersama
- * benda, dan dijepit supaya bulatannya tetap utuh di dalam poster. Area sentuh 44dp, bulatan terlihat 28dp.
- */
+/** Handle putar dan ukuran tepat di sudut benda yang terpilih, ikut berputar bersama benda */
 @Composable
 private fun TransformHandles(key: Any, pw: Float, ph: Float, target: HandleTarget) {
     val density = LocalDensity.current
@@ -264,7 +251,7 @@ private fun HandleDot(isRotate: Boolean, pos: Offset, gesture: Modifier) {
     }
 }
 
-/** Panah dua arah menyilang di diagonal kiri atas ke kanan bawah, searah tarikan handle ukuran. Kotak gambar 24 satuan. */
+/** Panah dua arah menyilang di diagonal kiri atas ke kanan bawah, searah tarikan handle ukuran */
 private fun DrawScope.drawResizeIcon() {
     val u = size.minDimension / 24f
     val line = Path().apply {
@@ -275,7 +262,7 @@ private fun DrawScope.drawResizeIcon() {
     drawPath(line, Color.Black, style = Stroke(width = 2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
-/** Panah melingkar searah jarum jam (celah di kanan, kepala panah di kanan atas). */
+/** Panah melingkar searah jarum jam */
 private fun DrawScope.drawRotateIcon() {
     val u = size.minDimension / 24f
     val st = Stroke(width = 2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -287,7 +274,7 @@ private fun DrawScope.drawRotateIcon() {
     val end = Math.toRadians(-40.0)
     val ex = cx + r * cos(end).toFloat()
     val ey = cy + r * sin(end).toFloat()
-    // Arah putaran searah jarum jam di ujung busur; dua kaki kepala panah menyebar 35 derajat ke belakangnya.
+    // Arah putaran searah jarum jam di ujung busur
     val bx = sin(end).toFloat()
     val by = -cos(end).toFloat()
     val len = 4.2f * u
@@ -304,7 +291,7 @@ private fun DrawScope.drawRotateIcon() {
     drawPath(headPath, Color.Black, style = st)
 }
 
-/** Handle putar dan ukuran untuk kartu terpilih. */
+/** Handle putar dan ukuran untuk kartu terpilih */
 @Composable
 internal fun PosterHandles(c: PosterCard, pw: Float, ph: Float) {
     val ratio = pw / ph

@@ -1,3 +1,4 @@
+// #YouTube Music
 package app.tunes.innertube
 
 import kotlinx.coroutines.CancellationException
@@ -20,11 +21,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 import app.tunes.i18n.t
 
-/**
- * Klien InnerTube minimal: search, radio (antrian "next"), dan resolve URL audio.
- * Tidak ada parsing berbasis kelas data; semua lewat pencarian di pohon JSON supaya tahan
- * terhadap perubahan struktur kecil di sisi YouTube.
- */
+/** Klien InnerTube minimal: search, radio, dan resolve URL audio */
 class InnerTube(
     private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -33,10 +30,10 @@ class InnerTube(
     private val hl: String = "en",
     gl0: String = "ID",
 ) {
-    /** Negara untuk permintaan (diisi dari negara perangkat saat aplikasi mulai). */
+    /** Negara untuk permintaan */
     @Volatile var gl: String = gl0
 
-    /** Wilayah musik Beranda (urut dari yang paling dominan); kosong = pakai [gl]. Diisi dari riwayat putar. */
+    /** Wilayah musik Beranda; kosong = pakai [gl] */
     @Volatile var homeRegions: List<String> = emptyList()
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -45,7 +42,7 @@ class InnerTube(
     @Volatile
     private var visitorData: String? = null
 
-    // ---------------------------------------------------------------- HTTP
+    // #HTTP
 
     internal suspend fun post(
         client: ClientConfig,
@@ -99,7 +96,7 @@ class InnerTube(
         }
     }
 
-    /** GET sederhana, mengembalikan isi respons sebagai teks (kosong kalau gagal). */
+    /** GET sederhana, mengembalikan isi respons sebagai teks */
     internal suspend fun getText(url: String, headers: Map<String, String>, userAgent: String): String =
         withContext(Dispatchers.IO) {
             val req = Request.Builder()
@@ -110,7 +107,7 @@ class InnerTube(
             http.newCall(req).execute().use { if (it.isSuccessful) it.body?.string().orEmpty() else "" }
         }
 
-    /** GET sederhana, mengembalikan kode HTTP-nya (dipakai untuk mencatat riwayat putar ke akun). */
+    /** GET sederhana, mengembalikan kode HTTP-nya */
     internal suspend fun getStatus(url: String, headers: Map<String, String>, userAgent: String): Int =
         withContext(Dispatchers.IO) {
             val req = Request.Builder()
@@ -121,18 +118,18 @@ class InnerTube(
             http.newCall(req).execute().use { it.code }
         }
 
-    // -------------------------------------------------------------- Search
+    // #Search
 
     suspend fun search(query: String): List<SongItem> = searchTyped(query).map { it.first }
 
-    /** Seperti [search], tiap hasil disertai penanda: true kalau itu klip video (bukan trek audio album). */
+    /** Seperti [search], tiap hasil disertai penanda */
     suspend fun searchTyped(query: String): List<Pair<SongItem, Boolean>> {
         val root = post(Clients.WEB_REMIX, "search") { put("query", query) }
         fun isVideo(endpoint: JsonElement?) = endpoint.path(
             "watchEndpointMusicSupportedConfigs", "watchEndpointMusicConfig", "musicVideoType",
         ).text.let { it != null && it != "MUSIC_VIDEO_TYPE_ATV" }
 
-        // Kartu "top result" (kalau ada) ditaruh paling atas.
+        // Kartu "top result" (kalau ada) ditaruh paling atas
         val top = root.findAll("musicCardShelfRenderer").mapNotNull { card ->
             val id = card.path("title", "runs", 0, "navigationEndpoint", "watchEndpoint", "videoId").text
                 ?: return@mapNotNull null
@@ -183,7 +180,7 @@ class InnerTube(
         val artist = if (artistRuns.isNotEmpty()) {
             artistRuns.joinToString(", ") { it["text"].text.orEmpty() }
         } else {
-            // Tanpa label tipe di depan ("Song"/"Video"), ambil teks pertama yang bukan durasi.
+            // Tanpa label tipe di depan, ambil teks pertama yang bukan durasi
             texts.drop(1).firstOrNull { parseDuration(it) == null }.orEmpty()
         }
 
@@ -191,9 +188,9 @@ class InnerTube(
         return SongItem(videoId, title, artist, duration, thumb)
     }
 
-    // --------------------------------------------------------------- Radio
+    // #Radio
 
-    /** Antrian "radio" ala YouTube Music berdasarkan satu lagu (dipakai untuk autoplay). */
+    /** Antrian "radio" ala YouTube Music berdasarkan satu lagu */
     suspend fun radio(videoId: String): List<SongItem> {
         val root = post(Clients.WEB_REMIX, "next") {
             put("videoId", videoId)
@@ -203,7 +200,7 @@ class InnerTube(
         return panelSongs(root)
     }
 
-    /** Isi satu Mix / radio YouTube Music asli (mis. Supermix) lewat id playlist-nya; [extraHeaders] = login akun. */
+    /** Isi satu Mix / radio YouTube Music asli lewat id playlist-nya */
     suspend fun playlistQueue(playlistId: String, extraHeaders: Map<String, String> = emptyMap()): List<SongItem> {
         val root = post(Clients.WEB_REMIX, "next", extraHeaders) {
             put("playlistId", playlistId)
@@ -223,23 +220,16 @@ class InnerTube(
             SongItem(id, title, artist, duration, thumb)
         }.distinctBy { it.videoId }
 
-    // -------------------------------------------------------------- Stream
+    // #Stream
 
-    /**
-     * Ambil URL audio langsung. Mencoba [Clients.PLAYER_CHAIN] berurutan.
-     *
-     * Sejak 2026 YouTube meminta PO Token untuk format adaptif (audio-only) di client ANDROID_VR;
-     * URL-nya tetap keluar tapi googlevideo menjawab 403 (ERROR_CODE_IO_BAD_HTTP_STATUS). Hanya
-     * format progresif (mis. itag 18: mp4 360p + AAC) yang masih lolos tanpa token. Jadi tiap kandidat
-     * URL dites dulu dengan request kecil, dan kalau ditolak dipakai kandidat berikutnya.
-     */
+    /** Ambil URL audio langsung */
     suspend fun resolveStream(videoId: String, quality: StreamTier = StreamTier.Best, video: Boolean = false): AudioStream {
-        // Kumpulkan hasil tiap client supaya pesan error menunjukkan semuanya, bukan hanya yang terakhir.
+        // Kumpulkan hasil tiap client supaya pesan error menunjukkan semuanya
         val report = ArrayList<String>()
         var lastError: Throwable? = null
         var noVideo = false // ada client yang menjawab OK tapi tanpa format video
-        var hard = false    // ada kegagalan jaringan / URL ditolak (bukan sekadar tidak ada video)
-        var sawVideo = false // ada client yang memang menyebut format video (progresif atau adaptif)
+        var hard = false    // ada kegagalan jaringan / URL ditolak
+        var sawVideo = false // ada client yang memang menyebut format video
         for (client in if (video) Clients.VIDEO_CHAIN else Clients.PLAYER_CHAIN) {
             try {
                 val root = post(client, "player") {
@@ -274,19 +264,13 @@ class InnerTube(
                 report += "${client.name}: ${e.message?.take(50)}"
             }
         }
-        // Tidak punya video hanya kalau tak satu pun client menyebut format video. Kalau ada format video
-        // tapi tak ada yang progresif, itu kegagalan biasa (bisa dicoba lagi), bukan "tidak punya video".
+        // Tidak punya video hanya kalau tak satu pun client menyebut format video
         if (video) android.util.Log.w("InnerTube", "video $videoId gagal: " + report.joinToString("; "))
         if (video && noVideo && !sawVideo && !hard) throw NoVideoException(t("Lagu ini tidak punya video"))
         throw InnerTubeException(t("Semua client ditolak -> %s", report.joinToString("; ")), lastError)
     }
 
-    /**
-     * Id versi video dari lagu [videoId]. Banyak lagu di YouTube Music adalah "trek audio" (sampul diam) dan video
-     * klipnya punya id lain; YouTube Music sendiri menyimpannya sebagai `counterpart` di respons `next`. Kalau tidak
-     * ada, dan [hint] diberikan, cari klip resminya lewat pencarian (hanya hasil bertipe video musik yang judul
-     * dan durasinya cocok). Mengembalikan null kalau memang tidak ada. Error jaringan dilempar ke pemanggil.
-     */
+    /** Id versi video dari lagu [videoId] */
     suspend fun videoCounterpart(videoId: String, hint: VideoHint? = null): String? {
         val root = post(Clients.WEB_REMIX, "next") {
             put("videoId", videoId)
@@ -326,27 +310,27 @@ class InnerTube(
             val dur = subtitle.split(" • ").lastOrNull()?.let(::parseDuration) ?: 0
             if (hint.durationSec > 0 && dur > 0 && kotlin.math.abs(dur - hint.durationSec) > 8) continue
             if (type == "MUSIC_VIDEO_TYPE_OMV") return id
-            // Video unggahan pengguna: hanya kalau nama artisnya ada di keterangan.
+            // Video unggahan pengguna: hanya kalau nama artisnya ada di keterangan
             if (ugc == null && wantArtist.isNotEmpty() && subtitle.lowercase().contains(wantArtist)) ugc = id
         }
         return ugc
     }
 
-    /** Ada format bergambar (progresif atau adaptif) di respons player, walau URL-nya belum bisa dipakai. */
+    /** Ada format bergambar di respons player, walau URL-nya belum bisa dipakai */
     private fun hasAnyVideo(root: JsonObject): Boolean {
         val sd = root["streamingData"] as? JsonObject ?: return false
         return (sd["formats"].objects() + sd["adaptiveFormats"].objects())
             .any { it["mimeType"].text?.startsWith("video/") == true }
     }
 
-    /** Request 2 byte pertama untuk memastikan URL benar-benar bisa diputar (bukan 403). */
+    /** Request 2 byte pertama untuk memastikan URL benar-benar bisa diputar */
     private suspend fun probe(stream: AudioStream): Int = withContext(Dispatchers.IO) {
         try {
             val req = Request.Builder()
                 .url(withRangeParam(stream.url, 0))
                 .header("User-Agent", stream.userAgent)
                 .build()
-            // Hanya header yang dibaca; body tidak diunduh (use{} menutup koneksi).
+            // Hanya header yang dibaca; body tidak diunduh
             http.newCall(req).execute().use { it.code }
         } catch (e: CancellationException) {
             throw e
@@ -355,20 +339,20 @@ class InnerTube(
         }
     }
 
-    /** Urutan: audio-only dengan bitrate tertinggi dulu (atau terendah dulu untuk kualitas Rendah), lalu format progresif (audio+video) sebagai cadangan. */
+    /** Urutan: audio-only dengan bitrate tertinggi dulu */
     private fun audioCandidates(root: JsonObject, client: ClientConfig, quality: StreamTier, video: Boolean = false): List<AudioStream> {
         val sd = root["streamingData"] as? JsonObject ?: return emptyList()
         val ttlSec = sd["expiresInSeconds"].text?.toLongOrNull() ?: 21_000L
         val expiresAt = System.currentTimeMillis() + (ttlSec - 120).coerceAtLeast(60) * 1000
 
-        // Panjang file dari JSON dititipkan sebagai fragment (#clen=) bila URL tidak memuat clen sendiri.
+        // Panjang file dari JSON dititipkan sebagai fragment bila URL tidak memuat clen sendiri
         fun urlOf(f: JsonObject): String {
             val u = f["url"].text!!
             val len = f["contentLength"].text?.toLongOrNull()
             return if (len != null && !u.contains("clen=")) "$u#clen=$len" else u
         }
 
-        // Kekerasan lagu (untuk Normalisasi volume): per format kalau ada, kalau tidak dari config pemutar.
+        // Kekerasan lagu: per format kalau ada, kalau tidak dari config pemutar
         val configDb = root.path("playerConfig", "audioConfig", "loudnessDb").text?.toFloatOrNull()
 
         fun toStream(f: JsonObject) = AudioStream(
@@ -385,8 +369,7 @@ class InnerTube(
 
         val adaptive = sd["adaptiveFormats"].objects()
             .filter { it["mimeType"].text?.startsWith("audio/") == true && it["url"].text != null }
-            // Best = bitrate terbesar dulu; Low = terkecil dulu; Standard = paling dekat ~128 kbps
-            // (yang sama dekat: bitrate lebih tinggi didahulukan).
+            // Best = bitrate terbesar dulu
             .let { l ->
                 when (quality) {
                     StreamTier.Low -> l.sortedBy { it["bitrate"].int ?: 0 }
@@ -399,14 +382,13 @@ class InnerTube(
             }
             .map(::toStream)
 
-        // Progresif: ada audio + video dalam satu file. Pilih bitrate terendah (hemat data).
+        // Progresif: ada audio + video dalam satu file
         val progressive = sd["formats"].objects()
             .filter { it["url"].text != null }
             .sortedBy { it["bitrate"].int ?: 0 }
             .map(::toStream)
 
-        // Mode video: suaranya tidak dipakai, jadi video-only (adaptif) juga bisa. Urutan: progresif dulu,
-        // lalu adaptif MP4/H.264 sampai 720p (paling tajam dulu).
+        // Mode video: suaranya tidak dipakai, jadi video-only juga bisa
         if (video) {
             val muxed = sd["formats"].objects()
                 .filter { it["url"].text != null && it["mimeType"].text?.startsWith("video/") == true }
@@ -423,7 +405,7 @@ class InnerTube(
             return (muxed + videoOnly).map(::toStream)
         }
 
-        // Probe hanya audio terbaik (kalau 403, yang lain di grup yang sama hampir pasti ikut 403).
+        // Probe hanya audio terbaik
         return adaptive.take(2) + progressive
     }
 

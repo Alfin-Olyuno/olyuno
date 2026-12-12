@@ -1,3 +1,4 @@
+// #Rekap & Statistik
 package app.tunes.ui
 
 import androidx.compose.animation.core.Animatable
@@ -78,16 +79,16 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-/** Pilihan di dropdown paling atas. "Semuanya" menampilkan baris periode di bawahnya. */
+/** Pilihan di dropdown paling atas */
 private val SCOPES = listOf("Semuanya", "Minggu", "Bulan", "Tahun")
 
-/** Baris periode (hanya saat "Semuanya"); urutannya dari kiri ke kanan. */
+/** Baris periode; urutannya dari kiri ke kanan */
 private val RANGES = listOf("Minggu ini", "1 Bulan", "3 Bulan", "6 Bulan", "1 Tahun")
 
-/** Pilihan jenis di dropdown tiap chip periode; 0 = tampilkan semuanya. */
+/** Pilihan jenis di dropdown tiap chip periode; 0 = tampilkan semuanya */
 private val KINDS = listOf("Semua", "Lagu", "Playlist", "Artis", "Album")
 
-/** Jumlah baris maksimal per daftar (lagu / artis / album / playlist). */
+/** Jumlah baris maksimal per daftar */
 private const val LIST_LIMIT = 10
 
 private fun todayStart(): Calendar = Calendar.getInstance().apply {
@@ -97,11 +98,7 @@ private fun todayStart(): Calendar = Calendar.getInstance().apply {
     set(Calendar.MILLISECOND, 0)
 }
 
-/**
- * Awal periode (ms). Semuanya tanpa periode terpilih = sejak awal (0).
- * Semuanya + periode = mundur dari hari ini (7 hari, 1 / 3 / 6 bulan, 1 tahun).
- * Minggu / Bulan / Tahun = sejak awal minggu (Senin) / bulan / tahun kalender yang sedang berjalan.
- */
+/** Awal periode (ms) */
 private fun fromMillis(scope: Int, range: Int): Long {
     val cal = todayStart()
     when (scope) {
@@ -123,10 +120,7 @@ private fun fromMillis(scope: Int, range: Int): Long {
     return cal.timeInMillis
 }
 
-/**
- * Teks tombol periode di bawah dropdown cakupan. Minggu = "16 - 22 November" (Senin sampai Minggu, dua bulan bila
- * minggunya melintas bulan: "30 November - 6 Desember"); Bulan = "November"; Tahun = "2026".
- */
+/** Teks tombol periode di bawah dropdown cakupan */
 private fun scopeLabel(scope: Int): String {
     if (scope == 0) return t(SCOPES[0])
     val locale = if (I18n.effective == AppLanguage.English) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
@@ -148,10 +142,7 @@ private fun scopeLabel(scope: Int): String {
     }
 }
 
-/**
- * Statistik: tombol Recap di paling atas (membuka halaman Recap), ringkasan periode, lalu lagu, playlist, artis, dan album yang
- * paling sering diputar. Dropdown memilih cakupan waktu; saat "Semuanya", baris periode di bawahnya (bisa digeser) mempersempitnya.
- */
+/** Statistik: tombol Recap di paling atas, ringkasan periode */
 @Composable
 fun StatisticsPage(
     vm: MainViewModel,
@@ -162,9 +153,9 @@ fun StatisticsPage(
     onOpenRecap: () -> Unit = {},
 ) {
     var scope by rememberSaveable { mutableIntStateOf(0) }
-    // -1 = tidak ada periode dipilih (semua waktu).
+    // -1 = tidak ada periode dipilih (semua waktu)
     var range by rememberSaveable { mutableIntStateOf(-1) }
-    // Jenis yang ditampilkan (indeks di KINDS), dipilih lewat dropdown chip periode.
+    // Jenis yang ditampilkan, dipilih lewat dropdown chip periode
     var kind by rememberSaveable { mutableIntStateOf(0) }
 
     val from = remember(scope, range) { fromMillis(scope, range) }
@@ -207,7 +198,7 @@ fun StatisticsPage(
                     }
                 }
             } else {
-                // Minggu / Bulan / Tahun: satu tombol periode (tanggal / bulan / tahun) di posisi baris chip, dengan dropdown jenis yang sama.
+                // Minggu / Bulan / Tahun: satu tombol periode di posisi baris chip
                 item(key = "period") {
                     ChipDropdown(
                         label = scopeLabel(scope),
@@ -245,7 +236,7 @@ fun StatisticsPage(
                         )
                     }
 
-                    // Urutan: Lagu, Playlist, Artis, Album. Tiap daftar berjejer ke kanan dari yang paling sering diputar.
+                    // Urutan: Lagu, Playlist, Artis, Album
                     val showSongs = (kind == 0 || kind == 1) && s.songs.isNotEmpty()
                     val showPlaylists = (kind == 0 || kind == 2) && s.playlists.isNotEmpty()
                     val showArtists = (kind == 0 || kind == 3) && s.artists.isNotEmpty()
@@ -337,7 +328,7 @@ fun StatisticsPage(
     }
 }
 
-/** Tombol "Semuanya ⌄": chip dengan panah di kanan; ketuk untuk membuka dropdown pilihan cakupan waktu. */
+/** Tombol "Semuanya ⌄": chip dengan panah di kanan */
 @Composable
 private fun ScopeDropdown(selected: Int, onSelect: (Int) -> Unit) {
     ChipDropdown(
@@ -350,10 +341,7 @@ private fun ScopeDropdown(selected: Int, onSelect: (Int) -> Unit) {
     )
 }
 
-/**
- * Chip yang membuka dropdown: teks + panah ke bawah (berputar saat terbuka). [options] = pilihan di dropdown,
- * [current] = indeks pilihan yang sedang aktif (ditebalkan), [selected] = chip diberi warna aksen.
- */
+/** Chip yang membuka dropdown: teks + panah ke bawah */
 @Composable
 private fun ChipDropdown(
     label: String,
@@ -402,7 +390,7 @@ private fun ChipDropdown(
     }
 }
 
-/** Kotak kecil bersudut membulat (gaya chip genre di Beranda); [selected] memberinya warna aksen. */
+/** Kotak kecil bersudut membulat; [selected] memberinya warna aksen */
 @Composable
 private fun StatChip(
     label: String,
@@ -443,7 +431,7 @@ private fun StatSectionTitle(text: String) {
     )
 }
 
-/** Baris kartu yang bisa digeser ke kanan (gaya "Paling sering diputar" di Beranda). */
+/** Baris kartu yang bisa digeser ke kanan */
 @Composable
 private fun StatRowList(content: LazyListScope.() -> Unit) {
     LazyRow(
@@ -453,7 +441,7 @@ private fun StatRowList(content: LazyListScope.() -> Unit) {
     )
 }
 
-/** Kartu 140dp: sampul persegi (atau bulat untuk artis), judul 2 baris, keterangan, dan jumlah putar. */
+/** Kartu 140dp: sampul persegi, judul 2 baris, keterangan */
 @Composable
 private fun StatCard(
     thumbnail: String?,
@@ -515,7 +503,7 @@ private fun StatCard(
     }
 }
 
-/** 0..1 yang naik halus sekali saat pertama tampil (kartu muncul bertahap). Animasi smooth mati = langsung penuh. */
+/** 0..1 yang naik halus sekali saat pertama tampil */
 @Composable
 private fun rememberAppear(delayMs: Int = 0): Float {
     val smooth = LocalSmoothAnim.current
@@ -529,7 +517,7 @@ private fun rememberAppear(delayMs: Int = 0): Float {
     return a.value
 }
 
-/** Tombol Recap di paling atas: kartu polos ikut tema, ikon tren, judul + tahun, deskripsi, panah; ketuk membuka halaman Recap. */
+/** Tombol Recap di paling atas */
 @Composable
 private fun RecapEntryCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shown = rememberAppear()
@@ -555,7 +543,7 @@ private fun RecapEntryCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** Ringkasan periode terpilih: menit mendengarkan (angka naik) dan tiga angka pendukung. */
+/** Ringkasan periode terpilih */
 @Composable
 private fun SummaryCard(
     periodLabel: String,

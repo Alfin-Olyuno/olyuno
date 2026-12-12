@@ -1,3 +1,4 @@
+// #Aplikasi
 package app.tunes
 
 import android.app.Activity
@@ -27,7 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Wiring manual (tanpa Hilt) supaya build tetap sederhana. */
+/** Wiring manual (tanpa Hilt) supaya build tetap sederhana */
 class AppContainer(context: Context) {
     val innerTube = InnerTube().also { it.gl = app.tunes.data.MusicRegion.device(context) }
     val playbackPrefs = app.tunes.data.PlaybackPrefsStore(context)
@@ -72,16 +73,12 @@ class AppContainer(context: Context) {
     val sync = YtSync(innerTube, account, songs, playlistLinks)
     val aiTools = app.tunes.ai.AiTools(innerTube, lyrics, playlists, sync)
     val equalizer = EqualizerController(context)
-    /** Level suara asli lagu (dari jalur audio pemutar) untuk gelombang di Dynamic Island. */
+    /** Level suara asli lagu untuk gelombang di Dynamic Island */
     val audioLevels = app.tunes.player.AudioLevels()
 
     private val appContext = context.applicationContext
 
-    /**
-     * Tingkat bitrate yang benar-benar dipakai. Hemat data -> Rendah. Jaringan berkuota (data seluler/hotspot)
-     * memakai "Kualitas audio di Data"; Wi-Fi/ethernet memakai "Kualitas audio di Wi-Fi". Kalau status jaringan
-     * tak terbaca, dianggap Wi-Fi.
-     */
+    /** Tingkat bitrate yang benar-benar dipakai */
     private fun effectiveQuality(ctx: Context): StreamTier {
         if (playbackPrefs.dataSaver.value) return StreamTier.Low
         val metered = try {
@@ -98,7 +95,7 @@ class AppContainer(context: Context) {
         }
     }
 
-    // Dibuat saat pertama dipakai (bukan saat aplikasi dibuka) supaya startup tetap cepat.
+    // Dibuat saat pertama dipakai supaya startup tetap cepat
     private val cachesLazy = lazy { MediaCaches(appContext, streamResolver, storagePrefs.audioCacheLimitMb.value.toLong() * 1024 * 1024) }
     val caches: MediaCaches get() = cachesLazy.value
     val storage: app.tunes.data.StorageManager by lazy { app.tunes.data.StorageManager(appContext, this) }
@@ -112,7 +109,7 @@ class AppContainer(context: Context) {
         )
     }
 
-    /** Notifikasi progres & gagal unduhan; mulai mengamati unduhan begitu dibuat (lihat MainViewModel.resumePending). */
+    /** Notifikasi progres & gagal unduhan */
     val downloadNotifier: app.tunes.player.DownloadNotifier by lazy {
         app.tunes.player.DownloadNotifier(appContext, downloads, notificationPrefs).also { it.start() }
     }
@@ -122,24 +119,21 @@ class OlyunoApp : Application() {
     lateinit var container: AppContainer
         private set
 
-    /** true selama ada layar Olyuno yang tampil. Dynamic Island disembunyikan saat aplikasi sendiri dibuka. */
+    /** true selama ada layar Olyuno yang tampil */
     private val _appVisible = MutableStateFlow(false)
     val appVisible: StateFlow<Boolean> = _appVisible.asStateFlow()
     private var startedActivities = 0
 
-    /**
-     * Saat offline, pekerjaan latar (muat sampul, lirik, sinkron, dll.) yang gagal karena jaringan tidak boleh
-     * menutup aplikasi. Error jaringan di thread selain utama diabaikan; error lain tetap diteruskan.
-     */
+    /** Saat offline, pekerjaan latar yang gagal karena jaringan tidak boleh menutup aplikasi */
     private fun installNetworkErrorGuard() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             val isMain = thread === android.os.Looper.getMainLooper().thread
             if (!isMain && isNetworkError(error)) return@setDefaultUncaughtExceptionHandler
             val visible = startedActivities > 0
-            // Latar: simpan, kirim saat dibuka lagi. Layar tampil: dikirim oleh halaman crash.
+            // Latar: simpan, kirim saat dibuka lagi
             if (!visible) runCatching { app.tunes.data.ErrorReporter.saveCrash(this, error) }
-            // Layar sedang tampil: ganti dialog bawaan Android dengan halaman Olyuno.
+            // Layar sedang tampil: ganti dialog bawaan Android dengan halaman Olyuno
             if (visible) {
                 android.util.Log.e("Olyuno", "Aplikasi berhenti", error)
                 val shown = runCatching {
@@ -177,7 +171,7 @@ class OlyunoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // Proses halaman crash hanya butuh bahasa; jangan jalankan pekerjaan aplikasi di sana.
+        // Proses halaman crash hanya butuh bahasa
         val process = runCatching { java.io.File("/proc/self/cmdline").readText().trim('\u0000') }.getOrDefault("")
         if (process.endsWith(":crash")) {
             app.tunes.i18n.I18n.init(this)
@@ -186,7 +180,7 @@ class OlyunoApp : Application() {
         installNetworkErrorGuard()
         app.tunes.ui.SystemToast.init(this)
         app.tunes.data.ErrorReporter.sendSaved(this)
-        // Samakan warna ikon di dalam app (logo, animasi pembuka, watermark) dengan ikon launcher yang aktif.
+        // Samakan warna ikon di dalam app dengan ikon launcher yang aktif
         app.tunes.data.AppIcons.init(this)
         app.tunes.i18n.I18n.init(this)
         container = AppContainer(this)
@@ -203,7 +197,7 @@ class OlyunoApp : Application() {
 
             override fun onActivityStopped(activity: Activity) {
                 startedActivities = (startedActivities - 1).coerceAtLeast(0)
-                // Rotasi layar = stop lalu start lagi: jangan berkedip memunculkan island.
+                // Rotasi layar = stop lalu start lagi
                 if (startedActivities == 0 && !activity.isChangingConfigurations) _appVisible.value = false
             }
 

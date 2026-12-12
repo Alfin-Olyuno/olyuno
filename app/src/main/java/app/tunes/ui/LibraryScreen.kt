@@ -1,3 +1,4 @@
+// #Koleksi
 package app.tunes.ui
 
 import androidx.compose.foundation.layout.Column
@@ -33,7 +34,7 @@ import app.tunes.MainViewModel
 import app.tunes.innertube.SongItem
 import app.tunes.i18n.t
 
-/** Daftar lagu sederhana, dipakai untuk "Disukai" dan "Riwayat". */
+/** Daftar lagu sederhana, dipakai untuk "Disukai" dan "Riwayat" */
 @Composable
 fun SongListScreen(
     title: String,
@@ -69,7 +70,7 @@ fun SongListScreen(
     }
 }
 
-/** Halaman tab Koleksi: judul, lalu daftar menu polos (Terakhir dilihat, Disukai, Playlist saya, Diunduh, Lagu perangkat). */
+/** Halaman tab Koleksi: judul, lalu daftar menu polos */
 @Composable
 fun CollectionHomeScreen(
     onOpenRecent: () -> Unit,
@@ -86,7 +87,7 @@ fun CollectionHomeScreen(
             style = glassPageTitleStyle(MaterialTheme.typography.headlineSmall),
             modifier = Modifier.padding(start = 20.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
         )
-        // Daftar polos: ikon tanpa lingkaran / kartu, label, dan panah di kanan; latar halaman sendiri.
+        // Daftar polos: ikon tanpa lingkaran / kartu, label
         androidx.compose.foundation.layout.Column(Modifier.padding(top = 8.dp)) {
             MenuItem(androidx.compose.material.icons.Icons.Rounded.History, t("Terakhir dilihat"), onOpenRecent)
             MenuItem(IosIcons.HeartFilled, t("Disukai"), onOpenLiked)
@@ -130,13 +131,13 @@ fun LibraryMenuRow(
     }
 }
 
-/** Halaman penuh berisi daftar lagu (Terakhir dilihat / Disukai) dengan panah kembali di kiri atas. */
+/** Halaman penuh berisi daftar lagu dengan panah kembali di kiri atas */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SongListPage(
     title: String,
     songs: List<SongItem>,
-    /** Teks kosong sederhana (daftar pintar punya kalimat sendiri). Kalau [empty] diisi, keadaan kosong seragam dipakai. */
+    /** Teks kosong sederhana (daftar pintar punya kalimat sendiri) */
     emptyText: String = "",
     empty: EmptyKind? = null,
     onGoTab: (Int) -> Unit = {},
@@ -145,10 +146,10 @@ fun SongListPage(
     currentId: String?,
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
-    /** Kunci penyimpanan urutan halaman ini (tiap daftar punya pilihan sendiri) dan nama urutan aslinya. */
+    /** Kunci penyimpanan urutan halaman ini dan nama urutan aslinya */
     sortKey: String,
     defaultSortLabel: String,
-    /** Urutan yang ditawarkan di sheet Urutkan; harus memuat [app.tunes.data.SongSort.DEFAULT]. */
+    /** Urutan yang ditawarkan di sheet Urutkan */
     sortOptions: List<app.tunes.data.SongSort> = app.tunes.data.SongSort.entries,
 ) {
     PageBackHandler(onBack = onBack)

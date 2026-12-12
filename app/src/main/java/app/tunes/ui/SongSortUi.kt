@@ -1,3 +1,4 @@
+// #Koleksi
 package app.tunes.ui
 
 import androidx.compose.foundation.background
@@ -43,11 +44,7 @@ import app.tunes.data.SongSort
 import app.tunes.i18n.t
 import app.tunes.innertube.SongItem
 
-/**
- * Urutkan [this] menurut [sort]. [SongSort.DEFAULT] mengembalikan urutan aslinya. Semua pengurutan stabil, jadi
- * lagu yang nilainya sama tetap dalam urutan asli (mis. "Paling sering diputar": yang sama sering tetap terbaru dulu).
- * Lagu tanpa durasi (0) selalu di akhir untuk urutan durasi, supaya tidak dikira "terpendek".
- */
+/** Urutkan [this] menurut [sort] */
 fun List<SongItem>.sortedFor(sort: SongSort, playCounts: Map<String, Int>): List<SongItem> = when (sort) {
     SongSort.DEFAULT -> this
     SongSort.TITLE -> sortedWith(
@@ -72,10 +69,7 @@ private fun SongSort.label(defaultLabel: String): String = when (this) {
     SongSort.DURATION_DESC -> t("Durasi terpanjang")
 }
 
-/**
- * Keadaan urutan satu halaman daftar: urutan terpilih, penerapannya ke daftar, dan sheet pemilihnya.
- * Dibuat lewat [rememberSortState]; panggil [Sheet] sekali di halaman, dan beri objek ini ke [SearchableTopBar].
- */
+/** Keadaan urutan satu halaman daftar */
 @Stable
 class SortState internal constructor(
     val sort: SongSort,
@@ -87,10 +81,10 @@ class SortState internal constructor(
     private val close: () -> Unit,
     private val pick: (SongSort) -> Unit,
 ) {
-    /** Daftar [songs] dalam urutan terpilih. */
+    /** Daftar [songs] dalam urutan terpilih */
     fun sorted(songs: List<SongItem>): List<SongItem> = songs.sortedFor(sort, counts)
 
-    /** Kunci untuk `remember`: berubah saat urutan berubah, dan (hanya untuk "Paling sering") saat jumlah putar berubah. */
+    /** Kunci untuk `remember`: berubah saat urutan berubah */
     val cacheKey: Any get() = if (sort == SongSort.MOST_PLAYED) counts else sort
 
     @Composable
@@ -107,11 +101,7 @@ class SortState internal constructor(
     }
 }
 
-/**
- * @param key nama halaman (urutan diingat per [key])
- * @param defaultLabel nama urutan asli halaman ini, mis. "Terakhir disukai"
- * @param options urutan yang ditawarkan; harus memuat [SongSort.DEFAULT]
- */
+/** @param key nama halaman (urutan diingat per [key]) */
 @Composable
 fun rememberSortState(
     vm: MainViewModel,
@@ -134,7 +124,7 @@ fun rememberSortState(
     )
 }
 
-/** Tombol bulat Urutkan, sebentuk dengan [SearchCircleButton]. [changed] dipertahankan demi pemanggil lama; tidak ada penanda titik lagi. */
+/** Tombol bulat Urutkan, sebentuk dengan [SearchCircleButton] */
 @Composable
 fun SortCircleButton(changed: Boolean, onClick: () -> Unit) {
     Box(
@@ -166,16 +156,11 @@ private fun SortSheet(
     )
 }
 
-/**
- * Saat urutan berganti, daftar tidak boleh ikut "mengejar" lagu yang tadi paling atas ke posisi barunya
- * (perilaku bawaan LazyColumn untuk item ber-key, terasa seperti auto scroll). Posisi gulir (indeks + offset)
- * dikunci seperti sebelum urutan berganti; animasi pindah antar baris tetap berjalan.
- * Dipanggil sekali per halaman, dengan [listState] yang sama dengan yang dipakai LazyColumn-nya.
- */
+/** Saat urutan berganti, daftar tidak boleh ikut "mengejar" lagu yang tadi paling atas ke posisi barunya */
 @Composable
 fun KeepScrollOnSort(sortState: SortState, listState: LazyListState) {
     val last = remember { arrayOfNulls<Any>(1).also { it[0] = sortState.cacheKey } }
-    // SideEffect jalan sebelum tata letak berikutnya, jadi nilai listState masih posisi sebelum daftar berganti urutan.
+    // SideEffect jalan sebelum tata letak berikutnya
     SideEffect {
         if (last[0] != sortState.cacheKey) {
             last[0] = sortState.cacheKey

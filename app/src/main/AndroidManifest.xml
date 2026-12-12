@@ -14,13 +14,13 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <!-- Cari lagu: kenali suara (lirik yang dinyanyikan / diucapkan). -->
+    <!-- Cari lagu: kenali suara (lirik yang dinyanyikan / diucapkan) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
-    <!-- Android 11+: agar aplikasi bisa menemukan layanan pengenal suara bawaan perangkat. -->
+    <!-- Android 11+: agar aplikasi bisa menemukan layanan pengenal suara bawaan perangkat -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
@@ -50,8 +50,8 @@
             android:screenOrientation="fullUser"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density"
             android:windowSoftInputMode="adjustResize">
-            <!-- Ikon launcher ada di activity-alias di bawah (satu per pilihan ikon); MainActivity sendiri bukan pintu launcher. -->
-            <!-- Tautan YouTube / YouTube Music yang diketuk dari aplikasi lain. -->
+            <!-- Ikon launcher ada di activity-alias di bawah -->
+            <!-- Tautan YouTube / YouTube Music yang diketuk dari aplikasi lain -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -64,7 +64,7 @@
                 <data android:host="youtube.com" />
                 <data android:host="youtu.be" />
             </intent-filter>
-            <!-- Menu Bagikan dari YouTube / YouTube Music / aplikasi lain: "Olyuno" muncul sebagai tujuan. -->
+            <!-- Menu Bagikan dari YouTube / YouTube Music / aplikasi lain -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -72,11 +72,7 @@
             </intent-filter>
         </activity>
 
-        <!--
-            Ikon aplikasi per pilihan (Pengaturan > Tampilan > Ikon aplikasi, sheet berisi 16 ikon bertema). Tepat satu alias yang aktif; Bawaan (IconBiru) adalah alias bawaan.
-            Pintasan tekan-lama (Putar Disukai, Acak Disukai, Cari) harus ada di tiap alias karena dibaca dari
-            pintu launcher yang aktif. Nama alias dipakai AppIcons.kt, jangan diganti tanpa mengubah file itu.
-        -->
+        <!-- Ikon aplikasi per pilihan -->
 
         <activity-alias
             android:name=".IconBiru"
@@ -350,8 +346,7 @@
                 android:resource="@xml/shortcuts" />
         </activity-alias>
 
-        <!-- Alias lama (cadangan tersembunyi, mati secara bawaan): dipertahankan supaya pengguna yang memakai ikon lama tidak kehilangan ikon launcher
-             saat update. Begitu app dibuka, AppIcons.migrate memindahkannya ke ikon baru terdekat lalu mematikan alias lama. Ikonnya sudah ikon baru. -->
+        <!-- Alias lama: dipertahankan supaya pengguna yang memakai ikon lama tidak kehilangan ikon launcher saat update -->
         <activity-alias
             android:name=".IconUngu"
             android:enabled="false"
@@ -795,7 +790,7 @@
             </intent-filter>
         </service>
 
-        <!-- Menjaga unduhan tetap jalan di latar belakang; berhenti sendiri kalau antrean kosong. -->
+        <!-- Menjaga unduhan tetap jalan di latar belakang -->
         <service
             android:name=".player.DownloadService"
             android:exported="false"
@@ -829,7 +824,7 @@
             android:name=".player.DownloadActionReceiver"
             android:exported="false" />
 
-        <!-- Menjaga render video Bagikan video tetap jalan di latar belakang; berhenti sendiri kalau selesai. -->
+        <!-- Menjaga render video Bagikan video tetap jalan di latar belakang -->
         <service
             android:name=".share.ExportService"
             android:exported="false"
@@ -839,7 +834,7 @@
             android:name=".share.ExportActionReceiver"
             android:exported="false" />
 
-        <!-- Push pengumuman (FCM): server mengirim "bangun", isi pengumuman diambil dari Supabase. -->
+        <!-- Push pengumuman: server mengirim "bangun", isi pengumuman diambil dari Supabase -->
         <service
             android:name=".player.AnnouncementPushService"
             android:exported="false">
@@ -847,7 +842,7 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
-        <!-- Pengingat streak: alarm harian + pasang ulang setelah restart / pembaruan / ganti jam. -->
+        <!-- Pengingat streak: alarm harian + pasang ulang setelah restart / pembaruan / ganti jam -->
         <receiver
             android:name=".player.StreakReminderReceiver"
             android:exported="false">
@@ -859,7 +854,7 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
-        <!-- Membagikan gambar Rekap lewat menu berbagi. -->
+        <!-- Membagikan gambar Rekap lewat menu berbagi -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
@@ -869,7 +864,7 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-        <!-- Poster: unduh model pemotong latar ML Kit lewat Play Services sejak pemasangan. -->
+        <!-- Poster: unduh model pemotong latar ML Kit lewat Play Services sejak pemasangan -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="subject_segment" />

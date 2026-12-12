@@ -1,21 +1,19 @@
+// #Olyuno AI
 package app.tunes.ai
 
 import app.tunes.innertube.CollectionKind
 
-/** Lagu yang disebut AI di akhir jawaban. [key] dipakai sebagai kunci cache hasil pencarian. */
+/** Lagu yang disebut AI di akhir jawaban */
 data class SongRef(val title: String, val artist: String) {
     val key: String get() = title.trim().lowercase() + "|" + artist.trim().lowercase()
 }
 
-/**
- * Artis / album / playlist yang disebut AI. [by] = artis album atau pembuat playlist (boleh kosong; artis tidak memakainya).
- * [kind] hanya ARTIST, ALBUM, atau PLAYLIST.
- */
+/** Artis / album / playlist yang disebut AI */
 data class EntityRef(val kind: CollectionKind, val title: String, val by: String = "") {
     val key: String get() = "$kind|" + title.trim().lowercase() + "|" + by.trim().lowercase()
 }
 
-/** Satu rujukan di bagian "Ringkasan": lagu, atau artis / album / playlist. */
+/** Satu rujukan di bagian "Ringkasan" */
 sealed interface AiRef {
     val key: String
 
@@ -28,22 +26,12 @@ sealed interface AiRef {
     }
 }
 
-/** Jawaban AI yang sudah dipisah: [text] = teks yang ditampilkan, [items] = yang dibahas (boleh kosong), urut seperti ditulis AI. */
+/** Jawaban AI yang sudah dipisah */
 data class ParsedReply(val text: String, val items: List<AiRef>) {
     val songs: List<SongRef> get() = items.filterIsInstance<AiRef.Song>().map { it.ref }
 }
 
-/**
- * AI diminta menutup jawaban yang membahas sesuatu dengan satu atau lebih blok:
- *
- *     [[LAGU]]      Judul | Artis       [[/LAGU]]
- *     [[ARTIS]]     Nama                [[/ARTIS]]
- *     [[ALBUM]]     Judul | Artis       [[/ALBUM]]
- *     [[PLAYLIST]]  Judul | Pembuat     [[/PLAYLIST]]
- *
- * Blok ini tidak boleh tampil sebagai teks, jadi dipotong dari jawaban dan diubah jadi daftar [AiRef].
- * Saat jawaban masih mengalir, awalan penanda yang baru separuh ("[", "[[LA") ikut disembunyikan.
- */
+/** AI diminta menutup jawaban yang membahas sesuatu dengan satu atau lebih blok */
 object SongRefs {
     const val OPEN = "[[LAGU]]"
     const val CLOSE = "[[/LAGU]]"
@@ -51,7 +39,7 @@ object SongRefs {
     private val OPENERS = listOf("[[LAGU]]", "[[ARTIS]]", "[[ALBUM]]", "[[PLAYLIST]]")
     private val OPEN_RE = Regex("\\[\\[(LAGU|ARTIS|ALBUM|PLAYLIST)\\]\\]")
 
-    /** Baris label yang kadang ikut ditulis AI sebelum blok ("Lagu:", "**Artis:**"); bukan bagian jawaban. */
+    /** Baris label yang kadang ikut ditulis AI sebelum blok */
     private val LABEL_LINE = Regex("(?i)^[\\s*_#>-]*(lagu|artis|album|playlist)[\\s*_]*:?[\\s*_]*$")
 
     private fun stripTrailingLabels(text: String): String {
@@ -60,7 +48,7 @@ object SongRefs {
         return lines.joinToString("\n").trimEnd()
     }
 
-    /** [complete] = jawaban sudah selesai. Kalau belum, baris terakhir blok yang belum ditutup dianggap belum utuh dan dilewati. */
+    /** [complete] = jawaban sudah selesai */
     fun parse(raw: String, complete: Boolean): ParsedReply {
         val idx = OPENERS.map { raw.indexOf(it) }.filter { it >= 0 }.minOrNull()
         if (idx == null) {
@@ -85,7 +73,7 @@ object SongRefs {
             val closeTok = "[[/$tag]]"
             val closeAt = raw.indexOf(closeTok, bodyStart)
             val nextOpen = OPEN_RE.find(raw, bodyStart)?.range?.first
-            // Blok berakhir di penutupnya; kalau lupa ditutup tapi blok lain sudah dibuka, berakhir di pembuka itu.
+            // Blok berakhir di penutupnya
             val end = when {
                 closeAt >= 0 && (nextOpen == null || closeAt < nextOpen) -> closeAt
                 nextOpen != null -> nextOpen

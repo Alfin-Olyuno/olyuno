@@ -1,3 +1,4 @@
+// #Poster
 package app.tunes.ui
 
 import androidx.compose.foundation.background
@@ -50,13 +51,13 @@ import app.tunes.innertube.SongItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-/** Jumlah lagu maksimal di satu poster. */
+/** Jumlah lagu maksimal di satu poster */
 internal const val POSTER_MAX_SONGS = 5
 
-/** Halaman penuh alur poster: langkah -1 daftar Poster ([PosterListPage]), 0 Pilih lagu, 1 editor ([PosterEditor]). */
+/** Halaman penuh alur poster */
 @Composable
 internal fun PosterPage(vm: MainViewModel, current: SongItem, state: PosterState, onClose: () -> Unit) {
-    // Surface menetapkan warna teks/ikon bawaan (onBackground) supaya terbaca di tema putih, hitam, maupun kustom.
+    // Surface menetapkan warna teks/ikon bawaan supaya terbaca di tema putih, hitam, maupun kustom
     androidx.compose.material3.Surface(
         Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -94,10 +95,7 @@ internal fun PosterBar(title: String, onBack: () -> Unit, trailing: String? = nu
     }
 }
 
-/**
- * Halaman "Pilih lagu": cari, pilih maksimal 5 (nomor urut = urutan di poster), 5 slot bernomor di atas
- * (ketuk untuk melepas), tombol Lanjut. Sudut, jarak, dan tombol disamakan dengan halaman Poster (r141).
- */
+/** Halaman "Pilih lagu": cari, pilih maksimal 5, 5 slot bernomor di atas, tombol Lanjut */
 @Composable
 private fun PosterPickPage(
     vm: MainViewModel,
@@ -113,7 +111,7 @@ private fun PosterPickPage(
     var loading by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
 
-    // Tanpa kata kunci: lagu yang sedang diputar, Disukai, lalu Riwayat.
+    // Tanpa kata kunci: lagu yang sedang diputar, Disukai, lalu Riwayat
     val base = remember(liked, history, current) {
         (listOf(current) + liked + history).distinctBy { it.videoId }.take(80)
     }
@@ -201,7 +199,7 @@ private fun PosterPickPage(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp)
-                // Sama dengan tombol Buat poster: gerak tekan dipasang sebelum clip / background (r132).
+                // Sama dengan tombol Buat poster
                 .softClickable(enabled = enabled, pressedScale = 0.95f, shape = buttonShape, onClick = onNext)
                 .clip(buttonShape)
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.3f))
@@ -213,7 +211,7 @@ private fun PosterPickPage(
     }
 }
 
-/** Label bagian di atas slot dan daftar; [trailing] opsional di kanan (hitungan terpilih). */
+/** Label bagian di atas slot dan daftar; [trailing] opsional di kanan */
 @Composable
 private fun PickSectionLabel(title: String, trailing: String? = null) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -224,7 +222,7 @@ private fun PickSectionLabel(title: String, trailing: String? = null) {
     }
 }
 
-/** Satu dari 5 slot: kotak berisi nomor urut bila kosong; bila terisi menampilkan cover dengan tanda × dan bisa diketuk untuk melepas. */
+/** Satu dari 5 slot: kotak berisi nomor urut bila kosong */
 @Composable
 private fun PosterSlot(number: Int, song: SongItem?, modifier: Modifier, onRemove: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
@@ -255,7 +253,7 @@ private fun PosterSlot(number: Int, song: SongItem?, modifier: Modifier, onRemov
     }
 }
 
-/** Baris lagu: cover, judul, artis, dan lingkaran yang berisi nomor urut bila terpilih ([pos] = indeks, -1 = belum). [dimmed] = batas 5 sudah penuh. */
+/** Baris lagu: cover, judul, artis */
 @Composable
 private fun PosterPickRow(song: SongItem, pos: Int, dimmed: Boolean, onClick: () -> Unit) {
     val primary = MaterialTheme.colorScheme.primary

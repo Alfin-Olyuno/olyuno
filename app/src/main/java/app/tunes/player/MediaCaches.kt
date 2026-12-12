@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.player
 
 import android.content.Context
@@ -16,14 +17,7 @@ import java.io.File
 import java.util.TreeSet
 import java.util.concurrent.TimeUnit
 
-/**
- * Dua cache audio yang dipakai bersama oleh pemutar dan pengunduh (satu proses hanya boleh punya satu
- * [SimpleCache] per folder, jadi dibuat sekali di sini, bukan di PlaybackService).
- *
- * - [playbackCache]: hasil streaming, LRU 512 MB, boleh dibuang otomatis (folder cache aplikasi).
- * - [downloadCache]: lagu yang diunduh pengguna, tidak pernah dibuang otomatis (folder files aplikasi di
- *   Android/data/<paket>/files, jadi tidak ikut terhapus saat "Hapus cache").
- */
+/** Dua cache audio yang dipakai bersama oleh pemutar dan pengunduh */
 @OptIn(UnstableApi::class)
 class MediaCaches(context: Context, private val resolver: StreamResolver, playbackLimitBytes: Long = 512L * 1024 * 1024) {
     private val db = StandaloneDatabaseProvider(context)
@@ -35,7 +29,7 @@ class MediaCaches(context: Context, private val resolver: StreamResolver, playba
         db,
     )
 
-    /** Ubah batas cache streaming; kelebihan (yang terlama dipakai) langsung dibuang. */
+    /** Ubah batas cache streaming; kelebihan langsung dibuang */
     fun setPlaybackLimit(bytes: Long) = playbackEvictor.setLimit(playbackCache, bytes)
 
     val downloadCache = SimpleCache(
@@ -44,10 +38,7 @@ class MediaCaches(context: Context, private val resolver: StreamResolver, playba
         db,
     )
 
-    /**
-     * Folder unduhan ada di Android/data/<paket>/files/downloads_cache. Unduhan lama di penyimpanan internal
-     * dipindahkan sekali (sebelum cache dibuka); kalau penyimpanan eksternal tidak tersedia, tetap di internal.
-     */
+    /** Folder unduhan ada di Android/data/<paket>/files/downloads_cache */
     private fun downloadsDir(context: Context): File {
         val legacy = File(context.filesDir, "downloads_cache")
         val ext = context.getExternalFilesDir(null) ?: return legacy
@@ -69,16 +60,12 @@ class MediaCaches(context: Context, private val resolver: StreamResolver, playba
 
     private val upstream = DataSource.Factory { ChunkedYoutubeDataSource(okHttp, resolver) }
 
-    /** Sumber data untuk pemutar video (mode Video): stream progresif, tanpa cache disk. */
+    /** Sumber data untuk pemutar video: stream progresif, tanpa cache disk */
     fun videoFactory(): DataSource.Factory = DataSource.Factory { ChunkedYoutubeDataSource(okHttp, resolver, video = true) }
 
-    /**
-     * Untuk pemutar: cek unduhan dulu (hanya baca), lalu cache streaming, lalu jaringan.
-     * Unduhan tidak ikut terisi saat streaming biasa.
-     */
+    /** Untuk pemutar: cek unduhan dulu, lalu cache streaming, lalu jaringan */
     fun playbackFactory(): DataSource.Factory {
-        // Kunci cache streaming = videoId + tingkat kualitas: tanpa ini lagu yang separuh ter-cache di
-        // kualitas lama akan tercampur byte format lain (suara pecah) setelah kualitas diganti.
+        // Kunci cache streaming = videoId + tingkat kualitas
         val streaming = CacheDataSource.Factory()
             .setCache(playbackCache)
             .setCacheKeyFactory { spec ->
@@ -94,17 +81,14 @@ class MediaCaches(context: Context, private val resolver: StreamResolver, playba
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
 
-    /** Untuk pengunduh: tulis langsung ke [downloadCache]. */
+    /** Untuk pengunduh: tulis langsung ke [downloadCache] */
     fun downloadFactory(): CacheDataSource.Factory =
         CacheDataSource.Factory()
             .setCache(downloadCache)
             .setUpstreamDataSourceFactory(upstream)
 }
 
-/**
- * LRU seperti [androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor], tapi batasnya bisa diubah
- * saat aplikasi berjalan (pengaturan "Batas cache audio" langsung berlaku tanpa membuka ulang aplikasi).
- */
+/** LRU seperti [androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor], tapi batasnya bisa diubah saat aplikasi berjalan */
 @OptIn(UnstableApi::class)
 private class AdjustableLruEvictor(@Volatile private var maxBytes: Long) : CacheEvictor {
     private val spans = TreeSet<CacheSpan> { a, b ->

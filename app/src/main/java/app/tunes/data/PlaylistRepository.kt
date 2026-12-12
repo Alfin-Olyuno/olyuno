@@ -1,3 +1,4 @@
+// #Playlist
 package app.tunes.data
 
 import androidx.room.withTransaction
@@ -5,28 +6,25 @@ import app.tunes.innertube.SongItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
-/** Playlist buatan pengguna beserta lagu-lagunya (urut). */
+/** Playlist buatan pengguna beserta lagu-lagunya (urut) */
 data class LocalPlaylist(val id: Long, val name: String, val createdAt: Long, val songs: List<SongItem>)
 
-/** Satu playlist di file cadangan. [updatedAt] 0 = cadangan lama (dianggap sama dengan [createdAt]). */
+/** Satu playlist di file cadangan */
 data class BackupPlaylist(val name: String, val createdAt: Long, val songs: List<SongItem>, val updatedAt: Long = 0)
 
-/** Catatan playlist yang sudah dihapus di file cadangan: [nameKey] = nama huruf kecil, [deletedAt] = kapan dihapus (ms). */
+/** Catatan playlist yang sudah dihapus di file cadangan */
 data class BackupDeletedPlaylist(val nameKey: String, val deletedAt: Long)
 
 private fun nameKeyOf(name: String) = name.trim().lowercase()
 
-/** Batas catatan playlist terhapus yang disimpan (yang terlama dibuang). */
+/** Batas catatan playlist terhapus yang disimpan */
 private const val MAX_DELETED = 1_000
 
-/**
- * Playlist lokal di database Room (tabel playlists + playlist_songs). Semua perubahan lebih dari satu langkah
- * berjalan dalam satu transaksi supaya tidak setengah jadi.
- */
+/** Playlist lokal di database Room */
 class PlaylistRepository(private val db: OlyunoDatabase) {
     private val dao = db.playlistDao()
 
-    /** Semua playlist (terbaru dulu), tiap playlist dengan lagunya urut menurut posisi. */
+    /** Semua playlist, tiap playlist dengan lagunya urut menurut posisi */
     val playlists: Flow<List<LocalPlaylist>> = combine(dao.playlists(), dao.entries()) { ps, es ->
         val byPlaylist = es.groupBy { it.playlistId }
         ps.map { p ->
@@ -39,7 +37,7 @@ class PlaylistRepository(private val db: OlyunoDatabase) {
         }
     }
 
-    /** Buat playlist baru (opsional langsung berisi [songs]); mengembalikan id-nya. */
+    /** Buat playlist baru; mengembalikan id-nya */
     suspend fun create(
         name: String,
         songs: List<SongItem> = emptyList(),
@@ -52,10 +50,10 @@ class PlaylistRepository(private val db: OlyunoDatabase) {
             id
         }
 
-    /** Tambah lagu ke akhir playlist; yang sudah ada dilewati. Mengembalikan jumlah lagu yang benar-benar masuk. */
+    /** Tambah lagu ke akhir playlist; yang sudah ada dilewati */
     suspend fun addSongs(id: Long, songs: List<SongItem>): Int = db.withTransaction { append(id, songs) }
 
-    /** [touch] = true: waktu ubah playlist ikut diperbarui kalau ada lagu yang benar-benar masuk. */
+    /** [touch] = true: waktu ubah playlist ikut diperbarui kalau ada lagu yang benar-benar masuk */
     private suspend fun append(id: Long, songs: List<SongItem>, touch: Boolean = true): Int {
         if (songs.isEmpty()) return 0
         var pos = dao.maxPosition(id) + 1
@@ -75,12 +73,12 @@ class PlaylistRepository(private val db: OlyunoDatabase) {
             val old = dao.allPlaylists().firstOrNull { it.id == id } ?: return@withTransaction
             val now = System.currentTimeMillis()
             dao.rename(id, n, now)
-            // Nama lama dicatat terhapus, supaya perangkat lain tidak menghidupkannya lagi dengan nama lama.
+            // Nama lama dicatat terhapus
             if (nameKeyOf(old.name) != nameKeyOf(n)) markDeleted(old.name, now)
         }
     }
 
-    /** Hapus playlist dan catat "sudah dihapus" supaya tidak hidup lagi dari perangkat lain saat sinkron. */
+    /** Hapus playlist dan catat "sudah dihapus" supaya tidak hidup lagi dari perangkat lain saat sinkron */
     suspend fun delete(id: Long) = db.withTransaction {
         val old = dao.allPlaylists().firstOrNull { it.id == id }
         dao.deleteSongs(id)
@@ -101,7 +99,7 @@ class PlaylistRepository(private val db: OlyunoDatabase) {
         dao.touch(id, System.currentTimeMillis())
     }
 
-    /** Geser satu lagu ke atas ([delta] = -1) atau ke bawah (+1) dengan menukar posisinya dengan tetangganya. */
+    /** Geser satu lagu ke atas atau ke bawah dengan menukar posisinya dengan tetangganya */
     suspend fun moveSong(id: Long, videoId: String, delta: Int) = db.withTransaction {
         val list = dao.songsOf(id)
         val i = list.indexOfFirst { it.videoId == videoId }
@@ -112,14 +110,14 @@ class PlaylistRepository(private val db: OlyunoDatabase) {
         dao.touch(id, System.currentTimeMillis())
     }
 
-    /** Kosongkan semua playlist beserta catatan terhapusnya. Dipakai saat pindah ke akun Olyuno lain. */
+    /** Kosongkan semua playlist beserta catatan terhapusnya */
     suspend fun clearAll() = db.withTransaction {
         dao.clearAllEntries()
         dao.clearAllPlaylists()
         dao.clearAllDeleted()
     }
 
-    // ------------------------------------------------ cadangan
+    // #cadangan
 
     suspend fun exportAll(): List<BackupPlaylist> {
         val byPlaylist = dao.allEntries().groupBy { it.playlistId }
@@ -133,17 +131,12 @@ class PlaylistRepository(private val db: OlyunoDatabase) {
         }
     }
 
-    /** Catatan playlist yang sudah dihapus, untuk ikut disimpan di cadangan. */
+    /** Catatan playlist yang sudah dihapus, untuk ikut disimpan di cadangan */
     suspend fun exportDeleted(): List<BackupDeletedPlaylist> = dao.allDeleted().map { BackupDeletedPlaylist(it.nameKey, it.deletedAt) }
 
-    /**
-     * Gabungkan playlist dari cadangan. Yang paling baru menang: playlist yang dihapus lebih baru daripada
-     * perubahan terakhirnya ikut terhapus (di sini maupun di cadangan), dan dihidupkan lagi hanya kalau diubah
-     * setelah penghapusan. Nama yang sama (tanpa peduli huruf besar) ditambah lagunya, selain itu dibuat baru.
-     * Cadangan lama tanpa waktu ubah memakai waktu dibuat; tanpa catatan terhapus, tidak ada yang dihapus.
-     */
+    /** Gabungkan playlist dari cadangan */
     suspend fun mergeImported(items: List<BackupPlaylist>, deleted: List<BackupDeletedPlaylist> = emptyList()) = db.withTransaction {
-        // 1. Catatan terhapus: ambil yang terbaru per nama.
+        // 1
         for (d in deleted) {
             val key = nameKeyOf(d.nameKey)
             if (key.isEmpty() || d.deletedAt <= 0) continue
@@ -152,7 +145,7 @@ class PlaylistRepository(private val db: OlyunoDatabase) {
         }
         dao.pruneDeleted(MAX_DELETED)
         val tomb = dao.allDeleted().associate { it.nameKey to it.deletedAt }
-        // 2. Playlist lokal yang kalah dari catatan terhapus ikut dihapus (tanpa membuat catatan baru).
+        // 2
         for (p in dao.allPlaylists()) {
             val at = tomb[nameKeyOf(p.name)] ?: continue
             if (at >= maxOf(p.updatedAt, p.createdAt)) {
@@ -160,7 +153,7 @@ class PlaylistRepository(private val db: OlyunoDatabase) {
                 dao.deletePlaylist(p.id)
             }
         }
-        // 3. Playlist dari cadangan: lewati yang sudah dihapus lebih baru, selain itu gabungkan.
+        // 3
         for (b in items) {
             if (b.name.isBlank()) continue
             val key = nameKeyOf(b.name)

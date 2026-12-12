@@ -1,3 +1,4 @@
+// #Koleksi
 package app.tunes.data
 
 import android.content.Context
@@ -9,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import app.tunes.i18n.t
 
-/** Membaca semua lagu musik di perangkat lewat MediaStore (perlu izin akses audio). */
+/** Membaca semua lagu musik di perangkat lewat MediaStore */
 class LocalSongs(private val context: Context) {
 
     suspend fun load(): List<SongItem> = withContext(Dispatchers.IO) {

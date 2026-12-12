@@ -1,3 +1,4 @@
+// #Koleksi
 package app.tunes.ui
 
 import android.content.Context
@@ -37,7 +38,7 @@ import app.tunes.i18n.t
 import app.tunes.innertube.CollectionRef
 import app.tunes.player.PlayerState
 
-/** Daftar artis yang diikuti: lokal bila belum login, cermin langganan YouTube Music bila sudah login. */
+/** Daftar artis yang diikuti */
 @Composable
 fun FollowedArtistsPage(
     vm: MainViewModel,
@@ -65,7 +66,7 @@ fun FollowedArtistsPage(
     }
 }
 
-/** Titik tiga di kanan tiap artis: putar acak, tambah ke antrean, bagikan, berhenti ikuti. */
+/** Titik tiga di kanan tiap artis */
 @Composable
 private fun ArtistMenu(vm: MainViewModel, ref: CollectionRef) {
     var open by remember { mutableStateOf(false) }
@@ -83,7 +84,7 @@ private fun ArtistMenu(vm: MainViewModel, ref: CollectionRef) {
     }
 }
 
-/** Bagikan nama artis + tautan YouTube Music lewat menu berbagi bawaan Android. */
+/** Bagikan nama artis + tautan YouTube Music lewat menu berbagi bawaan Android */
 private fun shareArtist(context: Context, ref: CollectionRef) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"

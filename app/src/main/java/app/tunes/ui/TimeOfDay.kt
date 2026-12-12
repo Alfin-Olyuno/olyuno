@@ -1,3 +1,4 @@
+// #Beranda
 package app.tunes.ui
 
 import android.content.BroadcastReceiver
@@ -13,15 +14,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import java.util.Calendar
 
-/**
- * Bagian hari menurut jam DI PERANGKAT pengguna (zona waktu yang sedang dipakai perangkat), bukan zona tetap.
- * Satu sumber untuk semua fitur yang bergantung pada jam: sapaan Beranda, saran Olyuno AI, sapaan obrolan kosong.
- */
+/** Bagian hari menurut jam DI PERANGKAT pengguna, bukan zona tetap */
 enum class DayPart { Pagi, Siang, Sore, Malam, LarutMalam }
 
-/** 05.00-11.59 pagi, 12.00-14.59 siang, 15.00-17.59 sore, 18.00-23.59 malam, 00.00-04.59 larut malam. */
+/** 05.00-11.59 pagi, 12.00-14.59 siang, 15.00-17.59 sore, 18.00-23.59 malam, 00.00-04.59 larut malam */
 fun dayPartOf(nowMs: Long): DayPart {
-    // Calendar.getInstance() memakai zona waktu default perangkat; Android memperbaruinya saat zona waktu diganti.
+    // Calendar.getInstance() memakai zona waktu default perangkat
     val hour = Calendar.getInstance().apply { timeInMillis = nowMs }.get(Calendar.HOUR_OF_DAY)
     return when (hour) {
         in 5..11 -> DayPart.Pagi
@@ -32,10 +30,7 @@ fun dayPartOf(nowMs: Long): DayPart {
     }
 }
 
-/**
- * Waktu perangkat (ms) yang diperbarui otomatis: tiap menit berganti (ACTION_TIME_TICK) dan langsung saat pengguna
- * mengubah jam atau zona waktu (TIME_SET / TIMEZONE_CHANGED), jadi sapaan ikut berubah tanpa menunggu.
- */
+/** Waktu perangkat yang diperbarui otomatis */
 @Composable
 fun rememberDeviceNow(): State<Long> {
     val context = LocalContext.current

@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.foundation.background
@@ -40,25 +41,14 @@ import androidx.compose.ui.unit.dp
 import app.tunes.i18n.t
 import kotlinx.coroutines.launch
 
-/*
- * Bahan bangunan gaya iOS untuk sheet aksi dan menu titik tiga:
- *  - [IosSheet]  : dua kartu melayang (isi + tombol Batal/Tutup terpisah), sama seperti [ChoiceActionSheet].
- *  - [IosCard]   : satu kartu bersudut besar; sheet boleh punya beberapa kartu (mis. aksi dan kontrol).
- *  - [IosRow]    : baris dengan garis tipis di atasnya; label kiri, ikon / kontrol kanan.
- *  - [IosDropdownMenu] + [IosMenuItem]: context menu iOS (sudut 14dp, garis tipis, ikon di kanan, aksi hapus merah).
- * Warna kartu dan teks sheet mengikuti SheetStyle.kt, jadi ikut "Warna tampilan".
- */
+/* Bahan bangunan gaya iOS untuk sheet aksi dan menu titik tiga */
 
-/** Sudut kartu sheet; sama dengan [ChoiceActionSheet] supaya semua action sheet seragam. */
+/** Sudut kartu sheet; sama dengan [ChoiceActionSheet] supaya semua action sheet seragam */
 val IosCardShape = RoundedCornerShape(28.dp)
 
 private val IosMenuShape = RoundedCornerShape(16.dp)
 
-/**
- * Kerangka sheet: latar transparan, kartu-kartu dari [content] melayang dengan jarak 8dp, lalu kartu terpisah
- * berisi tombol [closeLabel]. [content] menerima `dismiss` yang menutup sheet dengan animasi lalu memanggil [onDismiss].
- * Ketuk di luar atau tarik ke bawah langsung memanggil [onDismiss].
- */
+/** Kerangka sheet: latar transparan, kartu-kartu dari [content] melayang dengan jarak 8dp */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IosSheetBody(
@@ -75,7 +65,7 @@ private fun IosSheetBody(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         scrimColor = ModalScrim,
-        // Latar sheet transparan: yang terlihat hanya kartu-kartu melayang di dalamnya.
+        // Latar sheet transparan: yang terlihat hanya kartu-kartu melayang di dalamnya
         shape = RoundedCornerShape(0.dp),
         containerColor = Color.Transparent,
         contentColor = sheetContentColor(),
@@ -86,7 +76,7 @@ private fun IosSheetBody(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    // Landscape: layar pendek, isi sheet harus bisa digulir.
+                    // Landscape: layar pendek, isi sheet harus bisa digulir
                     .sheetDragGuard()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
@@ -114,7 +104,7 @@ private fun IosSheetBody(
     }
 }
 
-/** Satu kartu melayang di dalam [IosSheet]. */
+/** Satu kartu melayang di dalam [IosSheet] */
 @Composable
 fun IosCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -123,7 +113,7 @@ fun IosCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -
     )
 }
 
-/** Judul di tengah di bagian atas kartu (mis. "Pemutaran"). */
+/** Judul di tengah di bagian atas kartu (mis. "Pemutaran") */
 @Composable
 fun IosCardTitle(text: String) {
     Text(
@@ -136,10 +126,7 @@ fun IosCardTitle(text: String) {
     )
 }
 
-/**
- * Baris di dalam [IosCard]: garis tipis di atas ([divider]; matikan untuk baris pertama setelah kepala kartu
- * yang sudah punya batas sendiri), isi disusun mendatar. [onClick] null = baris tidak bisa diketuk (mis. slider).
- */
+/** Baris di dalam [IosCard]: garis tipis di atas, isi disusun mendatar */
 @Composable
 fun IosRow(
     onClick: (() -> Unit)?,
@@ -163,7 +150,7 @@ fun IosRow(
     )
 }
 
-/** Satu baris aksi di [IosCard]: label kiri, ikon kanan; [destructive] = merah (aksi hapus). */
+/** Satu baris aksi di [IosCard] */
 @Composable
 fun IosActionRow(
     label: String,
@@ -190,10 +177,7 @@ fun IosActionRow(
     }
 }
 
-/**
- * Menu titik tiga gaya context menu iOS: sudut 14dp, bayangan lembut, lebar tetap 230dp.
- * Isinya [IosMenuItem]; item pertama diberi `divider = false`.
- */
+/** Menu titik tiga gaya context menu iOS */
 @Composable
 fun IosDropdownMenu(
     expanded: Boolean,
@@ -216,7 +200,7 @@ fun IosDropdownMenu(
     }
 }
 
-/** Satu pilihan di [IosDropdownMenu]: label kiri, ikon kanan, garis tipis di atas, [destructive] = merah. */
+/** Satu pilihan di [IosDropdownMenu] */
 @Composable
 fun IosMenuItem(
     label: String,
@@ -255,7 +239,7 @@ fun IosMenuItem(
     }
 }
 
-/** Sheet khas Olyuno: di dalam layar pemutar tetap memakai tema aplikasi, tidak ikut warna lagu. */
+/** Sheet khas Olyuno: di dalam layar pemutar tetap memakai tema aplikasi */
 @Composable
 fun IosSheet(
     onDismiss: () -> Unit,

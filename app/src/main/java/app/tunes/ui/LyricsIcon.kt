@@ -1,3 +1,4 @@
+// #Lirik
 package app.tunes.ui
 
 import androidx.compose.ui.graphics.Color
@@ -7,10 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-/**
- * Ikon tombol Lirik: gelembung percakapan yang proporsional (tidak gepeng) berisi dua baris teks
- * dan not musik. Warnanya mengikuti tint dari Icon, jadi cukup dipakai seperti ikon bawaan.
- */
+/** Ikon tombol Lirik: gelembung percakapan yang proporsional berisi dua baris teks dan not musik */
 val LyricsBubbleIcon: ImageVector by lazy {
     ImageVector.Builder(
         name = "LyricsBubble",

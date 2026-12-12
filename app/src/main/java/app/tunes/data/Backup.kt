@@ -1,3 +1,4 @@
+// #Akun & Sinkron
 package app.tunes.data
 
 import app.tunes.innertube.SongItem
@@ -5,31 +6,31 @@ import org.json.JSONArray
 import org.json.JSONObject
 import app.tunes.i18n.t
 
-/** Isi file cadangan: semua lagu di database lokal (suka, riwayat, hitungan putar) + riwayat pencarian + log putaran (statistik). */
+/** Isi file cadangan: semua lagu di database lokal + riwayat pencarian + log putaran */
 data class BackupData(
     val songs: List<SongEntity>,
     val searches: List<String>,
     val plays: List<PlayEntity> = emptyList(),
     val playlists: List<BackupPlaylist> = emptyList(),
-    /** Streak (opsional; cadangan lama tidak punya). */
+    /** Streak (opsional; cadangan lama tidak punya) */
     val streak: StreakBackup? = null,
-    /** true = file punya bagian streak tapi tanda tangannya tidak cocok / isinya tidak valid. */
+    /** true = file punya bagian streak tapi tanda tangannya tidak cocok / isinya tidak valid */
     val streakRejected: Boolean = false,
-    /** Geseran waktu lirik per lagu: videoId -> ms (opsional; cadangan lama tidak punya). */
+    /** Geseran waktu lirik per lagu: videoId -> ms */
     val lyricsOffsets: Map<String, Int> = emptyMap(),
-    /** Artis yang diikuti (opsional; cadangan lama tidak punya). */
+    /** Artis yang diikuti (opsional; cadangan lama tidak punya) */
     val followedArtists: List<BackupArtist> = emptyList(),
-    /** Catatan playlist yang sudah dihapus (opsional; cadangan lama tidak punya). */
+    /** Catatan playlist yang sudah dihapus */
     val deletedPlaylists: List<BackupDeletedPlaylist> = emptyList(),
-    /** Kemajuan lencana (opsional; hanya untuk akun Olyuno). */
+    /** Kemajuan lencana (opsional; hanya untuk akun Olyuno) */
     val badges: BadgeBackup? = null,
-    /** Riwayat Olyuno AI (opsional; hanya untuk akun Olyuno). */
+    /** Riwayat Olyuno AI (opsional; hanya untuk akun Olyuno) */
     val bedah: List<BedahEntry> = emptyList(),
-    /** Nama tampilan buatan pengguna (opsional; hanya untuk akun Olyuno). */
+    /** Nama tampilan buatan pengguna */
     val displayName: String? = null,
 )
 
-/** Kemajuan lencana yang ikut tersimpan di akun. */
+/** Kemajuan lencana yang ikut tersimpan di akun */
 class BadgeBackup(
     val earned: Map<String, Long>,
     val lyricSongs: List<String>,
@@ -40,18 +41,18 @@ class BadgeBackup(
     val aiAsked: Int,
 )
 
-/** Artis yang diikuti: nama, id browse YouTube Music (boleh kosong), dan foto. */
+/** Artis yang diikuti: nama, id browse YouTube Music, dan foto */
 data class BackupArtist(val title: String, val browseId: String?, val thumbnail: String?)
 
-/** File yang dipilih bukan cadangan Olyuno yang valid. */
+/** File yang dipilih bukan cadangan Olyuno yang valid */
 class BackupFormatException(message: String) : Exception(message)
 
-/** Baca-tulis format JSON cadangan. Murni data, tanpa Android UI / jaringan. */
+/** Baca-tulis format JSON cadangan */
 object Backup {
     private const val APP = "olyuno"
     private const val VERSION = 1
 
-    // Batas supaya file cadangan rusak / berbahaya tidak menghabiskan memori atau database.
+    // Batas supaya file cadangan rusak / berbahaya tidak menghabiskan memori atau database
     private const val MAX_SONGS = 50_000
     private const val MAX_PLAYS = 200_000
     private const val MAX_PLAYLISTS = 1_000
@@ -63,13 +64,13 @@ object Backup {
     private const val MAX_BEDAH_TEXT = 30_000
     private const val MAX_BADGE_ITEMS = 400
 
-    /** Ukuran maksimum file cadangan yang dibaca (byte). */
+    /** Ukuran maksimum file cadangan yang dibaca (byte) */
     const val MAX_FILE_BYTES = 32L * 1024 * 1024
 
-    /** Id lagu: id YouTube atau lagu perangkat ("local:123"); selain itu ditolak. */
+    /** Id lagu: id YouTube atau lagu perangkat; selain itu ditolak */
     private val SAFE_ID = Regex("^[A-Za-z0-9_:.-]{1,64}$")
 
-    /** Sampul hanya dari https atau album art perangkat; URL lain (http, file:, dll.) dibuang. */
+    /** Sampul hanya dari https atau album art perangkat; URL lain dibuang */
     private fun safeThumb(s: String?): String? =
         s?.takeIf { it.startsWith("https://") || it.startsWith("content://media/external/audio/") }
 
@@ -206,7 +207,7 @@ object Backup {
             .toString()
     }
 
-    /** Melempar [BackupFormatException] kalau bukan cadangan Olyuno; tidak menyentuh data apa pun. */
+    /** Melempar [BackupFormatException] kalau bukan cadangan Olyuno */
     fun parse(text: String): BackupData {
         val root = try {
             JSONObject(text)
@@ -237,14 +238,14 @@ object Backup {
                 likedAt = likedAt,
                 lastPlayedAt = o.optLong("lastPlayedAt", 0).coerceAtLeast(0),
                 playCount = o.optInt("playCount", 0).coerceAtLeast(0),
-                // Cadangan lama tanpa waktu ubah: yang disukai memakai waktu sukanya, yang tidak = 0 (kalah dari perubahan apa pun).
+                // Cadangan lama tanpa waktu ubah
                 likedChangedAt = if (o.has("likedChangedAt")) o.optLong("likedChangedAt", 0).coerceAtLeast(0) else if (liked) likedAt else 0L,
             )
         }
 
         val sa = root.optJSONArray("searchHistory")
         val searches = if (sa == null) emptyList() else List(minOf(sa.length(), MAX_SEARCHES)) { sa.optString(it) }.filter { it.isNotBlank() }
-        // Log putaran bersifat opsional: cadangan lama tidak punya.
+        // Log putaran bersifat opsional: cadangan lama tidak punya
         val pa = root.optJSONArray("plays")
         val plays = ArrayList<PlayEntity>()
         if (pa != null) {
@@ -266,7 +267,7 @@ object Backup {
                 )
             }
         }
-        // Playlist lokal juga opsional: cadangan lama tidak punya.
+        // Playlist lokal juga opsional: cadangan lama tidak punya
         val pl = root.optJSONArray("playlists")
         val playlists = ArrayList<BackupPlaylist>()
         if (pl != null) {
@@ -295,7 +296,7 @@ object Backup {
                 playlists += BackupPlaylist(name, o.optLong("createdAt", 0).coerceAtLeast(0), items, o.optLong("updatedAt", 0).coerceAtLeast(0))
             }
         }
-        // Streak juga opsional. Tanpa tanda tangan yang cocok, bagian ini ditolak (data lain tetap diimpor).
+        // Streak juga opsional
         var streak: StreakBackup? = null
         var rejected = false
         root.optJSONObject("streak")?.let { so ->
@@ -313,7 +314,7 @@ object Backup {
                 if (StreakSigner.verify(b, sig)) streak = b else rejected = true
             }
         }
-        // Geseran lirik juga opsional. Id tidak aman dan nilai di luar rentang / nol dibuang.
+        // Geseran lirik juga opsional
         val offsets = LinkedHashMap<String, Int>()
         root.optJSONObject("lyricsOffsets")?.let { oo ->
             val keys = oo.keys()
@@ -324,7 +325,7 @@ object Backup {
                 if (ms != 0 && ms in -LyricsOffsetStore.MAX_MS..LyricsOffsetStore.MAX_MS) offsets[id] = ms
             }
         }
-        // Artis diikuti juga opsional.
+        // Artis diikuti juga opsional
         val artists = ArrayList<BackupArtist>()
         root.optJSONArray("followedArtists")?.let { aa ->
             for (i in 0 until aa.length()) {
@@ -336,7 +337,7 @@ object Backup {
                 artists += BackupArtist(title, id, o.thumb("thumbnail"))
             }
         }
-        // Catatan playlist terhapus juga opsional.
+        // Catatan playlist terhapus juga opsional
         val deleted = ArrayList<BackupDeletedPlaylist>()
         root.optJSONArray("deletedPlaylists")?.let { da ->
             for (i in 0 until da.length()) {
@@ -348,7 +349,7 @@ object Backup {
                 deleted += BackupDeletedPlaylist(key, at)
             }
         }
-        // Lencana juga opsional. Id yang tidak dikenal dan nilai tidak wajar dibuang.
+        // Lencana juga opsional
         var badges: BadgeBackup? = null
         root.optJSONObject("badges")?.let { bo ->
             val known = BadgeStore.DEFS.map { it.id }.toSet()
@@ -392,7 +393,7 @@ object Backup {
                 aiAsked = bo.optInt("aiAsked", 0).coerceAtLeast(0),
             )
         }
-        // Riwayat Olyuno AI juga opsional.
+        // Riwayat Olyuno AI juga opsional
         val bedah = ArrayList<BedahEntry>()
         root.optJSONArray("bedahHistory")?.let { ba ->
             for (i in 0 until ba.length()) {

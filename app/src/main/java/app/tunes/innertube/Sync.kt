@@ -1,3 +1,4 @@
+// #Akun & Sinkron
 package app.tunes.innertube
 
 import kotlinx.coroutines.CancellationException
@@ -14,18 +15,15 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlin.random.Random
 import app.tunes.i18n.t
 
-/**
- * Request yang bertindak atas nama akun Google yang masuk (lewat cookie dari LoginScreen):
- * suka / batal suka, daftar Disukai, riwayat, dan pencatatan putaran ke riwayat akun.
- */
+/** Request yang bertindak atas nama akun Google yang masuk */
 
-/** Daftar lagu dari akun. [complete] false = berhenti di tengah (error / terlalu panjang), jangan dipakai untuk menghapus. */
+/** Daftar lagu dari akun */
 data class RemoteSongs(val songs: List<SongItem>, val complete: Boolean)
 
 private const val MAX_PAGES = 10
 private const val CPN_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
 
-/** Cookie ditolak / kedaluwarsa (HTTP 401 / 403). */
+/** Cookie ditolak / kedaluwarsa (HTTP 401 / 403) */
 internal fun Throwable.isAuthError(): Boolean {
     val m = (this as? InnerTubeException)?.message ?: return false
     return m.startsWith("HTTP 401") || m.startsWith("HTTP 403")
@@ -38,7 +36,7 @@ internal fun continuationToken(root: JsonObject): String? =
     root.findAll("continuationCommand").firstNotNullOfOrNull { it["token"].text }
         ?: root.findAll("nextContinuationData").firstNotNullOfOrNull { it["continuation"].text }
 
-/** Suka / batal suka satu lagu di akun YouTube Music. */
+/** Suka / batal suka satu lagu di akun YouTube Music */
 suspend fun InnerTube.setLike(cookie: String, videoId: String, liked: Boolean) {
     val headers = requireAuth(cookie)
     post(Clients.WEB_REMIX, if (liked) "like/like" else "like/removelike", headers) {
@@ -46,7 +44,7 @@ suspend fun InnerTube.setLike(cookie: String, videoId: String, liked: Boolean) {
     }
 }
 
-/** Ikuti / berhenti mengikuti (subscribe) satu artis di akun YouTube Music. [channelId] = browseId artis (UC...). */
+/** Ikuti / berhenti mengikuti satu artis di akun YouTube Music */
 suspend fun InnerTube.setSubscribe(cookie: String, channelId: String, subscribed: Boolean) {
     val headers = requireAuth(cookie)
     post(Clients.WEB_REMIX, if (subscribed) "subscription/subscribe" else "subscription/unsubscribe", headers) {
@@ -54,10 +52,7 @@ suspend fun InnerTube.setSubscribe(cookie: String, channelId: String, subscribed
     }
 }
 
-/**
- * Buat playlist baru di akun YouTube Music (endpoint `playlist/create`, sama dengan yang dipakai situs YouTube Music).
- * [videoIds] ikut langsung masuk. Mengembalikan id playlist baru. Bukan API resmi: bisa berubah sewaktu-waktu.
- */
+/** Buat playlist baru di akun YouTube Music */
 suspend fun InnerTube.createPlaylist(
     cookie: String,
     title: String,
@@ -76,10 +71,7 @@ suspend fun InnerTube.createPlaylist(
         ?: throw InnerTubeException(t("Gagal membuat playlist di YouTube Music"))
 }
 
-/**
- * Tambah lagu ke playlist akun (endpoint `browse/edit_playlist`, aksi ADD_VIDEO). Lagu yang sudah ada di playlist
- * dilewati oleh YouTube Music sendiri (DEDUPE_OPTION_SKIP). Dikirim per [EDIT_CHUNK] lagu. Mengembalikan jumlah lagu yang dikirim.
- */
+/** Tambah lagu ke playlist akun */
 suspend fun InnerTube.addToPlaylist(cookie: String, playlistId: String, videoIds: List<String>): Int {
     val headers = requireAuth(cookie)
     var sent = 0
@@ -105,7 +97,7 @@ suspend fun InnerTube.addToPlaylist(cookie: String, playlistId: String, videoIds
 
 private const val EDIT_CHUNK = 50
 
-/** Playlist "Disukai" (LM) milik akun, dengan halaman lanjutan sampai [MAX_PAGES]. */
+/** Playlist "Disukai" milik akun */
 suspend fun InnerTube.fetchLiked(cookie: String): RemoteSongs {
     val headers = requireAuth(cookie)
     var root = browse("VLLM", headers = headers)
@@ -127,21 +119,18 @@ suspend fun InnerTube.fetchLiked(cookie: String): RemoteSongs {
     }
 }
 
-/** Riwayat putar akun (terbaru di depan). */
+/** Riwayat putar akun (terbaru di depan) */
 suspend fun InnerTube.fetchHistory(cookie: String): List<SongItem> {
     val headers = requireAuth(cookie)
     return collectSongs(browse("FEmusic_history", headers = headers), includeTwoRow = false).take(200)
 }
 
-/**
- * Catat satu putaran ke riwayat akun, cara yang sama dengan pemutar web: ambil URL pelacakan dari respons
- * `player` (WEB_REMIX, sudah login) lalu panggil dengan cpn acak.
- */
+/** Catat satu putaran ke riwayat akun, cara yang sama dengan pemutar web */
 suspend fun InnerTube.registerPlayback(cookie: String, videoId: String) {
     val headers = authHeaders(cookie) ?: return
     val root = post(Clients.WEB_REMIX, "player", headers) { put("videoId", videoId) }
     val base = root.path("playbackTracking", "videostatsPlaybackUrl", "baseUrl").text ?: return
-    // Cookie dan Authorization ikut terkirim, jadi URL dari respons hanya dipakai kalau https ke domain YouTube.
+    // Cookie dan Authorization ikut terkirim
     val target = base.toHttpUrlOrNull() ?: return
     if (!target.isHttps || !(target.host == "youtube.com" || target.host.endsWith(".youtube.com"))) return
     val cpn = (1..16).map { CPN_ALPHABET[Random.nextInt(CPN_ALPHABET.length)] }.joinToString("")
@@ -149,10 +138,7 @@ suspend fun InnerTube.registerPlayback(cookie: String, videoId: String) {
     getStatus("$base${sep}ver=2&c=WEB_REMIX&cpn=$cpn", headers, Clients.WEB_REMIX.userAgent)
 }
 
-/**
- * Satu kartu di "Mix untukmu". [ref] membawa judul, sampul ASLI dari YouTube Music, dan teks keterangan aslinya
- * ([CollectionRef.subtitle]). [isMix] true = Mix buatan YouTube Music (Supermix dsb.), false = playlist perpustakaan akun.
- */
+/** Satu kartu di "Mix untukmu" */
 data class MixPlaylist(val ref: CollectionRef, val isMix: Boolean)
 
 private const val MAX_HOME_MIXES = 10
@@ -165,16 +151,12 @@ internal fun JsonObject.tileThumb(): String? =
     (path("thumbnailRenderer", "musicThumbnailRenderer", "thumbnail", "thumbnails") as? JsonArray)
         ?.lastOrNull().path("url").text?.hiRes()
 
-/** Isi "Mix untukmu": kartu Mix + pemilik rak (nama & foto akun persis seperti header rak "Mix" di YouTube Music). */
+/** Isi "Mix untukmu": kartu Mix + pemilik rak */
 data class MixFeed(val items: List<MixPlaylist>, val owner: AccountInfo?)
 
 private const val HOME_PAGES = 4
 
-/**
- * Mix asli YouTube Music di beranda akun (Supermix, Mix 1, Mix Terakhir Didengar, dst.), lengkap dengan sampul aslinya.
- * Rak "Mix" sering ada di halaman lanjutan beranda, jadi beberapa halaman dibaca. Nama + foto akun diambil dari
- * header rak itu (strapline + gambar), yaitu yang YouTube Music sendiri tampilkan di atas Mix.
- */
+/** Mix asli YouTube Music di beranda akun, lengkap dengan sampul aslinya */
 private suspend fun InnerTube.fetchHomeMixes(headers: Map<String, String>): Pair<List<MixPlaylist>, AccountInfo?> {
     val out = ArrayList<MixPlaylist>()
     var owner: AccountInfo? = null
@@ -208,7 +190,7 @@ private suspend fun InnerTube.fetchHomeMixes(headers: Map<String, String>): Pair
     return out.distinctBy { it.ref.browseId }.take(MAX_HOME_MIXES) to owner
 }
 
-/** Playlist di perpustakaan akun (tanpa Disukai), apa adanya: judul, sampul, dan keterangan jumlah lagu dari YouTube Music. */
+/** Playlist di perpustakaan akun, apa adanya */
 private suspend fun InnerTube.fetchLibraryPlaylists(headers: Map<String, String>): List<MixPlaylist> {
     val root = browse("FEmusic_liked_playlists", headers = headers)
     return root.findAll("musicTwoRowItemRenderer").mapNotNull { r ->
@@ -221,7 +203,7 @@ private suspend fun InnerTube.fetchLibraryPlaylists(headers: Map<String, String>
     }.distinctBy { it.ref.browseId }.take(MAX_MIX_PLAYLISTS)
 }
 
-/** Isi "Mix untukmu": Mix asli beranda dulu, lalu playlist perpustakaan. Salah satu gagal tetap menampilkan yang lain. */
+/** Isi "Mix untukmu": Mix asli beranda dulu, lalu playlist perpustakaan */
 suspend fun InnerTube.fetchMixPlaylists(cookie: String): MixFeed {
     val headers = requireAuth(cookie)
     val (mixes, playlists) = coroutineScope {
@@ -237,6 +219,6 @@ suspend fun InnerTube.fetchMixPlaylists(cookie: String): MixFeed {
     return MixFeed(items, home?.second)
 }
 
-/** Isi satu Mix asli (lagu-lagunya) atas nama akun, supaya Mix personal seperti Supermix cocok dengan YouTube Music. */
+/** Isi satu Mix asli atas nama akun */
 suspend fun InnerTube.fetchMixSongs(cookie: String, playlistId: String): List<SongItem> =
     playlistQueue(playlistId, requireAuth(cookie))

@@ -1,3 +1,4 @@
+// #Lirik
 package app.tunes.lyrics
 
 import kotlinx.coroutines.CancellationException
@@ -29,29 +30,29 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import app.tunes.i18n.t
 
-/** Status terjemahan lirik untuk lagu yang sedang tampil. */
+/** Status terjemahan lirik untuk lagu yang sedang tampil */
 sealed interface TranslationState {
     data object Off : TranslationState
     data object Loading : TranslationState
     data object Error : TranslationState
 
-    /** [lines] sejajar dengan baris lirik; null = lirik sudah memakai bahasa tujuan (tidak perlu diterjemahkan). */
+    /** [lines] sejajar dengan baris lirik */
     data class Done(val lines: List<String>?) : TranslationState
 }
 
 data class Language(val code: String, val name: String)
 
-/** Mesin terjemahan lirik. [label] = teks di pengaturan. */
+/** Mesin terjemahan lirik */
 enum class TranslationEngine(val label: String) {
     Google("Google Terjemahan"),
     Gemini("Gemini"),
 }
 
-/** Gaya terjemahan bawaan dan batas panjang teks gaya buatan pengguna. Aturan inti ada di [TranslationRepository]. */
+/** Gaya terjemahan bawaan dan batas panjang teks gaya buatan pengguna */
 object TranslationPrompt {
     const val MAX = 500
 
-    /** Model Gemini khusus terjemahan (cepat dan stabil), terpisah dari model Olyuno AI. */
+    /** Model Gemini khusus terjemahan, terpisah dari model Olyuno AI */
     const val MODEL = "gemini-3.5-flash-lite"
     const val DEFAULT =
         "Pakai bahasa sehari-hari yang enak dibaca sambil mendengarkan lagu. " +
@@ -59,7 +60,7 @@ object TranslationPrompt {
             "Slang, idiom, dan kiasan diganti dengan padanan yang wajar."
 }
 
-/** Bahasa tujuan terjemahan (kode mengikuti Google Translate). */
+/** Bahasa tujuan terjemahan (kode mengikuti Google Translate) */
 object Languages {
     val all = listOf(
         Language("id", "Indonesia"), Language("en", "English"), Language("ms", "Bahasa Melayu"),
@@ -79,10 +80,7 @@ object Languages {
 
     fun nameOf(code: String): String = all.firstOrNull { it.code == code }?.name ?: code
 
-    /**
-     * Bahasa awal terjemahan = bahasa sistem HP (nanti bisa diganti ke bahasa aplikasi Olyuno
-     * cukup dengan mengubah fungsi ini). Kalau tidak ada di daftar, pakai Inggris.
-     */
+    /** Bahasa awal terjemahan = bahasa sistem HP */
     fun defaultCode(): String {
         val loc = Locale.getDefault()
         val code = when (val l = loc.language) {
@@ -98,39 +96,27 @@ object Languages {
     }
 }
 
-/**
- * Terjemahan lirik lewat endpoint publik Google Translate (translate.googleapis.com, client=gtx).
- * Semua baris dikirim sekaligus (satu permintaan per ±4000 karakter) dan hasilnya disimpan di memori +
- * cache disk, jadi lagu yang sama tidak diterjemahkan dua kali. Bahasa asal dideteksi otomatis; kalau
- * sama dengan bahasa tujuan, hasilnya null (tidak ada terjemahan yang perlu ditampilkan).
- * Catatan: endpoint ini tidak resmi, jadi bisa dibatasi Google sewaktu-waktu.
- */
+/** Terjemahan lirik lewat endpoint publik Google Translate */
 class TranslationRepository(
     cacheDir: File,
     private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build(),
-    /** Panggilan Gemini lewat ai-proxy: (instruksi sistem, teks) -> jawaban. Null = Gemini tidak tersedia. */
+    /** Panggilan Gemini lewat ai-proxy: -> jawaban */
     private val gemini: (suspend (system: String, user: String) -> String)? = null,
 ) {
     private val dir = File(cacheDir, "translations")
     private val memory = HashMap<String, List<String>?>()
     private val gate = Semaphore(4)
 
-    /** Buang semua terjemahan tersimpan (memori + disk). */
+    /** Buang semua terjemahan tersimpan (memori + disk) */
     fun clearAll() {
         synchronized(memory) { memory.clear() }
         runCatching { dir.deleteRecursively() }
     }
 
-    /**
-     * Terjemahkan [lines]. Dua arah cadangan, tanpa error selama salah satunya berhasil:
-     *  - [TranslationEngine.Gemini]: kalau Gemini gagal atau jumlah baris hasilnya beda, memakai Google Terjemahan.
-     *  - [TranslationEngine.Google]: kalau Google Terjemahan gagal (diblokir, offline di server, respons kosong, dll.),
-     *    memakai Gemini. Kalau Gemini juga gagal atau tidak tersedia, error Google yang dilempar.
-     * Cache dipisah per mesin; Gemini juga per [style].
-     */
+    /** Terjemahkan [lines] */
     suspend fun translate(
         lines: List<String>,
         target: String,
@@ -146,13 +132,13 @@ class TranslationRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Google gagal: coba Gemini (kalau tersedia). Hasil null di sini berarti "bahasanya sama", bukan gagal.
+            // Google gagal: coba Gemini (kalau tersedia)
             geminiCached(lines, target, style)?.let { return it.lines }
             throw e
         }
     }
 
-    /** Terjemahan Gemini lewat cache. Null = Gemini tidak tersedia atau gagal; [Cached.lines] null = bahasa sama. */
+    /** Terjemahan Gemini lewat cache */
     private suspend fun geminiCached(lines: List<String>, target: String, style: String): Cached? {
         if (gemini == null) return null
         val s = style.trim().take(TranslationPrompt.MAX).ifEmpty { TranslationPrompt.DEFAULT }
@@ -169,11 +155,7 @@ class TranslationRepository(
         return result
     }
 
-    /**
-     * Romanisasi lirik (cara baca huruf Latin) lewat Gemini untuk lirik Jepang, Korea, Arab, dan Mandarin.
-     * Null = tidak ada baris beraksara itu, atau Gemini gagal / jumlah baris beda ([Exception] dilempar untuk gagal).
-     * Hasil disimpan di cache terpisah dari terjemahan.
-     */
+    /** Romanisasi lirik lewat Gemini untuk lirik Jepang, Korea, Arab */
     suspend fun romanize(lines: List<String>): List<String>? {
         if (gemini == null) throw IOException("no gemini")
         if (lines.none { needsRoman(it) }) return null
@@ -181,8 +163,7 @@ class TranslationRepository(
         val hit = withContext(Dispatchers.IO) { cached(key) }
         if (hit != null) return hit.lines
         val ask = gemini ?: throw IOException("no gemini")
-        // Hanya baris beraksara Jepang/Korea/Arab/Mandarin yang dikirim: baris Latin atau simbol (mis. "♪")
-        // tidak perlu cara baca, dan kalau ikut terkirim, satu keluaran kosong bisa menggagalkan semuanya.
+        // Hanya baris beraksara Jepang/Korea/Arab/Mandarin yang dikirim
         val idx = lines.indices.filter { needsRoman(lines[it]) }
         val texts = idx.map { lines[it].trim() }
         val out = ArrayList<String>(texts.size)
@@ -192,7 +173,7 @@ class TranslationRepository(
             if (parts.size != chunk.size || parts.any { it.isEmpty() }) throw IOException("line count")
             out += parts
         }
-        // Baris tanpa aksara asing dikosongkan supaya tidak tampil dobel.
+        // Baris tanpa aksara asing dikosongkan supaya tidak tampil dobel
         val result = MutableList(lines.size) { "" }.also { f -> idx.forEachIndexed { i, li -> f[li] = out[i] } }
         withContext(Dispatchers.IO) { store(key, result) }
         return result
@@ -222,7 +203,7 @@ class TranslationRepository(
         }
     }
 
-    /** Aturan inti, tetap di kode dan tidak tampil di UI. Teks gaya pengguna ditambahkan setelahnya. */
+    /** Aturan inti, tetap di kode dan tidak tampil di UI */
     private fun geminiSystem(target: String, style: String): String {
         val name = Languages.nameOf(target)
         return "You translate song lyrics into $name (language code: $target).\n" +
@@ -300,19 +281,19 @@ class TranslationRepository(
         return out
     }
 
-    /** Satu permintaan untuk banyak baris. Kalau jumlah baris hasil tidak cocok, terjemahkan per baris. */
+    /** Satu permintaan untuk banyak baris */
     private suspend fun translateChunk(chunk: List<String>, target: String): Pair<List<String>, String?> {
         val (joined, det) = request(chunk.joinToString("\n"), target)
         val parts = joined.trimEnd('\n').split("\n")
         if (parts.size == chunk.size) return parts.map { it.trim() } to det
-        // Penyelarasan meleset (jarang): terjemahkan satu per satu, paralel terbatas.
+        // Penyelarasan meleset: terjemahkan satu per satu, paralel terbatas
         val each = coroutineScope {
             chunk.map { line -> async { gate.withPermit { request(line, target) } } }.awaitAll()
         }
         return each.map { it.first.trim() } to (det ?: each.firstNotNullOfOrNull { it.second })
     }
 
-    /** Mengembalikan (teks terjemahan gabungan, kode bahasa asal terdeteksi). */
+    /** Mengembalikan */
     private fun request(text: String, target: String): Pair<String, String?> {
         val url = "https://translate.googleapis.com/translate_a/single".toHttpUrl().newBuilder()
             .addQueryParameter("client", "gtx")
@@ -336,7 +317,7 @@ class TranslationRepository(
     private fun sameLanguage(detected: String, target: String): Boolean =
         detected.substringBefore('-').equals(target.substringBefore('-'), ignoreCase = true)
 
-    // ------------------------------------------------------------------ cache disk
+    // #cache disk
 
     private class Cached(val lines: List<String>?)
 

@@ -1,16 +1,10 @@
+// #Lirik
 package app.tunes.lyrics
 
-/**
- * Potongan teks beserta waktunya (satu kata atau satu suku kata). [text] bisa membawa spasi di ujung,
- * supaya gabungan semua potongan sama persis dengan [LyricLine.text].
- */
+/** Potongan teks beserta waktunya */
 data class LyricWord(val startMs: Long, val endMs: Long, val text: String)
 
-/**
- * Satu baris lirik. [timeMs] = -1 untuk lirik tanpa sinkronisasi. Teks kosong = jeda/instrumental.
- * [words] terisi kalau sumber lirik membawa waktu per kata / suku kata (dipakai untuk sorotan per huruf);
- * kosong = hanya waktu per baris.
- */
+/** Satu baris lirik */
 data class LyricLine(val timeMs: Long, val text: String, val words: List<LyricWord> = emptyList())
 
 sealed interface LyricsState {
@@ -18,14 +12,14 @@ sealed interface LyricsState {
     data object NotFound : LyricsState
     data object Instrumental : LyricsState
     data class Error(val message: String) : LyricsState
-    /** [source] = nama layanan asal lirik (mis. "LRCLIB"), null kalau tidak diketahui. */
+    /** [source] = nama layanan asal lirik, null kalau tidak diketahui */
     data class Ready(val lines: List<LyricLine>, val synced: Boolean, val source: String? = null) : LyricsState
 }
 
-/** Jenis lirik yang tersedia dari satu layanan untuk satu lagu (dipakai deskripsi di sheet pilihan layanan). */
+/** Jenis lirik yang tersedia dari satu layanan untuk satu lagu */
 enum class LyricsKind { None, Word, Line, Plain }
 
-/** Word = ada waktu per kata, Line = tersinkron per baris, Plain = tidak tersinkron. Instrumental / belum jelas = null. */
+/** Word = ada waktu per kata, Line = tersinkron per baris, Plain = tidak tersinkron */
 fun LyricsState.kindOrNull(): LyricsKind? = when (this) {
     is LyricsState.NotFound -> LyricsKind.None
     is LyricsState.Ready -> when {
@@ -36,7 +30,7 @@ fun LyricsState.kindOrNull(): LyricsKind? = when (this) {
     else -> null
 }
 
-/** Pilihan layanan lirik. [Auto] menanyai semua layanan lalu memilih yang liriknya cocok; lirik per kata yang sehat diutamakan. */
+/** Pilihan layanan lirik */
 enum class LyricsSource(val key: String, val label: String, val description: String) {
     Auto("auto", "Otomatis", "Pemilihan lirik yang cocok"),
     Lrclib("lrclib", "LRCLIB", "Menampilkan lirik per baris"),
@@ -49,18 +43,14 @@ enum class LyricsSource(val key: String, val label: String, val description: Str
     }
 }
 
-/** Parser format LRC ("[mm:ss.xx] teks") dan lirik polos. */
+/** Parser format LRC ("[mm:ss.xx] teks") dan lirik polos */
 object LrcParser {
     private val TAG = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
     private val OFFSET = Regex("""^\[offset:\s*([+-]?\d+)\s*]""", RegexOption.IGNORE_CASE)
     private val WORD_TAG = Regex("""<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>""")
     private val WORD_TAG_CAP = Regex("""<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>""")
 
-    /**
-     * Waktu per kata dari format LRC "enhanced": "<mm:ss.xxx>kata<mm:ss.xxx>kata<mm:ss.xxx>". Tiap tag = awal
-     * potongan teks sesudahnya; potongan berakhir di tag berikutnya (tag di ujung tanpa teks = akhir potongan
-     * terakhir). Akhir potongan terakhir yang tidak diketahui ditandai -1 dan diisi belakangan.
-     */
+    /** Waktu per kata dari format LRC "enhanced" */
     private fun parseWords(rest: String, offset: Long): List<LyricWord> {
         val tags = WORD_TAG_CAP.findAll(rest).toList()
         if (tags.isEmpty()) return emptyList()
@@ -99,7 +89,7 @@ object LrcParser {
                 continue
             }
 
-            // Satu baris boleh punya beberapa stempel waktu: "[00:10.00][01:20.00] teks".
+            // Satu baris boleh punya beberapa stempel waktu
             val stamps = ArrayList<Long>()
             var end = 0
             var m = TAG.find(line)
@@ -127,14 +117,14 @@ object LrcParser {
 
         out.sortBy { it.timeMs } // sortBy stabil
 
-        // Gabungkan jeda kosong berurutan, buang jeda di ujung.
+        // Gabungkan jeda kosong berurutan, buang jeda di ujung
         val cleaned = ArrayList<LyricLine>(out.size)
         for (l in out) {
             if (l.text.isEmpty() && cleaned.lastOrNull()?.text?.isEmpty() == true) continue
             cleaned += l
         }
         while (cleaned.lastOrNull()?.text?.isEmpty() == true) cleaned.removeAt(cleaned.lastIndex)
-        // Akhir kata terakhir yang tidak tertulis: sampai baris berikutnya mulai (atau sebentar saja kalau tak ada).
+        // Akhir kata terakhir yang tidak tertulis: sampai baris berikutnya mulai
         for (i in cleaned.indices) {
             val l = cleaned[i]
             val last = l.words.lastOrNull() ?: continue
@@ -157,7 +147,7 @@ object LrcParser {
         return out
     }
 
-    /** Indeks baris aktif untuk posisi [positionMs] (baris terakhir yang waktunya sudah lewat), -1 kalau belum mulai. */
+    /** Indeks baris aktif untuk posisi [positionMs], -1 kalau belum mulai */
     fun activeIndex(lines: List<LyricLine>, positionMs: Long): Int {
         var lo = 0
         var hi = lines.size - 1

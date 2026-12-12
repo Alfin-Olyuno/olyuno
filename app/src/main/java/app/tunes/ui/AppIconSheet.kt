@@ -1,3 +1,4 @@
+// #Pengaturan
 package app.tunes.ui
 
 import androidx.compose.foundation.Image
@@ -47,32 +48,26 @@ import app.tunes.data.AppIcon
 import app.tunes.data.AppIcons
 import app.tunes.i18n.t
 
-/** Nama ikon untuk tampilan (juga nilai di kanan baris Ikon aplikasi di Tampilan). */
+/** Nama ikon untuk tampilan */
 fun iconDisplayName(v: AppIcon): String = t(v.label)
 
-/** Bingkai tiap ikon di sheet: putih agak hangat (bukan krem pekat) supaya tidak menyatu dengan sheet putih maupun ikon yang berwarna krem. */
+/** Bingkai tiap ikon di sheet */
 private val FramePlate = Color(0xFFFFFFFF)
 private val FrameLine = Color(0xFFD9D9D9)
 
-/**
- * Sheet Ikon aplikasi (dibuka dari Tampilan): pilih salah satu dari 16 ikon bertema, empat per baris. Ketuk satu
- * pilihan, lalu konfirmasi. Sheet TIDAK menutup sendiri setelah ikon dipilih, jadi bisa mencoba ikon lain; logo di
- * dalam app dan nilai di Tampilan langsung berubah, sedangkan ikon launcher diganti lewat activity-alias saat sheet
- * ditutup (sebagian launcher menutup app saat alias berganti; lihat [AppIcons.commit]).
- */
+/** Sheet Ikon aplikasi: pilih salah satu dari 16 ikon bertema, empat per baris */
 @Composable
 fun AppIconSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val current = AppIcons.selected
-    // Pilihan yang menunggu konfirmasi (nama enum supaya tahan putar layar).
+    // Pilihan yang menunggu konfirmasi
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
-    // Sudah ada ikon yang diganti di sheet ini: tombol penutup berubah dari Batal jadi Tutup.
+    // Sudah ada ikon yang diganti di sheet ini
     var changed by rememberSaveable { mutableStateOf(false) }
-    // Daftar ikon digulir di dalam kartu setinggi paling banyak 52% layar; judul dan tombol Batal tetap terlihat.
-    // Minimal 220dp supaya di layar pendek (landscape) daftarnya tetap bisa dipakai; kartu luar ikut bisa digulir.
+    // Daftar ikon digulir di dalam kartu setinggi paling banyak 52% layar
     val listMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.52f).coerceAtLeast(220f).dp
 
-    // Terapkan ke launcher begitu sheet hilang dari layar (ditutup, atau halaman Tampilan ditinggalkan).
+    // Terapkan ke launcher begitu sheet hilang dari layar
     DisposableEffect(Unit) {
         onDispose {
             val appCtx = context.applicationContext
@@ -144,12 +139,12 @@ fun AppIconSheet(onDismiss: () -> Unit) {
     }
 }
 
-/** Ikon launcher digambar dari lapisan yang sama dengan ikon adaptif (latar + gambar depan), dipotong squircle. */
+/** Ikon launcher digambar dari lapisan yang sama dengan ikon adaptif, dipotong squircle */
 @Composable
 private fun IconTile(v: AppIcon, modifier: Modifier) {
     val shape = RoundedCornerShape(30)
     Box(modifier.clip(shape).background(Color(v.bg)).border(1.dp, Color.Black.copy(alpha = 0.14f), shape)) {
-        // Kanvas adaptif 108dp, area terlihat 72dp: perbesar 1,5x supaya pas dengan tampilan di launcher.
+        // Kanvas adaptif 108dp, area terlihat 72dp
         Image(
             painter = painterResource(v.fg),
             contentDescription = iconDisplayName(v),
@@ -167,7 +162,7 @@ private fun IconChoice(v: AppIcon, selected: Boolean, modifier: Modifier, onClic
             .softClickable(pressedScale = 0.97f, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Bingkai kotak sudut tumpul berlatar putih; ikon aktif: garis tebal dan centang di pojok.
+        // Bingkai kotak sudut tumpul berlatar putih
         Box {
             Box(
                 Modifier

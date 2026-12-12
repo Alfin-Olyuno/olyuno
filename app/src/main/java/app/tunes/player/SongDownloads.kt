@@ -1,3 +1,4 @@
+// #Unduhan
 package app.tunes.player
 
 import androidx.media3.common.util.UnstableApi
@@ -40,18 +41,10 @@ import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import app.tunes.i18n.t
 
-/** Batas ukuran satu gambar sampul yang diunduh (byte). */
+/** Batas ukuran satu gambar sampul yang diunduh (byte) */
 private const val MAX_THUMB_BYTES = 8L * 1024 * 1024
 
-/**
- * Unduh lagu untuk didengar offline. Audio ditulis ke [MediaCaches.downloadCache] lewat jalur yang sama
- * dengan streaming ([ChunkedYoutubeDataSource]: tahan putus, URL kedaluwarsa diperbarui otomatis), jadi lagu
- * yang sudah diunduh langsung diputar dari sana tanpa jaringan. Unduhan yang terputus dilanjutkan dari byte
- * terakhir yang sudah tersimpan.
- *
- * Berjalan selama aplikasi hidup (mis. saat musik diputar). Kalau aplikasi ditutup, yang belum selesai
- * dilanjutkan saat aplikasi dibuka lagi.
- */
+/** Unduh lagu untuk didengar offline */
 @OptIn(UnstableApi::class)
 class SongDownloads(
     context: Context,
@@ -66,12 +59,12 @@ class SongDownloads(
 
     val entries: StateFlow<List<DownloadEntry>> = store.items
 
-    /** Paket playlist / album yang diunduh (satu baris di halaman Diunduh). */
+    /** Paket playlist / album yang diunduh */
     val collections: StateFlow<List<DownloadedCollection>> = collectionStore.items
 
     private val _progress = MutableStateFlow<Map<String, Float>>(emptyMap())
 
-    /** Kemajuan 0..1 untuk unduhan yang sedang berjalan. */
+    /** Kemajuan 0..1 untuk unduhan yang sedang berjalan */
     val progress: StateFlow<Map<String, Float>> = _progress.asStateFlow()
 
     private val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -80,15 +73,15 @@ class SongDownloads(
 
     private val _online = MutableStateFlow(checkOnline())
 
-    /** false = tidak ada internet; unduhan yang belum selesai menunggu (dijeda) dan lanjut sendiri saat internet kembali. */
+    /** false = tidak ada internet */
     val online: StateFlow<Boolean> = _online.asStateFlow()
 
-    /** Unduhan yang dijeda karena tidak ada internet (bukan gagal); dilanjutkan otomatis saat online. */
+    /** Unduhan yang dijeda karena tidak ada internet */
     private val _waiting = MutableStateFlow<Set<String>>(emptySet())
 
     private val _failed = MutableStateFlow<Set<String>>(emptySet())
 
-    /** Unduhan yang gagal sesi ini (jaringan putus dsb.); bisa diulang. */
+    /** Unduhan yang gagal sesi ini; bisa diulang */
     val failed: StateFlow<Set<String>> = _failed.asStateFlow()
 
     init {
@@ -104,7 +97,7 @@ class SongDownloads(
                 }
             })
         } catch (e: Exception) {
-            // tanpa pemantau jaringan, unduhan tetap jalan seperti biasa (gagal kalau putus)
+            // tanpa pemantau jaringan, unduhan tetap jalan seperti biasa
         }
     }
 
@@ -120,10 +113,7 @@ class SongDownloads(
         }
     }
 
-    /**
-     * Status internet dari sistem. Hilangnya jaringan ditahan sebentar (pindah Wi-Fi <-> seluler sering
-     * putus sekejap) sebelum unduhan dijeda; begitu kembali online, yang dijeda dilanjutkan.
-     */
+    /** Status internet dari sistem */
     private fun setOnline(on: Boolean) {
         synchronized(netLock) {
             if (on) {
@@ -143,7 +133,7 @@ class SongDownloads(
         }
     }
 
-    /** Jeda semua unduhan yang berjalan / antre; yang sudah tersimpan di cache dilanjutkan dari byte terakhir. */
+    /** Jeda semua unduhan yang berjalan / antre */
     private fun pauseRunning() {
         jobs.entries.toList().forEach { (id, job) ->
             if (job.isActive) {
@@ -162,10 +152,7 @@ class SongDownloads(
         }
     }
 
-    /**
-     * [standalone] false = lagu ini hanya bagian dari paket playlist/album, jadi tidak tampil sebagai
-     * lagu sendiri di halaman Diunduh. Kalau lagunya sudah ada sebagai unduhan biasa, statusnya tetap.
-     */
+    /** [standalone] false = lagu ini hanya bagian dari paket playlist/album */
     fun enqueue(song: SongItem, standalone: Boolean = true) {
         val id = song.videoId
         if (id.isBlank()) return
@@ -188,10 +175,7 @@ class SongDownloads(
         start(song)
     }
 
-    /**
-     * Unduh satu playlist / album sebagai satu paket: metadata + sampulnya disimpan, lalu semua lagunya
-     * diantre (yang sudah selesai dilewati).
-     */
+    /** Unduh satu playlist / album sebagai satu paket */
     fun enqueueCollection(ref: CollectionRef, info: CollectionInfo, songs: List<SongItem>) {
         val list = songs.filter { it.videoId.isNotBlank() && !it.isLocal }.distinctBy { it.videoId }
         if (list.isEmpty()) return
@@ -209,13 +193,13 @@ class SongDownloads(
         if (localThumb == null) scope.launch { saveThumbnail(ref.key) }
     }
 
-    /** Ulangi lagu paket yang gagal / belum selesai. */
+    /** Ulangi lagu paket yang gagal / belum selesai */
     fun retryCollection(key: String) {
         val c = collectionStore.get(key) ?: return
         c.songs.forEach { enqueue(it, standalone = false) }
     }
 
-    /** Hapus paket; lagu yang hanya milik paket ini ikut terhapus (yang juga diunduh sendiri atau ada di paket lain tetap). */
+    /** Hapus paket; lagu yang hanya milik paket ini ikut terhapus */
     fun removeCollection(key: String) {
         val c = collectionStore.get(key) ?: return
         collectionStore.remove(key)
@@ -232,10 +216,7 @@ class SongDownloads(
         }
     }
 
-    /**
-     * Hapus unduhan satu lagu dari menu. Kalau lagu ini juga bagian dari paket playlist, file-nya
-     * dipertahankan untuk paket itu dan hanya hilang dari daftar lagu sendiri.
-     */
+    /** Hapus unduhan satu lagu dari menu */
     fun removeSong(videoId: String) {
         val e = store.get(videoId)
         val inPack = collectionStore.items.value.any { c -> c.songs.any { it.videoId == videoId } }
@@ -246,7 +227,7 @@ class SongDownloads(
         }
     }
 
-    /** Nama file sampul dari hash SHA-256 id koleksi (hashCode() 32-bit bisa bentrok antar koleksi). */
+    /** Nama file sampul dari hash SHA-256 id koleksi (hashCode() 32-bit bisa bentrok antar koleksi) */
     private fun thumbFileName(key: String): String =
         java.security.MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
             .take(12).joinToString("") { "%02x".format(it) }
@@ -265,7 +246,7 @@ class SongDownloads(
                 connectTimeout = 15_000
                 readTimeout = 20_000
             }
-            // Tulis ke file sementara dengan batas ukuran, lalu pindahkan; sampul lama tidak rusak kalau gagal.
+            // Tulis ke file sementara dengan batas ukuran
             conn.getInputStream().use { input ->
                 part.outputStream().use { out ->
                     val buf = ByteArray(8 * 1024)
@@ -281,7 +262,7 @@ class SongDownloads(
             }
             if (part.length() <= 0 || !part.renameTo(f)) return
             val local = Uri.fromFile(f).toString()
-            // Paket mungkin sudah dihapus selama sampul diunduh.
+            // Paket mungkin sudah dihapus selama sampul diunduh
             val cur = collectionStore.get(key)
             if (cur == null) {
                 f.delete()
@@ -293,30 +274,30 @@ class SongDownloads(
         } catch (e: Exception) {
             // sampul tetap dimuat dari URL aslinya (cache Coil)
         } finally {
-            // Sisa file sementara (gagal / dibatalkan / sudah dipindah = tidak ada lagi).
+            // Sisa file sementara
             tmp?.delete()
         }
     }
 
-    /** Lanjutkan yang belum selesai (dipanggil saat aplikasi dibuka). */
+    /** Lanjutkan yang belum selesai */
     fun resumePending() {
         store.items.value.filter { !it.done }.forEach { e ->
             if (jobs[e.song.videoId]?.isActive != true) start(e.song)
         }
     }
 
-    /** Batalkan semua unduhan yang belum selesai (yang sudah selesai tetap). Dipakai tombol "Batal" di notifikasi. */
+    /** Batalkan semua unduhan yang belum selesai */
     fun cancelPending() {
         store.items.value.filter { !it.done }.forEach { remove(it.song.videoId) }
     }
 
-    /** Hapus semua unduhan (lagu, paket playlist/album, dan sampulnya); unduhan yang berjalan dibatalkan. */
+    /** Hapus semua unduhan; unduhan yang berjalan dibatalkan */
     fun removeAll() {
         collectionStore.items.value.map { it.ref.key }.forEach { removeCollection(it) }
         store.items.value.map { it.song.videoId }.forEach { remove(it) }
     }
 
-    /** Batalkan unduhan yang berjalan (kalau ada) dan hapus lagunya dari penyimpanan. */
+    /** Batalkan unduhan yang berjalan dan hapus lagunya dari penyimpanan */
     fun remove(videoId: String) {
         val running = jobs.remove(videoId)
         _waiting.update { it - videoId }
@@ -338,7 +319,7 @@ class SongDownloads(
     private fun start(song: SongItem) {
         val id = song.videoId
         if (!_online.value) {
-            // Tidak ada internet: tunggu, jangan dicoba dulu (lanjut otomatis lewat resumeWaiting).
+            // Tidak ada internet: tunggu, jangan dicoba dulu
             _waiting.update { it + id }
             return
         }
@@ -349,7 +330,7 @@ class SongDownloads(
         jobs[id] = job
         job.invokeOnCompletion {
             val removed = jobs.remove(id, job)
-            // Yang dijeda karena offline mempertahankan persen terakhirnya.
+            // Yang dijeda karena offline mempertahankan persen terakhirnya
             if (removed && id !in _waiting.value) _progress.update { it - id }
         }
         job.start()
@@ -362,8 +343,7 @@ class SongDownloads(
             val c = caches.value
             val dataSource = c.downloadFactory().createDataSource()
             val spec = DataSpec.Builder().setUri("tunes://$id").setKey(id).build()
-            // Callback datang tiap potongan data (puluhan kali per detik). Kemajuan baru dikirim ke UI kalau
-            // naik minimal 1% (atau selesai), supaya halaman yang memantau unduhan tidak direkomposisi terus.
+            // Callback datang tiap potongan data (puluhan kali per detik)
             var lastSent = -1f
             val writer = CacheWriter(dataSource, spec, null) { requestLength, bytesCached, _ ->
                 if (requestLength > 0) {
@@ -384,7 +364,7 @@ class SongDownloads(
             }
             currentCoroutineContext().ensureActive()
 
-            // Anggap selesai hanya kalau seluruh isi file benar-benar ada di cache.
+            // Anggap selesai hanya kalau seluruh isi file benar-benar ada di cache
             val length = ContentMetadata.getContentLength(c.downloadCache.getContentMetadata(id))
             if (length <= 0 || !c.downloadCache.isCached(id, 0, length)) {
                 throw IOException(t("Unduhan tidak lengkap"))
@@ -396,10 +376,10 @@ class SongDownloads(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Dibatalkan di tengah jalan bisa berwujud IOException: jangan dianggap gagal.
+            // Dibatalkan di tengah jalan bisa berwujud IOException
             currentCoroutineContext().ensureActive()
             if (!_online.value || !checkOnline()) {
-                // Putus karena internet hilang: dijeda, bukan gagal.
+                // Putus karena internet hilang: dijeda, bukan gagal
                 _waiting.update { it + id }
             } else {
                 _failed.update { it + id }

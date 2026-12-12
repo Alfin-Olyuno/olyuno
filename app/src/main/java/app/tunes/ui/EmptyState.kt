@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.animation.core.Animatable
@@ -46,10 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tunes.i18n.t
 
-/**
- * Isi keadaan kosong yang seragam. Teks disimpan sebagai kunci Indonesia dan baru diterjemahkan lewat [t] saat
- * digambar, supaya ikut bahasa yang aktif. [tab] = tab tujuan tombol (0 Beranda, 1 Cari); -1 = tanpa tombol bawaan.
- */
+/** Isi keadaan kosong yang seragam */
 enum class EmptyKind(
     val icon: ImageVector,
     val title: String,
@@ -77,11 +75,7 @@ private const val STATUS_URL = "https://olyuno.my.id/status"
 
 private val RiseEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
-/**
- * Keadaan kosong: lingkaran 84dp berbingkai tipis berisi ikon garis, judul, penjelasan, lalu tombol (opsional).
- * Gaya lingkaran sama dengan ikon HP di layar Perangkat (tab Cari). Muncul dengan fade naik 8dp; "Animasi smooth"
- * mati = langsung tampil tanpa gerak.
- */
+/** Keadaan kosong: lingkaran 84dp berbingkai tipis berisi ikon garis, judul, penjelasan */
 @Composable
 fun EmptyState(
     kind: EmptyKind,
@@ -153,7 +147,7 @@ fun EmptyState(
                     contentAlignment = Alignment.Center,
                 ) { Text(t(kind.action), color = scheme.onPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
             }
-            // Halaman gangguan dan perbaikan: tautan ke halaman status di situs Olyuno.
+            // Halaman gangguan dan perbaikan
             val statusLink = kind == EmptyKind.Server || kind == EmptyKind.Maintenance
             val linkContext = LocalContext.current
             val secondaryLabel = secondary ?: if (statusLink) t("Lihat status layanan") else null

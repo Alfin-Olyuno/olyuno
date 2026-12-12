@@ -1,3 +1,4 @@
+// #Bagikan
 package app.tunes.ui
 
 import androidx.compose.foundation.background
@@ -31,10 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.tunes.i18n.t
 
-/**
- * Sheet "Bagikan" di menu lirik, gaya action sheet iOS: pilih mau membagikan musik (tautan), lirik (teks),
- * atau video lirik. Satu kartu berjudul + kartu Batal terpisah.
- */
+/** Sheet "Bagikan" di menu lirik, gaya action sheet iOS */
 @Composable
 fun ShareChoiceSheet(
     onShareMusic: () -> Unit,

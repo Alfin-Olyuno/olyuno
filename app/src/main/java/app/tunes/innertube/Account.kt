@@ -1,21 +1,22 @@
+// #Akun & Sinkron
 package app.tunes.innertube
 
 import kotlinx.serialization.json.JsonArray
 import java.security.MessageDigest
 
-/** Nama, foto, dan (kalau tersedia) email akun Google yang sedang masuk. */
+/** Nama, foto, dan email akun Google yang sedang masuk */
 data class AccountInfo(val name: String, val photoUrl: String?, val email: String? = null)
 
 private fun sha1Hex(s: String): String =
     MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
-/** URL foto akun Google: pastikan https dan ukuran cukup besar (=s256). */
+/** URL foto akun Google: pastikan https dan ukuran cukup besar */
 internal fun normalizePhoto(url: String): String {
     val full = if (url.startsWith("//")) "https:$url" else url
     return full.replace(Regex("=s\\d+"), "=s256")
 }
 
-/** Header login (cookie + SAPISIDHASH) untuk request yang bertindak atas nama akun. Null kalau cookie tidak lengkap. */
+/** Header login untuk request yang bertindak atas nama akun */
 internal fun authHeaders(cookie: String): Map<String, String>? {
     val sapisid = Regex("(?:^|;\\s*)SAPISID=([^;]+)").find(cookie)?.groupValues?.get(1)
         ?: Regex("(?:^|;\\s*)__Secure-3PAPISID=([^;]+)").find(cookie)?.groupValues?.get(1)
@@ -30,10 +31,7 @@ internal fun authHeaders(cookie: String): Map<String, String>? {
     )
 }
 
-/**
- * Ambil nama dan foto profil dari akun yang cookie-nya diberikan (hasil login lewat WebView).
- * Mengembalikan null kalau cookie tidak valid / sudah kedaluwarsa.
- */
+/** Ambil nama dan foto profil dari akun yang cookie-nya diberikan */
 suspend fun InnerTube.accountInfo(cookie: String): AccountInfo? {
     val headers = authHeaders(cookie) ?: return null
     val root = post(Clients.WEB_REMIX, "account/account_menu", headers) { }
@@ -43,14 +41,14 @@ suspend fun InnerTube.accountInfo(cookie: String): AccountInfo? {
     if (name.isBlank()) return null
     val photo = ((header.path("accountPhoto", "thumbnails") ?: header.path("accountPhoto", "thumbnail", "thumbnails")) as? JsonArray)
         ?.lastOrNull().path("url").text?.let(::normalizePhoto)
-    // Email biasanya ada di header yang sama; kalau tidak, cari di seluruh respons, lalu di endpoint cadangan.
+    // Email biasanya ada di header yang sama
     val email = findEmail(header) ?: findEmail(root) ?: fetchEmail(cookie)
     return AccountInfo(name, photo, email)
 }
 
 private val EMAIL_REGEX = Regex("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9\\-]+(?:\\.[A-Za-z0-9\\-]+)*\\.[A-Za-z]{2,}")
 
-/** Cari alamat email di string mana pun dalam pohon JSON ("@handle" tanpa huruf di depannya tidak ikut). */
+/** Cari alamat email di string mana pun dalam pohon JSON */
 internal fun findEmail(e: kotlinx.serialization.json.JsonElement?): String? {
     when (e) {
         is kotlinx.serialization.json.JsonObject -> e.values.forEach { v -> findEmail(v)?.let { return it } }
@@ -63,10 +61,7 @@ internal fun findEmail(e: kotlinx.serialization.json.JsonElement?): String? {
     return null
 }
 
-/**
- * Email akun yang sedang masuk (bukan nama akunnya). Dicoba berurutan: account_menu, accounts_list,
- * lalu daftar akun Google (ListAccounts). Null kalau semuanya gagal; halaman Profil menampilkan "–".
- */
+/** Email akun yang sedang masuk (bukan nama akunnya) */
 suspend fun InnerTube.fetchEmail(cookie: String): String? {
     val headers = authHeaders(cookie) ?: return null
     runCatching {
@@ -85,5 +80,5 @@ suspend fun InnerTube.fetchEmail(cookie: String): String? {
     }.getOrNull()
 }
 
-/** Muat ulang email untuk akun yang sudah masuk sebelum email dibaca (null kalau gagal). */
+/** Muat ulang email untuk akun yang sudah masuk sebelum email dibaca */
 suspend fun InnerTube.refreshEmail(cookie: String): String? = fetchEmail(cookie)

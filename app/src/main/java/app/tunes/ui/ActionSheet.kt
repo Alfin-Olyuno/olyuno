@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.animation.animateColorAsState
@@ -43,24 +44,14 @@ import androidx.compose.ui.unit.dp
 import app.tunes.i18n.t
 import kotlinx.coroutines.launch
 
-/*
- * Sheet pilihan gaya "action sheet": dua kartu melayang dengan jarak ke tepi layar. Kartu atas berisi judul di tengah,
- * lalu pilihan (nama di tengah, keterangan kecil di bawahnya); kartu bawah terpisah berisi tombol Batal.
- * Pilihan aktif diberi latar abu-abu muda netral, nama tebal, dan lencana centang bulat di kanan.
- * Warna kartu dan teks mengikuti sheet lain (lihat SheetStyle.kt), jadi ikut Warna tampilan.
- */
+/* Sheet pilihan gaya "action sheet" */
 
-/** Satu pilihan di [ChoiceActionSheet]: [value] yang dikembalikan, [label] di tengah, [subtitle] kecil di bawahnya. */
+/** Satu pilihan di [ChoiceActionSheet] */
 class ChoiceOption<T>(val value: T, val label: String, val subtitle: String? = null)
 
 private val ActionCardShape = RoundedCornerShape(28.dp)
 
-/**
- * Sheet pilihan satu dari beberapa. Memilih memanggil [onPick] (pemanggil yang menutup sheet lewat state-nya);
- * Batal menutup dengan animasi lalu memanggil [onDismiss]; ketuk di luar atau tarik ke bawah langsung [onDismiss].
- * [message] = teks kecil di bawah judul. [footer] = baris tambahan di dasar kartu (lihat [ActionSheetFooterRow]),
- * tampil selama [showFooter] true.
- */
+/** Sheet pilihan satu dari beberapa */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> ChoiceActionSheetBody(
@@ -84,7 +75,7 @@ private fun <T> ChoiceActionSheetBody(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         scrimColor = ModalScrim,
-        // Latar sheet transparan: yang terlihat hanya dua kartu melayang di dalamnya.
+        // Latar sheet transparan: yang terlihat hanya dua kartu melayang di dalamnya
         shape = RoundedCornerShape(0.dp),
         containerColor = Color.Transparent,
         contentColor = sheetContentColor(),
@@ -99,7 +90,7 @@ private fun <T> ChoiceActionSheetBody(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    // Landscape: layar pendek, isi sheet harus bisa digulir.
+                    // Landscape: layar pendek, isi sheet harus bisa digulir
                     .sheetDragGuard()
                     .verticalScroll(sheetScroll)
                     .tapGuard(sheetScroll, tapGuard)
@@ -161,7 +152,7 @@ private fun <T> ChoiceActionSheetBody(
     }
 }
 
-/** Garis pemisah tipis antarbaris di dalam kartu. */
+/** Garis pemisah tipis antarbaris di dalam kartu */
 @Composable
 private fun ActionDivider() {
     Box(Modifier.fillMaxWidth().height(1.dp).background(sheetInk.copy(alpha = 0.08f)))
@@ -169,14 +160,14 @@ private fun ActionDivider() {
 
 @Composable
 private fun ChoiceRow(label: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
-    // Pilihan aktif netral (abu-abu muda), bukan warna aksen: arang tipis di sheet putih, putih tipis di sheet gelap.
+    // Pilihan aktif netral, bukan warna aksen
     val tint by animateColorAsState(
         if (selected) sheetInk.copy(alpha = 0.12f) else Color.Transparent,
         animationSpec = if (LocalSmoothAnim.current) tween(180) else snap(),
         label = "choiceRow",
     )
     Box(Modifier.fillMaxWidth().softClickable(pressedScale = 0.98f, onClick = onClick).background(tint)) {
-        // Tepi kiri-kanan 56dp: teks tetap di tengah dan tidak menabrak lencana centang di kanan.
+        // Tepi kiri-kanan 56dp: teks tetap di tengah dan tidak menabrak lencana centang di kanan
         Column(
             Modifier.align(Alignment.Center).padding(horizontal = 56.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -218,10 +209,7 @@ private fun ChoiceRow(label: String, subtitle: String?, selected: Boolean, onCli
     }
 }
 
-/**
- * Baris tambahan di dasar kartu [ChoiceActionSheet] (bukan salah satu pilihan): [emphasized] = tebal berwarna
- * error (aksi seperti "Matikan timer"); [chevron] = panah di kanan (membuka pilihan lain, seperti "Lainnya").
- */
+/** Baris tambahan di dasar kartu [ChoiceActionSheet] */
 @Composable
 fun ActionSheetFooterRow(
     label: String,
@@ -249,7 +237,7 @@ fun ActionSheetFooterRow(
     }
 }
 
-/** Sheet pilihan khas Olyuno: di dalam layar pemutar tetap memakai tema aplikasi, tidak ikut warna lagu. */
+/** Sheet pilihan khas Olyuno */
 @Composable
 fun <T> ChoiceActionSheet(
     title: String,

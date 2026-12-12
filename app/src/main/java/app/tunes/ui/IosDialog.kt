@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import app.tunes.i18n.t
@@ -41,13 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-/*
- * Dialog gaya iOS: kartu membulat di tengah, judul (dan keterangan) di tengah, isi opsional, lalu tombol penuh lebar
- * yang dipisah garis tipis (satu atau dua tombol sejajar; tiga atau lebih ditumpuk). Bahasa desainnya sama dengan
- * [ChoiceActionSheet]: tanpa ikon hiasan, pilihan aktif ditandai centang di kanan.
- */
+/* Dialog gaya iOS: kartu membulat di tengah, judul di tengah, isi opsional */
 
-/** Warna teks tombol: [Primary] = aksen, [Plain] = teks biasa (mis. Batal), [Destructive] = merah (aksi hapus). */
+/** Warna teks tombol: [Primary] = aksen, [Plain] = teks biasa, [Destructive] = merah */
 enum class IosTone { Primary, Plain, Destructive }
 
 class IosAction(
@@ -69,8 +66,7 @@ private fun IosDialogBody(
     val scheme = MaterialTheme.colorScheme
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         DialogDim()
-        // Dialog tampil di jendela sendiri: warna teks harus ditetapkan di sini, kalau tidak teks tanpa warna
-        // jatuh ke hitam dan menyatu dengan kartu gelap (tampilan Hitam / Kustom gelap).
+        // Dialog tampil di jendela sendiri
         CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp), contentAlignment = Alignment.Center) {
             Column(
@@ -133,13 +129,13 @@ private fun IosDialogBody(
 @Composable
 private fun iosHairlineColor(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
 
-/** Garis tipis pemisah di dalam dialog. */
+/** Garis tipis pemisah di dalam dialog */
 @Composable
 fun IosHairline(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(iosHairlineColor()))
 }
 
-/** Tombol penuh lebar gaya iOS (dipakai [IosDialog] dan dialog khusus yang memakai bahasa desain yang sama). */
+/** Tombol penuh lebar gaya iOS */
 @Composable
 internal fun IosButton(action: IosAction, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
@@ -162,7 +158,7 @@ internal fun IosButton(action: IosAction, modifier: Modifier) {
     }
 }
 
-/** Satu pilihan di isi dialog: nama (+ keterangan kecil), centang di kanan bila aktif, garis tipis di atasnya. */
+/** Satu pilihan di isi dialog */
 @Composable
 fun IosChoiceRow(
     label: String,
@@ -208,7 +204,7 @@ fun IosChoiceRow(
     }
 }
 
-/** Satu baris info (judul + keterangan kecil) di isi dialog; garis tipis di antara baris ([first] = tanpa garis). */
+/** Satu baris info di isi dialog; garis tipis di antara baris */
 @Composable
 fun IosInfoRow(title: String, subtitle: String? = null, first: Boolean = false) {
     Column(Modifier.fillMaxWidth()) {
@@ -226,19 +222,19 @@ fun IosInfoRow(title: String, subtitle: String? = null, first: Boolean = false) 
     }
 }
 
-/** Kolom isian dialog: latar tipis, sudut halus, tanpa garis bawah. */
+/** Kolom isian dialog: latar tipis, sudut halus, tanpa garis bawah */
 @Composable
 fun IosTextField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    /** Bila diberi, menggantikan teks [placeholder] polos (mis. [SearchPlaceholder]); [placeholder] tetap jadi cadangan. */
+    /** Bila diberi, menggantikan teks [placeholder] polos */
     placeholderContent: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    /** Isian beberapa baris (mis. prompt terjemahan). Bawaan satu baris. */
+    /** Isian beberapa baris (mis. prompt terjemahan) */
     minLines: Int = 1,
 ) {
     val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
@@ -269,7 +265,7 @@ fun IosTextField(
     )
 }
 
-/** Modal khas Olyuno: di dalam layar pemutar tetap memakai tema aplikasi, tidak ikut warna lagu. */
+/** Modal khas Olyuno: di dalam layar pemutar tetap memakai tema aplikasi */
 @Composable
 fun IosDialog(
     onDismiss: () -> Unit,

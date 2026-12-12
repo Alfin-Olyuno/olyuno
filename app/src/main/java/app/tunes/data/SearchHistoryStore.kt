@@ -1,3 +1,4 @@
+// #Pencarian
 package app.tunes.data
 
 import android.content.Context
@@ -6,11 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 
-/**
- * Riwayat kata kunci pencarian: yang terbaru paling depan, tanpa duplikat.
- * Maksimal 10 entri; kalau lebih, yang paling lama otomatis dihapus.
- * Disimpan di SharedPreferences supaya tidak perlu mengubah skema database lagu.
- */
+/** Riwayat kata kunci pencarian */
 class SearchHistoryStore(context: Context) {
     private val prefs = context.getSharedPreferences("search_history", Context.MODE_PRIVATE)
 
@@ -29,7 +26,7 @@ class SearchHistoryStore(context: Context) {
         _items.value = list
     }
 
-    /** Catat kata kunci yang dicari. Bawaan nyala; kalau mati, pencarian baru tidak disimpan (yang sudah ada tetap sampai dihapus). */
+    /** Catat kata kunci yang dicari */
     private val _recording = MutableStateFlow(prefs.getBoolean(RECORDING, true))
     val recording: StateFlow<Boolean> = _recording.asStateFlow()
 
@@ -45,7 +42,7 @@ class SearchHistoryStore(context: Context) {
         save((listOf(q) + _items.value.filterNot { it.equals(q, ignoreCase = true) }).take(MAX))
     }
 
-    /** Gabung dari cadangan: yang sudah ada tetap di depan, sisanya menyusul tanpa duplikat. */
+    /** Gabung dari cadangan: yang sudah ada tetap di depan, sisanya menyusul tanpa duplikat */
     fun mergeIn(queries: List<String>) {
         val cur = _items.value
         val extra = queries.map { it.trim() }

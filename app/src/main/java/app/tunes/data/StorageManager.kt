@@ -1,3 +1,4 @@
+// #Unduhan
 package app.tunes.data
 
 import android.content.Context
@@ -9,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Rincian pemakaian penyimpanan Olyuno (byte) + ruang perangkat. */
+/** Rincian pemakaian penyimpanan Olyuno + ruang perangkat */
 data class StorageUsage(
     val downloads: Long,
     val audioCache: Long,
@@ -23,11 +24,7 @@ data class StorageUsage(
     val cache: Long get() = audioCache + lyricsCache + imageCache
 }
 
-/**
- * Mengukur dan membersihkan penyimpanan aplikasi: unduhan, cache audio streaming, cache lirik &
- * terjemahan, cache gambar, dan data aplikasi (database + pengaturan). Semua pengukuran / penghapusan
- * berjalan di thread IO.
- */
+/** Mengukur dan membersihkan penyimpanan aplikasi */
 class StorageManager(private val context: Context, private val container: AppContainer) {
 
     suspend fun measure(): StorageUsage = withContext(Dispatchers.IO) {
@@ -80,10 +77,10 @@ class StorageManager(private val context: Context, private val container: AppCon
         clearImageCache()
     }
 
-    /** Hapus semua unduhan (lagu + paket playlist/album). */
+    /** Hapus semua unduhan (lagu + paket playlist/album) */
     fun removeAllDownloads() = container.downloads.removeAll()
 
-    /** Ubah batas cache audio: tersimpan, langsung berlaku, dan kelebihannya dibuang. */
+    /** Ubah batas cache audio: tersimpan, langsung berlaku */
     suspend fun setAudioCacheLimit(mb: Int) = withContext(Dispatchers.IO) {
         container.storagePrefs.setAudioCacheLimitMb(mb)
         container.caches.setPlaybackLimit(mb.toLong() * 1024 * 1024)

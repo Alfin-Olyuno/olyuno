@@ -1,3 +1,4 @@
+// #Unduhan
 package app.tunes.player
 
 import android.Manifest
@@ -35,21 +36,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 
-/** Isi notifikasi progres. */
+/** Isi notifikasi progres */
 data class DownloadSummary(val title: String, val text: String?, val pct: Int)
 
-/**
- * Notifikasi unduhan.
- *
- * Progres: SATU notifikasi ringkasan yang dipegang [DownloadService] (foreground service, jadi unduhan tetap
- * jalan walau aplikasi ditutup / musik tidak diputar).
- *  - Satu playlist/album atau satu lagu: "[nama] • [persen]%"
- *  - Beberapa sekaligus: "Mengunduh [n] unduhan • [persen]%" + daftar namanya.
- *  - Tombol "Batal" menghentikan semua unduhan yang belum selesai.
- *
- * Gagal: satu notifikasi per playlist/lagu setelah semua yang lain di unit itu selesai dicoba, dengan tombol
- * "Ulangi unduhan".
- */
+/** Notifikasi unduhan */
 class DownloadNotifier(
     context: Context,
     private val downloads: SongDownloads,
@@ -61,19 +51,19 @@ class DownloadNotifier(
 
     private val _summary = MutableStateFlow<DownloadSummary?>(null)
 
-    /** null = tidak ada unduhan yang berjalan. Diamati oleh [DownloadService]. */
+    /** null = tidak ada unduhan yang berjalan */
     val summary: StateFlow<DownloadSummary?> = _summary.asStateFlow()
 
-    /** Notifikasi "gagal" yang sedang tampil: kunci unit -> jumlah lagu gagal. */
+    /** Notifikasi "gagal" yang sedang tampil: kunci unit -> jumlah lagu gagal */
     private val shownFailed = HashMap<String, Int>()
 
-    /** Unit yang ikut dihitung di persen ringkasan selama gelombang unduhan ini (reset kalau semuanya selesai). */
+    /** Unit yang ikut dihitung di persen ringkasan selama gelombang unduhan ini */
     private val batch = LinkedHashMap<String, Item>()
 
     @Volatile
     private var serviceActive = false
 
-    /** true kalau service gagal dijalankan dan ringkasan diposting sebagai notifikasi biasa. */
+    /** true kalau service gagal dijalankan dan ringkasan diposting sebagai notifikasi biasa */
     private var fallbackShown = false
     private var started = false
 
@@ -98,7 +88,7 @@ class DownloadNotifier(
                 .conflate()
                 .collect {
                     render()
-                    // Batasi ~2x/detik; yang menumpuk digabung oleh conflate().
+                    // Batasi ~2x/detik; yang menumpuk digabung oleh conflate()
                     delay(500)
                 }
         }
@@ -110,7 +100,7 @@ class DownloadNotifier(
         val progress = downloads.progress.value
         val failed = downloads.failed.value
 
-        // Unit: tiap paket playlist/album, lalu lagu satuan yang bukan bagian paket mana pun.
+        // Unit: tiap paket playlist/album
         val units = ArrayList<Item>()
         val inPack = HashSet<String>()
         for (c in downloads.collections.value) {
@@ -134,9 +124,9 @@ class DownloadNotifier(
             if (n > 0) failedUnits[u.key] = n
         }
 
-        // --- Ringkasan progres ---
+        // #Ringkasan progres
         if (pendingUnits.isEmpty()) {
-            // Gelombang unduhan selesai: umumkan yang tuntas seluruhnya (yang dibatalkan / dihapus tidak ikut).
+            // Gelombang unduhan selesai: umumkan yang tuntas seluruhnya
             if (batch.isNotEmpty()) {
                 val finished = batch.values.mapNotNull { b ->
                     val u = units.firstOrNull { it.key == b.key } ?: return@mapNotNull null
@@ -149,17 +139,16 @@ class DownloadNotifier(
             val alive = units.associateBy { it.key }
             batch.keys.retainAll(alive.keys)
             for (u in pendingUnits) batch[u.key] = u
-            // Persen mengikuti semua lagu di gelombang ini (yang gagal tidak dihitung), jadi tidak mundur
-            // saat satu unit selesai dan keluar dari daftar "sedang berjalan".
+            // Persen mengikuti semua lagu di gelombang ini
             val ids = batch.values.flatMap { it.songIds }.distinct().filter { it !in failed }
             val sum = ids.sumOf { id -> if (entries[id]?.done == true) 1.0 else (progress[id] ?: 0f).toDouble() }
             val pct = if (ids.isEmpty()) 0 else ((sum / ids.size) * 100).toInt().coerceIn(0, 100)
-            // Tanpa internet: unduhan dijeda, notifikasi tetap ada dengan teks "Menunggu internet…".
+            // Tanpa internet: unduhan dijeda, notifikasi tetap ada dengan teks "Menunggu internet…"
             val waitText = if (!downloads.online.value) t("Menunggu internet…") else null
             val s = if (pendingUnits.size == 1) {
                 val u = pendingUnits[0]
                 val text = if (u is Pack && u.songIds.size > 1) {
-                    // Playlist/album: "5/12 lagu • judul yang sedang diunduh".
+                    // Playlist/album: "5/12 lagu • judul yang sedang diunduh"
                     val done = u.songIds.count { entries[it]?.done == true }
                     val total = u.songIds.size
                     if (waitText != null) {
@@ -186,7 +175,7 @@ class DownloadNotifier(
         if (pendingUnits.isEmpty()) _summary.value = null
         syncService()
 
-        // --- Notifikasi gagal (bisa dimatikan di halaman Notifikasi) ---
+        // #Notifikasi gagal (bisa dimatikan di halaman Notifikasi)
         val showFailed = prefs.downloadFailed.value
         for ((key, n) in failedUnits) {
             if (!showFailed) break
@@ -202,7 +191,7 @@ class DownloadNotifier(
         }
     }
 
-    /** Pastikan service hidup selama ada unduhan; kalau tidak boleh dijalankan, pakai notifikasi biasa. */
+    /** Pastikan service hidup selama ada unduhan */
     private fun syncService() {
         val s = _summary.value
         if (s == null) {
@@ -217,7 +206,7 @@ class DownloadNotifier(
             serviceActive = true
             ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
         } catch (e: Exception) {
-            // Mis. dijalankan dari latar belakang tanpa izin: tetap tampilkan progres, tanpa jaminan jalan terus.
+            // Mis. dijalankan dari latar belakang tanpa izin
             serviceActive = false
             if (canNotify()) {
                 fallbackShown = true
@@ -229,7 +218,7 @@ class DownloadNotifier(
         }
     }
 
-    /** Dipanggil [DownloadService.onDestroy]; cek ulang kalau ada unduhan baru yang masuk saat service berhenti. */
+    /** Dipanggil [DownloadService.onDestroy] */
     internal fun onServiceStopped() {
         serviceActive = false
         scope.launch { render() }
@@ -262,7 +251,7 @@ class DownloadNotifier(
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Notifikasi progres (juga dipakai sebagai notifikasi foreground service). */
+    /** Notifikasi progres */
     internal fun buildSummary(s: DownloadSummary?): Notification {
         val b = NotificationCompat.Builder(app, CHANNEL_PROGRESS)
             .setSmallIcon(R.drawable.ic_notif_download)
@@ -343,7 +332,7 @@ class DownloadNotifier(
         )
     }
 
-    /** Ulangi unduhan yang gagal untuk satu unit ("c_<kunci paket>" atau "s_<videoId>"). */
+    /** Ulangi unduhan yang gagal untuk satu unit */
     internal fun retry(key: String) {
         when {
             key.startsWith("c_") -> downloads.retryCollection(key.removePrefix("c_"))
@@ -368,10 +357,7 @@ class DownloadNotifier(
     }
 }
 
-/**
- * Foreground service (tipe dataSync) yang menjaga unduhan tetap hidup. Nyala selama ada unduhan, berhenti
- * sendiri begitu antrean kosong. Notifikasinya = ringkasan progres dari [DownloadNotifier].
- */
+/** Foreground service yang menjaga unduhan tetap hidup */
 class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
@@ -403,7 +389,7 @@ class DownloadService : Service() {
         return START_NOT_STICKY
     }
 
-    /** Android 15+: batas waktu foreground service dataSync; berhenti dengan rapi, sisa dilanjutkan saat app dibuka. */
+    /** Android 15+: batas waktu foreground service dataSync */
     override fun onTimeout(startId: Int, fgsType: Int) {
         stopSelf()
     }
@@ -415,7 +401,7 @@ class DownloadService : Service() {
     }
 }
 
-/** Tombol di notifikasi unduhan: "Ulangi unduhan" (gagal) dan "Batalkan" (progres). */
+/** Tombol di notifikasi unduhan: "Ulangi unduhan" dan "Batalkan" */
 class DownloadActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val notifier = (context.applicationContext as OlyunoApp).container.downloadNotifier

@@ -1,3 +1,4 @@
+// #Playlist
 package app.tunes.data
 
 import android.content.Context
@@ -5,11 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Tautan playlist lokal -> playlist di akun YouTube Music (id lokal -> id playlist YouTube Music).
- * Ada = playlist itu sudah pernah dikirim ke akun, jadi "Tambahkan" berikutnya cukup menambah lagu yang belum ada
- * dan tidak membuat playlist kembar. Disimpan terpisah dari database Room (tanpa migrasi) dan dikosongkan saat keluar akun.
- */
+/** Tautan playlist lokal -> playlist di akun YouTube Music */
 class PlaylistLinkStore(context: Context) {
     private val prefs = context.getSharedPreferences("playlist_links", Context.MODE_PRIVATE)
 

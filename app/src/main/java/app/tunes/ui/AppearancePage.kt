@@ -1,3 +1,4 @@
+// #Pengaturan
 package app.tunes.ui
 
 import kotlin.math.roundToInt
@@ -61,10 +62,7 @@ import app.tunes.data.UiStyle
 import app.tunes.player.PlayerState
 import app.tunes.i18n.t
 
-/**
- * Halaman Tampilan: teks "Tampilan aplikasi" di paling atas, lalu tombol "Warna tampilan" (gaya sama dengan
- * tombol "Pilih bahasa" di layar lirik) yang membuka bottom sheet pilihan warna.
- */
+/** Halaman Tampilan: teks "Tampilan aplikasi" di paling atas */
 @Composable
 fun AppearancePage(
     vm: MainViewModel,
@@ -113,7 +111,7 @@ fun AppearancePage(
                     onClick = onOpenStyle,
                 ) { ValueText(activePreset?.let { t(it.label) } ?: t("Kustom")) }
                 MenuDivider()
-                // Ikon aplikasi: state Compose, jadi nilai di kanan ikut berubah begitu ikon dipilih di sheet (ikon launcher berganti saat sheet ditutup).
+                // Ikon aplikasi: state Compose
                 MenuRow(
                     leading = { MenuBadge(Icons.Rounded.Smartphone) },
                     label = t("Ikon aplikasi"),
@@ -133,7 +131,7 @@ fun AppearancePage(
                     onClick = { if (batterySaver) TopMessages.show(t("Matikan Penghemat baterai.")) else showStyleSheet = true },
                 ) { ValueText(t(style.label)) }
                 MenuDivider()
-                // Animasi smooth [toggle]: mati = bilah navigasi & pemutar mini tidak beranimasi / mengecil.
+                // Animasi smooth [toggle]: mati = bilah navigasi & pemutar mini tidak beranimasi / mengecil
                 MenuRow(
                     leading = { MenuBadge(Icons.Rounded.GraphicEq) },
                     label = t("Animasi smooth"),
@@ -144,7 +142,7 @@ fun AppearancePage(
                 MenuDivider()
                 MenuItem(Icons.Rounded.Palette, t("Tema"), onOpenTheme)
                 MenuDivider()
-                // Refresh rate tinggi [toggle]: nyala = layar dikunci di refresh rate maksimum HP.
+                // Refresh rate tinggi [toggle]
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.Speed) },
                     label = t("Refresh rate tinggi"),
@@ -161,7 +159,7 @@ fun AppearancePage(
                 )
             }
 
-            // Bagian terpisah (ada jarak) untuk tampilan layar pemutar lagu.
+            // Bagian terpisah untuk tampilan layar pemutar lagu
             Spacer(Modifier.height(8.dp))
             SectionTitle(t("Tampilan player"))
             MenuGroup {
@@ -173,7 +171,7 @@ fun AppearancePage(
                     onChange = { on -> if (batterySaver) TopMessages.show(t("Matikan Penghemat baterai.")) else vm.setBgThumbnail(on) },
                 )
                 MenuDivider()
-                // Warna background thumbnail: hanya bisa dipakai saat Background thumbnail mati (abu-abu + toast kalau nyala).
+                // Warna background thumbnail
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.FormatColorFill) },
                     label = t("Warna background thumbnail"),
@@ -207,11 +205,11 @@ fun AppearancePage(
                 }
             }
 
-            // Bagian terpisah (ada jarak) untuk tampilan halaman lirik di layar pemutar.
+            // Bagian terpisah untuk tampilan halaman lirik di layar pemutar
             Spacer(Modifier.height(8.dp))
             SectionTitle(t("Tampilan lirik"))
             MenuGroup {
-                // Background tampilan lirik [toggle]: nyala = latar thumbnail; mati = panel warna di sekitar teks lirik.
+                // Background tampilan lirik [toggle]
                 MenuRow(
                     leading = { MenuBadge(LyricsBubbleIcon) },
                     label = t("Background tampilan lirik"),
@@ -219,7 +217,7 @@ fun AppearancePage(
                     onChange = vm::setLyricsBg,
                 )
                 MenuDivider()
-                // Kustom warna tampilan lirik >: hanya bisa dipakai saat toggle di atas mati (abu-abu + toast kalau nyala).
+                // Kustom warna tampilan lirik >
                 MenuRow(
                     leading = { MenuBadge(Icons.Rounded.FormatColorFill) },
                     label = t("Kustom warna tampilan lirik"),
@@ -252,11 +250,11 @@ fun AppearancePage(
                 }
             }
 
-            // Bagian terpisah (ada jarak) untuk hemat baterai.
+            // Bagian terpisah (ada jarak) untuk hemat baterai
             Spacer(Modifier.height(8.dp))
             SectionTitle(t("Baterai"))
             MenuGroup {
-                // Penghemat baterai [toggle]: nyala harus lewat modal peringatan; mati langsung mengembalikan ke bawaan.
+                // Penghemat baterai [toggle]
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.BatterySaver) },
                     label = t("Penghemat baterai"),
@@ -318,10 +316,7 @@ fun AppearancePage(
     }
 }
 
-/**
- * Modal "Warna tampilan" (gaya sama dengan modal "Warna Dynamic Island"): Ikuti sistem (bawaan), Putih, Hitam.
- * Pilihan Kustom dihapus; mode Kustom hanya dipakai internal oleh Gaya UI yang punya warna sendiri.
- */
+/** Modal "Warna tampilan": Ikuti sistem, Putih, Hitam */
 @Composable
 private fun ColorModeDialog(
     mode: ColorMode,
@@ -339,7 +334,7 @@ private fun ColorModeDialog(
     }
 }
 
-/** Satu pilihan di dalam modal: label, deskripsi kecil di bawahnya (kalau ada), dan tombol radio di kanan. */
+/** Satu pilihan di dalam modal */
 @Composable
 internal fun DialogChoiceRow(
     label: String,
@@ -373,7 +368,7 @@ private val Presets = listOf(
     0xFF1F2A44, 0xFF2E1F3D, 0xFF1F3D2E, 0xFF3D1F24, 0xFFFFF4E0, 0xFFE3F2FD, 0xFFFCE4EC,
 ).map { it.toInt() }
 
-/** Pemilih warna: pratinjau, warna siap pakai, dan slider Rona / Kejenuhan / Kecerahan. */
+/** Pemilih warna: pratinjau, warna siap pakai */
 @Composable
 internal fun CustomColorPicker(
     argb: Int,
@@ -400,7 +395,7 @@ internal fun CustomColorPicker(
             )
             Spacer(Modifier.height(10.dp))
         }
-        // Warna siap pakai: 40dp (lebih mudah diketuk), tersebar rata selebar sheet; yang aktif diberi cincin aksen.
+        // Warna siap pakai: 40dp, tersebar rata selebar sheet
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             val current = Color.hsv(h, s, v).toArgb()
             presets.forEach { c ->
@@ -470,20 +465,15 @@ private fun PickerSlider(
     }
 }
 
-/** Warna siap pakai untuk latar layar pemutar: cukup gelap supaya teks putih tetap terbaca. */
+/** Warna siap pakai untuk latar layar pemutar */
 private val PlayerBgPresets = listOf(
     0xFF5B3FA6, 0xFF1F4E79, 0xFF0F6B5C, 0xFF8A2A2A, 0xFFB35A1F, 0xFFA23A6B, 0xFF2B2B2F,
 ).map { it.toInt() }
 
-/** Kecerahan tertinggi yang diizinkan untuk latar pemutar (di atas ini teks putih sulit dibaca). */
+/** Kecerahan tertinggi yang diizinkan untuk latar pemutar */
 private const val PlayerBgMaxValue = 0.7f
 
-/**
- * Modal pemilih warna kustom yang dipakai bersama oleh "Warna background thumbnail" dan "Warna tampilan lirik":
- * pratinjau di atas, lalu warna siap pakai dan slider Rona / Kejenuhan / Kecerahan. "Atur ulang" mengembalikan
- * Di bagian bawah ada baris "Otomatis" dengan toggle: nyala = warna dari cover lagu (pemilih warna disembunyikan),
- * mati = warna kustom. [onReset] (opsional) menambah tombol "Atur ulang"; "Selesai" menutup modal.
- */
+/** Modal pemilih warna kustom yang dipakai bersama oleh "Warna background thumbnail" dan "Warna tampilan lirik" */
 @Composable
 private fun ColorCustomDialog(
     title: String,
@@ -553,10 +543,7 @@ private fun ColorCustomDialog(
     }
 }
 
-/**
- * Pratinjau "Otomatis dari cover lagu": kartu polos mengikuti tema, berisi kotak sampul kecil lalu teks.
- * Tanpa gradasi dan tanpa animasi.
- */
+/** Pratinjau "Otomatis dari cover lagu" */
 @Composable
 private fun AutoCoverPreview() {
     val scheme = MaterialTheme.colorScheme
@@ -590,7 +577,7 @@ private fun AutoCoverPreview() {
     }
 }
 
-/** Modal "Warna background thumbnail" (warna latar layar pemutar). */
+/** Modal "Warna background thumbnail" */
 @Composable
 private fun PlayerBgDialog(
     color: Int?,
@@ -610,7 +597,7 @@ private fun PlayerBgDialog(
     )
 }
 
-/** Modal "Gaya tampilan" (gaya sama dengan modal "Warna Dynamic Island"): Biasa atau Kaca, dengan deskripsi dan radio. */
+/** Modal "Gaya tampilan": Biasa atau Kaca, dengan deskripsi dan radio */
 @Composable
 private fun StyleDialog(
     current: UiStyle,
@@ -632,27 +619,23 @@ private fun StyleDialog(
     }
 }
 
-/** Dua warna dianggap sama kalau tiap kanal RGB selisih paling banyak 2 (hasil bolak-balik HSV bisa bergeser 1). */
+/** Dua warna dianggap sama kalau tiap kanal RGB selisih paling banyak 2 */
 private fun isNear(a: Int, b: Int): Boolean =
     listOf(16, 8, 0).all { shift -> kotlin.math.abs(((a shr shift) and 0xFF) - ((b shr shift) and 0xFF)) <= 2 }
 
-/** Nilai pilihan di sisi kanan baris (mis. "Kaca"). */
+/** Nilai pilihan di sisi kanan baris (mis. "Kaca") */
 @Composable
 internal fun ValueText(text: String) {
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
 }
 
-/** Warna siap pakai di pemilih kustom panel lirik: cukup gelap supaya teks putih tetap terbaca. */
+/** Warna siap pakai di pemilih kustom panel lirik */
 private val LyricsPresets = listOf(0, 3, 5, 8, 10, 12, 14).map { LyricsPanelPresets[it] }
 
-/** Kecerahan tertinggi untuk panel lirik (di atas ini teks putih sulit dibaca). */
+/** Kecerahan tertinggi untuk panel lirik */
 private const val LyricsPanelMaxValue = 0.7f
 
-/**
- * Modal "Warna tampilan lirik" (sama dengan modal "Warna background thumbnail"): pratinjau + pemilih warna.
- * Menggeser slider atau memilih warna otomatis menjadikan warna Kustom; "Atur ulang" mengembalikan ke Otomatis
- * (sesuai cover lagu) dan warna kustom ke bawaan.
- */
+/** Modal "Warna tampilan lirik": pratinjau + pemilih warna */
 @Composable
 private fun LyricsColorDialog(
     custom: Boolean,
@@ -685,10 +668,7 @@ private fun LyricsColorDialog(
     )
 }
 
-/**
- * Modal peringatan sebelum Penghemat baterai dinyalakan: daftar fitur yang dimatikan beserta dampaknya,
- * lalu tombol Batal dan Oke. Tanpa ikon.
- */
+/** Modal peringatan sebelum Penghemat baterai dinyalakan */
 @Composable
 private fun BatterySaverDialog(
     onConfirm: () -> Unit,
@@ -699,7 +679,6 @@ private fun BatterySaverDialog(
         t("Animasi smooth") to t("Bilah navigasi dan pemutar mini tidak lagi beranimasi."),
         t("Gaya tampilan Kaca") to t("Diganti Biasa: tanpa efek blur dan transparan."),
         t("Background thumbnail") to t("Latar pemutar memakai gradien warna, bukan sampul yang diburamkan."),
-        t("Loading skeleton") to t("Dimatikan: kerangka saat memuat tampil diam."),
     )
     IosDialog(
         onDismiss = onDismiss,

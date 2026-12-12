@@ -1,3 +1,4 @@
+// #Poster
 package app.tunes.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,7 +53,7 @@ private fun PosterSliderRow(label: String, value: Float, range: ClosedFloatingPo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(104.dp))
-        // r218: CleanSlider (garis bersih, sama dengan Ekualiser); center != null = isian mulai dari titik tengah (Rotasi, Miring).
+        // CleanSlider; center != null = isian mulai dari titik tengah
         CleanSlider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, center = center, valueLabel = { "${it.roundToInt()}" }, modifier = Modifier.weight(1f))
         Text(
             "${value.roundToInt()}",
@@ -80,7 +81,7 @@ private fun PosterSwitchRow(label: String, checked: Boolean, onChange: (Boolean)
     }
 }
 
-/** Tab Kartu: pilih kartu, mode geser, gaya, warna, ukuran/rotasi/miring/sudut, toggle tampilan, aksi. */
+/** Tab Kartu: pilih kartu, mode geser, gaya, warna, ukuran/rotasi/miring/sudut, toggle tampilan, aksi */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PosterTabCard(state: PosterState) {
@@ -138,8 +139,6 @@ internal fun PosterTabCard(state: PosterState) {
     PosterSwitchRow(t("Progress dan waktu"), c.showProgress) { c.showProgress = it }
     PosterSwitchRow(t("Tombol kontrol"), c.showControls) { c.showControls = it }
     PosterSwitchRow(t("Ikon hati"), c.showHeart) { c.showHeart = it }
-    PosterSwitchRow(t("Kilau dan titik terang"), c.shine) { c.shine = it }
-    PosterSwitchRow(t("Cahaya menyapu"), c.light) { c.light = it }
     PosterSwitchRow(t("Kartu naik turun"), c.bob) { c.bob = it }
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -147,8 +146,8 @@ internal fun PosterTabCard(state: PosterState) {
         PosterChip(t("Gaya ke semua"), false) {
             state.cards.forEach { x ->
                 x.style = c.style; x.opacity = c.opacity; x.color = c.color; x.corner = c.corner
-                x.showProgress = c.showProgress; x.showControls = c.showControls; x.showHeart = c.showHeart; x.shine = c.shine; x.bob = c.bob
-                x.light = c.light; x.shadowAmt = c.shadowAmt
+                x.showProgress = c.showProgress; x.showControls = c.showControls; x.showHeart = c.showHeart; x.bob = c.bob
+                x.shadowAmt = c.shadowAmt
             }
             SystemToast.show(appliedMsg)
         }

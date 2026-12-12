@@ -1,3 +1,4 @@
+// #Unduhan
 package app.tunes.player
 
 import android.content.Context
@@ -23,13 +24,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * Unduh otomatis lagu Favorit supaya bisa diputar offline. Dibuat ringan: bawaan MATI, hanya jalan saat
- * aplikasi hidup (tanpa layanan latar / WorkManager), hanya di jaringan tak berkuota (Wi-Fi), tidak saat baterai
- * rendah (<30% dan tidak mengisi) atau Penghemat daya aktif, tidak saat ruang kosong kurang dari 1,5 GB, dan
- * tidak saat Hemat data nyala. Hanya 2 lagu sekaligus, menunggu unduhan lain (buatan pengguna) selesai dulu.
- * Yang diperhatikan hanya [limit] Favorit terbaru; lagu yang gagal tidak diulang terus-menerus.
- */
+/** Unduh otomatis lagu Favorit supaya bisa diputar offline */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class AutoDownloader(
     private val context: Context,

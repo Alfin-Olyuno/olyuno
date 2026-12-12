@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.data
 
 import android.content.Context
@@ -8,16 +9,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Pilihan kualitas audio, dipakai untuk "Kualitas audio di Wi-Fi" (jaringan tak berkuota) dan
- * "Kualitas audio di Data" (data seluler/jaringan berkuota), masing-masing punya pilihan sendiri.
- * Semua pilihan adalah audio lossy dari YouTube (AAC/Opus), bukan MP3/FLAC.
- * [High] = bitrate tertinggi yang tersedia (hingga ~256 kbps AAC / ~160 kbps Opus); [Standard] = ~128 kbps;
- * [Saver] = bitrate terendah.
- */
+/** Pilihan kualitas audio, dipakai untuk "Kualitas audio di Wi-Fi" dan "Kualitas audio di Data", masing-masing punya pilihan sendiri */
 enum class WifiQuality { High, Standard, Saver }
 
-/** Pengaturan pemutaran: Putar otomatis (lanjut ke lagu serupa saat antrean streaming habis). */
+/** Pengaturan pemutaran: Putar otomatis */
 class PlaybackPrefsStore(context: Context) {
     private val prefs = context.getSharedPreferences("playback_prefs", Context.MODE_PRIVATE)
 
@@ -29,7 +24,7 @@ class PlaybackPrefsStore(context: Context) {
         _autoplay.value = on
     }
 
-    /** Kualitas audio di Data (data seluler/jaringan berkuota). Bawaan Standar. */
+    /** Kualitas audio di Data (data seluler/jaringan berkuota) */
     private val _dataQuality = MutableStateFlow(
         runCatching { WifiQuality.valueOf(prefs.getString(DATA_QUALITY, null) ?: "") }.getOrDefault(WifiQuality.Standard),
     )
@@ -40,7 +35,7 @@ class PlaybackPrefsStore(context: Context) {
         _dataQuality.value = q
     }
 
-    /** Kualitas audio di Wi-Fi. Bawaan Tinggi. */
+    /** Kualitas audio di Wi-Fi */
     private val _wifiQuality = MutableStateFlow(
         runCatching { WifiQuality.valueOf(prefs.getString(WIFI_QUALITY, null) ?: "") }.getOrDefault(WifiQuality.High),
     )
@@ -51,7 +46,7 @@ class PlaybackPrefsStore(context: Context) {
         _wifiQuality.value = q
     }
 
-    /** Lanjut sendiri saat headset (Bluetooth / kabel) tersambung lagi setelah musik terhenti karena terputus. Bawaan nyala. */
+    /** Lanjut sendiri saat headset tersambung lagi setelah musik terhenti karena terputus */
     private val _resumeOnHeadset = MutableStateFlow(prefs.getBoolean(RESUME_ON_HEADSET, true))
     val resumeOnHeadset: StateFlow<Boolean> = _resumeOnHeadset.asStateFlow()
 
@@ -60,7 +55,7 @@ class PlaybackPrefsStore(context: Context) {
         _resumeOnHeadset.value = on
     }
 
-    /** Lewati bagian hening: bawaan mati. */
+    /** Lewati bagian hening: bawaan mati */
     private val _skipSilence = MutableStateFlow(prefs.getBoolean(SKIP_SILENCE, false))
     val skipSilence: StateFlow<Boolean> = _skipSilence.asStateFlow()
 
@@ -69,7 +64,7 @@ class PlaybackPrefsStore(context: Context) {
         _skipSilence.value = on
     }
 
-    /** Normalisasi volume: bawaan nyala (hanya menurunkan lagu yang terlalu keras, tidak pernah menaikkan). */
+    /** Normalisasi volume: bawaan nyala */
     private val _normalize = MutableStateFlow(prefs.getBoolean(NORMALIZE, true))
     val normalize: StateFlow<Boolean> = _normalize.asStateFlow()
 
@@ -78,10 +73,7 @@ class PlaybackPrefsStore(context: Context) {
         _normalize.value = on
     }
 
-    /**
-     * Hemat data: kualitas audio dikunci Rendah, Putar otomatis berhenti, terjemahan lirik mati, dan unduhan
-     * hanya lewat Wi-Fi. Pilihan pengguna di pengaturan lain tidak diubah, jadi kembali begitu dimatikan.
-     */
+    /** Hemat data: kualitas audio dikunci Rendah, Putar otomatis berhenti, terjemahan lirik mati */
     private val _dataSaver = MutableStateFlow(prefs.getBoolean(DATA_SAVER, false))
     val dataSaver: StateFlow<Boolean> = _dataSaver.asStateFlow()
 
@@ -90,7 +82,7 @@ class PlaybackPrefsStore(context: Context) {
         _dataSaver.value = on
     }
 
-    /** Pudar antar lagu: lagu memudar di ujung dan lagu berikutnya naik perlahan. Bawaan mati, total 6 detik. */
+    /** Pudar antar lagu: lagu memudar di ujung dan lagu berikutnya naik perlahan */
     private val _crossfade = MutableStateFlow(prefs.getBoolean(CROSSFADE, false))
     val crossfade: StateFlow<Boolean> = _crossfade.asStateFlow()
 
@@ -99,7 +91,7 @@ class PlaybackPrefsStore(context: Context) {
         _crossfade.value = on
     }
 
-    /** Lama total transisi (detik): separuh untuk memudar keluar, separuh untuk naik. */
+    /** Lama total transisi: separuh untuk memudar keluar, separuh untuk naik */
     private val _crossfadeSec = MutableStateFlow(prefs.getInt(CROSSFADE_SEC, 6).coerceIn(MIN_CROSSFADE, MAX_CROSSFADE))
     val crossfadeSec: StateFlow<Int> = _crossfadeSec.asStateFlow()
 
@@ -109,7 +101,7 @@ class PlaybackPrefsStore(context: Context) {
         _crossfadeSec.value = x
     }
 
-    /** Crossfade juga berlaku saat skip manual ke lagu berikutnya. Bawaan mati. */
+    /** Crossfade juga berlaku saat skip manual ke lagu berikutnya */
     private val _crossfadeSkip = MutableStateFlow(prefs.getBoolean(CROSSFADE_SKIP, false))
     val crossfadeSkip: StateFlow<Boolean> = _crossfadeSkip.asStateFlow()
 
@@ -118,7 +110,7 @@ class PlaybackPrefsStore(context: Context) {
         _crossfadeSkip.value = on
     }
 
-    /** Kecepatan pemutaran (0.5x-2x), bawaan 1x. */
+    /** Kecepatan pemutaran (0.5x-2x), bawaan 1x */
     private val _speed = MutableStateFlow(prefs.getFloat(SPEED, 1f).coerceIn(MIN_SPEED, MAX_SPEED))
     val speed: StateFlow<Float> = _speed.asStateFlow()
 
@@ -128,7 +120,7 @@ class PlaybackPrefsStore(context: Context) {
         _speed.value = x
     }
 
-    /** Jaga nada: nyala = nada tetap saat kecepatan diubah; mati = nada ikut berubah. Bawaan nyala. */
+    /** Jaga nada: nyala = nada tetap saat kecepatan diubah */
     private val _keepPitch = MutableStateFlow(prefs.getBoolean(KEEP_PITCH, true))
     val keepPitch: StateFlow<Boolean> = _keepPitch.asStateFlow()
 
@@ -137,10 +129,7 @@ class PlaybackPrefsStore(context: Context) {
         _keepPitch.value = on
     }
 
-    /**
-     * Mode privat: lagu yang diputar tidak dicatat ke Riwayat/statistik, streak, dan riwayat akun.
-     * Bawaan mati. Sengaja tidak ikut cadangan: ini pilihan sesaat, bukan data pengguna.
-     */
+    /** Mode privat: lagu yang diputar tidak dicatat ke Riwayat/statistik, streak */
     private val _privateMode = MutableStateFlow(prefs.getBoolean(PRIVATE_MODE, false))
     val privateMode: StateFlow<Boolean> = _privateMode.asStateFlow()
 
@@ -149,7 +138,7 @@ class PlaybackPrefsStore(context: Context) {
         _privateMode.value = on
     }
 
-    /** Timer tidur: volume dipudarkan perlahan sebelum jeda. Bawaan nyala. */
+    /** Timer tidur: volume dipudarkan perlahan sebelum jeda */
     private val _sleepFade = MutableStateFlow(prefs.getBoolean(SLEEP_FADE, true))
     val sleepFade: StateFlow<Boolean> = _sleepFade.asStateFlow()
 
@@ -158,7 +147,7 @@ class PlaybackPrefsStore(context: Context) {
         _sleepFade.value = on
     }
 
-    /** Unduh hanya lewat Wi-Fi (atau jaringan tak berkuota), terpisah dari Hemat data. Bawaan mati. */
+    /** Unduh hanya lewat Wi-Fi, terpisah dari Hemat data */
     private val _wifiOnlyDownloads = MutableStateFlow(prefs.getBoolean(WIFI_ONLY, false))
     val wifiOnlyDownloads: StateFlow<Boolean> = _wifiOnlyDownloads.asStateFlow()
 
@@ -167,7 +156,7 @@ class PlaybackPrefsStore(context: Context) {
         _wifiOnlyDownloads.value = on
     }
 
-    /** Unduh otomatis lagu Favorit (hanya Wi-Fi, hemat baterai dan ruang; lihat AutoDownloader). Bawaan MATI. */
+    /** Unduh otomatis lagu Favorit */
     private val _autoDownloadFavorites = MutableStateFlow(prefs.getBoolean(AUTO_DL, false))
     val autoDownloadFavorites: StateFlow<Boolean> = _autoDownloadFavorites.asStateFlow()
 
@@ -176,7 +165,7 @@ class PlaybackPrefsStore(context: Context) {
         _autoDownloadFavorites.value = on
     }
 
-    /** Berapa Favorit terbaru yang diunduh otomatis (25 / 50 / 100 / 200). Bawaan 50. */
+    /** Berapa Favorit terbaru yang diunduh otomatis */
     private val _autoDownloadLimit = MutableStateFlow(
         prefs.getInt(AUTO_DL_LIMIT, 50).let { if (it in AUTO_DL_OPTIONS) it else 50 },
     )
@@ -188,7 +177,7 @@ class PlaybackPrefsStore(context: Context) {
         _autoDownloadLimit.value = v
     }
 
-    /** Lanjutkan terakhir diputar: saat aplikasi dibuka lagi, antrean dan posisi lagu kembali seperti tadi. Bawaan nyala. */
+    /** Lanjutkan terakhir diputar */
     private val _resumeLast = MutableStateFlow(prefs.getBoolean(RESUME_LAST, true))
     val resumeLast: StateFlow<Boolean> = _resumeLast.asStateFlow()
 
@@ -198,7 +187,7 @@ class PlaybackPrefsStore(context: Context) {
         if (!on) clearResume()
     }
 
-    /** Antrean terakhir + posisi, disimpan terpisah dari pengaturan di atas. */
+    /** Antrean terakhir + posisi, disimpan terpisah dari pengaturan di atas */
     class ResumeState(
         val queue: List<SongItem>,
         val index: Int,
@@ -209,10 +198,10 @@ class PlaybackPrefsStore(context: Context) {
 
     private val resumePrefs = context.getSharedPreferences("resume_state", Context.MODE_PRIVATE)
 
-    /** Simpan antrean lengkap (dipanggil saat antrean berubah). */
+    /** Simpan antrean lengkap (dipanggil saat antrean berubah) */
     fun saveResumeQueue(queue: List<SongItem>, index: Int, positionMs: Long, shuffle: Boolean, repeatMode: Int) {
         val arr = JSONArray()
-        // Batasi ukuran supaya penyimpanan tetap ringan: ambil jendela di sekitar lagu yang sedang diputar.
+        // Batasi ukuran supaya penyimpanan tetap ringan
         val from = (index - MAX_RESUME_QUEUE / 4).coerceAtLeast(0)
         val to = (from + MAX_RESUME_QUEUE).coerceAtMost(queue.size)
         for (i in from until to) {
@@ -232,7 +221,7 @@ class PlaybackPrefsStore(context: Context) {
             .apply()
     }
 
-    /** Simpan posisi saja (murah, dipanggil berkala saat memutar). */
+    /** Simpan posisi saja (murah, dipanggil berkala saat memutar) */
     fun saveResumePosition(index: Int, positionMs: Long, shuffle: Boolean, repeatMode: Int) {
         if (!resumePrefs.contains(R_QUEUE)) return
         val from = resumePrefs.getInt(R_FROM, 0)
@@ -271,8 +260,7 @@ class PlaybackPrefsStore(context: Context) {
         resumePrefs.edit().clear().apply()
     }
 
-    // Kekerasan tiap lagu (dB dari YouTube) disimpan supaya lagu unduhan/cache yang diputar tanpa
-    // mengambil stream lagi tetap ternormalisasi.
+    // Kekerasan tiap lagu disimpan supaya lagu unduhan/cache yang diputar tanpa mengambil stream lagi tetap ternormalisasi
     private val loudnessPrefs = context.getSharedPreferences("loudness_db", Context.MODE_PRIVATE)
 
     fun loudness(videoId: String): Float? =
@@ -280,7 +268,7 @@ class PlaybackPrefsStore(context: Context) {
 
     fun saveLoudness(videoId: String, db: Float) {
         val edit = loudnessPrefs.edit()
-        // Batasi ukuran: kalau sudah sangat banyak, mulai dari awal (nilainya mudah didapat lagi).
+        // Batasi ukuran: kalau sudah sangat banyak, mulai dari awal
         if (loudnessPrefs.all.size > MAX_LOUDNESS_ENTRIES) edit.clear()
         edit.putFloat(videoId, db).apply()
     }

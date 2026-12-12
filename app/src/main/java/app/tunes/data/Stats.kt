@@ -1,41 +1,38 @@
+// #Rekap & Statistik
 package app.tunes.data
 
 import app.tunes.innertube.CollectionKind
 import app.tunes.innertube.CollectionRef
 import app.tunes.innertube.SongItem
 
-/** Lagu beserta berapa kali diputar pada periode yang dipilih. */
+/** Lagu beserta berapa kali diputar pada periode yang dipilih */
 data class StatSong(val song: SongItem, val count: Int)
 
-/** Artis beserta berapa kali lagunya diputar; [thumbnail] = sampul lagu terbarunya. */
+/** Artis beserta berapa kali lagunya diputar */
 data class StatArtist(val name: String, val thumbnail: String?, val count: Int)
 
-/** Album atau playlist yang lagunya diputar dari halamannya; [count] = jumlah lagu yang diputar dari sana. */
+/** Album atau playlist yang lagunya diputar dari halamannya */
 data class StatCollection(val ref: CollectionRef, val thumbnail: String?, val count: Int)
 
-/** Ringkasan satu periode untuk halaman Statistik. */
+/** Ringkasan satu periode untuk halaman Statistik */
 data class Stats(
     val total: Int,
     val songs: List<StatSong>,
     val artists: List<StatArtist>,
     val albums: List<StatCollection>,
     val playlists: List<StatCollection>,
-    /** Perkiraan total waktu dengar (detik): jumlah durasi lagu tiap putaran. */
+    /** Perkiraan total waktu dengar: jumlah durasi lagu tiap putaran */
     val totalSec: Long = 0L,
-    /** Jumlah lagu berbeda yang diputar. */
+    /** Jumlah lagu berbeda yang diputar */
     val uniqueSongs: Int = 0,
-    /** Jumlah hari (menurut zona waktu perangkat) yang ada putarannya. */
+    /** Jumlah hari yang ada putarannya */
     val activeDays: Int = 0,
 )
 
-/** Pemisah beberapa artis dalam satu lagu ("A, B" atau "A & B"). */
+/** Pemisah beberapa artis dalam satu lagu ("A, B" atau "A & B") */
 private val ARTIST_SPLIT = Regex("\\s*(?:,|&)\\s*")
 
-/**
- * Hitung statistik dari log pemutaran ([PlayRow], terbaru di depan). Satu putaran dihitung sekali untuk lagunya
- * dan sekali untuk tiap artisnya; album / playlist hanya dihitung bila lagu diputar dari halaman koleksinya.
- * Tiap daftar diurutkan dari yang paling sering diputar (seri: yang terbaru dulu) dan dipotong sampai [limit].
- */
+/** Hitung statistik dari log pemutaran */
 fun List<PlayRow>.toStats(limit: Int = 10): Stats {
     val songCount = HashMap<String, Int>()
     val songRow = HashMap<String, PlayRow>()

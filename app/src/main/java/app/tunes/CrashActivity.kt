@@ -1,3 +1,4 @@
+// #Aplikasi
 package app.tunes
 
 import android.content.Intent
@@ -17,7 +18,7 @@ import androidx.compose.ui.graphics.Color
 import app.tunes.ui.EmptyKind
 import app.tunes.ui.EmptyState
 
-/** Halaman setelah aplikasi berhenti tiba-tiba. Jalan di proses terpisah, jadi tidak memakai AppContainer. */
+/** Halaman setelah aplikasi berhenti tiba-tiba */
 class CrashActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

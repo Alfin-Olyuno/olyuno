@@ -1,3 +1,4 @@
+// #Lirik
 package app.tunes.ui
 
 import androidx.compose.animation.animateContentSize
@@ -40,10 +41,7 @@ import app.tunes.lyrics.LyricsKind
 import app.tunes.lyrics.LyricsSource
 import app.tunes.i18n.t
 
-/**
- * Sheet pendek untuk memilih layanan lirik. Awalnya hanya "Otomatis" + "Lainnya ›"; setelah "Lainnya"
- * diketuk, sheet melebar secukupnya dan menampilkan LRCLIB, Better Lyrics, Lyrics Plus, dan BiniLyrics.
- */
+/** Sheet pendek untuk memilih layanan lirik */
 @Composable
 fun LyricsSourceSheet(
     current: LyricsSource,
@@ -68,10 +66,7 @@ fun LyricsSourceSheet(
     )
 }
 
-/**
- * Deskripsi per layanan untuk lagu ini; Otomatis tetap "Pemilihan lirik yang cocok".
- * Belum / gagal dicek (mis. tanpa jaringan) = "Lirik tersedia".
- */
+/** Deskripsi per layanan untuk lagu ini */
 private fun sourceDescription(source: LyricsSource, availability: Map<LyricsSource, LyricsKind>): String =
     t(
         if (source == LyricsSource.Auto) source.description else when (availability[source]) {
@@ -83,7 +78,7 @@ private fun sourceDescription(source: LyricsSource, availability: Map<LyricsSour
         },
     )
 
-/** Handle sheet yang dipakai semua sheet di layar lirik (putih transparan di atas latar gelap). */
+/** Handle sheet yang dipakai semua sheet di layar lirik */
 @Composable
 internal fun LyricsSheetHandle() {
     Box(

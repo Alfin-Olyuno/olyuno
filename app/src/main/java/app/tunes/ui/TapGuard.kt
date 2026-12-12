@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import android.os.SystemClock
@@ -13,14 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 
-/**
- * Guard ketukan untuk sheet khas Olyuno yang bisa digulir (r221). Satu sentuhan TIDAK dihitung sebagai ketukan kalau:
- *  - menyentuh saat isi masih meluncur (sentuhan untuk menghentikan gulir), atau dalam [TAP_GUARD_MS] setelah gulir berhenti;
- *  - memakai lebih dari satu jari.
- * Geser melewati ambang sentuh sudah ditolak oleh clickable sendiri. Keputusan dibuat saat jari turun dan berlaku sampai
- * sentuhan berikutnya. Dipasang lewat [tapGuard] di area gulir + [LocalTapGuard]; [softClickable] membacanya,
- * jadi semua chip dan tombol di dalam area itu ikut terjaga. Di luar area gulir (mis. tombol Simpan) tidak ada guard.
- */
+/** Guard ketukan untuk sheet khas Olyuno yang bisa digulir */
 class TapGuard {
     @Volatile var blocked = false
     @Volatile var lastScrollEnd = 0L
@@ -34,7 +28,7 @@ val LocalTapGuard = staticCompositionLocalOf<TapGuard?> { null }
 fun Modifier.tapGuard(scroll: ScrollState, guard: TapGuard): Modifier =
     tapGuardBy(scroll, guard) { scroll.isScrollInProgress }
 
-/** r222: versi untuk daftar malas (LazyColumn), mis. sheet Cari lirik. */
+/** Versi untuk daftar malas (LazyColumn), mis. sheet Cari lirik */
 @Composable
 fun Modifier.tapGuard(list: LazyListState, guard: TapGuard): Modifier =
     tapGuardBy(list, guard) { list.isScrollInProgress }

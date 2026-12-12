@@ -1,3 +1,4 @@
+// #Olyuno AI
 package app.tunes.ai
 
 import kotlinx.coroutines.CancellationException
@@ -22,7 +23,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
-/** Hasil Olyuno AI satu lagu. [background] null = AI tidak cukup yakin soal latar belakang. */
+/** Hasil Olyuno AI satu lagu */
 data class LyricsAnalysis(
     val summary: String,
     val themes: List<String>,
@@ -55,10 +56,10 @@ data class LyricsAnalysis(
     }
 }
 
-/** Jenis kegagalan, dipakai UI untuk memilih pesan dan tombol yang pas. */
+/** Jenis kegagalan, dipakai UI untuk memilih pesan dan tombol yang pas */
 enum class AiErrorKind { NoKey, BadKey, ModelNotFound, Quota, Network, Blocked, Server, Parse }
 
-/** [retryAfterMs] = isi header Retry-After dari server (kalau ada), dipakai untuk menunda retry kuota. */
+/** [retryAfterMs] = isi header Retry-After dari server, dipakai untuk menunda retry kuota */
 class AiException(val kind: AiErrorKind, message: String? = null, val retryAfterMs: Long? = null) : Exception(message)
 
 class LyricsAnalyzer(cacheDir: File) {
@@ -83,7 +84,7 @@ class LyricsAnalyzer(cacheDir: File) {
         runCatching { cacheFile(videoId, lang, modelId).delete() }
     }
 
-    /** Analisis satu lagu. [lyrics] boleh null (lirik tidak ditemukan): AI diminta lebih hati-hati. */
+    /** Analisis satu lagu */
     suspend fun analyze(
         deviceId: String,
         modelId: String,
@@ -131,10 +132,7 @@ class LyricsAnalyzer(cacheDir: File) {
         analysis
     }
 
-    /**
-     * Tanya lanjutan. [history] = pasangan (dariPengguna, teks) setelah ringkasan awal; jawaban berupa teks biasa.
-     * Konteks yang dikirim ringkas (judul, artis, ringkasan, tema) supaya hemat token.
-     */
+    /** Tanya lanjutan */
     suspend fun ask(
         deviceId: String,
         modelId: String,
@@ -160,7 +158,7 @@ class LyricsAnalyzer(cacheDir: File) {
         withRetry { call(deviceId, modelId, body).trim() }
     }
 
-    /** Satu permintaan teks biasa ke Gemini lewat ai-proxy, tanpa ulangan (dipakai terjemahan lirik). */
+    /** Satu permintaan teks biasa ke Gemini lewat ai-proxy, tanpa ulangan */
     suspend fun generate(deviceId: String, modelId: String, system: String, user: String): String =
         withContext(Dispatchers.IO) {
             if (deviceId.isBlank()) throw AiException(AiErrorKind.NoKey)
@@ -170,10 +168,7 @@ class LyricsAnalyzer(cacheDir: File) {
             call(deviceId, modelId, body)
         }
 
-    /**
-     * Obrolan bebas tentang musik (lagu, artis, makna lirik, rekomendasi). [history] = pasangan (dariPengguna, teks)
-     * sebelum [question]; jawaban berupa teks biasa dengan format markdown ringan.
-     */
+    /** Obrolan bebas tentang musik */
     suspend fun chat(
         deviceId: String,
         modelId: String,
@@ -194,16 +189,7 @@ class LyricsAnalyzer(cacheDir: File) {
         withRetry { call(deviceId, modelId, body).trim() }
     }
 
-    /**
-     * Seperti [chat], tapi jawaban dialirkan (streaming): [onText] dipanggil berulang dengan SELURUH teks yang sudah
-     * diterima sejauh ini (bukan hanya potongan baru), dari thread IO. Mengembalikan teks akhir.
-     *
-     * Kalau [tools] diberikan, Olyuno AI boleh memanggil alat (cari lagu / lirik / artis / album / playlist) di tengah
-     * jawaban: [onStatus] menerima nama kegiatan yang sedang berjalan (null = selesai) dan [onReset] dipanggil kalau
-     * teks yang sudah sempat tampil harus dibuang karena AI ternyata memanggil alat. Kalau jalur alat gagal sebelum ada
-     * teks yang tampil (mis. server menolak alat), jawaban diulang tanpa alat supaya obrolan tetap jalan.
-     * Gangguan sementara dicoba ulang sekali, hanya kalau belum ada teks yang sempat diterima.
-     */
+    /** Seperti [chat], tapi jawaban dialirkan */
     suspend fun chatStream(
         deviceId: String,
         modelId: String,
@@ -219,7 +205,7 @@ class LyricsAnalyzer(cacheDir: File) {
         var received = false
         if (tools != null) {
             try {
-                // Server/Parse tidak diulang di sini: jalur tanpa alat di bawah sudah jadi percobaan ulangnya.
+                // Server/Parse tidak diulang di sini
                 return@withContext withRetry(kinds = setOf(AiErrorKind.Network, AiErrorKind.Quota), canRetry = { !received }) {
                     agent(deviceId, modelId, chatContents(history, question), lang, tools, onStatus, onReset) {
                         received = true
@@ -228,7 +214,7 @@ class LyricsAnalyzer(cacheDir: File) {
                 }
             } catch (e: AiException) {
                 onStatus(null)
-                // Hanya gangguan server / keluaran rusak yang diulang tanpa alat; kunci, kuota, jaringan, dll. langsung dilaporkan.
+                // Hanya gangguan server / keluaran rusak yang diulang tanpa alat
                 if (received || e.kind !in RETRYABLE) throw e
             }
         }
@@ -242,13 +228,7 @@ class LyricsAnalyzer(cacheDir: File) {
         }
     }
 
-    /**
-     * Judul singkat untuk riwayat chat (2-5 kata, seperti judul obrolan di aplikasi AI lain), dibuat dari pesan pertama
-     * pengguna. Dipanggil dengan model Olyuno 1.0. Model obrolan kecil sering mengabaikan perintah sistem dan malah
-     * menjawab pertanyaannya, jadi perintah + contoh ditaruh di pesan pengguna (few-shot) dan keluaran yang bukan
-     * judul (kepanjangan / kalimat jawaban) ditolak, bukan dipotong. Bahasa judul mengikuti pesan (default Inggris).
-     * Mengembalikan null kalau gagal; pemanggil tetap memakai judul "Obrolan baru".
-     */
+    /** Judul singkat untuk riwayat chat, dibuat dari pesan pertama pengguna */
     suspend fun chatTitle(deviceId: String, modelId: String, question: String): String? =
         withContext(Dispatchers.IO) {
             if (deviceId.isBlank()) return@withContext null
@@ -269,10 +249,7 @@ class LyricsAnalyzer(cacheDir: File) {
             null
         }
 
-    /**
-     * Rapikan keluaran model jadi judul satu baris: tanpa awalan "Judul:", tanda kutip, markdown, atau tanda baca akhir.
-     * Null kalau hasilnya tidak mirip judul (lebih dari 6 kata atau lebih dari 40 karakter = kemungkinan besar jawaban).
-     */
+    /** Rapikan keluaran model jadi judul satu baris */
     private fun cleanTitle(raw: String): String? {
         var s = raw.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
         s = s.replace(Regex("^(judul|title)\\s*[:：-]\\s*", RegexOption.IGNORE_CASE), "")
@@ -292,10 +269,7 @@ class LyricsAnalyzer(cacheDir: File) {
         return contents
     }
 
-    /**
-     * Putaran function calling: kirim percakapan + alat; kalau AI meminta alat, jalankan (bersamaan) lalu kirim hasilnya
-     * dan ulangi, sampai AI menjawab dengan teks. Setelah [MAX_TOOL_ROUNDS] putaran alat dicabut supaya pasti ada jawaban.
-     */
+    /** Putaran function calling: kirim percakapan + alat */
     private suspend fun agent(
         deviceId: String,
         modelId: String,
@@ -323,14 +297,14 @@ class LyricsAnalyzer(cacheDir: File) {
                 if (turn.text.isBlank()) throw AiException(AiErrorKind.Parse)
                 return turn.text.trim()
             }
-            // Teks pembuka sebelum alat dipanggil tidak ikut jadi jawaban.
+            // Teks pembuka sebelum alat dipanggil tidak ikut jadi jawaban
             if (emitted) onReset()
             onStatus(tools.statusOf(turn.calls.first().name))
             contents.put(JSONObject().put("role", "model").put("parts", turn.parts))
             val results = coroutineScope {
                 turn.calls.map { c -> async { c to tools.run(c.name, c.args) } }.awaitAll()
             }
-            // Alat sudah selesai: indikator padam, jangan tampil lagi selama AI menulis jawaban.
+            // Alat sudah selesai: indikator padam, jangan tampil lagi selama AI menulis jawaban
             onStatus(null)
             val responses = JSONArray()
             for ((c, result) in results) {
@@ -348,10 +322,10 @@ class LyricsAnalyzer(cacheDir: File) {
 
     private class ToolCall(val name: String, val args: JSONObject)
 
-    /** Satu giliran model: [text] = teks jawaban, [parts] = bagian mentah (dikirim balik apa adanya saat ada alat), [calls] = alat yang diminta. */
+    /** Satu giliran model: [text] = teks jawaban, [parts] = bagian mentah, [calls] = alat yang diminta */
     private class Turn(val text: String, val parts: JSONArray, val calls: List<ToolCall>)
 
-    /** Satu permintaan streaming (SSE). Membaca baris "data: {json}" satu per satu. */
+    /** Satu permintaan streaming (SSE) */
     @OptIn(InternalCoroutinesApi::class)
     private suspend fun streamTurn(deviceId: String, modelId: String, body: JSONObject, onText: (String) -> Unit): Turn {
         val req = Request.Builder()
@@ -360,7 +334,7 @@ class LyricsAnalyzer(cacheDir: File) {
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
         val call = client.newCall(req)
-        // Batalkan koneksi saat coroutine dibatalkan (mis. pengguna membuka obrolan lain), supaya tidak menggantung.
+        // Batalkan koneksi saat coroutine dibatalkan, supaya tidak menggantung
         val handle = currentCoroutineContext()[Job]?.invokeOnCompletion(onCancelling = true) { call.cancel() }
         val acc = StringBuilder()
         val rawParts = JSONArray()
@@ -415,7 +389,7 @@ class LyricsAnalyzer(cacheDir: File) {
                 }
             }
         } catch (e: IOException) {
-            // Dibatalkan dari luar: lempar CancellationException, bukan galat jaringan.
+            // Dibatalkan dari luar: lempar CancellationException
             currentCoroutineContext().ensureActive()
             throw AiException(AiErrorKind.Network, e.message)
         } finally {
@@ -427,12 +401,12 @@ class LyricsAnalyzer(cacheDir: File) {
         return Turn(acc.toString(), rawParts, calls)
     }
 
-    /** Header Retry-After (detik) -> milidetik; null kalau tidak ada atau bukan angka. */
+    /** Header Retry-After -> milidetik; null kalau tidak ada atau bukan angka */
     private fun retryAfterMs(resp: okhttp3.Response): Long? =
         resp.header("Retry-After")?.trim()?.toLongOrNull()?.takeIf { it >= 0 }?.times(1000)
 
     private fun httpError(code: Int, msg: String, status: String = "", retryAfterMs: Long? = null): AiException = when {
-        // Status dari proxy Olyuno: Olyuno AI dimatikan admin / belum ada kunci aktif.
+        // Status dari proxy Olyuno: Olyuno AI dimatikan admin / belum ada kunci aktif
         status == "AI_DISABLED" || status == "NO_KEY" -> AiException(AiErrorKind.NoKey, msg)
         code == 404 -> AiException(AiErrorKind.ModelNotFound, msg)
         code == 429 -> AiException(AiErrorKind.Quota, msg, retryAfterMs)
@@ -442,11 +416,7 @@ class LyricsAnalyzer(cacheDir: File) {
         else -> AiException(AiErrorKind.Server, msg)
     }
 
-    /**
-     * Jalankan [block] dan ulangi otomatis kalau gagal dengan gangguan sementara (lihat [retryDelayMs]).
-     * [kinds] membatasi jenis galat yang boleh diulang (null = semua yang layak); [canRetry] dicek sebelum tiap ulangan,
-     * mis. false kalau teks jawaban sudah sempat tampil supaya tidak dobel. Pembatalan coroutine tidak pernah diulang.
-     */
+    /** Jalankan [block] dan ulangi otomatis kalau gagal dengan gangguan sementara */
     private suspend fun <T> withRetry(
         kinds: Set<AiErrorKind>? = null,
         canRetry: () -> Boolean = { true },
@@ -465,14 +435,14 @@ class LyricsAnalyzer(cacheDir: File) {
         }
     }
 
-    /** Jeda sebelum ulangan ke-([attempt]+1), atau null kalau tidak boleh diulang lagi. */
+    /** Jeda sebelum ulangan ke-([attempt]+1), atau null kalau tidak boleh diulang lagi */
     private fun retryDelayMs(e: AiException, attempt: Int): Long? = when (e.kind) {
-        // Gangguan server / JSON rusak: 2 ulangan, jeda 1 dtk lalu 2 dtk (+ jitter).
+        // Gangguan server / JSON rusak: 2 ulangan, jeda 1 dtk lalu 2 dtk
         AiErrorKind.Server, AiErrorKind.Parse ->
             if (attempt < MAX_RETRIES) (1000L shl attempt) + Random.nextLong(0, 300) else null
-        // Timeout / koneksi putus: cukup 1 ulangan, karena read timeout saja sudah 60 dtk.
+        // Timeout / koneksi putus: cukup 1 ulangan
         AiErrorKind.Network -> if (attempt < 1) 1500L else null
-        // Kuota: 1 ulangan, hanya kalau server memberi Retry-After yang pendek. Kuota habis -> tombol "Coba lagi".
+        // Kuota: 1 ulangan, hanya kalau server memberi Retry-After yang pendek
         AiErrorKind.Quota -> e.retryAfterMs?.takeIf { attempt < 1 && it <= MAX_QUOTA_WAIT_MS }
         else -> null
     }
@@ -518,7 +488,7 @@ class LyricsAnalyzer(cacheDir: File) {
         s.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
 
     private companion object {
-        /** Proxy Gemini di server Olyuno: kunci API disimpan di server, tidak pernah dikirim ke aplikasi. */
+        /** Proxy Gemini di server Olyuno */
         const val AI_BASE = "https://wiglnpjlzawejqohqqlk.supabase.co/functions/v1/ai-proxy/v1beta/models"
         const val MAX_LYRICS = 6000
         const val MAX_TITLE = 40
@@ -540,10 +510,7 @@ class LyricsAnalyzer(cacheDir: File) {
         const val MAX_TOOL_ROUNDS = 5
         const val MAX_RETRIES = 2
         const val MAX_QUOTA_WAIT_MS = 5_000L
-        /**
-         * Pengetahuan Olyuno AI tentang aplikasi Olyuno sendiri (fitur, letak menu, cara pakai). Ringkas supaya hemat token;
-         * perbarui kalau ada fitur / menu baru. Disambungkan ke SYSTEM_GENERAL (otomatis ikut SYSTEM_TOOLS) dan SYSTEM_CHAT.
-         */
+        /** Pengetahuan Olyuno AI tentang aplikasi Olyuno sendiri */
         const val APP_GUIDE =
             " TENTANG APLIKASI OLYUNO: Olyuno adalah pemutar musik Android (sumber musik: YouTube Music) buatan PINZZ. Kalau pengguna bertanya soal aplikasi ini (fitur, letak menu, cara memakai, pengaturan), jawab dari panduan ini TANPA memakai alat, singkat dan berupa langkah yang jelas, tanpa blok [[LAGU]] dan sejenisnya. Hanya sebut fitur yang ada di panduan ini; kalau yang ditanyakan tidak tercantum, katakan jujur bahwa kamu tidak melihatnya di Olyuno, jangan mengarang menu atau langkah. " +
             "Bilah bawah punya 4 tab: Beranda, Cari, Koleksi, Anda. " +
@@ -586,7 +553,7 @@ class LyricsAnalyzer(cacheDir: File) {
                 "Tulis hanya blok yang relevan, maksimal 5 item per blok, hanya yang nyata dan kamu yakin ada, urut dari yang paling dibahas. Kalau tidak ada yang dibahas, jangan tulis blok apa pun." +
             APP_GUIDE
 
-        /** SYSTEM_GENERAL + aturan memakai alat. Dipakai hanya saat alat dikirim bersama permintaan. */
+        /** SYSTEM_GENERAL + aturan memakai alat */
         const val SYSTEM_TOOLS = SYSTEM_GENERAL +
             " ALAT: kamu punya alat untuk mencari di YouTube Music dan layanan lirik; panggil sendiri, jangan minta pengguna yang mencari. " +
             "ATURAN UTAMA: setiap pertanyaan yang menyebut lagu, artis, album, playlist, atau lirik tertentu WAJIB dijawab setelah memakai alat, bukan dari ingatan. Jangan pernah menjawab langsung untuk hal itu. " +

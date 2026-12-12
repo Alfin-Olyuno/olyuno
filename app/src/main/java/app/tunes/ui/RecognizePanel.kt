@@ -1,3 +1,4 @@
+// #Pencarian
 package app.tunes.ui
 
 import android.Manifest
@@ -54,7 +55,7 @@ import app.tunes.RecognizeState
 import app.tunes.i18n.t
 import app.tunes.recognize.MatchScore
 
-/** Mode "Musik" di halaman Cari lagu: dengarkan lagu yang sedang berbunyi, tampilkan judul dan versi YouTube Music-nya. */
+/** Mode "Musik" di halaman Cari lagu */
 @Composable
 internal fun RecognizePanel(vm: MainViewModel, currentId: String?, isPlaying: Boolean = false) {
     val context = LocalContext.current
@@ -77,7 +78,7 @@ internal fun RecognizePanel(vm: MainViewModel, currentId: String?, isPlaying: Bo
         }
     }
 
-    // Mikrofon dilepas begitu halaman ditutup atau aplikasi pindah ke latar.
+    // Mikrofon dilepas begitu halaman ditutup atau aplikasi pindah ke latar
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) vm.stopRecognize() }
@@ -137,11 +138,11 @@ internal fun RecognizePanel(vm: MainViewModel, currentId: String?, isPlaying: Bo
                             Text(t("Tidak ditemukan di YouTube Music"), style = MaterialTheme.typography.bodySmall)
                         } else {
                             Spacer(Modifier.height(16.dp))
-                            // Lagu ini sedang diputar: tombol jadi Jeda lagu; kalau dijeda, Putar lagu melanjutkannya.
+                            // Lagu ini sedang diputar: tombol jadi Jeda lagu
                             val first = s.songs.first()
                             val isCurrentSong = first.videoId == currentId
                             val pausing = isCurrentSong && isPlaying
-                            // Pil seperti tombol aksi di layar kosong, dengan gerak tekan lembut (softClickable).
+                            // Pil seperti tombol aksi di layar kosong, dengan gerak tekan lembut
                             Row(
                                 Modifier
                                     .softClickable(pressedScale = 0.94f, shape = pill, onClick = { if (isCurrentSong) vm.togglePlay() else vm.playSong(first) })
@@ -169,7 +170,7 @@ internal fun RecognizePanel(vm: MainViewModel, currentId: String?, isPlaying: Bo
                         }
                     }
                 }
-                // Pasti: cukup sampul dan tombol putar. Kurang pasti: daftar kemungkinan lengkap dengan persen.
+                // Pasti: cukup sampul dan tombol putar
                 if (!sure) {
                     itemsIndexed(s.songs, key = { _, song -> "rec_${song.videoId}" }) { i, song ->
                         SongRow(
@@ -191,7 +192,7 @@ internal fun RecognizePanel(vm: MainViewModel, currentId: String?, isPlaying: Bo
             }
         }
         else -> {
-            // Level hanya dibaca di sini supaya daftar hasil tidak ikut digambar ulang.
+            // Level hanya dibaca di sini supaya daftar hasil tidak ikut digambar ulang
             val level by vm.recognizeLevel.collectAsStateWithLifecycle()
             Column(
                 Modifier.fillMaxSize().padding(bottom = LocalBottomInset.current).padding(horizontal = 32.dp),
@@ -199,7 +200,7 @@ internal fun RecognizePanel(vm: MainViewModel, currentId: String?, isPlaying: Bo
                 verticalArrangement = Arrangement.Center,
             ) {
                 MicButton(listening = listening, level = level, size = 112.dp, onClick = onMicClick)
-                // Kotak MicButton sudah punya ruang kosong ~50dp di bawah tombol untuk cincin denyut, jadi jarak teks tidak perlu besar.
+                // Kotak MicButton sudah punya ruang kosong ~50dp di bawah tombol untuk cincin denyut
                 Spacer(Modifier.height(16.dp))
                 val title = when {
                     listening -> t("Mendengarkan…")
@@ -213,13 +214,13 @@ internal fun RecognizePanel(vm: MainViewModel, currentId: String?, isPlaying: Bo
                     s == RecognizeState.NotFound -> t("Coba lagi lebih dekat ke sumber lagu.")
                     else -> null
                 }
-                // Teks ajakan dan "Mendengarkan…" dibuat besar; pesan lain (tidak dikenali, izin, gagal) ukuran biasa tapi tebal.
+                // Teks ajakan dan "Mendengarkan…" dibuat besar
                 val big = listening || (s == RecognizeState.Idle && !denied)
-                // Teks digeser 24dp ke atas lewat offset (hanya menggeser gambar) supaya lebih dekat ke tombol mikrofon.
+                // Teks digeser 24dp ke atas lewat offset supaya lebih dekat ke tombol mikrofon
                 Column(Modifier.offset(y = (-24).dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         title,
-                        // LineBreak.Heading: kalau jadi dua baris, panjangnya dibuat seimbang.
+                        // LineBreak.Heading: kalau jadi dua baris, panjangnya dibuat seimbang
                         style = if (big) MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading, fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading, fontWeight = FontWeight.Bold),
                         textAlign = TextAlign.Center,
                     )

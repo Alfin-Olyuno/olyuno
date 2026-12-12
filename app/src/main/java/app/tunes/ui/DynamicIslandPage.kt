@@ -1,3 +1,4 @@
+// #Dynamic Island
 package app.tunes.ui
 
 import android.content.Context
@@ -94,11 +95,7 @@ private fun Context.findLifecycleOwner(): LifecycleOwner? {
     return null
 }
 
-/**
- * Buka layar izin "Tampilkan di atas aplikasi lain". Urutan percobaan supaya jalan di berbagai versi Android / ROM:
- * 1) langsung ke halaman izin aplikasi ini, 2) daftar izin umum (sebagian ROM menolak URI paket),
- * 3) detail aplikasi (izin bisa diatur dari sana). Android < 6 tidak butuh izin ini sama sekali.
- */
+/** Buka layar izin "Tampilkan di atas aplikasi lain" */
 private fun openOverlaySettings(context: Context) {
     val pkg = Uri.parse("package:" + context.packageName)
     val attempts = listOf(
@@ -116,7 +113,7 @@ private fun openOverlaySettings(context: Context) {
     }
 }
 
-/** Baris izin: lingkaran silang merah (belum) / centang hijau (sudah), deskripsi status, panah di kanan. */
+/** Baris izin: lingkaran silang merah / centang hijau, deskripsi status, panah di kanan */
 @Composable
 private fun OverlayPermissionRow(granted: Boolean, onClick: () -> Unit) {
     val badge by animateColorAsState(
@@ -161,11 +158,7 @@ private fun OverlayPermissionRow(granted: Boolean, onClick: () -> Unit) {
     }
 }
 
-/**
- * Halaman Dynamic Island: teks "Dynamic Island" di paling atas, lalu "Aktifkan Dynamic Island" [toggle].
- * Menyalakan toggle membuka izin sistem "Tampilkan di atas aplikasi lain". Selama izin belum diberikan,
- * toggle tetap mati; begitu izin diberikan dan pengguna kembali ke aplikasi, toggle menyala.
- */
+/** Halaman Dynamic Island: teks "Dynamic Island" di paling atas */
 @Composable
 fun DynamicIslandPage(
     vm: MainViewModel,
@@ -197,12 +190,12 @@ fun DynamicIslandPage(
     val islandShape by vm.islandShape.collectAsStateWithLifecycle()
     val islandCardWidth by vm.islandCardWidth.collectAsStateWithLifecycle()
     val islandTextScale by vm.islandTextScale.collectAsStateWithLifecycle()
-    // Lebar terbesar yang muat di layar (kartu besar menyisakan 12dp di tiap sisi, maks 400dp).
+    // Lebar terbesar yang muat di layar
     val maxCardW = minOf(IslandPrefsStore.MAX_CARD_WIDTH, (LocalConfiguration.current.screenWidthDp - 24).toFloat())
     val minCardW = IslandPrefsStore.MIN_CARD_WIDTH.coerceAtMost(maxCardW)
     val cardWidthDp = islandCardWidth.coerceIn(minCardW, maxCardW)
     var granted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
-    // true = pengguna baru menekan toggle dan dikirim ke pengaturan izin; menunggu hasilnya saat kembali.
+    // true = pengguna baru menekan toggle dan dikirim ke pengaturan izin
     var pendingEnable by rememberSaveable { mutableStateOf(false) }
 
     val owner = context.findLifecycleOwner()
@@ -211,7 +204,7 @@ fun DynamicIslandPage(
             if (event == Lifecycle.Event.ON_RESUME) {
                 granted = Settings.canDrawOverlays(context)
                 if (granted && pendingEnable) vm.setIslandEnabled(true)
-                // Izin dicabut dari pengaturan sistem: toggle ikut mati.
+                // Izin dicabut dari pengaturan sistem: toggle ikut mati
                 if (!granted && vm.islandEnabled.value) vm.setIslandEnabled(false)
                 pendingEnable = false
             }
@@ -227,7 +220,7 @@ fun DynamicIslandPage(
             !want -> vm.setIslandEnabled(false)
             Settings.canDrawOverlays(context) -> vm.setIslandEnabled(true)
             else -> {
-                // Belum diizinkan: buka halaman izin; toggle tetap mati sampai izin diberikan.
+                // Belum diizinkan: buka halaman izin
                 pendingEnable = true
                 openOverlaySettings(context)
             }
@@ -252,10 +245,10 @@ fun DynamicIslandPage(
                 MenuDivider()
                 OverlayPermissionRow(granted = granted, onClick = { openOverlaySettings(context) })
             }
-            // Pilihan gaya: iPhone (bawaan) / Kaca / Biasa. Berlaku langsung untuk Dynamic Island yang sedang tampil.
+            // Pilihan gaya: iPhone (bawaan) / Kaca / Biasa
             IslandStyleCard(current = islandStyle, onSelect = vm::setIslandStyle)
 
-            // Jarak + "Preview": tombol membuka modal berisi pratinjau island kecil & besar yang hidup.
+            // Jarak + "Preview": tombol membuka modal berisi pratinjau island kecil & besar yang hidup
             Spacer(Modifier.height(8.dp))
             SectionTitle(t("Preview & atur ulang"))
             MenuGroup {
@@ -269,7 +262,7 @@ fun DynamicIslandPage(
                 )
             }
 
-            // Jarak + "Tampilan Dynamic Island": pengaturan warna kartu island.
+            // Jarak + "Tampilan Dynamic Island": pengaturan warna kartu island
             Spacer(Modifier.height(8.dp))
             SectionTitle(t("Tampilan Dynamic Island"))
             MenuGroup {
@@ -286,7 +279,7 @@ fun DynamicIslandPage(
                     )
                 }
                 MenuDivider()
-                // Bentuk Dynamic Island >: modal pilihan Persegi membulat / Bulat (kartu kecil).
+                // Bentuk Dynamic Island >: modal pilihan Persegi membulat / Bulat
                 MenuRow(
                     leading = { MenuBadge(Icons.Rounded.Category) },
                     label = t("Bentuk kartu"),
@@ -300,7 +293,7 @@ fun DynamicIslandPage(
                     )
                 }
                 MenuDivider()
-                // Kelengkungan sudut: 0..100%, 100% = sudut bawaan gaya. Berlaku langsung ke island yang sedang tampil.
+                // Kelengkungan sudut: 0..100%, 100% = sudut bawaan gaya
                 IslandSliderRow(
                     icon = Icons.Rounded.RoundedCorner,
                     label = t("Kelengkungan sudut"),
@@ -315,7 +308,7 @@ fun DynamicIslandPage(
                     onReset = { vm.setIslandCorner(1f, true) },
                 )
                 MenuDivider()
-                // Opasitas: 30..100%, 100% = tidak tembus.
+                // Opasitas: 30..100%, 100% = tidak tembus
                 IslandSliderRow(
                     icon = Icons.Rounded.Opacity,
                     label = t("Opasitas"),
@@ -331,12 +324,11 @@ fun DynamicIslandPage(
                 )
             }
 
-            // Jarak + "Kartu Dynamic Island": ukuran kartu besar (versi 2).
+            // Jarak + "Kartu Dynamic Island": ukuran kartu besar (versi 2)
             Spacer(Modifier.height(8.dp))
             SectionTitle(t("Kartu Dynamic Island"))
             MenuGroup {
-                // Lebar kartu: mengubah kebesaran kartu besar (tinggi, teks, tombol ikut sebanding). Bawaan = terbesar
-                // yang muat di layar (maks 400dp).
+                // Lebar kartu: mengubah kebesaran kartu besar
                 IslandSliderRow(
                     icon = Icons.Rounded.AspectRatio,
                     label = t("Lebar kartu"),
@@ -351,7 +343,7 @@ fun DynamicIslandPage(
                     onReset = { vm.setIslandCardWidth(IslandPrefsStore.MAX_CARD_WIDTH, true) },
                 )
                 MenuDivider()
-                // Ukuran teks: 80..130%, 100% = ukuran bawaan. Berlaku untuk judul, artis, dan waktu di island.
+                // Ukuran teks: 80..130%, 100% = ukuran bawaan
                 IslandSliderRow(
                     icon = Icons.Rounded.TextFields,
                     label = t("Ukuran teks"),
@@ -366,7 +358,7 @@ fun DynamicIslandPage(
                     onReset = { vm.setIslandTextScale(1f, true) },
                 )
                 MenuDivider()
-                // Gaya tombol >: modal pilihan Terisi / Garis tepi (hanya untuk Dynamic Island).
+                // Gaya tombol >: modal pilihan Terisi / Garis tepi
                 MenuRow(
                     leading = { MenuBadge(Icons.Rounded.PlayCircle) },
                     label = t("Gaya tombol"),
@@ -380,7 +372,7 @@ fun DynamicIslandPage(
                     )
                 }
                 MenuDivider()
-                // Tampilkan tombol: mati = kartu besar tanpa tombol sebelumnya/putar/berikutnya.
+                // Tampilkan tombol: mati = kartu besar tanpa tombol sebelumnya/putar/berikutnya
                 MenuRow(
                     leading = { MenuBadge(Icons.Rounded.TouchApp) },
                     label = t("Tampilkan tombol"),
@@ -388,7 +380,7 @@ fun DynamicIslandPage(
                     onChange = vm::setIslandShowButtons,
                 )
                 MenuDivider()
-                // Tampilkan nama artis: mati = nama artis tidak tampil di kartu besar.
+                // Tampilkan nama artis: mati = nama artis tidak tampil di kartu besar
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.Person) },
                     label = t("Tampilkan nama artis"),
@@ -396,7 +388,7 @@ fun DynamicIslandPage(
                     onChange = vm::setIslandShowArtist,
                 )
                 MenuDivider()
-                // Tampilkan nama lagu: mati = judul tidak tampil di kartu kecil maupun besar.
+                // Tampilkan nama lagu: mati = judul tidak tampil di kartu kecil maupun besar
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.MusicNote) },
                     label = t("Tampilkan nama lagu"),
@@ -404,7 +396,7 @@ fun DynamicIslandPage(
                     onChange = vm::setIslandShowTitle,
                 )
                 MenuDivider()
-                // Tampilkan lirik: baris lirik tersinkron di bawah seek bar kartu besar; mati = kartu besar seperti semula.
+                // Tampilkan lirik: baris lirik tersinkron di bawah seek bar kartu besar
                 SwitchMenuRow(
                     leading = { MenuBadge(LyricsBubbleIcon) },
                     label = t("Tampilkan lirik"),
@@ -414,7 +406,7 @@ fun DynamicIslandPage(
                 )
             }
 
-            // Jarak + "Perilaku kartu": kapan kartu muncul.
+            // Jarak + "Perilaku kartu": kapan kartu muncul
             Spacer(Modifier.height(8.dp))
             SectionTitle(t("Perilaku kartu"))
             MenuGroup {
@@ -426,7 +418,7 @@ fun DynamicIslandPage(
                     onChange = vm::setIslandOnlyWhenPlaying,
                 )
                 MenuDivider()
-                // Geser kartu untuk ganti lagu: mati = sapuan mendatar tidak melakukan apa-apa.
+                // Geser kartu untuk ganti lagu
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.Swipe) },
                     label = t("Geser kartu untuk ganti lagu"),
@@ -435,7 +427,7 @@ fun DynamicIslandPage(
                     onChange = vm::setIslandSwipeToSkip,
                 )
                 MenuDivider()
-                // Sembunyikan setelah dijeda N detik (0..300, bawaan 30). Abu-abu bila "hanya saat diputar" mati.
+                // Sembunyikan setelah dijeda N detik (0..300, bawaan 30)
                 IslandSliderRow(
                     icon = Icons.Rounded.Timer,
                     label = t("Kartu disembunyikan setelah dijeda selama"),
@@ -454,7 +446,7 @@ fun DynamicIslandPage(
                     },
                 )
                 MenuDivider()
-                // Kartu mengecil otomatis setelah N detik (1..15, bawaan 5).
+                // Kartu mengecil otomatis setelah N detik (1..15, bawaan 5)
                 IslandSliderRow(
                     icon = Icons.Rounded.Timer,
                     label = t("Kartu mengecil otomatis setelah"),
@@ -531,7 +523,7 @@ fun DynamicIslandPage(
     }
 }
 
-/** Modal "Gaya tombol": Terisi (bawaan) dan Garis tepi, masing-masing dengan deskripsi dan radio. */
+/** Modal "Gaya tombol": Terisi dan Garis tepi, masing-masing dengan deskripsi dan radio */
 @Composable
 private fun IslandButtonStyleDialog(
     current: IslandButtonStyle,
@@ -553,7 +545,7 @@ private fun IslandButtonStyleDialog(
     }
 }
 
-/** Modal "Bentuk Dynamic Island": Persegi membulat (bawaan) dan Bulat, masing-masing dengan deskripsi dan radio. */
+/** Modal "Bentuk Dynamic Island" */
 @Composable
 private fun IslandShapeDialog(
     current: IslandShape,
@@ -575,10 +567,7 @@ private fun IslandShapeDialog(
     }
 }
 
-/**
- * Modal "Warna Dynamic Island": Default (hitam, seperti iPhone), Putih (teks hitam), Kustom. Memilih Kustom
- * melebarkan modal (animateContentSize) dan menampilkan pemilih warna yang sama dengan sheet "Warna tampilan".
- */
+/** Modal "Warna Dynamic Island": Default, Putih, Kustom */
 @Composable
 private fun IslandColorDialog(
     color: IslandColor,
@@ -611,11 +600,7 @@ private fun IslandColorDialog(
     }
 }
 
-/**
- * Baris pengaturan dengan slider: ikon dalam kotak tonal, label, pil nilai ([valueText]) di kanan, lalu slider
- * selebar baris dengan batas bawah / atas ([startText] / [endText]) di bawahnya. Kalau [changed] (nilai bukan
- * bawaan), pil menampilkan ikon atur ulang dan bisa diketuk untuk mengembalikan ke bawaan.
- */
+/** Baris pengaturan dengan slider */
 @Composable
 private fun IslandSliderRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -632,7 +617,7 @@ private fun IslandSliderRow(
     enabled: Boolean = true,
     onDisabledClick: () -> Unit = {},
 ) {
-    // Nonaktif: abu-abu, dan ketukan di mana saja pada baris memanggil [onDisabledClick].
+    // Nonaktif: abu-abu, dan ketukan di mana saja pada baris memanggil [onDisabledClick]
     Column(
         Modifier
             .fillMaxWidth()
@@ -705,7 +690,7 @@ private fun IslandSliderRow(
     }
 }
 
-/** Satu pilihan warna: label, deskripsi kecil di bawahnya (kalau ada), dan tombol radio di kanan. */
+/** Satu pilihan warna: label, deskripsi kecil di bawahnya */
 @Composable
 private fun IslandColorRow(label: String, description: String?, selected: Boolean, onClick: () -> Unit) {
     Row(
@@ -729,7 +714,7 @@ private fun IslandColorRow(label: String, description: String?, selected: Boolea
     }
 }
 
-/** Kartu "gaya tampilan" Dynamic Island: judul + deskripsi gaya terpilih, lalu baris chip yang bisa digeser. */
+/** Kartu "gaya tampilan" Dynamic Island */
 @Composable
 private fun IslandStyleCard(current: IslandStyle, onSelect: (IslandStyle) -> Unit) {
     MenuGroup {
@@ -761,7 +746,7 @@ private fun IslandStyleCard(current: IslandStyle, onSelect: (IslandStyle) -> Uni
     }
 }
 
-/** Satu chip pilihan: yang aktif berisian hitam/putih (solidColors), yang lain abu-abu. */
+/** Satu chip pilihan: yang aktif berisian hitam/putih, yang lain abu-abu */
 @Composable
 private fun StyleChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val solid = solidColors()
@@ -787,7 +772,7 @@ private fun StyleChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Baris menu dengan deskripsi singkat di bawah label dan panah di kanan (dipakai di halaman Tampilan). */
+/** Baris menu dengan deskripsi singkat di bawah label dan panah di kanan */
 @Composable
 internal fun MenuItemWithDescription(
     icon: androidx.compose.ui.graphics.vector.ImageVector,

@@ -1,14 +1,9 @@
+// #Pemutar
 package app.tunes.innertube
 
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Cache URL stream di memori; URL YouTube kedaluwarsa dalam beberapa jam.
- *
- * [quality] memberi tingkat bitrate yang berlaku saat ini (sudah diputuskan dari pengaturan + jaringan).
- * Stream yang sudah ada di cache tetap dipakai apa adanya supaya satu lagu tidak berganti format di
- * tengah pemutaran; pengaturan baru berlaku untuk lagu berikutnya lewat [dropExcept].
- */
+/** Cache URL stream di memori; URL YouTube kedaluwarsa dalam beberapa jam */
 class StreamResolver(
     private val innerTube: InnerTube,
     private val onLoudness: (String, Float) -> Unit = { _, _ -> },
@@ -17,14 +12,10 @@ class StreamResolver(
     private val cache = ConcurrentHashMap<String, AudioStream>()
     private val videoCache = ConcurrentHashMap<String, AudioStream>()
 
-    /** Id versi video tiap lagu ("" = sudah dicari dan memang tidak ada). Hasilnya tetap dipakai saat URL kedaluwarsa. */
+    /** Id versi video tiap lagu */
     private val counterparts = ConcurrentHashMap<String, String>()
 
-    /**
-     * Stream video progresif (gambar + suara) untuk mode Video di pemutar; suaranya tidak dipakai.
-     * Id lagu sering hanya trek audio (sampul diam), jadi dicari dulu id klip videonya; kalau tidak ada
-     * dipakai id lagu itu sendiri. Hasil di-cache atas id lagu supaya pemutar video tidak perlu tahu bedanya.
-     */
+    /** Stream video progresif untuk mode Video di pemutar */
     suspend fun resolveVideo(videoId: String, hint: VideoHint? = null): AudioStream {
         val now = System.currentTimeMillis()
         videoCache[videoId]?.takeIf { it.expiresAtMs > now }?.let { return it }
@@ -33,7 +24,7 @@ class StreamResolver(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            "" // gagal mencari (mis. jaringan): coba id sendiri, dan cari lagi lain kali
+            "" // gagal mencari: coba id sendiri, dan cari lagi lain kali
         }
         val stream = if (alt.isNotEmpty()) {
             try {
@@ -62,11 +53,7 @@ class StreamResolver(
         }
     }
 
-    /**
-     * Tingkat yang akan dipakai untuk [videoId]: milik stream yang sedang di-cache (supaya sama dengan
-     * format yang benar-benar diputar), kalau belum ada, tingkat yang berlaku sekarang. Dipakai sebagai
-     * bagian kunci cache audio supaya byte dari format berbeda tidak tercampur.
-     */
+    /** Tingkat yang akan dipakai untuk [videoId] */
     fun tierFor(videoId: String): StreamTier {
         val now = System.currentTimeMillis()
         return cache[videoId]?.takeIf { it.expiresAtMs > now }?.tier ?: quality()
@@ -76,7 +63,7 @@ class StreamResolver(
         cache.remove(videoId)
     }
 
-    /** Buang semua stream di cache kecuali lagu [keepId] (yang sedang diputar), setelah kualitas diganti. */
+    /** Buang semua stream di cache kecuali lagu [keepId], setelah kualitas diganti */
     fun dropExcept(keepId: String?) {
         cache.keys.filter { it != keepId }.forEach { cache.remove(it) }
         videoCache.keys.filter { it != keepId }.forEach { videoCache.remove(it) }

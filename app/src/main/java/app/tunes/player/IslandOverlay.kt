@@ -1,3 +1,4 @@
+// #Dynamic Island
 package app.tunes.player
 
 import android.animation.Animator
@@ -80,26 +81,7 @@ import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sqrt
 
-/**
- * Dynamic Island: kartu lagu yang melayang di atas layar (di atas aplikasi lain).
- *
- *  - Mini: kotak bersudut membulat berisi cover, judul, dan equalizer mini.
- *  - Ketuk mini -> membesar menjadi pemutar penuh. Satu nilai pecahan `f` (pegas fisika, bisa dipotong di tengah
- *    jalan dengan kecepatan tetap berlanjut) menggerakkan semuanya: ukuran kartu, sudut, dan elemen bersama
- *    (cover, judul, equalizer) yang berubah bentuk langsung dari kartu kecil ke besar. Artis, seek bar, waktu,
- *    tombol, dan tombol Love muncul bertahap berdasarkan `f`; isinya berukuran tetap di tengah dan dipotong kartu.
- *  - Tarik kartu besar ke bawah (seperti bottom sheet) -> masuk ke layar pemutar di aplikasi Olyuno.
- *  - Geser kartu (kecil maupun besar) ke kanan -> lagu sebelumnya (tidak bisa kalau tidak ada), ke kiri -> lagu berikutnya.
- *    Kartu mengikuti jari dengan tarikan karet, "tirai" ikon muncul di tepi, lalu kartu kembali dengan pegas.
- *    Geser kartu besar ke atas -> mengecil.
- *  - Membesar lalu mengecil lagi kalau: pengguna menyentuh / scroll di mana pun di luar kartu
- *    (lewat FLAG_WATCH_OUTSIDE_TOUCH), layar mati, atau 5 detik tanpa sentuhan sama sekali.
- *  - Muncul selama fitur dinyalakan, ada lagu di antrean, dan Olyuno sendiri tidak sedang dibuka.
- *    Dijeda pun kartu tetap tampil; hanya hilang kalau dimatikan dari pengaturan Olyuno
- *    (atau antrean kosong, mis. aplikasi digeser dari recent apps).
- *
- * Semua berjalan di thread utama (pemutar ExoPlayer juga dibuat di thread utama).
- */
+/** Dynamic Island: kartu lagu yang melayang di atas layar */
 class IslandOverlay(
     private val context: Context,
     private val player: Player,
@@ -109,52 +91,52 @@ class IslandOverlay(
     private val style: StateFlow<IslandStyle>,
     private val color: StateFlow<IslandColor>,
     private val customColor: StateFlow<Int>,
-    /** Kelengkungan sudut 0f..1f (1f = bawaan gaya). */
+    /** Kelengkungan sudut 0f..1f (1f = bawaan gaya) */
     private val corner: StateFlow<Float>,
-    /** Opasitas kartu (1f = tidak tembus). */
+    /** Opasitas kartu (1f = tidak tembus) */
     private val opacity: StateFlow<Float>,
-    /** Bentuk kartu kecil: persegi membulat atau bulat (hanya logo). */
+    /** Bentuk kartu kecil: persegi membulat atau bulat (hanya logo) */
     private val shape: StateFlow<IslandShape>,
-    /** Lebar kartu besar (dp); seluruh kartu besar diskalakan sebanding (tinggi, teks, tombol ikut). */
+    /** Lebar kartu besar; seluruh kartu besar diskalakan sebanding */
     private val cardWidth: StateFlow<Float>,
-    /** Skala ukuran teks (1f = bawaan) untuk judul, artis, dan waktu. */
+    /** Skala ukuran teks untuk judul, artis, dan waktu */
     private val textScale: StateFlow<Float>,
-    /** Gaya tombol kontrol: Terisi (bawaan) atau Garis tepi. */
+    /** Gaya tombol kontrol: Terisi (bawaan) atau Garis tepi */
     private val buttonStyle: StateFlow<IslandButtonStyle>,
-    /** Tampilkan tombol kontrol di kartu besar (mati = kartu tanpa tombol dan lebih pendek). */
+    /** Tampilkan tombol kontrol di kartu besar */
     private val showButtons: StateFlow<Boolean>,
-    /** Tampilkan nama artis di kartu besar. */
+    /** Tampilkan nama artis di kartu besar */
     private val showArtist: StateFlow<Boolean>,
-    /** Tampilkan nama lagu di kartu kecil dan besar. */
+    /** Tampilkan nama lagu di kartu kecil dan besar */
     private val showTitle: StateFlow<Boolean>,
-    /** Tampilkan baris lirik yang sedang dinyanyikan di bawah seek bar kartu besar (kartu +24dp saat ada lirik tersinkron). */
+    /** Tampilkan baris lirik yang sedang dinyanyikan di bawah seek bar kartu besar */
     private val showLyrics: StateFlow<Boolean>,
-    /** Kartu hanya tampil saat lagu diputar; disembunyikan begitu dijeda. */
+    /** Kartu hanya tampil saat lagu diputar; disembunyikan begitu dijeda */
     private val onlyWhenPlaying: StateFlow<Boolean>,
-    /** Detik sampai kartu besar mengecil sendiri (bawaan 5). */
+    /** Detik sampai kartu besar mengecil sendiri (bawaan 5) */
     private val collapseSec: StateFlow<Float>,
-    /** Detik setelah dijeda sampai kartu disembunyikan (0 = langsung); dipakai bila [onlyWhenPlaying] nyala. */
+    /** Detik setelah dijeda sampai kartu disembunyikan */
     private val pauseHideSec: StateFlow<Float>,
-    /** Geser kartu mendatar untuk ganti lagu (kanan = sebelumnya, kiri = berikutnya). */
+    /** Geser kartu mendatar untuk ganti lagu */
     private val swipeToSkip: StateFlow<Boolean>,
-    /** True kalau tampilan aplikasi sedang gelap (dipakai gaya Kaca & Biasa untuk memilih warna teks). */
+    /** True kalau tampilan aplikasi sedang gelap */
     private val isDark: () -> Boolean,
-    /** Level suara asli lagu; menggerakkan batang equalizer. */
+    /** Level suara asli lagu; menggerakkan batang equalizer */
     private val audioLevels: AudioLevels,
-    /** Status suka sebuah lagu (id lagu -> aliran true/false); dipakai tombol Love di kartu besar. */
+    /** Status suka sebuah lagu; dipakai tombol Love di kartu besar */
     private val isLikedFlow: (String) -> Flow<Boolean>,
-    /** Balik status suka lagu (sama dengan tombol love di mini player, termasuk sinkron ke akun). */
+    /** Balik status suka lagu */
     private val toggleLike: (MediaItem) -> Unit,
-    /** Muat lirik lagu (cache, disk, atau jaringan). Hanya dipanggil saat kartu besar terbuka dan [showLyrics] nyala. */
+    /** Muat lirik lagu (cache, disk, atau jaringan) */
     private val loadLyrics: suspend (MediaItem) -> LyricsState,
-    /** Geseran waktu lirik per lagu (ms) yang diatur di layar lirik; dipakai sama persis di sini. */
+    /** Geseran waktu lirik per lagu yang diatur di layar lirik */
     private val lyricsOffsetMs: (String) -> Int,
 ) {
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val handler = Handler(Looper.getMainLooper())
     private val density get() = context.resources.displayMetrics.density
 
-    // ----------------------------------------------------------------- state
+    // #state
     private var allowed = false
 
     private var root: IslandRoot? = null
@@ -163,16 +145,16 @@ class IslandOverlay(
 
     private var expanded = false
 
-    /** Id lagu saat pengguna menyapu kartu kecil ke atas: kartu disembunyikan sampai lagu berganti. */
+    /** Id lagu saat pengguna menyapu kartu kecil ke atas */
     private var swipeDismissedFor: String? = null
 
-    // ----------------------------------------------------------------- pegas
-    /** F: 0 = mini, 1 = besar (boleh sedikit lebih). E: keberadaan kartu (masuk/keluar). X: geser mendatar (px). P: tarikan ke bawah (px). */
+    // #pegas
+    /** F: 0 = mini, 1 = besar (boleh sedikit lebih) */
     private val sF = Spring(380f, 0.88f, 0f, 0.0008f, 0.02f)
     private val sE = Spring(320f, 0.86f, 0f, 0.0008f, 0.02f)
     private val sX = Spring(430f, 0.74f, 0f, 0.3f, 8f)
     private val sP = Spring(400f, 0.82f, 0f, 0.3f, 8f)
-    /** L: baris lirik (0 = tanpa baris, 1 = baris tampil; kartu besar +[LYRIC_ROW_DP]dp, tombol turun sebesar itu). */
+    /** L: baris lirik */
     private val sL = Spring(420f, 0.95f, 0f, 0.0008f, 0.02f)
     private val springs = listOf(sF, sE, sX, sP, sL)
     private val fraction get() = sF.x
@@ -183,19 +165,19 @@ class IslandOverlay(
     private var layerOn = false
     private var draggingH = false
 
-    // ----------------------------------------------------------------- ukuran
+    // #ukuran
     private var miniW = 0
     private var miniH = 0
     private var expW = 0
     private var expH = 0
 
-    /** Ukuran dasar kartu besar (tata letak asli) dan skala yang dipilih pengguna (<= 1). */
+    /** Ukuran dasar kartu besar dan skala yang dipilih pengguna */
     private var baseW = 0
     private var baseH = 0
     private var sizeScale = 1f
     private var topOffset = 0
 
-    // ----------------------------------------------------------------- view
+    // #view
     private var card: IslandCard? = null
     private var ex: FrameLayout? = null
     private var art: ImageView? = null
@@ -215,7 +197,7 @@ class IslandOverlay(
     private var controls: LinearLayout? = null
     private var handle: View? = null
     private var lyric: IslandLyricView? = null
-    /** Ukuran font judul yang terakhir dipasang (sp); diganti hanya kalau pengaturan skala teks berubah. */
+    /** Ukuran font judul yang terakhir dipasang */
     private var titleSizeSp = -1f
     private var look: Look = Look.IPhone(0f, 0f)
     private var miniR = 0f
@@ -226,32 +208,28 @@ class IslandOverlay(
     private var glassBmp: Bitmap? = null
     private var palette: SongPalette = SongPalette.Default
 
-    // ----------------------------------------------------------------- ganti lagu (cover, judul, artis keluar lalu masuk)
+    // #ganti lagu (cover, judul, artis keluar lalu masuk)
     private var swapX = 0f
     private var swapA = 1f
     private var swapAnim: ValueAnimator? = null
     private var holdBind = false
 
-    // ----------------------------------------------------------------- Love
+    // #Love
     private var likeJob: Job? = null
     private var likeId: String? = null
 
-    // ----------------------------------------------------------------- lirik
-    /** Id lagu yang liriknya sedang / sudah dimuat untuk kartu ini. */
+    // #lirik
+    /** Id lagu yang liriknya sedang / sudah dimuat untuk kartu ini */
     private var lyricsId: String? = null
-    /** Baris lirik tersinkron lagu ini; null = belum dimuat, tidak ada, atau tidak tersinkron (baris tidak tampil). */
+    /** Baris lirik tersinkron lagu ini */
     private var lyricLines: List<LyricLine>? = null
     private var lyricIdx = -2
     private var lyricsJob: Job? = null
-    /** Animasi ganti baris: 0 -> 1 (geser naik 7dp sambil muncul). */
+    /** Animasi ganti baris: 0 -> 1 (geser naik 7dp sambil muncul) */
     private var lyricA = 1f
     private var lyricAnim: ValueAnimator? = null
 
-    /**
-     * Semua kode island berjalan di thread utama proses yang SAMA dengan aplikasi, jadi satu exception di sini
-     * (jendela sudah dilepas, view belum siap, dll.) akan mematikan seluruh Olyuno. Bungkus tiap pintu masuk:
-     * kalau ada yang gagal, island dilepas diam-diam dan aplikasi tetap hidup.
-     */
+    /** Semua kode island berjalan di thread utama proses yang SAMA dengan aplikasi */
     private inline fun safe(block: () -> Unit) {
         try {
             block()
@@ -264,7 +242,7 @@ class IslandOverlay(
 
     private val collapseRunnable = Runnable { safe { collapse() } }
 
-    /** Kartu sudah disembunyikan karena dijeda terlalu lama; pengatur waktunya sedang berjalan. */
+    /** Kartu sudah disembunyikan karena dijeda terlalu lama */
     private var pauseHidden = false
     private var pausePending = false
     private val pauseHideRunnable = Runnable {
@@ -275,7 +253,7 @@ class IslandOverlay(
         }
     }
 
-    /** Mulai / batalkan hitungan mundur sembunyi-setelah-dijeda sesuai status pemutaran terkini. */
+    /** Mulai / batalkan hitungan mundur sembunyi-setelah-dijeda sesuai status pemutaran terkini */
     private fun updatePauseHide() {
         if (!onlyWhenPlaying.value || isActive()) {
             handler.removeCallbacks(pauseHideRunnable)
@@ -314,7 +292,7 @@ class IslandOverlay(
         }
     }
 
-    // =================================================================== siklus hidup
+    // #siklus hidup
 
     fun start() {
         player.addListener(listener)
@@ -325,17 +303,16 @@ class IslandOverlay(
             combine(enabled, appVisible) { e, visible -> e && !visible }.collect {
                 safe {
                     allowed = it
-                    // Olyuno dibuka / island dimatikan: lepas jendela saat itu juga (tanpa animasi keluar yang masih
-                    // berjalan saat aktivitas sedang dimulai); animasi hanya dipakai untuk sebab lain (mis. dijeda).
+                    // Olyuno dibuka / island dimatikan
                     if (!it && root != null) removeNow() else refresh()
                 }
             }
         }
-        // Pengaturan "hanya saat diputar" berubah: pasang / lepas kartu langsung.
+        // Pengaturan "hanya saat diputar" berubah: pasang / lepas kartu langsung
         scope.launch { onlyWhenPlaying.collect { safe { refresh() } } }
-        // "Tampilkan lirik" nyala / mati: muat lirik lagu ini (kalau kartu terbuka) atau tutup barisnya.
+        // "Tampilkan lirik" nyala / mati
         scope.launch { showLyrics.collect { safe { onLyricsPrefChanged() } } }
-        // Lama jeda diubah: hitung ulang dari awal.
+        // Lama jeda diubah: hitung ulang dari awal
         scope.launch {
             pauseHideSec.collect {
                 safe {
@@ -373,7 +350,7 @@ class IslandOverlay(
         removeNow()
     }
 
-    /** Layar diputar / ukuran berubah: hitung ulang ukuran kartu. */
+    /** Layar diputar / ukuran berubah: hitung ulang ukuran kartu */
     fun onConfigurationChanged() = safe {
         val r = root ?: return@safe
         computeSizes()
@@ -388,7 +365,7 @@ class IslandOverlay(
         runCatching { wm.updateViewLayout(r, lp) }
     }
 
-    // =================================================================== reaksi pemutar
+    // #reaksi pemutar
 
     private fun isActive(): Boolean =
         player.playWhenReady && player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED
@@ -407,12 +384,12 @@ class IslandOverlay(
         }
     }
 
-    // =================================================================== pasang / lepas jendela
+    // #pasang / lepas jendela
 
     private fun attach() {
         val existing = root
         if (existing != null) {
-            // Sedang animasi keluar tapi diminta tampil lagi: pegas masuk menarik kartu kembali dari posisi sekarang.
+            // Sedang animasi keluar tapi diminta tampil lagi
             if (exiting) {
                 exiting = false
                 sE.go(1f)
@@ -423,7 +400,7 @@ class IslandOverlay(
         }
         if (!Settings.canDrawOverlays(context)) return
 
-        // "Hapus animasi" di pengaturan sistem: pegas tanpa pantulan sama sekali.
+        // "Hapus animasi" di pengaturan sistem: pegas tanpa pantulan sama sekali
         val reduce = runCatching {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         }.getOrDefault(false)
@@ -447,7 +424,7 @@ class IslandOverlay(
             y = topOffset - dp(TOP_PAD_DP)
         }
         noMoveAnimation(lp)
-        // Awal: kartu belum terlihat (E = 0), lalu pegas masuk (skala 0.8 -> 1, turun 10dp, alpha cepat).
+        // Awal: kartu belum terlihat, lalu pegas masuk
         expanded = false
         shownPlaying = null
         artUrl = null
@@ -475,7 +452,7 @@ class IslandOverlay(
         root ?: return
         handler.removeCallbacks(collapseRunnable)
         handler.removeCallbacks(ticker)
-        // Keluar halus dengan pegas yang sama (tanpa akselerasi mendadak); jendela dilepas saat pegas diam.
+        // Keluar halus dengan pegas yang sama; jendela dilepas saat pegas diam
         exiting = true
         sE.go(0f)
         kick()
@@ -536,13 +513,13 @@ class IslandOverlay(
         springs.forEach { it.set(0f) }
     }
 
-    // =================================================================== bangun tampilan
+    // #bangun tampilan
 
     private fun computeSizes() {
         val dm = context.resources.displayMetrics
         val screenW = dm.widthPixels
         baseW = minOf(screenW - dp(24), dp(400))
-        // Tanpa tombol kontrol (baris 52dp) kartu besar lebih pendek.
+        // Tanpa tombol kontrol (baris 52dp) kartu besar lebih pendek
         baseH = if (showButtons.value) dp(184) else dp(132)
         val wantW = dp(cardWidth.value).coerceAtLeast(dp(240)).coerceAtMost(baseW)
         sizeScale = wantW.toFloat() / baseW
@@ -558,12 +535,11 @@ class IslandOverlay(
     private fun buildViews(): IslandRoot {
         val c = context
         val r = IslandRoot(c)
-        // Ruang kosong di sekeliling kartu supaya kartu yang bergeser (tarikan karet + pegas balik) dan skala masuk
-        // tidak terpotong jendela.
+        // Ruang kosong di sekeliling kartu supaya kartu yang bergeser dan skala masuk tidak terpotong jendela
         r.setPadding(dp(SWIPE_PAD_DP), dp(TOP_PAD_DP), dp(SWIPE_PAD_DP), 0)
         val cd = IslandCard(c)
 
-        // ---- isi kartu besar (ukuran tetap di tengah, dipotong kartu; tidak di-reflow)
+        // #isi kartu besar (ukuran tetap di tengah, dipotong kartu; tidak di-reflow)
         val exl = FrameLayout(c)
 
         val sk = SeekBarView(c).apply {
@@ -573,7 +549,7 @@ class IslandOverlay(
                 if (d > 0) {
                     val ms = (f * d).toLong()
                     elapsed?.text = fmt(ms)
-                    // Pindah posisi tidak butuh play: pemutar yang belum disiapkan disiapkan dulu tanpa memutar.
+                    // Pindah posisi tidak butuh play
                     if (player.playbackState == Player.STATE_IDLE) player.prepare()
                     player.seekTo(ms)
                     scheduleCollapse()
@@ -595,10 +571,7 @@ class IslandOverlay(
                 .apply { rightMargin = dp(16); topMargin = dp(98) },
         )
 
-        // Baris lirik: satu baris di bawah waktu seek, di atas tombol. Tidak terlihat (alpha 0) dan tidak memakai tinggi
-        // sampai lagu punya lirik tersinkron; lebarnya diatur di applySizes, tingginya ditambah ke kartu oleh pegas sL.
-        // Baris panjang tidak dipotong "...": bergeser sendiri mengikuti nyanyian dan bisa digeser manual; kalau
-        // layanan lirik membawa waktu per kata, sorotan menyapu per huruf (lihat IslandLyricView).
+        // Baris lirik: satu baris di bawah waktu seek, di atas tombol
         val ly = IslandLyricView(c).apply {
             alpha = 0f
             positionMs = {
@@ -637,7 +610,7 @@ class IslandOverlay(
             pressFeedback(0.86f)
             setOnClickListener { skipFromButton(1) }
         }
-        // Tiap tombol dibungkus: pembungkus dipakai animasi muncul (alpha + skala 0.7 -> 1), tombol sendiri dipakai efek tekan.
+        // Tiap tombol dibungkus: pembungkus dipakai animasi muncul, tombol sendiri dipakai efek tekan
         val hPrev = holder(prev)
         val hPlay = holder(play)
         val hNext = holder(next)
@@ -656,7 +629,7 @@ class IslandOverlay(
                 .apply { topMargin = dp(118) },
         )
 
-        // Tombol Love: kotak 40dp, ikon hati 22dp. Tidak memicu geseran/tutup kartu (lihat exempt di IslandCard).
+        // Tombol Love: kotak 40dp, ikon hati 22dp
         val ht = HeartView(c).apply {
             pressFeedback(0.9f)
             setOnClickListener {
@@ -676,7 +649,7 @@ class IslandOverlay(
         )
         cd.addView(exl)
 
-        // ---- elemen bersama (cover, judul, equalizer) + artis: ditaruh langsung di kartu, ditata per frame oleh applyFraction
+        // #elemen bersama (cover, judul, equalizer) + artis: ditaruh langsung di kartu, ditata per frame oleh applyFraction
         val aImg = ImageView(c).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(0x24FFFFFF)
@@ -719,7 +692,7 @@ class IslandOverlay(
         val e = EqualizerView(c, audioLevels)
         cd.addView(e, FrameLayout.LayoutParams(dp(20), dp(18), Gravity.TOP or Gravity.RIGHT))
 
-        // Garis pegangan seperti bottom sheet: tanda bahwa kartu besar bisa ditarik ke bawah.
+        // Garis pegangan seperti bottom sheet
         val hd = View(c).apply {
             background = GradientDrawable().apply {
                 cornerRadius = dp(2f).toFloat()
@@ -731,7 +704,7 @@ class IslandOverlay(
             FrameLayout.LayoutParams(dp(36), dp(4), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(8) },
         )
 
-        // Tirai di tepi kartu saat disapu mendatar (kiri = ikon sebelumnya, kanan = ikon berikutnya).
+        // Tirai di tepi kartu saat disapu mendatar
         val cl = CurtainView(c, right = false, iconRes = R.drawable.ic_island_prev)
         val cr = CurtainView(c, right = true, iconRes = R.drawable.ic_island_next)
         cd.addView(cl, FrameLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.LEFT))
@@ -743,7 +716,7 @@ class IslandOverlay(
         cd.onHStart = { safe { onHStart() } }
         cd.onHDrag = { dx -> safe { onHDrag(dx) } }
         cd.onHEnd = { dx, vx -> safe { onHEnd(dx, vx) } }
-        // Kartu kecil disapu kasar: ke atas = tutup island, ke bawah = buka kartu besar.
+        // Kartu kecil disapu kasar: ke atas = tutup island, ke bawah = buka kartu besar
         val closeIsland = {
             safe {
                 swipeDismissedFor = player.currentMediaItem?.mediaId
@@ -751,10 +724,10 @@ class IslandOverlay(
             }
         }
         cd.onMiniFlingUp = closeIsland
-        // Kartu besar disapu kasar ke atas: langsung tutup island (sapuan pelan hanya mengecilkan).
+        // Kartu besar disapu kasar ke atas: langsung tutup island
         cd.onBigFlingUp = closeIsland
         cd.onMiniFlingDown = { safe { expand() } }
-        // Tarik ke bawah: kartu meregang mengikuti jari dengan tarikan karet (maks 70dp), lepas kembali dengan pegas.
+        // Tarik ke bawah: kartu meregang mengikuti jari dengan tarikan karet, lepas kembali dengan pegas
         cd.onPull = { dy ->
             safe {
                 sP.set(rub(dy, dp(70f).toFloat(), 2.4f).coerceAtLeast(0f))
@@ -803,7 +776,7 @@ class IslandOverlay(
         return r
     }
 
-    /** Ukuran teks bawaan (sp) dikalikan skala pilihan: judul mini 12, judul besar 16, artis 13, waktu 11 (diatur per frame di applyFraction). */
+    /** Ukuran teks bawaan dikalikan skala pilihan */
     private fun applyTextSize() {
         val s = textScale.value * sizeScale
         artist?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * s)
@@ -812,7 +785,7 @@ class IslandOverlay(
         lyric?.setTextSizeSp(14f * textScale.value)
     }
 
-    /** Ikon putar / jeda sesuai gaya tombol aktif. */
+    /** Ikon putar / jeda sesuai gaya tombol aktif */
     private fun playRes(active: Boolean): Int {
         val outline = buttonStyle.value == IslandButtonStyle.Outline
         return when {
@@ -825,12 +798,12 @@ class IslandOverlay(
 
     private fun isCircle() = shape.value == IslandShape.Circle
 
-    /** Bentuk Bulat: hanya logo di tengah (judul & equalizer baru muncul saat kartu membesar); Persegi membulat: tata letak biasa. */
+    /** Bentuk Bulat: hanya logo di tengah; Persegi membulat: tata letak biasa */
     private fun applyMiniShape() {
         art?.invalidateOutline()
     }
 
-    /** Tombol kontrol, nama artis, dan nama lagu mengikuti pengaturan tampil/sembunyi. */
+    /** Tombol kontrol, nama artis */
     private fun applyContentVisibility() {
         controls?.visibility = if (showButtons.value) View.VISIBLE else View.GONE
     }
@@ -838,7 +811,7 @@ class IslandOverlay(
     private fun applySizes() {
         val cd = card ?: return
         val s = sizeScale
-        // Isi kartu besar tetap berukuran dasar di tengah-atas, lalu diskalakan dari tengah-atas supaya semua isinya ikut.
+        // Isi kartu besar tetap berukuran dasar di tengah-atas
         ex?.apply {
             layoutParams = FrameLayout.LayoutParams(baseW, baseH, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
             pivotX = baseW / 2f
@@ -884,10 +857,7 @@ class IslandOverlay(
     private fun holder(v: View): FrameLayout =
         FrameLayout(context).apply { addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
 
-    /**
-     * Tombol mengecil sedikit saat ditekan (tidak menelan klik). Sentuhan yang mulai di tombol juga ditandai
-     * `exempt` supaya tidak memicu geseran atau tarikan kartu.
-     */
+    /** Tombol mengecil sedikit saat ditekan (tidak menelan klik) */
     private fun View.pressFeedback(pressed: Float) {
         setOnTouchListener { v, e ->
             when (e.actionMasked) {
@@ -902,12 +872,12 @@ class IslandOverlay(
         }
     }
 
-    // =================================================================== gerak: pegas, bingkai, tata letak
+    // #gerak: pegas, bingkai, tata letak
 
     private fun eo(t: Float): Float = 1f - (1f - t).pow(3)
     private fun seg(f: Float, a: Float, b: Float): Float = eo(((f - a) / (b - a)).coerceIn(0f, 1f))
 
-    /** Tarikan karet: makin jauh makin berat, mendekati [cap] tanpa pernah melewatinya. */
+    /** Tarikan karet: makin jauh makin berat, mendekati [cap] tanpa pernah melewatinya */
     private fun rub(d: Float, cap: Float, k: Float): Float = sign(d) * cap * (1f - exp(-abs(d) / (cap * k)))
 
     private fun kick() {
@@ -953,12 +923,9 @@ class IslandOverlay(
         syncWindow()
     }
 
-    // ---- ukuran jendela: eksplisit, bukan WRAP_CONTENT
-    // Jendela overlay WRAP_CONTENT kadang tidak ikut membesar saat kartu melebar lewat layoutParams (terlihat
-    // di beberapa launcher), sehingga kartu besar terpotong di kiri/kanan/atas. Jadi jendela diberi ukuran pasti:
-    // ukuran kartu besar selama kartu terbuka atau masih bergerak, ukuran kartu kecil kalau sudah diam dan tertutup.
+    // ---- ukuran jendela: eksplisit
 
-    /** null = belum dipasang; true = ukuran besar, false = ukuran kecil. */
+    /** null = belum dipasang; true = ukuran besar, false = ukuran kecil */
     private var windowBig: Boolean? = null
 
     private fun windowW(big: Boolean): Int =
@@ -967,12 +934,7 @@ class IslandOverlay(
     private fun windowH(big: Boolean): Int =
         dp(TOP_PAD_DP) + if (big) maxOf(expH, miniH) + dp(LYRIC_ROW_DP) + dp(70) + dp(16) else miniH + dp(16)
 
-    /**
-     * Beberapa ROM (mis. MIUI) menganimasikan perubahan ukuran/posisi jendela overlay: saat jendela mengecil di akhir
-     * penutupan kartu, isinya terlihat meluncur ke kiri sesaat lalu kembali ke tengah. Animasi itu dimatikan lewat
-     * flag PRIVATE_FLAG_NO_MOVE_ANIMATION (0x40) dan windowAnimations = 0. Flag tersembunyi: kalau tidak bisa dipasang
-     * di ROM tertentu, diabaikan tanpa efek lain.
-     */
+    /** Beberapa ROM menganimasikan perubahan ukuran/posisi jendela overlay */
     private fun noMoveAnimation(lp: WindowManager.LayoutParams) {
         lp.windowAnimations = 0
         runCatching {
@@ -994,7 +956,7 @@ class IslandOverlay(
         runCatching { wm.updateViewLayout(r, lp) }
     }
 
-    /** Hardware layer hanya saat kartu cuma bergeser / masuk / keluar (ukuran tetap); saat ukuran berubah layer tidak membantu. */
+    /** Hardware layer hanya saat kartu cuma bergeser / masuk / keluar */
     private fun updateLayer() {
         val cd = card ?: return
         val want = sF.settled && sP.settled && (!sE.settled || !sX.settled || draggingH)
@@ -1004,7 +966,7 @@ class IslandOverlay(
         }
     }
 
-    /** Masuk/keluar kartu (skala, turun, alpha) dan geser mendatar + tirai. */
+    /** Masuk/keluar kartu dan geser mendatar + tirai */
     private fun applyMotion() {
         val cd = card ?: return
         val e = sE.x
@@ -1024,10 +986,7 @@ class IslandOverlay(
         curtainR?.apply { alpha = if (x < 0f) hp else 0f; setProgress(hp) }
     }
 
-    /**
-     * f = 0 mini, f = 1 besar (boleh sedikit lebih dari 1 saat pegas melampaui target). Menata ukuran kartu dan posisi
-     * elemen bersama (cover, judul, equalizer) langsung dari satu nilai f; elemen lain muncul bertahap.
-     */
+    /** f = 0 mini, f = 1 besar */
     private fun applyFraction(f: Float) {
         val cd = card ?: return
         val lp = cd.layoutParams as? FrameLayout.LayoutParams ?: return
@@ -1039,7 +998,7 @@ class IslandOverlay(
         cd.layoutParams = lp
         cd.radius = lerp(miniR, bigR, fc)
 
-        // Cover: 24dp -> 52dp (x 8 -> 16, y 8 -> 14, radius 7 -> 12); mini Bulat: 28dp di tengah.
+        // Cover: 24dp -> 52dp; mini Bulat: 28dp di tengah
         art?.let { a ->
             val s0 = dp(if (circle) 28 else 24).toFloat()
             val x0 = if (circle) dp(6).toFloat() else dp(8).toFloat()
@@ -1057,10 +1016,7 @@ class IslandOverlay(
                 a.invalidateOutline()
             }
         }
-        // Judul: font 12 -> 16sp, x 40 -> 80, y 13 -> 23, lebar 120 -> (lebar kartu - 168).
-        // Ukuran font judul tetap di ukuran besar; mengecil ke ukuran mini lewat skala (bukan ganti font tiap frame),
-        // jadi huruf tidak bergetar saat kartu membesar / mengecil. Lebar tata letak dibagi skala supaya lebar yang
-        // terlihat tetap 120dp (mini) -> lebar kartu - 168dp (besar).
+        // Judul: font 12 -> 16sp, x 40 -> 80, y 13 -> 23, lebar 120 ->
         title?.let { t ->
             val bigSp = 16f * textScale.value * s
             if (abs(bigSp - titleSizeSp) > 0.001f) {
@@ -1081,7 +1037,7 @@ class IslandOverlay(
             t.scaleX = k
             t.scaleY = k
         }
-        // Equalizer: pindah ke kanan dan membesar sampai 1.25x (berpusat di sisi kanan).
+        // Equalizer: pindah ke kanan dan membesar sampai 1.25x
         eq?.let { e ->
             val elp = e.layoutParams as FrameLayout.LayoutParams
             elp.rightMargin = lerp(dp(12).toFloat(), dp(16) * s, f).toInt()
@@ -1095,10 +1051,10 @@ class IslandOverlay(
         applyAlphas(f)
     }
 
-    /** Tambahan tinggi kartu besar (px, sudah diskalakan) saat baris lirik tampil. */
+    /** Tambahan tinggi kartu besar saat baris lirik tampil */
     private fun lyricExtra(): Float = dp(LYRIC_ROW_DP) * sL.x.coerceIn(0f, 1f) * sizeScale
 
-    /** Baris lirik muncul: isi besar dan tombol turun sebesar tinggi baris (tinggi kartu: [lyricExtra]). Hanya menyentuh tata letak saat nilainya berubah. */
+    /** Baris lirik muncul: isi besar dan tombol turun sebesar tinggi baris */
     private fun applyLyricRow() {
         val extra = (dp(LYRIC_ROW_DP) * sL.x.coerceIn(0f, 1f)).toInt()
         ex?.let { e ->
@@ -1119,7 +1075,7 @@ class IslandOverlay(
         }
     }
 
-    /** Alpha / skala bertahap per segmen (easeOutCubic) dan efek ganti lagu. Murah: tidak mengubah tata letak. */
+    /** Alpha / skala bertahap per segmen dan efek ganti lagu */
     private fun applyAlphas(f: Float) {
         val circle = isCircle()
         val s = sizeScale
@@ -1138,7 +1094,7 @@ class IslandOverlay(
             translationY = (1f - g) * dp(5f) * s
         }
         val g2 = seg(f, 0.45f, 0.85f)
-        // Isi besar tidak menerima sentuhan sebelum mulai terlihat (kalau tidak, tombol tak terlihat bisa tertekan di kartu kecil).
+        // Isi besar tidak menerima sentuhan sebelum mulai terlihat
         ex?.visibility = if (f < 0.4f) View.INVISIBLE else View.VISIBLE
         seek?.apply { alpha = g2; scaleX = lerp(0.9f, 1f, g2) }
         elapsed?.alpha = g2
@@ -1164,7 +1120,7 @@ class IslandOverlay(
         if (on) t.isSelected = true
     }
 
-    // =================================================================== animasi besar <-> kecil
+    // #animasi besar <-> kecil
 
     private fun expand() {
         if (expanded || !attached) return
@@ -1177,7 +1133,7 @@ class IslandOverlay(
         scheduleCollapse()
         handler.removeCallbacks(ticker)
         handler.postDelayed(ticker, 250)
-        // Lirik hanya dimuat saat kartu besar dibuka. Gagal / belum ada sebelumnya: coba lagi di pembukaan berikutnya.
+        // Lirik hanya dimuat saat kartu besar dibuka
         if (lyricLines == null && lyricsJob?.isActive != true) lyricsId = null
         ensureLyrics()
         updateLyric()
@@ -1205,7 +1161,7 @@ class IslandOverlay(
         handler.postDelayed(collapseRunnable, (collapseSec.value * 1000f).toLong())
     }
 
-    // =================================================================== geser mendatar (ganti lagu)
+    // #geser mendatar (ganti lagu)
 
     private fun onHStart() {
         draggingH = true
@@ -1218,7 +1174,7 @@ class IslandOverlay(
         applyMotion()
     }
 
-    /** Lepas: kartu kembali dengan pegas (membawa kecepatan jari); lagu berganti kalau jaraknya cukup dan ada lagu di arah itu. */
+    /** Lepas: kartu kembali dengan pegas */
     private fun onHEnd(dx: Float, vx: Float) {
         draggingH = false
         val cap = dp(350f).toFloat()
@@ -1231,7 +1187,7 @@ class IslandOverlay(
         }
     }
 
-    /** Tombol sebelumnya/berikutnya di kartu besar: animasi ganti lagu hanya kalau lagunya benar-benar berganti. */
+    /** Tombol sebelumnya/berikutnya di kartu besar */
     private fun skipFromButton(d: Int) = safe {
         if (d < 0) {
             val changes = player.hasPreviousMediaItem() && player.currentPosition <= player.maxSeekToPreviousPosition
@@ -1241,10 +1197,7 @@ class IslandOverlay(
         }
     }
 
-    /**
-     * d = +1 berikutnya, -1 sebelumnya. Lagu langsung diganti di pemutar, tapi isi kartu lama (cover, judul, artis) keluar
-     * searah geseran (18dp, alpha ke 0, ~110 ms) dulu; baru isi lagu baru masuk dari arah sebaliknya (~340 ms, decelerate).
-     */
+    /** d = +1 berikutnya, -1 sebelumnya */
     private fun skipWithSwap(d: Int) {
         val dist = dp(18f).toFloat()
         swapAnim?.cancel()
@@ -1309,7 +1262,7 @@ class IslandOverlay(
         t.isSelected = true
     }
 
-    // =================================================================== data lagu
+    // #data lagu
 
     private fun bind() {
         val item = player.currentMediaItem ?: return
@@ -1336,12 +1289,9 @@ class IslandOverlay(
         if (expanded) ensureLyrics()
     }
 
-    // =================================================================== lirik
+    // #lirik
 
-    /**
-     * Muat lirik lagu yang sedang diputar, hanya saat kartu besar terbuka dan "Tampilkan lirik" nyala (kartu kecil tidak
-     * mengunduh apa pun). Aman dipanggil berulang: lagu yang sama tidak dimuat dua kali. Ganti lagu = lirik lama ditutup dulu.
-     */
+    /** Muat lirik lagu yang sedang diputar, hanya saat kartu besar terbuka dan "Tampilkan lirik" nyala */
     private fun ensureLyrics() {
         val item = player.currentMediaItem
         if (!showLyrics.value || !expanded || item == null || root == null) return
@@ -1361,7 +1311,7 @@ class IslandOverlay(
         }
     }
 
-    /** Hanya lirik tersinkron yang punya teks yang menampilkan baris; selain itu kartu tetap setinggi semula. */
+    /** Hanya lirik tersinkron yang punya teks yang menampilkan baris */
     private fun applyLyrics(state: LyricsState?) {
         val ready = (state as? LyricsState.Ready)?.takeIf { s ->
             s.synced && s.lines.any { it.timeMs >= 0L && it.text.isNotBlank() }
@@ -1377,7 +1327,7 @@ class IslandOverlay(
         kick()
     }
 
-    /** Buang lirik lagu sebelumnya: pekerjaan muat dibatalkan, baris ditutup (kartu kembali setinggi semula). */
+    /** Buang lirik lagu sebelumnya: pekerjaan muat dibatalkan, baris ditutup */
     private fun clearLyrics() {
         lyricsJob?.cancel()
         lyricsJob = null
@@ -1399,7 +1349,7 @@ class IslandOverlay(
         if (showLyrics.value) ensureLyrics() else clearLyrics()
     }
 
-    /** Baris aktif untuk posisi sekarang; rumus sama dengan layar lirik (geseran per lagu + dianggap aktif 250 ms lebih awal). */
+    /** Baris aktif untuk posisi sekarang; rumus sama dengan layar lirik */
     private fun updateLyric() {
         val lines = lyricLines ?: return
         val item = player.currentMediaItem ?: return
@@ -1412,18 +1362,18 @@ class IslandOverlay(
             showLyricLine("", emptyList(), 0L, 0L)
         } else {
             val l = lines[i]
-            // Akhir baris = awal baris berikutnya (dipakai geser otomatis untuk baris tanpa waktu per kata).
+            // Akhir baris = awal baris berikutnya
             val end = lines.getOrNull(i + 1)?.timeMs?.takeIf { it > l.timeMs } ?: (l.timeMs + 5000L)
             showLyricLine(l.text, l.words, l.timeMs, end)
         }
     }
 
-    /** Ganti teks baris: baris baru naik 7dp sambil muncul (~320 ms). Baris jeda / instrumental tampil sebagai nada. */
+    /** Ganti teks baris: baris baru naik 7dp sambil muncul */
     private fun showLyricLine(text: String, words: List<app.tunes.lyrics.LyricWord>, startMs: Long, endMs: Long) {
         val tv = lyric ?: return
         val shown = text.trim().ifBlank { "♪" }
         val same = tv.currentText == shown
-        // Selalu dipasang ulang (baris sama berurutan punya waktu kata sendiri); animasi naik hanya kalau teksnya berubah.
+        // Selalu dipasang ulang; animasi naik hanya kalau teksnya berubah
         tv.show(text, words, startMs, endMs)
         if (same) return
         lyricAnim?.cancel()
@@ -1442,7 +1392,7 @@ class IslandOverlay(
         }
     }
 
-    /** Status Love mengikuti lagu yang sedang diputar (berganti lagu: status baru diambil, tanpa animasi). */
+    /** Status Love mengikuti lagu yang sedang diputar */
     private fun observeLike(id: String) {
         if (likeId == id) return
         likeId = id
@@ -1487,7 +1437,7 @@ class IslandOverlay(
             if (url == null) {
                 iv.setImageDrawable(null)
             } else {
-                // Tanpa crossfade Coil: pergantian cover ditangani animasi ganti lagu.
+                // Tanpa crossfade Coil: pergantian cover ditangani animasi ganti lagu
                 context.imageLoader.enqueue(
                     ImageRequest.Builder(context).data(url).size(200).crossfade(false).target(iv).build(),
                 )
@@ -1507,7 +1457,7 @@ class IslandOverlay(
         }
     }
 
-    /** Terapkan gaya aktif (iPhone / Kaca / Biasa): warna latar, teks, ikon, sudut. */
+    /** Terapkan gaya aktif: warna latar, teks, ikon, sudut */
     private fun applyStyle() {
         val dark = isDark()
         val l = islandLook(style.value, color.value, customColor.value, dark, blurActive(), density * corner.value)
@@ -1525,7 +1475,7 @@ class IslandOverlay(
         playBtn?.setImageResource(playRes(shownPlaying ?: isActive()))
         prevBtn?.setColorFilter(l.icon)
         nextBtn?.setColorFilter(l.icon)
-        // Tanpa latar bulat di semua gaya: ikon putar memakai warna ikon biasa.
+        // Tanpa latar bulat di semua gaya: ikon putar memakai warna ikon biasa
         (playBtn?.background as? GradientDrawable)?.setColor(Color.TRANSPARENT)
         playBtn?.setColorFilter(l.icon)
         heart?.iconColor = l.icon
@@ -1541,7 +1491,7 @@ class IslandOverlay(
         applyMotion()
     }
 
-    /** Latar kartu mengikuti gaya; aksen seek bar, equalizer, dan tirai dari warna cover. */
+    /** Latar kartu mengikuti gaya */
     private fun applyPalette(p: SongPalette) {
         val l = look
         val (top, bottom) = islandBackground(l, p)
@@ -1556,13 +1506,10 @@ class IslandOverlay(
         }
     }
 
-    /**
-     * True kalau gaya Kaca aktif. Blurnya buatan Olyuno sendiri (sampul lagu yang diburamkan di dalam kartu,
-     * lihat [applyGlassArt]); TIDAK memakai blur jendela sistem HP, jadi tampilannya sama di semua HP.
-     */
+    /** True kalau gaya Kaca aktif */
     private fun blurActive(): Boolean = style.value == IslandStyle.Glass
 
-    /** Isi kaca: sampul yang diburamkan digambar di dalam kartu (hanya untuk gaya Kaca). */
+    /** Isi kaca: sampul yang diburamkan digambar di dalam kartu */
     private fun applyGlassArt() {
         val l = look
         val glass = l is Look.Glass || (l is Look.Tint && l.glass)
@@ -1575,7 +1522,7 @@ class IslandOverlay(
         }
     }
 
-    // =================================================================== aksi
+    // #aksi
 
     private fun togglePlay() {
         if (isActive()) {
@@ -1595,21 +1542,21 @@ class IslandOverlay(
         collapse(animate = false)
     }
 
-    // =================================================================== util
+    // #util
 
     private companion object {
-        /** Ruang kosong kiri-kanan jendela: tarikan karet maks 34dp + sisa pegas balik. */
+        /** Ruang kosong kiri-kanan jendela */
         const val SWIPE_PAD_DP = 44
 
-        /** Ruang kosong di atas jendela untuk kartu yang bergeser naik 10dp saat masuk/keluar. */
+        /** Ruang kosong di atas jendela untuk kartu yang bergeser naik 10dp saat masuk/keluar */
         const val TOP_PAD_DP = 12
 
-        /** Baris lirik kartu besar: tinggi baris (dp, ditambahkan ke tinggi kartu), jarak dari atas isi, dan lead waktu (sama dengan layar lirik). */
+        /** Baris lirik kartu besar: tinggi baris, jarak dari atas isi */
         const val LYRIC_ROW_DP = 24
         const val LYRIC_TOP_DP = 114
         const val LYRIC_LEAD_MS = 250L
 
-        /** Rentang f muncul tombol sebelumnya / putar / berikutnya (bertahap). */
+        /** Rentang f muncul tombol sebelumnya / putar / berikutnya */
         val BTN_FROM = floatArrayOf(0.5f, 0.56f, 0.62f)
         val BTN_TO = floatArrayOf(0.88f, 0.92f, 0.96f)
     }
@@ -1619,10 +1566,7 @@ class IslandOverlay(
     private fun lerp(a: Float, b: Float, f: Float) = a + (b - a) * f
 }
 
-/**
- * Pegas fisika (massa 1): x menuju t dengan kekakuan [k] dan rasio redaman [zBase]. [go] mengganti target tanpa
- * menghentikan kecepatan, jadi gerakan yang dipotong di tengah jalan tetap mulus. Dijalankan per frame lewat [step].
- */
+/** Pegas fisika: x menuju t dengan kekakuan [k] dan rasio redaman [zBase] */
 private class Spring(private val k: Float, val zBase: Float, start: Float, private val eps: Float, private val epsV: Float) {
     var z = zBase
     var x = start
@@ -1657,9 +1601,9 @@ private class Spring(private val k: Float, val zBase: Float, start: Float, priva
     }
 }
 
-// ======================================================================= gaya
+// #gaya
 
-/** Warna & bentuk kartu untuk satu gaya. [lightSurface] = permukaan terang (teks gelap). */
+/** Warna & bentuk kartu untuk satu gaya */
 internal sealed class Look(
     val main: Int,
     val sub: Int,
@@ -1692,7 +1636,7 @@ internal sealed class Look(
         miniR, bigR, !dark,
     )
 
-    /** Warna dasar sendiri ([base], mis. Putih / Kustom); teks hitam atau putih mengikuti terang-gelapnya. */
+    /** Warna dasar sendiri; teks hitam atau putih mengikuti terang-gelapnya */
     class Tint(val base: Int, val glass: Boolean, val blur: Boolean, miniR: Float, bigR: Float) : Look(
         if (isLightColor(base)) 0xFF111114.toInt() else Color.WHITE,
         if (isLightColor(base)) 0xB3111114.toInt() else 0xB3FFFFFF.toInt(),
@@ -1720,7 +1664,7 @@ internal sealed class Look(
     )
 }
 
-/** Warna atas & bawah latar kartu untuk gaya [l] dan palet cover [p]. Dipakai overlay dan pratinjau di pengaturan. */
+/** Warna atas & bawah latar kartu untuk gaya [l] dan palet cover [p] */
 internal fun islandBackground(l: Look, p: SongPalette): Pair<Int, Int> = when (l) {
     is Look.IPhone -> Pair(
         ColorUtils.blendARGB(p.top.toArgb(), Color.BLACK, 0.45f),
@@ -1728,8 +1672,7 @@ internal fun islandBackground(l: Look, p: SongPalette): Pair<Int, Int> = when (l
     )
     is Look.Glass -> {
         val base = if (l.dark) Color.BLACK else Color.WHITE
-        // Latar di belakang island tidak diketahui (bisa hitam atau putih), jadi alpha dibuat cukup tebal
-        // supaya teks tetap kontras di keduanya; blur tetap terlihat lewat sisa transparansinya.
+        // Latar di belakang island tidak diketahui
         val mix = if (l.dark) 0.6f else 0.86f
         val a = if (l.dark) (if (l.blur) 0xBC else 0xE6) else (if (l.blur) 0xDC else 0xF2)
         Pair(
@@ -1750,11 +1693,7 @@ internal fun islandBackground(l: Look, p: SongPalette): Pair<Int, Int> = when (l
     }
 }
 
-/**
- * Bentuk [Look] dari gaya + warna pilihan. Default = warna bawaan gaya; Putih / Kustom = warna dasar sendiri
- * dengan teks hitam atau putih (otomatis dari terang-gelapnya warna). [scale] mengalikan radius sudut
- * (kepadatan layar untuk overlay, 1f untuk pratinjau Compose yang memakai dp).
- */
+/** Bentuk [Look] dari gaya + warna pilihan */
 internal fun islandLook(
     style: IslandStyle,
     color: IslandColor,
@@ -1785,9 +1724,9 @@ internal fun islandLook(
 
 private fun isLightColor(c: Int) = ColorUtils.calculateLuminance(c) > 0.5
 
-// ======================================================================= view khusus
+// #view khusus
 
-/** Akar jendela: meneruskan "sentuhan di luar kartu" dan "sentuhan pada kartu". */
+/** Akar jendela: meneruskan "sentuhan di luar kartu" dan "sentuhan pada kartu" */
 private class IslandRoot(ctx: Context) : FrameLayout(ctx) {
     var onOutside: (() -> Unit)? = null
     var onInteract: (() -> Unit)? = null
@@ -1804,7 +1743,7 @@ private class IslandRoot(ctx: Context) : FrameLayout(ctx) {
 
 
 
-/** Kartu hitam-kebiruan bersudut membulat; sudut dianimasikan lewat [radius]. */
+/** Kartu hitam-kebiruan bersudut membulat */
 private class IslandCard(ctx: Context) : FrameLayout(ctx) {
     private val strokeW = (ctx.resources.displayMetrics.density + 0.5f).toInt()
     private val bg = GradientDrawable().apply {
@@ -1819,7 +1758,7 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
         invalidate()
     }
 
-    /** Sampul yang sudah diburamkan (gaya Kaca); digambar di atas latar, di bawah isi kartu. */
+    /** Sampul yang sudah diburamkan */
     var glassArt: Bitmap? = null
         set(v) {
             if (field === v) return
@@ -1850,7 +1789,7 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
             invalidateOutline()
         }
 
-    // Tarik ke bawah: dihitung dari sentuhan pertama; hanya aktif saat kartu besar.
+    // Tarik ke bawah: dihitung dari sentuhan pertama
     var dragEnabled: () -> Boolean = { false }
     var onPull: ((Float) -> Unit)? = null
     var onPullEnd: ((Float) -> Unit)? = null
@@ -1859,19 +1798,14 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
     private var downY = 0f
     private var pulling = false
 
-    /** Dipanggil saat kartu besar digeser ke atas: kartu mengecil. */
+    /** Dipanggil saat kartu besar digeser ke atas: kartu mengecil */
     var onSwipeAway: (() -> Unit)? = null
     private var dismissed = false
 
-    /**
-     * Sentuhan yang mulai di tombol (Love, sebelumnya, putar/jeda, berikutnya) ditandai oleh tombol itu sendiri lewat
-     * [exempt] saat ACTION_DOWN: sentuhan itu tidak memicu sapuan mendatar atau sapuan kartu kecil; di kartu besar
-     * tarik ke bawah dan geser ke atas tetap jalan (lihat [gestureFor]).
-     * Direset tiap ACTION_DOWN baru.
-     */
+    /** Sentuhan yang mulai di tombol ditandai oleh tombol itu sendiri lewat [exempt] saat ACTION_DOWN */
     var exempt = false
 
-    /** Sapuan mendatar: kartu mengikuti jari (diatur pemanggil lewat [onHDrag]); lepas -> [onHEnd] (jarak, kecepatan px/detik). */
+    /** Sapuan mendatar: kartu mengikuti jari; lepas -> [onHEnd] */
     var swipeEnabled: () -> Boolean = { true }
     var onHStart: (() -> Unit)? = null
     var onHDrag: ((Float) -> Unit)? = null
@@ -1884,19 +1818,19 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
         onHStart?.invoke()
     }
 
-    /** Kartu kecil disapu cepat (kasar) ke atas / ke bawah. */
+    /** Kartu kecil disapu cepat (kasar) ke atas / ke bawah */
     var onMiniFlingUp: (() -> Unit)? = null
     var onMiniFlingDown: (() -> Unit)? = null
     private var miniSwiping = false
 
-    /** Kartu besar disapu cepat ke atas: selain mengecil, island ditutup. */
+    /** Kartu besar disapu cepat ke atas: selain mengecil, island ditutup */
     var onBigFlingUp: (() -> Unit)? = null
     private var bigSwiped = false
     private var velocity: VelocityTracker? = null
     private val density = ctx.resources.displayMetrics.density
 
     private companion object {
-        /** Syarat kartu kecil ditutup dengan sapuan ke atas: jarak (dp) dan kecepatan (dp/detik) minimal. */
+        /** Syarat kartu kecil ditutup dengan sapuan ke atas */
         const val MINI_UP_MIN_DP = 14f
         const val MINI_UP_MIN_VEL = 500f
     }
@@ -1917,10 +1851,10 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
                 val vy = (vt?.yVelocity ?: 0f) / density // dp/detik
                 val dy = (ev.y - downY) / density // dp
                 if (bigSwiped) {
-                    // Kartu besar: "lumayan kasar" = jarak minimal ~20dp dan kecepatan minimal ~900dp/detik.
+                    // Kartu besar: "lumayan kasar" = jarak minimal ~20dp dan kecepatan minimal ~900dp/detik
                     if (abs(dy) >= 20f && abs(vy) >= 900f && dy < 0f && vy < 0f) onBigFlingUp?.invoke()
                 } else if (dy < 0f && vy < 0f && abs(dy) >= MINI_UP_MIN_DP && abs(vy) >= MINI_UP_MIN_VEL) {
-                    // Kartu kecil ke atas: lebih mudah (cukup sapuan cepat pendek), tapi tetap bukan sentuhan sambil lalu.
+                    // Kartu kecil ke atas: lebih mudah, tapi tetap bukan sentuhan sambil lalu
                     onMiniFlingUp?.invoke()
                 } else if (dy > 0f && vy > 0f && abs(dy) >= 20f && abs(vy) >= 900f) {
                     onMiniFlingDown?.invoke()
@@ -1934,12 +1868,12 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
         return handled
     }
 
-    /** 0 = belum jelas, 1 = tarik ke bawah, 2 = geser ke atas, 3 = sapuan vertikal kartu kecil, 4 = sapuan mendatar (ganti lagu). */
+    /** 0 = belum jelas, 1 = tarik ke bawah, 2 = geser ke atas, 3 = sapuan vertikal kartu kecil, 4 = sapuan mendatar */
     private fun classify(e: MotionEvent): Int {
         val dx = e.x - downX
         val dy = e.y - downY
         if (!dragEnabled()) {
-            // Kartu kecil: sapuan vertikal (3) dan mendatar (4) ditangkap di sini (tidak jadi ketukan).
+            // Kartu kecil: sapuan vertikal dan mendatar ditangkap di sini
             return when {
                 abs(dy) > slop && abs(dy) > abs(dx) -> 3
                 abs(dx) > slop && abs(dx) > abs(dy) && swipeEnabled() -> 4
@@ -1954,11 +1888,7 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
         }
     }
 
-    /**
-     * Seperti [classify], tapi sentuhan yang mulai di tombol ([exempt]) di kartu besar tetap boleh menarik kartu
-     * ke bawah (1) atau menggesernya ke atas (2), supaya menarik dari atas tombol tidak mati. Ketukan biasa tetap
-     * jadi klik tombol, dan sapuan mendatar dari tombol tetap tidak dihitung.
-     */
+    /** Seperti [classify], tapi sentuhan yang mulai di tombol di kartu besar tetap boleh menarik kartu ke bawah atau menggesernya ke atas */
     private fun gestureFor(e: MotionEvent): Int {
         val k = classify(e)
         return if (exempt && !(dragEnabled() && (k == 1 || k == 2))) 0 else k
@@ -2004,7 +1934,7 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
             MotionEvent.ACTION_MOVE -> if (!pulling && !dismissed && !miniSwiping && !hSwiping) {
                 val k = gestureFor(e)
                 if (k != 0) {
-                    // Batalkan "klik" yang sedang menunggu supaya gerakan ini tidak ikut jadi ketukan.
+                    // Batalkan "klik" yang sedang menunggu supaya gerakan ini tidak ikut jadi ketukan
                     val c = MotionEvent.obtain(e)
                     c.action = MotionEvent.ACTION_CANCEL
                     super.onTouchEvent(c)
@@ -2076,12 +2006,7 @@ private class IslandCard(ctx: Context) : FrameLayout(ctx) {
     }
 }
 
-/**
- * Lima batang tipis (lebar 3dp, ujung bulat) yang tumbuh dari tengah vertikal, tinggi 4 sampai 18dp. Amplitudo tiap
- * batang berbentuk lonceng (0.6, 0.85, 1.0, 0.8, 0.62). Tinggi digerakkan level suara lagu yang SEBENARNYA lewat
- * [AudioLevels] (4 pita bass -> treble, diinterpolasi ke 5 batang), dihaluskan: naik cepat (~0.35 per frame), turun
- * pelan (~0.12 per frame). Saat dijeda semua batang turun halus menjadi titik.
- */
+/** Lima batang tipis yang tumbuh dari tengah vertikal, tinggi 4 sampai 18dp */
 private class EqualizerView(ctx: Context, private val levels: AudioLevels) : View(ctx) {
     var color: Int = Color.WHITE
         set(v) {
@@ -2102,7 +2027,7 @@ private class EqualizerView(ctx: Context, private val levels: AudioLevels) : Vie
     private val rect = RectF()
     private val target = FloatArray(AudioLevels.BANDS)
 
-    /** Tinggi tiap batang sekarang (dp). Mulai dari titik (4dp). */
+    /** Tinggi tiap batang sekarang (dp) */
     private val shown = FloatArray(N) { MIN_H }
     private var lastMs = 0L
 
@@ -2117,7 +2042,7 @@ private class EqualizerView(ctx: Context, private val levels: AudioLevels) : Vie
 
     override fun onDraw(canvas: Canvas) {
         val now = SystemClock.uptimeMillis()
-        // Penghalusan dihitung per frame 60 fps supaya hasilnya sama di layar 90/120 Hz.
+        // Penghalusan dihitung per frame 60 fps supaya hasilnya sama di layar 90/120 Hz
         val frames = if (lastMs == 0L) 1f else ((now - lastMs).coerceIn(1L, 50L)) / 16.667f
         lastMs = now
         if (playing) {
@@ -2150,11 +2075,7 @@ private class EqualizerView(ctx: Context, private val levels: AudioLevels) : Vie
     }
 }
 
-/**
- * Tombol Love: kotak (ukuran dari pemanggil, 40dp), ikon hati 22dp. Garis tepi (warna ikon gaya); sudah disukai =
- * merah #FF4D6D terisi. Animasi kecil: disukai 0.86 -> 1.1 -> 1 (~400 ms), batal suka 1 -> 0.92 -> 1 (~300 ms).
- * Tidak ada efek lingkaran atau gelombang.
- */
+/** Tombol Love: kotak, ikon hati 22dp */
 private class HeartView(ctx: Context) : View(ctx) {
     var iconColor: Int = Color.WHITE
         set(v) {
@@ -2176,7 +2097,7 @@ private class HeartView(ctx: Context) : View(ctx) {
         strokeJoin = Paint.Join.ROUND
     }
 
-    /** 0 = outline, 1 = merah terisi (berpindah halus ~200 ms). */
+    /** 0 = outline, 1 = merah terisi (berpindah halus ~200 ms) */
     private var fill = 0f
     private var pop = 1f
     private var fillAnim: ValueAnimator? = null
@@ -2265,11 +2186,7 @@ private class HeartView(ctx: Context) : View(ctx) {
     }
 }
 
-/**
- * "Tirai" di tepi kartu saat disapu mendatar: gradien dari warna kartu (padat sampai 45%, lalu hilang) dengan ikon
- * sebelumnya (kiri) atau berikutnya (kanan). Ikon membesar mengikuti progres [setProgress] dan menyala dengan warna
- * aksen (membesar 1.2x) begitu progres penuh, artinya jarak geser sudah cukup.
- */
+/** "Tirai" di tepi kartu saat disapu mendatar */
 private class CurtainView(ctx: Context, private val right: Boolean, iconRes: Int) : View(ctx) {
     private val d = ctx.resources.displayMetrics.density
     private val icon = ContextCompat.getDrawable(ctx, iconRes)!!.mutate()
@@ -2290,7 +2207,7 @@ private class CurtainView(ctx: Context, private val right: Boolean, iconRes: Int
         invalidate()
     }
 
-    /** [progress] 0..1; penuh = jarak cukup (menyala). */
+    /** [progress] 0..1; penuh = jarak cukup (menyala) */
     fun setProgress(progress: Float) {
         val np = 0.7f + 0.3f * progress.coerceIn(0f, 1f)
         val nh = progress >= 1f
@@ -2349,16 +2266,7 @@ private class CurtainView(ctx: Context, private val right: Boolean, iconRes: Int
     }
 }
 
-/**
- * Garis durasi kartu besar, perilakunya sama dengan garis durasi di halaman pemutar (`ui/SeekBar.kt`):
- *  - ketuk di mana saja: langsung loncat ke titik itu (hanya ketukan murni: satu jari, tidak bergeser lebih dari
- *    ambang sentuh, dilepas sebelum batas tekan lama);
- *  - geser mendatar dari mana saja: loncat ke jari lalu mengikutinya, nilai dikirim sekali saat dilepas;
- *  - gerakan menegak lebih dulu (tarik kartu) dan sentuhan dua jari tidak mengubah posisi;
- *  - garis membesar 4dp ke 12dp saat ditekan atau digeser, tanpa bulatan; ujung isian selalu bulat;
- *  - setelah dilepas, posisi ditahan sampai pemutar benar-benar pindah, jadi garis tidak kedip mundur;
- *  - lagu tanpa durasi: tidak bisa disentuh.
- */
+/** Garis durasi kartu besar, perilakunya sama dengan garis durasi di halaman pemutar */
 private class SeekBarView(ctx: Context) : View(ctx) {
     var progress: Float = 0f
         set(v) {
@@ -2397,10 +2305,7 @@ private class SeekBarView(ctx: Context) : View(ctx) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
-    /**
-     * Dipanggil tiap tick dengan posisi pemutar [target] (0..1). true = masih menahan posisi hasil geser/ketuk
-     * (jangan timpa progress). Tahanan lepas begitu pemutar dekat dengan tujuan (1 detik) atau lewat 1,5 detik.
-     */
+    /** Dipanggil tiap tick dengan posisi pemutar [target]. true = masih menahan posisi hasil geser/ketuk */
     fun holding(target: Float, durationMs: Long): Boolean {
         val h = held ?: return false
         val timeout = android.os.SystemClock.uptimeMillis() - heldAt > 1500L
@@ -2435,7 +2340,7 @@ private class SeekBarView(ctx: Context) : View(ctx) {
         canvas.drawRoundRect(rect, h / 2, h / 2, trackPaint)
         if (progress > 0f) {
             fill.color = accent
-            // Lebar minimal setebal garis supaya ujung tetap bulat di awal lagu.
+            // Lebar minimal setebal garis supaya ujung tetap bulat di awal lagu
             val x = maxOf(width * progress, h).coerceAtMost(width.toFloat())
             rect.set(0f, cy - h / 2, x, cy + h / 2)
             canvas.drawRoundRect(rect, h / 2, h / 2, fill)
@@ -2461,19 +2366,18 @@ private class SeekBarView(ctx: Context) : View(ctx) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                // Lagu belum punya durasi: abaikan seluruh gestur ini.
+                // Lagu belum punya durasi: abaikan seluruh gestur ini
                 if (!hasDuration) return false
                 downX = e.x
                 downY = e.y
                 grabbed = true
                 tapOk = true
                 setActive(true)
-                // Sentuhan yang mulai di sini milik seek bar: kartu besar tidak boleh ikut menangkap geseran
-                // mendatar dan mengecil, kecuali gerakan menegak (diserahkan di ACTION_MOVE).
+                // Sentuhan yang mulai di sini milik seek bar
                 parent?.requestDisallowInterceptTouchEvent(true)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
-                // Jari kedua: batalkan tanpa seek.
+                // Jari kedua: batalkan tanpa seek
                 if (grabbed || dragging) {
                     parent?.requestDisallowInterceptTouchEvent(false)
                     reset()
@@ -2486,11 +2390,11 @@ private class SeekBarView(ctx: Context) : View(ctx) {
                 if (!dragging) {
                     if (dx > slop || dy > slop) tapOk = false
                     if (dy > slop && dy >= dx) {
-                        // Gerakan menegak lebih dulu: bukan geseran seek. Serahkan ke kartu (tarik ke bawah / ke atas).
+                        // Gerakan menegak lebih dulu: bukan geseran seek
                         parent?.requestDisallowInterceptTouchEvent(false)
                         reset()
                     } else if (dx > slop && dx > dy * 1.5f) {
-                        // Loncat ke jari lalu mengikutinya (bukan relatif).
+                        // Loncat ke jari lalu mengikutinya (bukan relatif)
                         dragging = true
                         held = null
                     }
@@ -2505,7 +2409,7 @@ private class SeekBarView(ctx: Context) : View(ctx) {
                     dragging = false
                     finish(e.x)
                 } else if (grabbed && tapOk && e.eventTime - e.downTime <= tapTimeout) {
-                    // Ketukan murni: loncat ke titik yang diketuk.
+                    // Ketukan murni: loncat ke titik yang diketuk
                     finish(e.x)
                 }
                 reset()

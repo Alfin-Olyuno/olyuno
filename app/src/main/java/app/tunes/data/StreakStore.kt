@@ -1,3 +1,4 @@
+// #Streak & Lencana
 package app.tunes.data
 
 import android.content.Context
@@ -11,29 +12,29 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import kotlin.math.abs
 
-/** Keadaan streak untuk UI. Semua hari dinyatakan sebagai "epoch day" menurut zona waktu perangkat. */
+/** Keadaan streak untuk UI */
 data class StreakState(
-    /** Streak yang ditampilkan sekarang (0 = tidak ada). */
+    /** Streak yang ditampilkan sekarang (0 = tidak ada) */
     val current: Int = 0,
     val longest: Int = 0,
     val freezes: Int = 0,
     val countedToday: Boolean = false,
     val todayEpochDay: Long = 0L,
-    /** Hari yang terhitung dan hari yang diselamatkan freeze. */
+    /** Hari yang terhitung dan hari yang diselamatkan freeze */
     val days: Set<Long> = emptySet(),
     val saved: Set<Long> = emptySet(),
-    /** Total waktu dengar hari ini (ms), untuk bar progres jalur "total 5 menit". */
+    /** Total waktu dengar hari ini, untuk bar progres jalur "total 5 menit" */
     val todayMs: Long = 0L,
-    /** true = jam perangkat terdeteksi berubah tidak wajar; waktu dengar tidak dihitung. */
+    /** true = jam perangkat terdeteksi berubah tidak wajar */
     val clockSuspicious: Boolean = false,
-    /** Waktu dengar lagu yang sedang diputar (ms) dan batas lagu itu untuk terhitung; hanya akurat saat halaman Streak terbuka. */
+    /** Waktu dengar lagu yang sedang diputar dan batas lagu itu untuk terhitung */
     val songMs: Long = 0L,
     val songNeedMs: Long = StreakStore.SONG_CAP_MS,
-    /** true = pemutar sedang benar-benar memutar. */
+    /** true = pemutar sedang benar-benar memutar */
     val playing: Boolean = false,
 )
 
-/** Peristiwa saat sebuah hari baru saja terhitung (dipakai untuk toast). */
+/** Peristiwa saat sebuah hari baru saja terhitung */
 sealed interface StreakEvent {
     data object Started : StreakEvent
     data class Up(val days: Int) : StreakEvent
@@ -41,22 +42,12 @@ sealed interface StreakEvent {
     data class Record(val days: Int) : StreakEvent
 }
 
-/** Isi bagian streak di file cadangan. */
+/** Isi bagian streak di file cadangan */
 class StreakBackup(val days: List<Long>, val saved: List<Long>, val freezes: Int)
 
 enum class StreakImportResult { Accepted, SkippedExisting, Empty }
 
-/**
- * Streak mendengarkan. Aturan:
- * - Satu hari terhitung kalau (a) ada satu lagu yang didengar sampai 80% durasinya atau 2 menit (mana yang lebih
- *   dulu, minimal 30 detik), atau (b) total waktu dengar hari itu mencapai 5 menit. Yang dihitung waktu putar nyata,
- *   jadi loncat (seek) ke akhir lagu tidak menambah apa pun.
- * - Streak putus kalau satu hari penuh terlewat, kecuali ada freeze. Freeze bertambah 1 tiap kelipatan 7 hari streak
- *   (simpanan maksimal 2); satu hari bolong diselamatkan otomatis, dua hari berturut-turut tidak.
- * - Pergantian hari 00:00 waktu perangkat. Jam dinding dibandingkan dengan jam sejak HP menyala (tidak bisa
- *   diubah lewat pengaturan); kalau selisihnya melompat, waktu dengar tidak dihitung.
- * Disimpan lokal di SharedPreferences.
- */
+/** Streak mendengarkan */
 class StreakStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("streak", Context.MODE_PRIVATE)
     private val bootCount: Int = runCatching {
@@ -68,17 +59,17 @@ class StreakStore(context: Context) {
     private var freezes = 0
     private var longest = 0
 
-    // Waktu dengar hari berjalan.
+    // Waktu dengar hari berjalan
     private var todayKey = 0L
     private var todayMs = 0L
     private var songMs = 0L
     private var lastDurationMs = 0L
     private var isPlaying = false
 
-    /** true selama halaman Streak terbuka: keadaan diterbitkan tiap detik (waktu nyata), bukan tiap 5 detik. */
+    /** true selama halaman Streak terbuka */
     @Volatile private var live = false
 
-    // Jangkar jam: pasangan (jam dinding, jam sejak menyala) yang dipercaya.
+    // Jangkar jam: pasangan yang dipercaya
     private var anchorWall = 0L
     private var anchorElapsed = 0L
     private var anchorBoot = -1
@@ -106,9 +97,9 @@ class StreakStore(context: Context) {
         publish(System.currentTimeMillis())
     }
 
-    // ------------------------------------------------------------- penghitungan
+    // #penghitungan
 
-    /** Perbarui pemeriksaan jam dan keadaan (dipanggil saat layar dibuka). */
+    /** Perbarui pemeriksaan jam dan keadaan */
     @Synchronized
     fun refresh() {
         val nowW = System.currentTimeMillis()
@@ -117,24 +108,21 @@ class StreakStore(context: Context) {
         publish(nowW)
     }
 
-    /** Lagu berganti / diputar ulang dari awal: waktu dengar lagu dihitung dari nol. */
+    /** Lagu berganti / diputar ulang dari awal */
     @Synchronized
     fun onSongChanged() {
         songMs = 0L
         if (live) publish(System.currentTimeMillis())
     }
 
-    /** Halaman Streak dibuka / ditutup: saat terbuka, progres diterbitkan tiap detik. */
+    /** Halaman Streak dibuka / ditutup */
     @Synchronized
     fun setLive(on: Boolean) {
         live = on
         if (on) publish(System.currentTimeMillis())
     }
 
-    /**
-     * Dipanggil sekitar tiap detik oleh pemutar. [playing] = sedang benar-benar memutar, [durationMs] = durasi lagu
-     * (0 kalau belum diketahui). Mengembalikan peristiwa kalau hari ini baru saja terhitung.
-     */
+    /** Dipanggil sekitar tiap detik oleh pemutar */
     @Synchronized
     fun onTick(playing: Boolean, durationMs: Long): StreakEvent? {
         val nowE = SystemClock.elapsedRealtime()
@@ -181,7 +169,7 @@ class StreakStore(context: Context) {
         return event
     }
 
-    /** Simpan sisa waktu dengar hari ini (dipanggil saat layanan pemutar berhenti). */
+    /** Simpan sisa waktu dengar hari ini */
     @Synchronized
     fun flush() = persistProgress()
 
@@ -190,7 +178,7 @@ class StreakStore(context: Context) {
         return maxOf(SONG_MIN_MS, minOf(byFraction, SONG_CAP_MS))
     }
 
-    /** Tandai [today] terhitung; pakai freeze untuk menyelamatkan kemarin kalau perlu. */
+    /** Tandai [today] terhitung; pakai freeze untuk menyelamatkan kemarin kalau perlu */
     private fun markCounted(today: Long): StreakEvent {
         val prevLongest = longest
         var freezeUsed = false
@@ -213,7 +201,7 @@ class StreakStore(context: Context) {
         }
     }
 
-    /** Panjang rangkaian yang berakhir di [end]: hari terhitung +1, hari freeze menyambung tanpa menambah. */
+    /** Panjang rangkaian yang berakhir di [end] */
     private fun runLength(end: Long): Int {
         var d = end
         var n = 0
@@ -236,18 +224,14 @@ class StreakStore(context: Context) {
     private fun displayStreak(today: Long): Int = when {
         today in days -> runLength(today)
         (today - 1) in days || (today - 1) in saved -> runLength(today - 1)
-        // Kemarin bolong tapi ada freeze: saat hari ini terhitung, freeze menyelamatkannya.
+        // Kemarin bolong tapi ada freeze
         freezes > 0 && (today - 2) in days -> runLength(today - 2)
         else -> 0
     }
 
-    // ------------------------------------------------------------ pengaman jam
+    // #pengaman jam
 
-    /**
-     * true = jam dinding bisa dipercaya. Di boot yang sama, jam dinding harus maju sejajar dengan jam sejak menyala;
-     * kalau melompat lebih dari [CLOCK_TOLERANCE_MS] (atau mundur dari waktu valid terakhir), dianggap diubah.
-     * Setelah restart, jam dinding hanya boleh tidak lebih mundur dari waktu valid terakhir.
-     */
+    /** true = jam dinding bisa dipercaya */
     private fun checkClock(nowW: Long, nowE: Long): Boolean {
         if (anchorWall == 0L) {
             setAnchor(nowW, nowE)
@@ -279,9 +263,9 @@ class StreakStore(context: Context) {
         }
     }
 
-    // ---------------------------------------------------------------- cadangan
+    // #cadangan
 
-    /** Kosongkan streak (pindah ke akun Olyuno lain); jangkar jam tidak disentuh. */
+    /** Kosongkan streak; jangkar jam tidak disentuh */
     @Synchronized
     fun clearData() {
         days.clear()
@@ -294,15 +278,12 @@ class StreakStore(context: Context) {
         publish(System.currentTimeMillis())
     }
 
-    /** Isi bagian streak untuk file cadangan; null kalau belum ada hari terhitung. */
+    /** Isi bagian streak untuk file cadangan */
     @Synchronized
     fun toBackup(): StreakBackup? =
         if (days.isEmpty()) null else StreakBackup(days.sorted(), saved.sorted(), freezes)
 
-    /**
-     * Gabungkan streak dari cadangan. Hanya diterima kalau streak lokal masih hampir kosong (pemulihan setelah
-     * pasang ulang / pindah HP), supaya file milik orang lain tidak bisa dicampurkan ke streak yang sudah berjalan.
-     */
+    /** Gabungkan streak dari cadangan */
     @Synchronized
     fun importBackup(b: StreakBackup): StreakImportResult {
         if (days.size >= IMPORT_ONLY_BELOW_DAYS) return StreakImportResult.SkippedExisting
@@ -310,7 +291,7 @@ class StreakStore(context: Context) {
         val newDays = b.days.filter { it in MIN_EPOCH_DAY..maxDay }.take(MAX_DAYS)
         if (newDays.isEmpty()) return StreakImportResult.Empty
         days += newDays
-        // Hari freeze hanya valid kalau besoknya terhitung.
+        // Hari freeze hanya valid kalau besoknya terhitung
         saved += b.saved.filter { it in MIN_EPOCH_DAY..maxDay && (it + 1) in days }
         freezes = minOf(MAX_FREEZES, maxOf(freezes, b.freezes.coerceAtLeast(0)))
         longest = maxOf(longest, longestRun())
@@ -319,7 +300,7 @@ class StreakStore(context: Context) {
         return StreakImportResult.Accepted
     }
 
-    // -------------------------------------------------------------- penyimpanan
+    // #penyimpanan
 
     private fun persistProgress() {
         lastPersistElapsed = SystemClock.elapsedRealtime()
@@ -385,19 +366,16 @@ class StreakStore(context: Context) {
         private const val IMPORT_ONLY_BELOW_DAYS = 3
         private const val MAX_DAYS = 4_000
 
-        /** 2025-01-01: batas bawah hari yang masuk akal (sebelum Olyuno ada). */
+        /** 2025-01-01: batas bawah hari yang masuk akal */
         const val MIN_EPOCH_DAY = 20_089L
 
-        /** Hari ke-berapa sejak 1970-01-01 menurut zona waktu perangkat. */
+        /** Hari ke-berapa sejak 1970-01-01 menurut zona waktu perangkat */
         fun epochDay(wallMs: Long): Long =
             Math.floorDiv(wallMs + TimeZone.getDefault().getOffset(wallMs), 86_400_000L)
     }
 }
 
-/**
- * Tanda tangan bagian streak di cadangan (HMAC-SHA256). Mencegah edit asal-asalan pada file; bukan pengaman
- * mutlak, karena kuncinya ada di dalam aplikasi.
- */
+/** Tanda tangan bagian streak di cadangan (HMAC-SHA256) */
 object StreakSigner {
     private val KEY = ("olyuno" + "-streak-" + "v1-" + "k7Qp2xZ9").toByteArray(Charsets.UTF_8)
 

@@ -1,3 +1,4 @@
+// #Olyuno AI
 package app.tunes.ui
 
 import android.Manifest
@@ -58,20 +59,17 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.tunes.i18n.t
 
-/** Cara dikte diakhiri: [Keep] teks masuk ke kolom, [Send] teks langsung dikirim, [Cancel] dibuang. */
+/** Cara dikte diakhiri: [Keep] teks masuk ke kolom, [Send] teks langsung dikirim, [Cancel] dibuang */
 internal enum class DictationEnd { Keep, Send, Cancel }
 
 private const val WAVE_BARS = 24
 
-/**
- * Status dikte suara untuk kolom "Tanya Olyuno": mendengarkan atau tidak, tinggi batang gelombang suara
- * (dari volume mikrofon), dan teks sementara yang sudah dikenali.
- */
+/** Status dikte suara untuk kolom "Tanya Olyuno" */
 @Stable
 internal class DictationState(val available: Boolean) {
     var listening by mutableStateOf(false)
     var partial by mutableStateOf("")
-    /** Riwayat volume terbaru (0..1); yang paling baru di ujung kanan. */
+    /** Riwayat volume terbaru; yang paling baru di ujung kanan */
     val levels = mutableStateListOf<Float>().also { l -> repeat(WAVE_BARS) { l.add(0f) } }
 
     internal var end = DictationEnd.Keep
@@ -80,7 +78,7 @@ internal class DictationState(val available: Boolean) {
     internal var onCancel: () -> Unit = {}
 
     fun start() = onStart()
-    /** Berhenti mendengarkan; [sendNow] true = hasilnya langsung dikirim, false = masuk ke kolom input. */
+    /** Berhenti mendengarkan; [sendNow] true = hasilnya langsung dikirim, false = masuk ke kolom input */
     fun finish(sendNow: Boolean) = onFinish(sendNow)
     fun cancel() = onCancel()
 
@@ -91,10 +89,7 @@ internal class DictationState(val available: Boolean) {
     }
 }
 
-/**
- * Pengenal suara bawaan perangkat untuk mendikte pertanyaan. [onText] dipanggil dengan teks hasil dikenali
- * dan apakah langsung dikirim. Bahasa mengikuti pilihan di halaman "Cari lagu" (kosong = ikut HP).
- */
+/** Pengenal suara bawaan perangkat untuk mendikte pertanyaan */
 @Composable
 internal fun rememberDictation(onText: (text: String, sendNow: Boolean) -> Unit): DictationState {
     val context = LocalContext.current
@@ -115,7 +110,7 @@ internal fun rememberDictation(onText: (text: String, sendNow: Boolean) -> Unit)
                 override fun onEndOfSpeech() {}
 
                 override fun onRmsChanged(rmsdB: Float) {
-                    // rmsdB kira-kira -2..10; jadikan 0..1 lalu geser riwayat ke kiri.
+                    // rmsdB kira-kira -2..10; jadikan 0..1 lalu geser riwayat ke kiri
                     val lv = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
                     if (state.levels.isNotEmpty()) state.levels.removeAt(0)
                     state.levels.add(lv)
@@ -142,7 +137,7 @@ internal fun rememberDictation(onText: (text: String, sendNow: Boolean) -> Unit)
                     if (end == DictationEnd.Cancel) return
                     when (error) {
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                            // Sudah ada teks sementara: pakai itu daripada dibuang.
+                            // Sudah ada teks sementara: pakai itu daripada dibuang
                             if (text.isNotEmpty()) onTextNow(text, end == DictationEnd.Send) else toast(t("Tidak terdengar jelas, coba lagi."))
                         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> toast(t("Tidak ada koneksi internet."))
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> toast(t("Izin mikrofon diperlukan."))
@@ -203,10 +198,7 @@ internal fun rememberDictation(onText: (text: String, sendNow: Boolean) -> Unit)
     return state
 }
 
-/**
- * Tombol kotak sudut bulat (40dp) untuk kolom Olyuno AI. [accent] true dan [enabled] = gradien warna primer;
- * selain itu latar netral tipis.
- */
+/** Tombol kotak sudut bulat (40dp) untuk kolom Olyuno AI */
 @Composable
 internal fun SquircleButton(
     icon: ImageVector,
@@ -217,7 +209,7 @@ internal fun SquircleButton(
     iconSize: Int = 22,
 ) {
     val scheme = MaterialTheme.colorScheme
-    // Padat (tidak tembus): dilapis di atas warna latar supaya isi chat di belakang tidak terlihat lewat tombol.
+    // Padat: dilapis di atas warna latar supaya isi chat di belakang tidak terlihat lewat tombol
     val neutral = scheme.onSurface.copy(alpha = 0.08f).compositeOver(scheme.background)
     val bg = if (accent && enabled) {
         Brush.verticalGradient(listOf(scheme.primary, scheme.primary))
@@ -245,7 +237,7 @@ internal fun SquircleButton(
     }
 }
 
-/** Isi kolom saat mendikte: batal, gelombang suara + teks sementara, selesai, dan kirim. */
+/** Isi kolom saat mendikte: batal, gelombang suara + teks sementara, selesai */
 @Composable
 internal fun VoiceRow(dictation: DictationState, canSend: Boolean, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -264,7 +256,7 @@ internal fun VoiceRow(dictation: DictationState, canSend: Boolean, modifier: Mod
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        // Selesai: teks masuk ke kolom supaya bisa dicek / diedit dulu.
+        // Selesai: teks masuk ke kolom supaya bisa dicek / diedit dulu
         SquircleButton(IosIcons.Check, t("Selesai"), onClick = { dictation.finish(false) }, accent = false)
         if (canSend) {
             Spacer(Modifier.width(6.dp))
@@ -273,7 +265,7 @@ internal fun VoiceRow(dictation: DictationState, canSend: Boolean, modifier: Mod
     }
 }
 
-/** Gelombang suara: batang kapsul bergeser ke kiri, yang lama makin pudar. Hening = deretan titik. */
+/** Gelombang suara: batang kapsul bergeser ke kiri, yang lama makin pudar */
 @Composable
 private fun VoiceWave(levels: List<Float>, modifier: Modifier = Modifier) {
     val color = MaterialTheme.colorScheme.primary

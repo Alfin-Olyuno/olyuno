@@ -1,3 +1,4 @@
+// #Widget
 package app.tunes.player
 
 import android.app.PendingIntent
@@ -27,11 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
 
-/**
- * Widget layar utama: sampul, judul, artis, dan tombol sebelumnya / putar-jeda / berikutnya.
- * Service pemutar memanggil [publish] tiap lagu atau status putar berubah; tombol mengirim perintah ke sesi
- * media lewat [MediaController], jadi skip dari widget ikut aturan yang sama dengan tombol di notifikasi.
- */
+/** Widget layar utama: sampul, judul, artis */
 class OlyunoWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -57,14 +54,14 @@ class OlyunoWidget : AppWidgetProvider() {
                 when (action) {
                     ACTION_PLAY_PAUSE -> {
                         if (c.playWhenReady) c.pause() else c.play()
-                        // Widget 1x1: tombol tetap terlihat sebentar setelah ditekan.
+                        // Widget 1x1: tombol tetap terlihat sebentar setelah ditekan
                         if (controlsVisible(context)) revealControls(context.applicationContext)
                     }
                     ACTION_NEXT -> c.seekToNext()
                     ACTION_PREV -> c.seekToPrevious()
                     ACTION_LIKE -> likeCurrent(context.applicationContext, c.currentMediaItem)
                 }
-                // Beri waktu perintah sampai ke service sebelum koneksi ditutup.
+                // Beri waktu perintah sampai ke service sebelum koneksi ditutup
                 Handler(Looper.getMainLooper()).postDelayed({
                     c.release()
                     pending.finish()
@@ -75,7 +72,7 @@ class OlyunoWidget : AppWidgetProvider() {
         }, ContextCompat.getMainExecutor(context))
     }
 
-    /** Suka / batal suka lagu yang sedang diputar, sama seperti tombol hati di layar pemutar (termasuk sinkron ke akun). */
+    /** Suka / batal suka lagu yang sedang diputar */
     private fun likeCurrent(app: Context, item: androidx.media3.common.MediaItem?) {
         item ?: return
         val container = (app as app.tunes.OlyunoApp).container
@@ -97,14 +94,14 @@ class OlyunoWidget : AppWidgetProvider() {
         private const val PREFS = "widget_state"
         private const val COVER_FILE = "widget_cover.jpg"
 
-        /** Pengaturan tampilan widget (dipakai [app.tunes.WidgetConfigActivity]); berlaku untuk semua widget Olyuno. */
+        /** Pengaturan tampilan widget; berlaku untuk semua widget Olyuno */
         data class Look(
             val cover: Boolean = true,
             val title: Boolean = true,
             val artist: Boolean = true,
             val buttons: Boolean = true,
             val like: Boolean = true,
-            /** Kepekatan latar 30..100 (%). */
+            /** Kepekatan latar 30..100 (%) */
             val opacity: Int = 90,
         )
 
@@ -128,7 +125,7 @@ class OlyunoWidget : AppWidgetProvider() {
             refresh(ctx)
         }
 
-        /** Status suka lagu sekarang (diisi service dari database) supaya hati di widget ikut terisi / kosong. */
+        /** Status suka lagu sekarang supaya hati di widget ikut terisi / kosong */
         fun setLiked(ctx: Context, liked: Boolean) {
             val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (p.getBoolean("liked", false) == liked) return
@@ -142,7 +139,7 @@ class OlyunoWidget : AppWidgetProvider() {
                 m.getAppWidgetIds(ComponentName(ctx, OlyunoWidgetSquare::class.java)).isNotEmpty()
         }
 
-        /** Simpan status terbaru lalu perbarui widget. Sampul dimuat di belakang layar kalau URL-nya berganti. */
+        /** Simpan status terbaru lalu perbarui widget */
         fun publish(ctx: Context, scope: CoroutineScope, title: String?, artist: String?, playing: Boolean, coverUrl: String?) {
             val app = ctx.applicationContext
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -163,7 +160,7 @@ class OlyunoWidget : AppWidgetProvider() {
                     )
                     (res as? SuccessResult)?.drawable?.toBitmap()
                 }.getOrNull() ?: return@launch
-                // Lagu sudah berganti saat sampul selesai dimuat: abaikan.
+                // Lagu sudah berganti saat sampul selesai dimuat: abaikan
                 if (prefs.getString("cover_url", null) != coverUrl) return@launch
                 runCatching {
                     File(app.cacheDir, COVER_FILE).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
@@ -237,12 +234,12 @@ class OlyunoWidget : AppWidgetProvider() {
         private const val FADE_STEPS = 8
         private const val FADE_STEP_MS = 32L
 
-        /** Widget 1x1: munculkan tombol putar / jeda di tengah dengan fade, lalu hilang dengan fade setelah [CONTROLS_MS]. */
+        /** Widget 1x1: munculkan tombol putar / jeda di tengah dengan fade */
         private fun revealControls(app: Context) {
             val until = System.currentTimeMillis() + CONTROLS_MS
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("controls_until", until).apply()
             hideTask?.let { ui.removeCallbacks(it) }
-            // Ketukan berikutnya memperpanjang waktu: jadwal sembunyi lama diganti yang baru.
+            // Ketukan berikutnya memperpanjang waktu
             val task = Runnable {
                 if (!controlsVisible(app)) { sqOn = false; fadeSquare(app, 0f) }
             }
@@ -255,7 +252,7 @@ class OlyunoWidget : AppWidgetProvider() {
             val token = ++fadeToken
             val from = sqAlpha
             val manager = AppWidgetManager.getInstance(app)
-            refreshSquare(app, manager) // memasang ketukan sesuai status (tombol aktif / hanya memunculkan)
+            refreshSquare(app, manager) // memasang ketukan sesuai status
             val ids = manager.getAppWidgetIds(ComponentName(app, OlyunoWidgetSquare::class.java))
             if (ids.isEmpty()) { sqAlpha = to; return }
             fun step(i: Int) {
@@ -289,14 +286,14 @@ class OlyunoWidget : AppWidgetProvider() {
             views.setFloat(R.id.widget_sq_cover, "setAlpha", opacity / 100f)
             views.setViewVisibility(R.id.widget_sq_cover, if (hasCover) View.VISIBLE else View.GONE)
             views.setViewVisibility(R.id.widget_sq_icon, if (hasCover) View.GONE else View.VISIBLE)
-            // Scrim dan tombol selalu ada tetapi transparan; munculnya lewat fade ([fadeSquare]).
+            // Scrim dan tombol selalu ada tetapi transparan; munculnya lewat fade
             val a = if (hasSong) sqAlpha else 0f
             views.setFloat(R.id.widget_sq_scrim, "setAlpha", a)
             views.setFloat(R.id.widget_sq_play, "setAlpha", a)
             views.setImageViewResource(R.id.widget_sq_play, if (playing) R.drawable.ic_island_pause else R.drawable.ic_island_play)
-            // Tombol tersembunyi hanya memunculkan kontrol (tidak ikut memutar / menjeda tanpa sengaja).
+            // Tombol tersembunyi hanya memunculkan kontrol
             views.setOnClickPendingIntent(R.id.widget_sq_play, broadcast(ctx, if (sqOn) ACTION_PLAY_PAUSE else ACTION_SHOW_CONTROLS))
-            // Belum ada lagu: ketuk membuka aplikasi. Ada lagu: ketuk memunculkan tombol putar / jeda.
+            // Belum ada lagu: ketuk membuka aplikasi
             val tap = if (hasSong) broadcast(ctx, ACTION_SHOW_CONTROLS) else PendingIntent.getActivity(
                 ctx, 1, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

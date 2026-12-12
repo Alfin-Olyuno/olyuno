@@ -1,3 +1,4 @@
+// #Lirik
 package app.tunes.data
 
 import android.content.Context
@@ -6,7 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Layanan lirik pilihan pengguna (default: Otomatis), disimpan di SharedPreferences. */
+/** Layanan lirik pilihan pengguna, disimpan di SharedPreferences */
 class LyricsSourceStore(context: Context) {
     private val prefs = context.getSharedPreferences("lyrics_source", Context.MODE_PRIVATE)
 

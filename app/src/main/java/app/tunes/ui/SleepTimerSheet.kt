@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.ui
 
 import android.os.SystemClock
@@ -35,10 +36,10 @@ import app.tunes.data.SleepTimerState
 import app.tunes.i18n.t
 import kotlinx.coroutines.delay
 
-/** Pilihan durasi timer tidur (menit). */
+/** Pilihan durasi timer tidur (menit) */
 private val SleepMinutes = listOf(15, 30, 45, 60)
 
-/** Teks status timer yang diperbarui tiap detik: "Mati", "Akhir lagu", atau sisa waktu (m:ss / h:mm:ss). */
+/** Teks status timer yang diperbarui tiap detik */
 @Composable
 internal fun sleepTimerLabel(state: SleepTimerState): String {
     var now by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
@@ -63,11 +64,7 @@ private fun formatRemaining(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
-/**
- * Sheet pengatur timer tidur: pilihan 15 / 30 / 45 / 60 menit atau "Akhir lagu"; kalau timer sedang jalan,
- * ada status sisa waktu di atas dan "Matikan timer" di bawah. Memilih langsung memulai timer dan menutup sheet.
- * [forceDark] = bungkus dengan skema gelap (untuk halaman terang; sheet ini berteks putih seperti sheet lirik).
- */
+/** Sheet pengatur timer tidur */
 @Composable
 fun SleepTimerSheet(
     state: SleepTimerState,
@@ -86,7 +83,7 @@ fun SleepTimerSheet(
     }
 }
 
-/** Nilai pilihan "Akhir lagu" di antara pilihan menit (menit selalu positif). */
+/** Nilai pilihan "Akhir lagu" di antara pilihan menit */
 private const val SLEEP_TRACK_END = -1
 
 @Composable

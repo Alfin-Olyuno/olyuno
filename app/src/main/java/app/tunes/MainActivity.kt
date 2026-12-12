@@ -1,3 +1,4 @@
+// #Aplikasi
 package app.tunes
 
 import android.Manifest
@@ -29,32 +30,28 @@ class MainActivity : ComponentActivity() {
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* tidak ada aksi */ }
 
-    /** ViewModel yang sama dengan yang dipakai OlyunoRoot (satu per aktivitas). */
+    /** ViewModel yang sama dengan yang dipakai OlyunoRoot */
     private val vm: MainViewModel by viewModels()
 
-    /** True selama ada permintaan membuka layar pemutar (dari ketukan notifikasi). */
+    /** True selama ada permintaan membuka layar pemutar */
     private var openPlayerRequest by mutableStateOf(false)
 
-    /** True selama ada permintaan membuka tab Cari (dari pintasan ikon). */
+    /** True selama ada permintaan membuka tab Cari */
     private var openSearchRequest by mutableStateOf(false)
 
-    /** True selama ada permintaan membuka halaman Informasi (dari ketukan notifikasi pengumuman). */
+    /** True selama ada permintaan membuka halaman Informasi */
     private var openInfoRequest by mutableStateOf(false)
 
-    /** True selama ada permintaan menampilkan modal pembaruan (dari ketukan notifikasi pembaruan). */
+    /** True selama ada permintaan menampilkan modal pembaruan */
     private var openUpdateRequest by mutableStateOf(false)
 
-    /** Animasi logo saat aplikasi baru dibuka; tidak diulang setelah layar diputar / aktivitas dipulihkan. */
+    /** Animasi logo saat aplikasi baru dibuka */
     private var showSplash by mutableStateOf(true)
 
-    /**
-     * Ikon launcher baru hanya diterapkan saat sheet Ikon aplikasi ditutup. Kalau sheet masih terbuka lalu pengguna
-     * pindah ke layar utama atau app lain, sheet tidak ditutup dan ikon tidak berganti. Jadi pilihan yang belum
-     * diterapkan juga diterapkan di sini, saat app tidak lagi terlihat (launcher yang menutup app tidak masalah).
-     */
+    /** Ikon launcher baru hanya diterapkan saat sheet Ikon aplikasi ditutup */
     override fun onStop() {
         super.onStop()
-        // Simpan data penting ke akun Olyuno kalau ada yang berubah (diam-diam, hanya bila sudah masuk).
+        // Simpan data penting ke akun Olyuno kalau ada yang berubah
         runCatching { vm.syncOlyuno(pull = false) }
         runCatching {
             if (app.tunes.data.AppIcons.commit(applicationContext) == true) {
@@ -65,14 +62,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Android 12+: splash sistem langsung dilepas begitu frame pertama siap (tanpa memudar), supaya latar putih
-        // bawaannya tidak terlihat di atas splash Olyuno yang berwarna hitam / kustom.
+        // Android 12+: splash sistem langsung dilepas begitu frame pertama siap
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching { splashScreen.setOnExitAnimationListener { it.remove() } }
         }
         enableEdgeToEdge()
         showSplash = savedInstanceState == null
-        // Latar jendela mengikuti Warna tampilan sejak frame pertama, supaya tidak berkedip putih/hitam sebelum splash.
+        // Latar jendela mengikuti Warna tampilan sejak frame pertama
         runCatching {
             val ap = (application as OlyunoApp).container.appearance
             val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
@@ -87,7 +83,7 @@ class MainActivity : ComponentActivity() {
         openInfoRequest = intent?.getBooleanExtra(EXTRA_OPEN_INFO, false) == true
         openUpdateRequest = intent?.getBooleanExtra(EXTRA_OPEN_UPDATE, false) == true
 
-        // Android 13+: tanpa izin ini notifikasi kontrol media tidak muncul.
+        // Android 13+: tanpa izin ini notifikasi kontrol media tidak muncul
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
@@ -95,7 +91,7 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        // Dibuka dari tautan YouTube / menu Bagikan. Tidak diulang saat aktivitas dipulihkan.
+        // Dibuka dari tautan YouTube / menu Bagikan
         if (savedInstanceState == null) {
             handleLink(intent)
             handleShortcut(intent)
@@ -125,7 +121,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Bahasa perangkat bisa berubah saat aplikasi di latar; "Default sistem" harus ikut.
+        // Bahasa perangkat bisa berubah saat aplikasi di latar
         app.tunes.i18n.I18n.refresh()
     }
 
@@ -139,7 +135,7 @@ class MainActivity : ComponentActivity() {
         handleShortcut(intent)
     }
 
-    /** Pintasan tekan-lama di ikon aplikasi. */
+    /** Pintasan tekan-lama di ikon aplikasi */
     private fun handleShortcut(intent: Intent?) {
         when (intent?.action) {
             ACTION_PLAY_LIKED -> vm.playLikedFromShortcut(shuffle = false)
@@ -150,7 +146,7 @@ class MainActivity : ComponentActivity() {
         setIntent(Intent(this, MainActivity::class.java))
     }
 
-    /** Tautan lagu / playlist YouTube dari ACTION_VIEW atau teks ACTION_SEND, atau null. */
+    /** Tautan lagu / playlist YouTube dari ACTION_VIEW atau teks ACTION_SEND, atau null */
     private fun linkFrom(intent: Intent?): android.net.Uri? = when (intent?.action) {
         Intent.ACTION_VIEW -> intent.data
         Intent.ACTION_SEND -> app.tunes.data.SharedLinks.firstUrl(intent.getStringExtra(Intent.EXTRA_TEXT))
@@ -160,7 +156,7 @@ class MainActivity : ComponentActivity() {
     private fun handleLink(intent: Intent?) {
         val uri = linkFrom(intent) ?: return
         vm.openSharedLink(uri)
-        // Intent sudah dipakai: ganti yang kosong supaya tidak diproses lagi saat aktivitas kembali aktif.
+        // Intent sudah dipakai: ganti yang kosong supaya tidak diproses lagi saat aktivitas kembali aktif
         setIntent(Intent(this, MainActivity::class.java))
     }
 

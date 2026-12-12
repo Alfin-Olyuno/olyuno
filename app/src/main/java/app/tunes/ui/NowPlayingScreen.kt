@@ -1,3 +1,4 @@
+// #Pemutar
 @file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 
 package app.tunes.ui
@@ -135,18 +136,18 @@ fun NowPlayingScreen(
     val songPalette = rememberSongPalette(song.thumbnail)
     val bgThumbnail by vm.bgThumbnail.collectAsStateWithLifecycle()
     val customBg by vm.playerBgColor.collectAsStateWithLifecycle()
-    // Kustom warna background (hanya saat Background thumbnail mati): menggantikan warna dari cover lagu.
+    // Kustom warna background: menggantikan warna dari cover lagu
     val palette = customBg?.takeIf { !bgThumbnail }?.let { argb ->
         val top = Color(argb)
         val bottom = lerp(top, Color.Black, 0.5f)
         songPalette.copy(top = top, bottom = bottom, extra1 = top, extra2 = top, extra3 = top)
     } ?: songPalette
     var showLyrics by rememberSaveable { mutableStateOf(false) }
-    // Mode Video (Audio | Video di halaman pemutar). Lagu perangkat tidak punya video, jadi otomatis balik ke Audio.
+    // Mode Video (Audio | Video di halaman pemutar)
     var videoMode by rememberSaveable { mutableStateOf(false) }
     var videoFullscreen by remember { mutableStateOf(false) }
     var videoRetry by remember { mutableStateOf(0) }
-    // Lagu yang sudah ketahuan tidak punya video (diingat sampai app ditutup).
+    // Lagu yang sudah ketahuan tidak punya video
     val noVideo = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     var videoChecking by remember { mutableStateOf(false) }
     var checkJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -159,14 +160,14 @@ fun NowPlayingScreen(
         if (!videoAvailable) {
             videoMode = false; videoFullscreen = false
         } else if (videoMode) {
-            // Ganti lagu saat mode Video: cek lagu baru; kalau tidak punya video, balik ke Audio.
+            // Ganti lagu saat mode Video
             if (vm.checkVideo(song.videoId, app.tunes.innertube.VideoHint(song.title, song.artist, song.durationSec)) == app.tunes.innertube.VideoCheck.None) {
                 noVideo.add(song.videoId); videoMode = false; videoFullscreen = false
                 TopMessages.show(noVideoMsg)
             }
         }
     }
-    // Ketuk Video: cek dulu (spinner di pil), baru layout berubah. Tidak ada video = pesan dan tetap Audio.
+    // Ketuk Video: cek dulu (spinner di pil), baru layout berubah
     val onVideoPick: (Boolean) -> Unit = { want ->
         if (!want) {
             checkJob?.cancel(); videoChecking = false; videoMode = false; videoFullscreen = false
@@ -185,8 +186,7 @@ fun NowPlayingScreen(
             }
         }
     }
-    // ExoPlayer video baru dibuat setelah layar pemutar terbuka penuh (jangan di frame awal animasi buka);
-    // sekali terbuka tetap true, jadi ditarik turun tidak membuangnya.
+    // ExoPlayer video baru dibuat setelah layar pemutar terbuka penuh
     val openSheet = LocalPlayerSheet.current
     var sheetOpened by remember { mutableStateOf(openSheet == null) }
     if (openSheet != null && !sheetOpened) {
@@ -197,20 +197,19 @@ fun NowPlayingScreen(
     }
     val videoHolder = rememberVideoHolder(vm, song, active = sheetOpened && videoAvailable && videoMode && (!showLyrics || videoFullscreen), retryKey = videoRetry)
     VideoSyncEffect(vm, videoHolder, state.isPlaying)
-    // Halaman "Bagikan video" (dibuka dari menu lirik > Bagikan > Bagikan video).
+    // Halaman "Bagikan video"
     var showShareVideo by remember { mutableStateOf(false) }
-    // Alur "Buat poster" (menu pemutar > Buat poster): Pilih lagu, lalu editor poster.
+    // Alur "Buat poster": Pilih lagu, lalu editor poster
     var showPoster by remember { mutableStateOf(false) }
-    // Background tampilan lirik: nyala = tanpa panel; mati = panel warna di sekitar teks lirik (thumbnail tetap ada).
+    // Background tampilan lirik
     val lyricsBg by vm.lyricsBg.collectAsStateWithLifecycle()
     val lyricsPanelCustom by vm.lyricsPanelCustom.collectAsStateWithLifecycle()
     val lyricsPanelPref by vm.lyricsPanelColor.collectAsStateWithLifecycle()
-    // Otomatis: preset yang paling cocok dengan warna cover; berganti halus saat lagu berubah.
+    // Otomatis: preset yang paling cocok dengan warna cover
     val smoothNav = LocalSmoothAnim.current
     val autoPanel by animateColorAsState(autoLyricsPanel(songPalette.top), smoothSpec(tween<Color>(500)), label = "lyricsPanelAuto")
     val lyricsPanelColor = if (lyricsPanelCustom) Color(lyricsPanelPref) else autoPanel
-    // Layar penuh lirik: kalau lama tidak disentuh, semua bagian selain panah & handle sheet disembunyikan.
-    // Warna teks lirik (Pengaturan > Lirik) untuk video: sama dengan yang dipakai halaman lirik.
+    // Layar penuh lirik: kalau lama tidak disentuh, semua bagian selain panah & handle sheet disembunyikan
     val shareTextMode by vm.lyricsTextMode.collectAsStateWithLifecycle()
     val shareTextCustom by vm.lyricsTextCustom.collectAsStateWithLifecycle()
     val shareTextColor = when (shareTextMode) {
@@ -219,14 +218,14 @@ fun NowPlayingScreen(
         else -> Color.White
     }
     var lyricsImmersive by remember { mutableStateOf(false) }
-    // Layar penuh lirik tidak lagi otomatis setelah diam; hanya masuk lewat tombol layar penuh dan keluar saat disentuh.
+    // Layar penuh lirik tidak lagi otomatis setelah diam
     LaunchedEffect(showLyrics) {
         if (!showLyrics) lyricsImmersive = false
     }
-    // Tombol bilah bawah yang terakhir diketuk; sorotannya menetap sampai tombol lain diketuk.
+    // Tombol bilah bawah yang terakhir diketuk
     var selectedTab by rememberSaveable { mutableStateOf<NavTab?>(null) }
 
-    // Seluruh layar pemutar berwarna sesuai lagu: teks putih, aksen terang dari cover.
+    // Seluruh layar pemutar berwarna sesuai lagu
     val base = MaterialTheme.colorScheme
     val scheme = base.copy(
         primary = Color.White,
@@ -252,7 +251,7 @@ fun NowPlayingScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    // Bagikan: judul, artis, dan tautan YouTube Music lewat menu berbagi bawaan Android.
+    // Bagikan: judul, artis, dan tautan YouTube Music lewat menu berbagi bawaan Android
     val shareSong = {
         val label = listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" — ")
         val send = Intent(Intent.ACTION_SEND).apply {
@@ -283,7 +282,7 @@ fun NowPlayingScreen(
             Box(
                 Modifier
                     .fillMaxSize()
-                    // Hanya mengamati sentuhan (tidak mengonsumsi): sentuhan/gulir apa pun memunculkan kembali kontrol.
+                    // Hanya mengamati sentuhan: sentuhan/gulir apa pun memunculkan kembali kontrol
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
                             while (true) {
@@ -293,22 +292,22 @@ fun NowPlayingScreen(
                         }
                     },
             ) {
-                // Latar memekat seiring sheet mengembang dari pil pemutar mini (warna pil -> warna lagu).
+                // Latar memekat seiring sheet mengembang dari pil pemutar mini
                 val backdropSheet = LocalPlayerSheet.current
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = backdropSheet?.e() ?: 1f }
+                        .graphicsLayer { alpha = backdropSheet?.bg() ?: 1f }
                         .background(palette.bottom),
                 ) {
                     NowPlayingBackdrop(song.thumbnail, palette, bgThumbnail)
                 }
 
-                // Latar tetap penuh layar; isi menjauhi lekuk kamera / bilah navigasi di sisi saat landscape.
+                // Latar tetap penuh layar; isi menjauhi lekuk kamera / bilah navigasi di sisi saat landscape
                 BoxWithConstraints(Modifier.fillMaxSize().safeHorizontalPadding()) {
                 val paneWidth = maxWidth * LEFT_PANE
 
-                // Sampul pemutar dan sampul kecil di header lirik berbagi satu elemen: membesar / mengecil saat pindah halaman.
+                // Sampul pemutar dan sampul kecil di header lirik berbagi satu elemen
                 androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize()) {
                 val sharedScope = this
                 AnimatedVisibility(
@@ -361,7 +360,7 @@ fun NowPlayingScreen(
                 }
                 }
 
-                // Bilah tombol melayang di bawah: Lirik (kiri), Antrean, Bagikan.
+                // Bilah tombol melayang di bawah: Lirik, Antrean, Bagikan
                 AnimatedVisibility(
                     visible = !(showLyrics && lyricsImmersive),
                     modifier = Modifier.align(if (landscape) Alignment.BottomStart else Alignment.BottomCenter).playerStage(0.8f, 0.2f, 12f),
@@ -372,7 +371,7 @@ fun NowPlayingScreen(
                         modifier = Modifier
                             .padding(bottom = navBottom + 12.dp)
                             .padding(horizontal = if (landscape) 12.dp else 20.dp)
-                            // Landscape: bilah tombol hanya selebar kolom kiri, jadi tidak menutupi daftar / lirik di kanan.
+                            // Landscape: bilah tombol hanya selebar kolom kiri
                             .then(if (landscape) Modifier.width(paneWidth) else Modifier.fillMaxWidth())
                             .shadow(10.dp, RoundedCornerShape(28.dp))
                             .sheetDraggable(),
@@ -390,7 +389,7 @@ fun NowPlayingScreen(
                                 selected = selectedTab == NavTab.Lyrics,
                                 onClick = {
                                     if (showLyrics) {
-                                        // Sudah di halaman lirik: ketuk lagi = kembali ke halaman pemutar (sama seperti tombol Kembali).
+                                        // Sudah di halaman lirik: ketuk lagi = kembali ke halaman pemutar
                                         showLyrics = false
                                         selectedTab = null
                                     } else {
@@ -406,8 +405,7 @@ fun NowPlayingScreen(
                                 onClick = {
                                     selectedTab = NavTab.Queue
                                     if (showLyrics) {
-                                        // Daftar pemutar sedang tidak tampil: lompat ke Antrean lebih dulu, baru kembali.
-                                        // Sampul / seek / kontrol tidak terbang melintasi daftar yang sedang digulir.
+                                        // Daftar pemutar sedang tidak tampil
                                         scope.launch {
                                             listState.scrollToItem(queueIndex)
                                             showLyrics = false
@@ -422,7 +420,7 @@ fun NowPlayingScreen(
                             PillButton(
                                 IosIcons.Share,
                                 t("Bagikan"),
-                                // Aksi sekali ketuk, bukan halaman: tab yang aktif tidak berubah.
+                                // Aksi sekali ketuk, bukan halaman: tab yang aktif tidak berubah
                                 selected = false,
                                 onClick = shareSong,
                             )
@@ -444,8 +442,7 @@ fun NowPlayingScreen(
             onRetry = { videoRetry++ },
         )
     }
-    // Poster dan Bagikan video digambar di lapisan atas jendela utama (bukan Dialog): jendela dialog tidak mau
-    // menembus status bar dan bilah navigasi di sebagian HP. Isinya selalu versi terbaru lewat rememberUpdatedState.
+    // Poster dan Bagikan video digambar di lapisan atas jendela utama
     val pageOverlay = LocalPageOverlay.current
     val overlayActive = showPoster || showShareVideo
     val latestOverlay by androidx.compose.runtime.rememberUpdatedState<@Composable () -> Unit> {
@@ -453,7 +450,7 @@ fun NowPlayingScreen(
             OverlaySystemBars(darkBackground = base.background.luminance() < 0.5f)
             if (showPoster) {
                 val posterState = remember { PosterState() }
-                // Kembali memundurkan langkah dulu (editor -> Pilih lagu -> daftar Poster), baru menutup alur.
+                // Kembali memundurkan langkah dulu, baru menutup alur
                 BackHandler {
                     if (posterState.viewing != null) posterState.viewing = null
                     else if (posterState.step >= 0) posterState.step--
@@ -483,21 +480,18 @@ fun NowPlayingScreen(
 
 private const val QUEUE_HEADER_INDEX = 5
 
-/** Landscape: indeks judul "Antrean" bergeser satu karena sampul pindah ke kolom kiri (bukan item daftar). */
+/** Landscape: indeks judul "Antrean" bergeser satu karena sampul pindah ke kolom kiri */
 private const val QUEUE_HEADER_INDEX_LANDSCAPE = QUEUE_HEADER_INDEX - 1
 
-/** Landscape: lebar kolom kiri (sampul / kontrol) sebagai pecahan lebar layar; sisanya kolom kanan (daftar / lirik). */
+/** Landscape: lebar kolom kiri sebagai pecahan lebar layar */
 private const val LEFT_PANE = 0.46f
 
-/** Tombol di bilah bawah layar pemutar. */
+/** Tombol di bilah bawah layar pemutar */
 private enum class NavTab { Lyrics, Queue, Share }
 
-// ------------------------------------------------------------------ latar
+// #latar
 
-/**
- * Latar dari lagu: gradien warna cover + cover itu sendiri yang dikecilkan lalu dibentangkan
- * (efek blur yang jalan di semua versi Android), ditutup gradien gelap supaya teks tetap terbaca.
- */
+/** Latar dari lagu: gradien warna cover + cover itu sendiri yang dikecilkan lalu dibentangkan, ditutup gradien gelap supaya teks tetap terbaca */
 @Composable
 private fun NowPlayingBackdrop(thumbnail: String?, palette: SongPalette, showThumbnail: Boolean) {
     val context = LocalContext.current
@@ -534,13 +528,13 @@ private fun NowPlayingBackdrop(thumbnail: String?, palette: SongPalette, showThu
     }
 }
 
-// --------------------------------------------------------- halaman pemutar
+// #halaman pemutar
 
-/** Lagu YouTube dengan nama artis terisi bisa membuka halaman artis (lagu perangkat tidak). */
+/** Lagu YouTube dengan nama artis terisi bisa membuka halaman artis */
 private fun canOpenArtist(song: SongItem): Boolean =
     song.artist.isNotBlank() && !song.videoId.startsWith(app.tunes.innertube.LOCAL_ID_PREFIX)
 
-/** Beberapa artis ("A, B & C", "A feat. B", "A x B"): yang dibuka artis pertama. */
+/** Beberapa artis */
 private fun leadArtist(artist: String): String =
     artist.split(Regex("""\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b)\s*""", RegexOption.IGNORE_CASE))
         .firstOrNull { it.isNotBlank() }?.trim() ?: artist
@@ -567,14 +561,14 @@ private fun PlayerPage(
     onVideoRetry: () -> Unit,
     onPoster: () -> Unit,
 ) {
-    // Animasi smooth nyala: cover mengecil sedikit saat dijeda dan kembali penuh saat diputar. Mati: ukuran tetap.
+    // Animasi smooth nyala: cover mengecil sedikit saat dijeda dan kembali penuh saat diputar
     val smoothAnim = LocalSmoothAnim.current
     val coverScale = animateFloatAsState(
         targetValue = if (!smoothAnim || state.isPlaying) 1f else 0.92f,
         animationSpec = if (smoothAnim) androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 200f) else androidx.compose.animation.core.snap(),
         label = "coverScale",
     )
-    // Menu halaman player: Timer tidur (tombol titik tiga di pojok kanan atas).
+    // Menu halaman player: Timer tidur
     val sleepState by vm.sleepTimer.collectAsStateWithLifecycle()
     val normalizeVolume by vm.normalizeVolume.collectAsStateWithLifecycle()
     val keepAwake by vm.keepScreenAwake.collectAsStateWithLifecycle()
@@ -582,7 +576,7 @@ private fun PlayerPage(
     var showSleepSheet by remember { mutableStateOf(false) }
     var showClearQueue by remember { mutableStateOf(false) }
     var showQueueMenu by remember { mutableStateOf(false) }
-    // Status unduhan lagu ini untuk tombol "Unduh" di menu Pemutaran.
+    // Status unduhan lagu ini untuk tombol "Unduh" di menu Pemutaran
     val playerContext = LocalContext.current
     val songDownloaded by remember(song.videoId) { vm.isDownloaded(song.videoId) }
         .collectAsStateWithLifecycle(initialValue = false)
@@ -615,16 +609,16 @@ private fun PlayerPage(
             }
         }
 
-        // Portrait: sampul selebar layar di dalam daftar; mode Video: berubah mulus jadi video 16:9.
+        // Portrait: sampul selebar layar di dalam daftar
         if (!landscape) item {
             val showVideo = videoMode && videoHolder != null
-            // Simpan holder terakhir selama animasi keluar (balik ke Audio): videoHolder sudah null saat itu.
+            // Simpan holder terakhir selama animasi keluar
             var lastHolder by remember { mutableStateOf<VideoHolder?>(null) }
             if (videoHolder != null) lastHolder = videoHolder
             val aspect by animateFloatAsState(if (showVideo) 16f / 9f else 1f, smoothSpec(tween(550)), label = "stageAspect")
             val sidePad by androidx.compose.animation.core.animateDpAsState(if (showVideo) 16.dp else 28.dp, smoothSpec(tween(550)), label = "stagePad")
             val corner by androidx.compose.animation.core.animateDpAsState(if (showVideo) 20.dp else 28.dp, smoothSpec(tween(550)), label = "stageCorner")
-            // Saat sheet mengembang, sampul tumbuh dari sampul kecil pemutar mini; sudutnya ikut dari 12dp ke 28dp.
+            // Saat sheet mengembang, sampul tumbuh dari sampul kecil pemutar mini
             val coverPose = LocalPlayerSheet.current?.pose(MorphSlot.COVER)
             val shape = if (coverPose != null && coverPose.t < 0.999f) RoundedCornerShape(((12f + 16f * coverPose.t) / coverPose.scale).dp)
             else RoundedCornerShape(corner)
@@ -640,9 +634,7 @@ private fun PlayerPage(
                         scaleY = coverScale.value
                     }
             ) {
-                // Tata letak (kotak 16:9 di mode Video) tidak berubah selama gerak ke/dari pemutar mini. Yang tampil
-                // dipotong jadi persegi (sampul) di awal gerak lalu melebar ke 16:9 di akhir, dan video memudar
-                // lebih dulu, jadi yang masuk ke pemutar mini selalu sampul persegi, bukan frame video.
+                // Tata letak tidak berubah selama gerak ke/dari pemutar mini
                 val morphSheet = LocalPlayerSheet.current
                 Box(
                     Modifier
@@ -701,8 +693,7 @@ private fun PlayerPage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        // Ketuk nama artis: tutup pemutar dan buka halaman artisnya.
-                        // Nama artis tidak ikut bergerak atau berubah ukuran: hanya memudar di tempatnya, setelah judul hampir sampai.
+                        // Ketuk nama artis: tutup pemutar dan buka halaman artisnya
                         modifier = Modifier.playerFade(ARTIST_FADE_START, ARTIST_FADE_LEN).sharedText("artist", sharedScope, visScope).softClickable(pressedScale = 0.98f, enabled = canOpenArtist(song)) {
                             vm.openArtist(leadArtist(song.artist))
                             onClose()
@@ -717,8 +708,7 @@ private fun PlayerPage(
 
         item { Box(Modifier.playerStage(0.65f, 0.2f, 10f)) { SeekSection(vm, state, modifier = Modifier.sharedEl("seek", sharedScope, visScope)) } }
         item { ControlsRow(vm, state, Modifier.sharedEl("controls", sharedScope, visScope)) }
-        // Volume perangkat: tepat di bawah tombol kontrol, selebar slider durasi tapi lebih sempit
-        // di kiri-kanan supaya terbaca sebagai kontrol sekunder.
+        // Volume perangkat: tepat di bawah tombol kontrol, selebar slider durasi tapi lebih sempit di kiri-kanan supaya terbaca sebagai kontrol sekunder
         item {
             val inv = invertedIconColor()
             if (inv != null) {
@@ -732,7 +722,7 @@ private fun PlayerPage(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    // 16dp = tepi kiri/kanan sampul di baris lagu di bawahnya, supaya satu garis lurus.
+                    // 16dp = tepi kiri/kanan sampul di baris lagu di bawahnya
                     .playerStage(0.8f)
                     .padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -745,7 +735,7 @@ private fun PlayerPage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                // Menu antrean: titik tiga horizontal (beda dari titik tiga vertikal di tiap lagu), isinya Simpan dan Bersihkan.
+                // Menu antrean: titik tiga horizontal, isinya Simpan dan Bersihkan
                 if (state.queue.isNotEmpty()) {
                     Box(
                         Modifier
@@ -761,7 +751,7 @@ private fun PlayerPage(
             }
         }
 
-        // Kunci = id lagu + urutan kemunculannya (bukan indeks), supaya baris yang dihapus atau dipindah bisa bergeser halus.
+        // Kunci = id lagu + urutan kemunculannya
         val queueKeys = run {
             val seen = HashMap<String, Int>()
             state.queue.map { q -> val n = seen[q.videoId] ?: 0; seen[q.videoId] = n + 1; "${q.videoId}#$n" }
@@ -780,7 +770,7 @@ private fun PlayerPage(
         }
     }
     if (landscape) {
-        // Landscape: sampul di kiri (sebesar yang muat di tinggi layar), daftar kontrol & antrean di kanan.
+        // Landscape: sampul di kiri, daftar kontrol & antrean di kanan
         Row(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(
                 Modifier
@@ -848,7 +838,7 @@ private fun PlayerPage(
             isLocal = song.isLocal,
             onStartRadio = {
                 showPlayerMenu = false
-                // Kabar "Memulai radio ..." sudah dikirim ViewModel (bilah pesan Olyuno); jangan dobel dengan Toast.
+                // Kabar "Memulai radio ..." sudah dikirim ViewModel
                 vm.startRadio(song)
             },
             onAddToPlaylist = {
@@ -865,7 +855,7 @@ private fun PlayerPage(
             },
             onDownload = {
                 showPlayerMenu = false
-                // Kabar "Mengunduh ..." sudah dikirim ViewModel (bilah pesan Olyuno di atas); jangan dobel dengan Toast.
+                // Kabar "Mengunduh ..." sudah dikirim ViewModel
                 vm.download(song)
             },
             normalizeVolume = normalizeVolume,
@@ -919,7 +909,7 @@ private fun PlayerPage(
     }
 }
 
-// ------------------------------------------------------------ halaman lirik
+// #halaman lirik
 
 @Composable
 private fun LyricsPage(
@@ -936,9 +926,9 @@ private fun LyricsPage(
     onShareVideo: () -> Unit,
     onFullscreen: () -> Unit,
 ) {
-    // Hanya dikoleksi saat halaman lirik tampil, jadi lirik baru diunduh ketika benar-benar dibuka.
+    // Hanya dikoleksi saat halaman lirik tampil
     val lyrics by vm.lyrics.collectAsStateWithLifecycle()
-    // Warna teks lirik (Pengaturan > Lirik): Ikuti sistem = putih seperti bawaan.
+    // Warna teks lirik: Ikuti sistem = putih seperti bawaan
     val textMode by vm.lyricsTextMode.collectAsStateWithLifecycle()
     val textCustom by vm.lyricsTextCustom.collectAsStateWithLifecycle()
     val lyricsTextColor = when (textMode) {
@@ -946,14 +936,14 @@ private fun LyricsPage(
         app.tunes.data.ColorMode.Custom -> Color(textCustom)
         else -> Color.White
     }
-    // 1 = kontrol penuh tampil, 0 = layar penuh (hanya panah & handle sheet).
+    // 1 = kontrol penuh tampil, 0 = layar penuh
     val chrome by animateFloatAsState(if (immersive) 0f else 1f, smoothSpec(tween(300)), label = "lyricsChrome")
     val bottomGap by animateDpAsState(if (immersive) navBottom + 12.dp else 0.dp, smoothSpec(tween(300)), label = "lyricsGap")
 
-    // Pilihan layanan lirik: teks "Lirik <layanan> ›" di bagian atas, ketuk untuk membuka sheet pilihan.
+    // Pilihan layanan lirik: teks "Lirik <layanan> ›" di bagian atas, ketuk untuk membuka sheet pilihan
     val source by vm.lyricsSource.collectAsStateWithLifecycle()
     var showSourceSheet by remember { mutableStateOf(false) }
-    // Ketersediaan lirik per layanan untuk lagu ini (true/false), diperiksa saat sheet dibuka.
+    // Ketersediaan lirik per layanan untuk lagu ini, diperiksa saat sheet dibuka
     var availability by remember(song.videoId) {
         mutableStateOf<Map<app.tunes.lyrics.LyricsSource, app.tunes.lyrics.LyricsKind>>(emptyMap())
     }
@@ -972,14 +962,14 @@ private fun LyricsPage(
             }
         }
     }
-    // Menu titik tiga: muat ulang, salin, mengikuti per lirik, terjemahan, bagikan.
+    // Menu titik tiga: muat ulang, salin, mengikuti per lirik, terjemahan, bagikan
     var showMenuSheet by remember { mutableStateOf(false) }
-    // Sheet "Bagikan": musik, lirik, atau video.
+    // Sheet "Bagikan": musik, lirik, atau video
     var showShareSheet by remember { mutableStateOf(false) }
-    // Cari lirik: sheet pencarian + permintaan gulir ke baris hasil yang dipilih.
+    // Cari lirik: sheet pencarian + permintaan gulir ke baris hasil yang dipilih
     var showSearchSheet by remember { mutableStateOf(false) }
     var lyricsJump by remember(song.videoId) { mutableStateOf<LyricsJump?>(null) }
-    // Status unduhan lagu ini untuk tombol "Unduh" di menu.
+    // Status unduhan lagu ini untuk tombol "Unduh" di menu
     val songDownloaded by remember(song.videoId) { vm.isDownloaded(song.videoId) }
         .collectAsStateWithLifecycle(initialValue = false)
     val allDownloadProgress by vm.downloadProgress.collectAsStateWithLifecycle()
@@ -993,8 +983,7 @@ private fun LyricsPage(
     val romanizeOn by vm.lyricsRomanize.collectAsStateWithLifecycle()
     val romanization by vm.lyricsRomanization.collectAsStateWithLifecycle()
     val romanLines = (romanization as? app.tunes.lyrics.TranslationState.Done)?.lines
-    // Ulang bagian lagu (hanya lirik tersinkron). Pilih baris -> Selesai -> bagian itu diulang lewat mesin loop
-    // (PlayerConnection.AbLoop). Pilihan saat berulang disimpan di AbLoop supaya bertahan kalau halaman ditutup.
+    // Ulang bagian lagu (hanya lirik tersinkron)
     val abLoop by vm.abLoop.collectAsStateWithLifecycle()
     val syncedLines = (lyrics as? app.tunes.lyrics.LyricsState.Ready)?.takeIf { it.synced }?.lines
     var picking by remember(song.videoId) { mutableStateOf(false) }
@@ -1003,7 +992,7 @@ private fun LyricsPage(
     val repeatActive = looping || picking
     val repeatSel: IntRange? = if (looping) abLoop.lineStart!!..abLoop.lineEnd!! else pickSel
     val lyricsOffsetNow = lyricsOffset
-    // Rentang lagu (ms) untuk baris terpilih: awal = waktu baris pertama, akhir = awal baris berikutnya (null = akhir lagu).
+    // Rentang lagu untuk baris terpilih
     val rangeOf: (List<app.tunes.lyrics.LyricLine>, IntRange) -> Pair<Long, Long?> = { lines, r ->
         val off = lyricsOffsetNow.toLong()
         val start = ((lines.getOrNull(r.first)?.timeMs ?: 0L) - off).coerceAtLeast(0L)
@@ -1016,14 +1005,13 @@ private fun LyricsPage(
         pickSel = null
         vm.abClear()
     }
-    // Lirik diganti (muat ulang / ganti layanan): indeks baris lama tidak berlaku lagi.
+    // Lirik diganti: indeks baris lama tidak berlaku lagi
     var seenLines by remember { mutableStateOf(syncedLines) }
     LaunchedEffect(syncedLines) {
         if (seenLines != null && seenLines !== syncedLines) exitRepeat()
         seenLines = syncedLines
     }
-    // Mode pilih. Ketuk baris: di luar pilihan = memperluas; tepi = menyusut; tengah = batal beserta semua
-    // sesudahnya; satu-satunya baris = kosong.
+    // Mode pilih
     val tapLine: (Int) -> Unit = { i ->
         val cur = pickSel
         pickSel = when {
@@ -1044,7 +1032,7 @@ private fun LyricsPage(
         picking = false
         if (!state.isPlaying) vm.togglePlay()
     }
-    // "Ubah": kembali memilih dengan pilihan yang sedang diulang.
+    // "Ubah": kembali memilih dengan pilihan yang sedang diulang
     val editRepeat: () -> Unit = {
         pickSel = repeatSel
         picking = true
@@ -1065,7 +1053,7 @@ private fun LyricsPage(
         }
     }
     val lyricsContext = LocalContext.current
-    // Teks lirik (+ terjemahan) untuk disalin / dibagikan; null kalau lirik belum siap.
+    // Teks lirik untuk disalin / dibagikan; null kalau lirik belum siap
     val readyText = {
         (lyrics as? app.tunes.lyrics.LyricsState.Ready)
             ?.let { lyricsAsText(it.lines, translatedLines) }
@@ -1153,9 +1141,9 @@ private fun LyricsPage(
                 onPick = { index ->
                     showSearchSheet = false
                     val line = ready.lines.getOrNull(index)
-                    // Hasil di luar bagian yang diulang: pengulangan dihentikan supaya barisnya bisa tampil.
+                    // Hasil di luar bagian yang diulang
                     if (repeatActive && repeatSel?.contains(index) != true) exitRepeat()
-                    // Lirik tersinkron: lagu loncat ke baris itu (sama seperti mengetuk barisnya); polos: hanya digulir.
+                    // Lirik tersinkron: lagu loncat ke baris itu; polos: hanya digulir
                     if (ready.synced && line != null && line.timeMs >= 0) vm.seekTo(line.timeMs)
                     if (!looping || repeatSel?.contains(index) != true) lyricsJump = LyricsJump(index, System.nanoTime())
                 },
@@ -1175,8 +1163,7 @@ private fun LyricsPage(
         )
     }
 
-    // Potongan halaman lirik; portrait menyusunnya satu kolom, landscape dua kolom (kontrol kiri, lirik kanan).
-    // Baris alat di atas garis durasi: sumber lirik di kiri, layar penuh dan ulang bagian di kanan.
+    // Potongan halaman lirik; portrait menyusunnya satu kolom, landscape dua kolom
     val toolRow: @Composable () -> Unit = {
         Row(
             Modifier
@@ -1275,13 +1262,11 @@ private fun LyricsPage(
         }
 
     }
-    // Status terjemahan: kapsul di atas layar (di bawah bilah status), tidak menggeser isi layar.
-    // Pil gagal bisa ditutup dengan X (hanya untuk lagu ini); coba lagi mengembalikannya kalau masih gagal.
+    // Status terjemahan: kapsul di atas layar, tidak menggeser isi layar
     var errorDismissedFor by remember { mutableStateOf<String?>(null) }
     val translationFailed = translation is app.tunes.lyrics.TranslationState.Error ||
         romanization is app.tunes.lyrics.TranslationState.Error
-    // Pill "Menerjemahkan…" baru tampil kalau proses lebih dari 0,7 detik, jadi lagu yang sudah di-cache
-    // atau berbahasa sama dengan tujuan tidak memunculkan apa pun.
+    // Pill "Menerjemahkan…" baru tampil kalau proses lebih dari 0,7 detik
     val loadingNow = translation is app.tunes.lyrics.TranslationState.Loading ||
         romanization is app.tunes.lyrics.TranslationState.Loading
     var loadingLate by remember { mutableStateOf(false) }
@@ -1304,7 +1289,7 @@ private fun LyricsPage(
             mod
                 .playerStage(0.5f, 0.3f)
                 .fillMaxWidth()
-                // Panel warna hanya di sekitar area teks lirik, bukan seluruh layar.
+                // Panel warna hanya di sekitar area teks lirik, bukan seluruh layar
                 .then(
                     if (panelColor != null) {
                         Modifier
@@ -1314,8 +1299,7 @@ private fun LyricsPage(
                     } else Modifier,
                 ),
         ) {
-            // Daftar lirik (berat) baru disusun setelah dua frame pertama transisi, lalu memudar masuk, supaya gerak
-            // sampul / kontrol di awal transisi tidak tersendat.
+            // Daftar lirik baru disusun setelah dua frame pertama transisi
             val smoothReveal = LocalSmoothAnim.current
             var ready by remember { mutableStateOf(!smoothReveal) }
             if (!ready) {
@@ -1348,8 +1332,7 @@ private fun LyricsPage(
 
     }
     val controlsBlock: @Composable () -> Unit = {
-        // Area bawah tidak bisa di-scroll, jadi geserannya langsung menarik sheet.
-        // Disembunyikan saat layar penuh supaya lirik mengisi layar.
+        // Area bawah tidak bisa di-scroll
         AnimatedVisibility(
             visible = !immersive,
             enter = smoothEnter(fadeIn(tween(250)) + expandVertically(tween(300))),
@@ -1373,7 +1356,7 @@ private fun LyricsPage(
                 }
                 Box(Modifier.playerStage(0.65f, 0.2f, 10f)) { SeekSection(vm, state, segment = true, modifier = Modifier.sharedEl("seek", sharedScope, visScope)) }
                 ControlsRow(vm, state, Modifier.sharedEl("controls", sharedScope, visScope))
-                // Ruang untuk bilah tombol melayang (tinggi 68dp + jarak).
+                // Ruang untuk bilah tombol melayang (tinggi 68dp + jarak)
                 Spacer(Modifier.height(navBottom + 12.dp + 68.dp + 8.dp))
             }
         }
@@ -1423,12 +1406,9 @@ private fun LyricsPage(
     }
 }
 
-// ---------------------------------------------------------- bagian bersama
+// #bagian bersama
 
-/**
- * Baris ringkas di atas garis durasi halaman lirik, menggantikan baris alat. Memilih: Batal, lalu Selesai.
- * Mengulang: Ubah dan Berhenti.
- */
+/** Baris ringkas di atas garis durasi halaman lirik, menggantikan baris alat */
 @Composable
 private fun RepeatInfoRow(
     lineCount: Int,
@@ -1493,10 +1473,7 @@ private fun RepeatAction(label: String, color: Color, onClick: () -> Unit) {
     )
 }
 
-/**
- * [segment] = true (halaman lirik): saat bagian lagu diulang, garis durasi dan waktunya hanya mencakup bagian itu.
- * Di halaman pemutar biasa garis tetap penuh dan bagian yang diulang ditandai dengan dua penanda.
- */
+/** [segment] = true: saat bagian lagu diulang, garis durasi dan waktunya hanya mencakup bagian itu */
 @Composable
 private fun SeekSection(vm: MainViewModel, state: PlayerState, segment: Boolean = false, modifier: Modifier = Modifier) {
     val position by vm.position.collectAsStateWithLifecycle()
@@ -1506,7 +1483,7 @@ private fun SeekSection(vm: MainViewModel, state: PlayerState, segment: Boolean 
     val trackBase = inv ?: Color.White
     val segStart = abLoop.startMs.takeIf { segment && abLoop.open && abLoop.active }
     val segLen = if (segStart != null) abLoop.endMs!! - segStart else 0L
-    // key(lagu): animasi dan posisi tertahan tidak terbawa ke lagu berikutnya.
+    // key(lagu): animasi dan posisi tertahan tidak terbawa ke lagu berikutnya
     Box(modifier) { androidx.compose.runtime.key(state.current?.videoId) {
         SeekBar(
             positionMs = if (segStart != null) (position - segStart).coerceIn(0L, segLen) else position,
@@ -1528,7 +1505,7 @@ private fun ControlsRow(
     state: PlayerState,
     modifier: Modifier = Modifier,
 ) {
-    // Warna tampilan Hitam = ikon putih, Putih = ikon hitam, Kustom = warna aksen; Ikuti sistem = bawaan (null).
+    // Warna tampilan Hitam = ikon putih, Putih = ikon hitam, Kustom = warna aksen
     val inv = invertedIconColor()
     val base = inv ?: Color.White
     val active = inv ?: MaterialTheme.colorScheme.primary
@@ -1554,7 +1531,7 @@ private fun ControlsRow(
             Icon(IosIcons.SkipPrevious, contentDescription = t("Sebelumnya"), tint = base, modifier = Modifier.size(36.dp))
         }
         }
-        // Tombol putar/jeda tanpa bulatan penuh; bulatan hanya tampak (memudar) saat ditekan, selain ripple bawaan.
+        // Tombol putar/jeda tanpa bulatan penuh
         val playSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         val playPressed by playSource.collectIsPressedAsState()
         val pressGlow by androidx.compose.animation.core.animateFloatAsState(
@@ -1608,7 +1585,7 @@ private fun PillButton(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    /** Gerak tekan (mengecil lalu memantul) untuk semua tombol di bilah bawah: Lirik, Antrean, dan Bagikan. */
+    /** Gerak tekan untuk semua tombol di bilah bawah */
     pressAnimated: Boolean = true,
 ) {
     val inv = invertedIconColor()
@@ -1636,7 +1613,7 @@ private fun PillButton(
     }
 }
 
-/** Sampul layar pemutar dan header lirik: satu elemen yang berpindah ukuran dan posisi. */
+/** Sampul layar pemutar dan header lirik */
 @Composable
 private fun Modifier.coverShared(
     sharedScope: androidx.compose.animation.SharedTransitionScope,
@@ -1645,7 +1622,7 @@ private fun Modifier.coverShared(
 
 private val sharedBoundsSpec = tween<androidx.compose.ui.geometry.Rect>(480, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 0f, 0.1f, 1f))
 
-/** Elemen yang sama persis di kedua halaman (ikon, sampul): berpindah tanpa berubah isi. */
+/** Elemen yang sama persis di kedua halaman: berpindah tanpa berubah isi */
 @Composable
 private fun Modifier.sharedEl(
     key: String,
@@ -1662,11 +1639,7 @@ private fun Modifier.sharedEl(
     }
 }
 
-/**
- * Teks yang ukurannya beda di tiap halaman: kotaknya berpindah dan teksnya diskalakan dari sisi kiri (bukan ditarik
- * melebar), dengan pertukaran tipis di awal supaya tidak terlihat dua salinan. `TextMotion.Animated` di stylenya
- * menjaga huruf tetap tajam saat diskalakan.
- */
+/** Teks yang ukurannya beda di tiap halaman */
 @Composable
 private fun Modifier.sharedText(
     key: String,
@@ -1689,9 +1662,9 @@ private fun Modifier.sharedText(
     }
 }
 
-// ------------------------------------------------------------- status bar
+// #status bar
 
-/** Layar pemutar selalu gelap, jadi ikon status/navigasi harus terang walau tema aplikasi terang. */
+/** Layar pemutar selalu gelap */
 @Composable
 private fun LightSystemBarIcons() {
     val view = LocalView.current

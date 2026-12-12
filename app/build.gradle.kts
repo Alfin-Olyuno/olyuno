@@ -5,8 +5,7 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// Push pengumuman (FCM): plugin Google Services hanya dipasang kalau google-services.json ada di folder app.
-// Tanpa file itu app tetap ter-build seperti biasa (push mati, pengumuman tetap dicek berkala).
+// Push pengumuman: plugin Google Services hanya dipasang kalau google-services.json ada di folder app
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
@@ -21,13 +20,11 @@ android {
         targetSdk = 35
         versionCode = 7
         versionName = "1.3.1"
-        // Model potong foto memakai ONNX Runtime: cukup ABI HP modern supaya APK tidak membengkak.
+        // Model potong foto memakai ONNX Runtime
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
-    // Keystore release tetap (dari environment / GitHub Secrets) supaya setiap APK bisa dipasang sebagai
-    // update di atas versi sebelumnya. Tanpa keystore, build jatuh ke debug key (hanya untuk uji lokal;
-    // debug key dibuat acak per mesin, jadi APK dari mesin berbeda saling konflik).
+    // Keystore release tetap supaya setiap APK bisa dipasang sebagai update di atas versi sebelumnya
     val releaseKeystore = System.getenv("OLYUNO_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let { File(it) }
     val hasReleaseKeystore = releaseKeystore != null && releaseKeystore.isFile
     if (hasReleaseKeystore) {
@@ -43,7 +40,7 @@ android {
 
     buildTypes {
         release {
-            // R8 sengaja dimatikan supaya build aman; aktifkan nanti kalau mau APK lebih kecil.
+            // R8 sengaja dimatikan supaya build aman
             isMinifyEnabled = false
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
@@ -59,18 +56,18 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
-        // API Material3 eksperimental (Slider dkk.) dipakai di banyak layar; izinkan di seluruh modul.
+        // API Material3 eksperimental dipakai di banyak layar
         freeCompilerArgs += "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api"
     }
     buildFeatures {
         compose = true
     }
     lint {
-        // Lint Media3 (@UnstableApi) sering rewel di build release; tidak perlu untuk pemakaian pribadi.
+        // Lint Media3 sering rewel di build release
         abortOnError = false
         checkReleaseBuilds = false
     }
-    // Model .onnx jangan dikompres supaya cepat dibaca dari assets.
+    // Model .onnx jangan dikompres supaya cepat dibaca dari assets
     androidResources { noCompress += "onnx" }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -103,12 +100,12 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
-    // Login akun Olyuno: Google lewat Credential Manager, ID token ditukar ke sesi Supabase.
+    // Login akun Olyuno: Google lewat Credential Manager, ID token ditukar ke sesi Supabase
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play)
     implementation(libs.googleid)
-    // Poster: potong latar foto di perangkat (ML Kit Subject Segmentation, model lewat Google Play Services).
+    // Poster: potong latar foto di perangkat
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
-    // Poster: potong latar utama pakai model IS-Net lewat ONNX Runtime (model di assets/poster_cutout.onnx).
+    // Poster: potong latar utama pakai model IS-Net lewat ONNX Runtime
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
 }

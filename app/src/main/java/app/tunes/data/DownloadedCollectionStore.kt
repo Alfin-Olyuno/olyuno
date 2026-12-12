@@ -1,3 +1,4 @@
+// #Unduhan
 package app.tunes.data
 
 import android.content.Context
@@ -12,20 +13,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/**
- * Satu "paket" playlist / album yang diunduh. Semua metadata (judul, sampul, daftar lagu berurutan)
- * disimpan di sini supaya halamannya bisa dibuka tanpa internet. Isi audionya sendiri ada di cache
- * unduhan; status selesai tiap lagu dibaca dari [DownloadStore].
- */
+/** Satu "paket" playlist / album yang diunduh */
 data class DownloadedCollection(
     val ref: CollectionRef,
     val info: CollectionInfo,
-    /** Urutan asli playlist. */
+    /** Urutan asli playlist */
     val songs: List<SongItem>,
     val addedAt: Long,
 )
 
-/** Daftar paket playlist/album yang diunduh, disimpan sebagai JSON kecil (seperti [DownloadStore]). */
+/** Daftar paket playlist/album yang diunduh, disimpan sebagai JSON kecil */
 class DownloadedCollectionStore(context: Context) {
     private val file = File(context.filesDir, "download_collections.json")
 
@@ -131,7 +128,7 @@ class DownloadedCollectionStore(context: Context) {
     @Synchronized
     fun get(key: String): DownloadedCollection? = _items.value.firstOrNull { it.ref.key == key }
 
-    /** Tambah / ganti paket; yang terbaru di depan. */
+    /** Tambah / ganti paket; yang terbaru di depan */
     @Synchronized
     fun put(c: DownloadedCollection) =
         save(listOf(c) + _items.value.filterNot { it.ref.key == c.ref.key })

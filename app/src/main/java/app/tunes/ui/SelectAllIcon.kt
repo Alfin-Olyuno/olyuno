@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.ui.graphics.Color
@@ -8,10 +9,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-/**
- * Ikon "pilih semua": tiga garis dengan centang di kanan tengah (garis tengah dipendekkan).
- * Warnanya mengikuti tint dari Icon.
- */
+/** Ikon "pilih semua": tiga garis dengan centang di kanan tengah */
 val SelectAllLinesIcon: ImageVector by lazy {
     ImageVector.Builder(
         name = "SelectAllLines",

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Urutan di sini = urutan terbalik di launcher (yang pertama paling dekat ikon). -->
+    <!-- Urutan di sini = urutan terbalik di launcher -->
     <shortcut
         android:shortcutId="play_liked"
         android:enabled="true"

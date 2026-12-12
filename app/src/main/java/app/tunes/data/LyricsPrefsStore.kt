@@ -1,3 +1,4 @@
+// #Lirik
 package app.tunes.data
 
 import android.content.Context
@@ -8,7 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Pengaturan layar lirik: mengikuti per lirik, terjemahan (nyala/mati) dan bahasa tujuannya. */
+/** Pengaturan layar lirik: mengikuti per lirik, terjemahan dan bahasa tujuannya */
 class LyricsPrefsStore(context: Context) {
     private val prefs = context.getSharedPreferences("lyrics_prefs", Context.MODE_PRIVATE)
 
@@ -21,7 +22,7 @@ class LyricsPrefsStore(context: Context) {
     private val _target = MutableStateFlow(prefs.getString(TARGET, null) ?: Languages.defaultCode())
     val target: StateFlow<String> = _target.asStateFlow()
 
-    // Mesin terjemahan ("google" / "gemini") dan gaya terjemahan buatan pengguna (kosong = bawaan).
+    // Mesin terjemahan dan gaya terjemahan buatan pengguna
     private val _engine = MutableStateFlow(
         if (prefs.getString(ENGINE, null) == "gemini") TranslationEngine.Gemini else TranslationEngine.Google,
     )
@@ -41,7 +42,7 @@ class LyricsPrefsStore(context: Context) {
         _prompt.value = v
     }
 
-    // Jaga layar tetap hidup selama aplikasi terbuka; mati = mengikuti pengaturan layar sistem.
+    // Jaga layar tetap hidup selama aplikasi terbuka
     private val _keepAwake = MutableStateFlow(prefs.getBoolean(KEEP_AWAKE, false))
     val keepAwake: StateFlow<Boolean> = _keepAwake.asStateFlow()
 
@@ -60,7 +61,7 @@ class LyricsPrefsStore(context: Context) {
         _translate.value = on
     }
 
-    // Romanisasi lirik (cara baca huruf Latin untuk lirik Jepang, Korea, Arab).
+    // Romanisasi lirik
     private val _romanize = MutableStateFlow(prefs.getBoolean(ROMANIZE, false))
     val romanize: StateFlow<Boolean> = _romanize.asStateFlow()
 

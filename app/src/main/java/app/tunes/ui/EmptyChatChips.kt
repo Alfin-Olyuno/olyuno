@@ -1,12 +1,10 @@
+// #Olyuno AI
 package app.tunes.ui
 
 import app.tunes.i18n.t
 import kotlin.random.Random
 
-/**
- * Chip pertanyaan di obrolan Olyuno AI yang masih kosong. Sebagian chip mengikuti jam perangkat ([DayPart]), sebagian
- * lagi umum (tidak bergantung jam), jadi tidak semuanya berubah mengikuti waktu. Ketuk chip = pertanyaannya langsung dikirim.
- */
+/** Chip pertanyaan di obrolan Olyuno AI yang masih kosong */
 private val TIME_CHIPS: Map<DayPart, List<String>> = mapOf(
     DayPart.Pagi to listOf(
         "Lagu penyemangat buat pagi ini",
@@ -56,13 +54,10 @@ private val GENERAL_CHIPS: List<String> = listOf(
     "Carikan lagu yang lagi viral",
 )
 
-/** Jumlah chip yang tampil. */
+/** Jumlah chip yang tampil */
 const val EMPTY_CHAT_CHIP_COUNT = 3
 
-/**
- * Tiga chip: satu menurut bagian hari di perangkat ([part]) dan dua umum, urutannya diacak. [seed] tetap selama satu
- * obrolan (chip tidak berganti sendiri); obrolan baru = seed baru = pilihan lain.
- */
+/** Tiga chip: satu menurut bagian hari di perangkat dan dua umum, urutannya diacak */
 fun emptyChatChips(part: DayPart, seed: Int): List<String> {
     val rnd = Random(seed)
     val byTime = TIME_CHIPS.getValue(part).random(rnd)

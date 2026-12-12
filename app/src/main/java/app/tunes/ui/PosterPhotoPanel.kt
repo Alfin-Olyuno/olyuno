@@ -1,3 +1,4 @@
+// #Poster
 package app.tunes.ui
 
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,13 +48,10 @@ internal fun PhotoSliderRow(label: String, value: Float, range: ClosedFloatingPo
     }
 }
 
-/** Proses potong jalan di scope sendiri supaya tetap selesai walau panel Foto tertutup (pindah tab). */
+/** Proses potong jalan di scope sendiri supaya tetap selesai walau panel Foto tertutup */
 private val photoScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
 
-/**
- * Tab Foto (opsional): pilih foto lalu foto langsung tampil di belakang poster dan latarnya dipotong di perangkat dengan progres persen.
- * Latar foto tetap ada; objek potongan tampil paling depan. Setelah dipotong foto terkunci, yang digeser adalah editornya.
- */
+/** Tab Foto: pilih foto lalu foto langsung tampil di belakang poster dan latarnya dipotong di perangkat dengan progres persen */
 @Composable
 internal fun PosterTabPhoto(state: PosterState) {
     val context = LocalContext.current
@@ -79,7 +77,7 @@ internal fun PosterTabPhoto(state: PosterState) {
                     null
                 }
                 p.progress = 1f
-                // Latar diisi dulu (objek dihapus dari latar) baru objek potongan dipasang, supaya objek tidak sempat tampil dua kali.
+                // Latar diisi dulu baru objek potongan dipasang
                 if (fg != null) p.bgFill = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { inpaintBackground(src, fg) }.getOrNull() }
                 p.cut = fg
                 p.cutting = false
@@ -92,7 +90,7 @@ internal fun PosterTabPhoto(state: PosterState) {
         Row(Modifier.padding(top = 2.dp)) { PosterChip(t("Pilih foto"), false) { picker.launch("image/*") } }
         return
     }
-    // Progres potong tidak ditampilkan di sini; ada di atas poster.
+    // Progres potong tidak ditampilkan di sini; ada di atas poster
     if (p.cutting) return
     Spacer(Modifier.height(6.dp))
     PhotoSliderRow(t("Ukuran"), p.s, 100f..200f) { p.s = it.roundToInt().toFloat() }

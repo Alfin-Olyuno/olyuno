@@ -1,3 +1,4 @@
+// #Lirik
 package app.tunes.lyrics
 
 import app.tunes.innertube.SongItem
@@ -30,10 +31,7 @@ import kotlinx.coroutines.coroutineScope
 import app.tunes.i18n.t
 import app.tunes.i18n.userMessage
 
-/**
- * Lirik dari LRCLIB (https://lrclib.net): gratis, tanpa API key, ada lirik tersinkron (format LRC).
- * Hasil disimpan di memori + cache disk (cacheDir/lyrics) supaya lagu yang sama tidak diunduh lagi.
- */
+/** Lirik dari LRCLIB: gratis, tanpa API key, ada lirik tersinkron */
 class LyricsRepository(
     cacheDir: File,
     private val http: OkHttpClient = OkHttpClient.Builder()
@@ -45,17 +43,17 @@ class LyricsRepository(
     private val json = Json { ignoreUnknownKeys = true }
     private val memory = HashMap<String, LyricsState>()
 
-    /** Hasil yang sudah ada di memori (tanpa jaringan), atau null. */
+    /** Hasil yang sudah ada di memori (tanpa jaringan), atau null */
     fun cached(videoId: String, source: LyricsSource): LyricsState? =
         synchronized(memory) { memory[memKey(videoId, source)] }
 
-    /** Buang lirik tersimpan (memori + disk) untuk lagu & layanan ini, supaya dimuat ulang dari jaringan. */
+    /** Buang lirik tersimpan untuk lagu & layanan ini */
     fun invalidate(videoId: String, source: LyricsSource) {
         synchronized(memory) { memory.remove(memKey(videoId, source)) }
         runCatching { fileFor(videoId, source).delete() }
     }
 
-    /** Buang semua lirik tersimpan (memori + disk). */
+    /** Buang semua lirik tersimpan (memori + disk) */
     fun clearAll() {
         synchronized(memory) { memory.clear() }
         runCatching { dir.deleteRecursively() }
@@ -80,7 +78,7 @@ class LyricsRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Gagal jaringan tidak disimpan, supaya bisa dicoba lagi.
+            // Gagal jaringan tidak disimpan, supaya bisa dicoba lagi
             LyricsState.Error(e.userMessage("Gagal memuat lirik"))
         }
     }
@@ -90,13 +88,9 @@ class LyricsRepository(
         memory[memKey(videoId, source)] = state
     }
 
-    // ------------------------------------------------------- pilihan layanan
+    // #pilihan layanan
 
-    /**
-     * [loose] = false: hanya lirik yang durasinya cocok dengan lagu (selisih kecil, tanpa percobaan ulang tanpa durasi).
-     * true (bawaan, juga dipakai saat pengguna memilih satu layanan sendiri): boleh melonggarkan durasi supaya lirik
-     * versi dengan durasi agak beda tetap muncul daripada kosong.
-     */
+    /** [loose] = false: hanya lirik yang durasinya cocok dengan lagu. true */
     private fun fetchFrom(source: LyricsSource, song: SongItem, loose: Boolean = true): Stored? = try {
         when (source) {
             LyricsSource.Lrclib -> fetchLrclib(song, loose)?.copy(source = "LRCLIB")
@@ -106,34 +100,23 @@ class LyricsRepository(
             LyricsSource.Auto -> null // ditangani fetchAuto
         }
     } catch (e: ServiceRejected) {
-        // 401/403 dari layanan mana pun = layanan tidak mau/bisa melayani lagu ini: "Lirik tidak tersedia", bukan error.
+        // 401/403 dari layanan mana pun = layanan tidak mau/bisa melayani lagu ini
         null
     }
 
-    /**
-     * Otomatis: semua layanan ditanya bersamaan, lalu hasilnya dinilai dan dipilih yang paling cocok:
-     *  1. Lirik yang tidak cocok dengan lagunya dibuang (waktu melewati durasi lagu / isi bertentangan dengan layanan lain).
-     *  2. Per kata yang sehat menang; per kata yang waktunya janggal dibuang katanya dan kalah dari per baris yang sehat;
-     *     lalu per baris, lirik polos, dan instrumental hanya kalau tidak ada yang lain (lihat [pickBest]).
-     *  3. Seri: kualitas waktu, kelengkapan baris, kecocokan isi, lalu urutan Lyrics Plus, Better Lyrics, BiniLyrics, LRCLIB.
-     * Kalau tidak ada hasil sama sekali, null (tetap "Lirik belum tersedia"). Error hanya dilaporkan kalau
-     * tidak ada hasil dan ada layanan yang gagal dijangkau.
-     */
+    /** Otomatis: semua layanan ditanya bersamaan */
     private suspend fun fetchAuto(song: SongItem): Stored? = coroutineScope {
         val order = listOf(LyricsSource.LyricsPlus, LyricsSource.BetterLyrics, LyricsSource.BiniLyrics, LyricsSource.Lrclib)
-        // Tahap 1 (ketat): hanya lirik yang durasinya cocok dengan lagu. Lagu yang punya beberapa versi (mis. asli 3:39
-        // dan unggahan lain 3:34) tidak boleh dapat lirik yang waktunya milik versi satunya.
+        // Tahap 1: hanya lirik yang durasinya cocok dengan lagu
         val strict = order.map { src -> async { src to runCatching { fetchFrom(src, song, loose = false) } } }.awaitAll()
         val strictFound = strict.mapNotNull { r -> r.second.getOrNull()?.let { r.first to it } }
         pickBest(song, order, strictFound)?.let { return@coroutineScope it }
-        // Tahap 2 (longgar): tidak ada yang cocok durasinya, jadi pakai yang paling mendekati seperti sebelumnya
-        // (geseran waktu per lagu masih bisa merapikannya) daripada kosong.
+        // Tahap 2: tidak ada yang cocok durasinya
         val results = order.map { src -> async { src to runCatching { fetchFrom(src, song, loose = true) } } }.awaitAll()
         val found = results.mapNotNull { r -> r.second.getOrNull()?.let { r.first to it } }
         val best = pickBest(song, order, found)
         if (best != null) return@coroutineScope best
-        // Ada layanan yang berhasil dijangkau tapi tidak punya lirik, sementara layanan lain gagal:
-        // internet jelas ada, jadi penyebabnya lirik tidak tersedia, bukan "Tidak ada koneksi internet".
+        // Ada layanan yang berhasil dijangkau tapi tidak punya lirik, sementara layanan lain gagal
         if (results.any { it.second.isSuccess }) throw IOException("Lirik tidak tersedia")
         results.firstNotNullOfOrNull { it.second.exceptionOrNull() }?.let { throw it }
         null
@@ -143,32 +126,21 @@ class LyricsRepository(
         val order: Int,
         var stored: Stored,
         val lines: List<LyricLine>,
-        /** Layanan membawa waktu per kata (sehat atau tidak). */
+        /** Layanan membawa waktu per kata (sehat atau tidak) */
         val hasWords: Boolean,
-        /** Waktu per kata sehat: runtut, selaras dengan baris, hampir semua baris punya kata. */
+        /** Waktu per kata sehat: runtut, selaras dengan baris, hampir semua baris punya kata */
         val wordHealthy: Boolean,
         val signature: Set<String>,
     ) {
         var suspect = false
-        /** Waktu baris menyimpang jauh dari kesepakatan layanan lain (sinkron geser / versi lain). */
+        /** Waktu baris menyimpang jauh dari kesepakatan layanan lain */
         var shifted = false
         var quality = 1.0
         var coverage = 1.0
         var score = 0.0
     }
 
-    /**
-     * Memilih lirik terbaik dari semua layanan (Otomatis). Berjenjang, bukan sekadar jumlah poin:
-     *  1. Buang yang salah lagu: waktunya melewati durasi lagu, atau isinya bertentangan dengan layanan lain
-     *     yang saling sepakat.
-     *  2. Tingkat: per kata SEHAT (300) > per baris (200) > per baris tapi waktunya menyimpang dari layanan lain (80,
-     *     di bawah lirik polos) ; lirik polos = 100.
-     *     Layanan yang membawa waktu per kata tapi waktu katanya janggal TIDAK dihitung per kata: kata-katanya
-     *     dibuang (jadi per baris biasa, tanpa sorotan huruf yang ngebug) dan dia kalah dari layanan per baris yang
-     *     waktunya sehat, karena waktu barisnya pun patut dicurigai.
-     *  3. Di dalam satu tingkat: kualitas waktu (tidak ada baris bertumpuk, jarak tidak "dibagi rata" palsu, mulai
-     *     wajar), kelengkapan baris dibanding layanan lain, kecocokan isi, lalu urutan layanan.
-     */
+    /** Memilih lirik terbaik dari semua layanan (Otomatis) */
     private fun pickBest(song: SongItem, order: List<LyricsSource>, found: List<Pair<LyricsSource, Stored>>): Stored? {
         if (found.isEmpty()) return null
         val real = found.filter { !it.second.instrumental }
@@ -187,7 +159,7 @@ class LyricsRepository(
         for (c in cands) {
             if (c.stored.synced) {
                 c.quality = timingQuality(c.lines, durMs)
-                // Lirik tersinkron yang berjalan jauh melewati akhir lagu = lagu / versi lain.
+                // Lirik tersinkron yang berjalan jauh melewati akhir lagu = lagu / versi lain
                 if (durMs > 0) {
                     val last = c.lines.maxOf { it.timeMs }
                     if (last > durMs + 15_000L) c.suspect = true
@@ -195,7 +167,7 @@ class LyricsRepository(
                 }
             }
         }
-        // Kecocokan isi dengan layanan lain: yang bertentangan dengan beberapa layanan yang saling sepakat = salah lagu.
+        // Kecocokan isi dengan layanan lain
         if (cands.size >= 3) {
             for (c in cands) {
                 val others = cands.filter { it !== c }
@@ -206,11 +178,11 @@ class LyricsRepository(
                 if (agreeingOthers >= 2 && (sims.maxOrNull() ?: 0.0) < 0.25) c.suspect = true
             }
         }
-        // Kelengkapan: jumlah baris dibanding yang terlengkap (lirik terpotong / hanya satu bait).
+        // Kelengkapan: jumlah baris dibanding yang terlengkap
         val maxLines = cands.filter { !it.suspect }.maxOfOrNull { it.signature.size }?.coerceAtLeast(1) ?: 1
         for (c in cands) c.coverage = (c.signature.size.toDouble() / maxLines).coerceIn(0.0, 1.0)
 
-        // Waktu baris dibanding layanan tersinkron lain yang saling sepakat.
+        // Waktu baris dibanding layanan tersinkron lain yang saling sepakat
         markShifted(cands.filter { it.stored.synced && !it.suspect })
 
         for (c in cands) {
@@ -222,7 +194,7 @@ class LyricsRepository(
                 c.wordHealthy -> 300.0
                 else -> 200.0
             }
-            // Per kata janggal: waktu barisnya ikut dicurigai, jadi sedikit di bawah layanan per baris yang sehat.
+            // Per kata janggal: waktu barisnya ikut dicurigai
             val brokenWords = if (c.hasWords && !c.wordHealthy) -15.0 else 0.0
             val partial = if (c.coverage < 0.6) -25.0 else 0.0
             c.score = base + brokenWords + partial +
@@ -230,7 +202,7 @@ class LyricsRepository(
         }
         val pool = cands.filter { !it.suspect }.ifEmpty { cands }
         val best = pool.maxByOrNull { it.score } ?: return null
-        // Pemenang bukan per kata sehat: buang waktu per katanya, supaya tampil per baris saja (tanpa sorotan huruf janggal).
+        // Pemenang bukan per kata sehat
         return if (best.hasWords && !best.wordHealthy) best.stored.copy(text = stripWordTags(best.stored.text)) else best.stored
     }
 
@@ -238,10 +210,7 @@ class LyricsRepository(
 
     private fun stripWordTags(lrc: String) = WORD_TAG_STRIP.replace(lrc, "")
 
-    /**
-     * Kualitas waktu baris 0..1: baris yang bertumpuk di waktu sama, jarak antarbaris yang terlalu rata
-     * (tanda sinkron palsu hasil bagi rata), dan lirik yang baru mulai di tengah lagu mengurangi nilai.
-     */
+    /** Kualitas waktu baris 0..1 */
     private fun timingQuality(lines: List<LyricLine>, durMs: Long): Double {
         val times = lines.filter { it.text.isNotBlank() && it.timeMs >= 0 }.map { it.timeMs }
         if (times.size < 4) return 0.5
@@ -259,13 +228,10 @@ class LyricsRepository(
         return q.coerceIn(0.0, 1.0)
     }
 
-    /**
-     * Tandai layanan yang waktu barisnya menyimpang > 2 detik (median) dari beberapa layanan lain yang saling sepakat.
-     * Hanya kalau ada minimal dua pembanding yang cocok satu sama lain; satu lawan satu tidak bisa dinilai.
-     */
+    /** Tandai layanan yang waktu barisnya menyimpang > 2 detik dari beberapa layanan lain yang saling sepakat */
     private fun markShifted(synced: List<Candidate>) {
         if (synced.size < 3) return
-        // Kunci baris = teks ternormalisasi + urutan kemunculan (chorus berulang tidak tertukar).
+        // Kunci baris = teks ternormalisasi + urutan kemunculan
         val keyed = synced.map { c ->
             val seen = HashMap<String, Int>()
             val m = HashMap<String, Long>()
@@ -289,7 +255,7 @@ class LyricsRepository(
             if (offs.size < 2) continue
             val med = offs.map { it.second }.sorted()[offs.size / 2]
             if (abs(med) <= 2_000L) continue
-            // Pembandingnya harus saling sepakat dulu; kalau mereka sendiri berselisih, tidak ada yang bisa disalahkan.
+            // Pembandingnya harus saling sepakat dulu
             val agree = offs.map { it.first }.let { js ->
                 js.indices.all { x -> js.indices.all { y -> x >= y || (medianOffset(js[x], js[y])?.let { abs(it) <= 1_000L } ?: true) } }
             }
@@ -308,11 +274,7 @@ class LyricsRepository(
         return inter.toDouble() / (a.size + b.size - inter)
     }
 
-    /**
-     * true = waktu per kata layak dipakai: hampir semua baris punya kata, tiap baris rata-rata lebih dari satu
-     * potongan, waktu kata runtut dan tidak mundur, mulai dekat waktu barisnya, tidak melewati baris berikutnya
-     * terlalu jauh, dan gabungan katanya sama dengan teks barisnya. Lebih dari 10% baris janggal = tidak sehat.
-     */
+    /** true = waktu per kata layak dipakai */
     private fun wordSyncHealthy(lines: List<LyricLine>): Boolean {
         val textLines = lines.filter { it.text.isNotBlank() }
         if (textLines.size < 3) return false
@@ -337,12 +299,9 @@ class LyricsRepository(
         return bad <= withWords.size * 0.1
     }
 
-    // ---------------------------------------------------- Better Lyrics (TTML)
+    // #Better Lyrics (TTML)
 
-    /**
-     * Better Lyrics: API publik mengembalikan TTML; waktu tiap baris diambil dari atribut `begin` pada `<p>`.
-     * Catatan: endpoint & format belum bisa diuji dari lingkungan pengembangan; kegagalan dianggap "tidak ada".
-     */
+    /** Better Lyrics: API publik mengembalikan TTML */
     private fun fetchBetter(song: SongItem, loose: Boolean): Stored? {
         val artists = splitArtists(song.artist)
         val first = artists.firstOrNull().orEmpty()
@@ -351,8 +310,7 @@ class LyricsRepository(
         val raw = song.title.trim()
         val dur = song.durationSec
 
-        // Beberapa percobaan berurutan: durasi lagu dari YouTube Music sering beda beberapa detik dari data
-        // Apple Music yang dipakai Better Lyrics, dan nama artis/judul bisa beda penulisan. Berhenti di hasil pertama.
+        // Beberapa percobaan berurutan
         val attempts = LinkedHashSet<Triple<String, String, Int>>().apply {
             add(Triple(clean, first, dur))
             add(Triple(clean, first, 0))
@@ -367,12 +325,12 @@ class LyricsRepository(
         }
         try {
             for ((title, artist, d) in attempts) {
-                // Ketat: lewati percobaan tanpa durasi (server memilih versi apa saja).
+                // Ketat: lewati percobaan tanpa durasi
                 if (!loose && dur > 0 && d == 0) continue
                 fetchBetterOnce(title, artist, d)?.let { return it }
             }
         } catch (e: ServiceRejected) {
-            // Server menolak permintaan (401/403): percobaan lain pasti ditolak juga. Anggap lirik tidak tersedia.
+            // Server menolak permintaan: percobaan lain pasti ditolak juga
         }
         return null
     }
@@ -386,7 +344,6 @@ class LyricsRepository(
         val body = requestSoft(url)?.trim().orEmpty()
         if (body.isEmpty()) return null
         // Balasan yang tidak bisa dibaca / bentuknya tak terduga = Better Lyrics tidak punya lirik lagu ini
-        // (bukan gagal jaringan), jadi dianggap tidak ditemukan ("Lirik tidak tersedia"), bukan error.
         val lrc = runCatching {
             val ttml = if (body.startsWith("{")) {
                 val o = json.parseToJsonElement(body) as? JsonObject
@@ -399,19 +356,14 @@ class LyricsRepository(
         return if (parsed) Stored(false, true, lrc) else null
     }
 
-    // ------------------------------------------------------------ Lyrics Plus
+    // #Lyrics Plus
 
-    /**
-     * Lyrics Plus (backend YouLy+, github.com/ibratabian17/LyricsPlus): GET /v2/lyrics/get?title=&artist=&duration=,
-     * tanpa API key, balasan JSON dengan waktu per kata (suku kata) atau per baris. Server punya beberapa mirror;
-     * kalau satu mirror tidak bisa dijangkau / menolak, mirror berikutnya dicoba. Balasan diubah ke LRC enhanced.
-     * Catatan: endpoint belum bisa diuji dari lingkungan pengembangan; balasan yang tak terduga dianggap "tidak ada".
-     */
+    /** Lyrics Plus: GET /v2/lyrics/get?title=&artist=&duration= */
     private fun fetchLyricsPlus(song: SongItem, loose: Boolean): Stored? {
         val first = splitArtists(song.artist).firstOrNull().orEmpty()
         val title = cleanTitle(song.title, first)
         val dur = song.durationSec
-        // Percobaan kedua tanpa durasi: durasi YouTube Music sering beda beberapa detik dari data sumber.
+        // Percobaan kedua tanpa durasi
         val attempts = LinkedHashSet<Int>().apply { add(dur); if (loose) add(0) }
         for (d in attempts) {
             fetchLyricsPlusOnce(title, first, d, dur)?.let { return it }
@@ -430,46 +382,41 @@ class LyricsRepository(
             val body = try {
                 request(url)
             } catch (e: IOException) {
-                // Mirror ini gagal / menolak / kena batas permintaan: coba mirror berikutnya.
+                // Mirror ini gagal / menolak / kena batas permintaan
                 failure = e
                 continue
             }
-            // 4xx (mis. 404 "Lyrics not found") = layanan tidak punya lirik lagu ini; mirror lain berisi data yang sama.
+            // 4xx = layanan tidak punya lirik lagu ini
             if (body.isNullOrBlank()) return null
             val lrc = runCatching { LyricsPlusParser.toLrc(body) }.getOrNull()?.takeIf { it.isNotBlank() } ?: return null
-            // Server memilih versi sendiri (bisa "Live", "Remix", dst.): tolak yang jelas versi lain dari lagu ini.
+            // Server memilih versi sendiri
             val metaTitle = runCatching { LyricsPlusParser.metaTitle(body) }.getOrNull()
             if (!metaTitle.isNullOrBlank() && isAltVersion(metaTitle, title)) return null
             val lines = runCatching { LrcParser.parse(lrc) }.getOrDefault(emptyList())
             if (lines.isEmpty()) return null
-            // Lirik yang waktunya berjalan jauh melewati akhir lagu = milik versi lain yang lebih panjang.
+            // Lirik yang waktunya berjalan jauh melewati akhir lagu = milik versi lain yang lebih panjang
             if (songDurationSec > 0 && lines.maxOf { it.timeMs } > songDurationSec * 1000L + 15_000L) return null
             return Stored(false, true, lrc)
         }
         throw failure ?: return null
     }
 
-    // ------------------------------------------------------------ BiniLyrics
+    // #BiniLyrics
 
-    /**
-     * BiniLyrics (lyrics-api.binimum.org): GET /?track=&artist=&album=&duration= mengembalikan indeks
-     * `{ total, results[] }`; tiap hasil punya `lyricsUrl` ke berkas TTML (lyrics-storage.binimum.org/{ISRC}.ttml),
-     * yang diunduh lalu diubah ke LRC enhanced. Tanpa API key. Bentuk balasan dibaca longgar (beberapa nama kunci),
-     * dan balasan yang tak terduga dianggap "tidak ada".
-     */
+    /** BiniLyrics: GET /?track=&artist=&album=&duration= mengembalikan indeks `{ total, results[] }` */
     private fun fetchBini(song: SongItem, loose: Boolean): Stored? {
         val artists = splitArtists(song.artist)
         val first = artists.firstOrNull().orEmpty()
         val title = cleanTitle(song.title, first)
         val dur = song.durationSec
-        // Percobaan kedua tanpa durasi: durasi YouTube Music sering beda beberapa detik dari data Apple Music.
+        // Percobaan kedua tanpa durasi
         val attempts = LinkedHashSet<Int>().apply { add(dur); if (loose) add(0) }
         try {
             for (d in attempts) {
                 fetchBiniOnce(title, first, d, durationTolerance(loose), loose)?.let { return it }
             }
         } catch (e: ServiceRejected) {
-            // 401/403: percobaan lain pasti ditolak juga. Anggap lirik tidak tersedia.
+            // 401/403: percobaan lain pasti ditolak juga
         }
         return null
     }
@@ -497,9 +444,7 @@ class LyricsRepository(
         val wantTitle = norm(title)
         val wantArtist = norm(artist)
 
-        // Urutkan kandidat: judul persis > artis cocok > durasi dekat > waktu per kata.
-        // Versi lain (Live, Remix, Versión ..., cover) dibuang walau durasinya dekat; versi resmi dengan judul persis
-        // dan artis cocok boleh dipakai walau durasinya beda jauh (video klip / unggahan lain lebih panjang) saat [loose].
+        // Urutkan kandidat: judul persis > artis cocok > durasi dekat > waktu per kata
         val ranked = items.mapNotNull { o ->
             val link = o.str("lyricsUrl", "lyrics_url", "ttmlUrl", "url") ?: return@mapNotNull null
             val rawTitle = o.str("track", "trackName", "track_name", "title", "name", "songName").orEmpty()
@@ -536,7 +481,7 @@ class LyricsRepository(
                     score -= diff
                 }
             }
-            // Waktu per kata > per baris > tanpa waktu (berkas TTML-nya kosong).
+            // Waktu per kata > per baris > tanpa waktu
             val timing = o.str("timing_type", "timingType")?.lowercase()
             score += when (timing) {
                 "word", "syllable", "rich" -> 3.0
@@ -547,7 +492,7 @@ class LyricsRepository(
             score to link
         }.sortedByDescending { it.first }
 
-        // Coba beberapa kandidat teratas: berkas TTML kadang 404 / kosong.
+        // Coba beberapa kandidat teratas: berkas TTML kadang 404 / kosong
         for ((_, link) in ranked.take(3)) {
             val ttmlUrl = (link.toHttpUrlOrNull() ?: index.resolve(link)) ?: continue
             val ttml = request(ttmlUrl)?.takeIf { it.isNotBlank() } ?: continue
@@ -557,14 +502,10 @@ class LyricsRepository(
         return null
     }
 
-    /**
-     * Seperti [request]: semua 4xx selain 408/429 (tidak ada, parameter tidak cocok, 401/403 ditolak server, dst.)
-     * dianggap "tidak ditemukan" supaya tampil "Lirik tidak tersedia", bukan layar error. Hanya masalah sementara
-     * (timeout, 408, 429, 5xx, jaringan putus) yang dianggap gagal, supaya tombol "Coba lagi" masuk akal.
-     */
+    /** Seperti [request]: semua 4xx selain 408/429 dianggap "tidak ditemukan" supaya tampil "Lirik tidak tersedia" */
     private fun requestSoft(url: okhttp3.HttpUrl): String? = request(url)
 
-    // ------------------------------------------------------------- pencarian
+    // #pencarian
 
     private data class Hit(
         val trackName: String,
@@ -581,13 +522,13 @@ class LyricsRepository(
         val title = cleanTitle(song.title, first)
         val durationSec = song.durationSec
 
-        // 1) Pencocokan tepat (judul + artis + durasi).
+        // 1) Pencocokan tepat (judul + artis + durasi)
         for (artist in listOfNotNull(first.takeIf { it.isNotEmpty() }, artists.joinToString(", ").takeIf { artists.size > 1 })) {
             val hit = get(title, artist, durationSec)
             if (hit != null) hit.toStored()?.let { return it }
         }
 
-        // 2) Pencarian longgar, lalu pilih kandidat terbaik berdasarkan durasi dan keberadaan lirik tersinkron.
+        // 2) Pencarian longgar, lalu pilih kandidat terbaik berdasarkan durasi dan keberadaan lirik tersinkron
         val searches = ArrayList<List<Hit>>()
         if (first.isNotEmpty()) searches.add(search("track_name" to title, "artist_name" to first))
         searches.add(search("q" to listOf(title, first).filter { it.isNotEmpty() }.joinToString(" ")))
@@ -617,13 +558,10 @@ class LyricsRepository(
         return arr.mapNotNull { (it as? JsonObject)?.toHit() }
     }
 
-    /** Penolakan server (401/403) - dipakai agar pencarian berulang ke layanan yang sama bisa dihentikan. */
+    /** Penolakan server - dipakai agar pencarian berulang ke layanan yang sama bisa dihentikan */
     private class ServiceRejected(val code: Int) : IOException("HTTP $code")
 
-    /**
-     * null = tidak ada (4xx permanen: 400, 401, 403, 404, 410, 422, dst.). Hanya 408, 429, 5xx dan
-     * gangguan jaringan yang dianggap gagal sementara (dilempar sebagai IOException).
-     */
+    /** null = tidak ada */
     private fun request(url: okhttp3.HttpUrl): String? {
         val req = Request.Builder()
             .url(url)
@@ -661,7 +599,7 @@ class LyricsRepository(
             if (!hasLyrics) continue
             var score = 0.0
             val t = norm(h.trackName)
-            // Judul harus mirip, supaya tidak salah menampilkan lirik lagu lain milik artis yang sama.
+            // Judul harus mirip, supaya tidak salah menampilkan lirik lagu lain milik artis yang sama
             val exact = t == wantTitle
             if (exact) score += 10
             else if (t.isNotEmpty() && wantTitle.isNotEmpty() && (t.contains(wantTitle) || wantTitle.contains(t))) {
@@ -677,9 +615,7 @@ class LyricsRepository(
             if (durationSec > 0 && h.duration != null) {
                 val diff = abs(h.duration - durationSec)
                 if (diff > maxDiff) {
-                    // Beda durasi besar = biasanya versi lain; sinkronisasinya bisa meleset. Hanya judul persis dengan artis
-                    // cocok yang boleh jadi cadangan saat longgar (video klip lebih panjang dari versi album), dan selalu
-                    // kalah dari kandidat yang durasinya pas.
+                    // Beda durasi besar = biasanya versi lain; sinkronisasinya bisa meleset
                     val farOk = allowFar && exact && artistMatch != 0 &&
                         h.duration >= durationSec * 0.6 && h.duration <= durationSec * 1.7
                     if (!farOk) continue
@@ -695,7 +631,7 @@ class LyricsRepository(
         return best
     }
 
-    // --------------------------------------------------------------- cache
+    // #cache
 
     private data class Stored(
         val instrumental: Boolean,
@@ -726,7 +662,7 @@ class LyricsRepository(
         val f = fileFor(videoId, source)
         if (!f.isFile) return@runCatching null
         val o = json.parseToJsonElement(f.readText()).jsonObject
-        // Cache versi lama tidak punya waktu per kata: abaikan supaya diunduh ulang.
+        // Cache versi lama tidak punya waktu per kata
         if (o["v"]?.jsonPrimitive?.intOrNull != CACHE_VERSION) return@runCatching null
         Stored(
             instrumental = o["instrumental"]?.jsonPrimitive?.booleanOrNull == true,
@@ -751,15 +687,15 @@ class LyricsRepository(
     }
 
     companion object {
-        /** Selisih durasi terbesar yang masih dianggap versi yang sama: ketat (Otomatis tahap 1) dan longgar (cadangan). */
+        /** Selisih durasi terbesar yang masih dianggap versi yang sama */
         private const val MAX_DURATION_DIFF_STRICT_SEC = 3.0
         private const val MAX_DURATION_DIFF_SEC = 8.0
         private fun durationTolerance(loose: Boolean) = if (loose) MAX_DURATION_DIFF_SEC else MAX_DURATION_DIFF_STRICT_SEC
 
-        /** Naik tiap format cache berubah (3 = ada waktu per kata). */
+        /** Naik tiap format cache berubah (3 = ada waktu per kata) */
         private const val CACHE_VERSION = 5
 
-        /** Kata di judul yang menandakan versi lain dari lagu yang sama (liriknya / susunannya / waktunya berbeda). */
+        /** Kata di judul yang menandakan versi lain dari lagu yang sama */
         private val ALT_VERSION_WORDS = setOf(
             "live", "vivo", "directo", "concert", "session", "unplugged", "acoustic", "acustico", "acustica", "acustic",
             "remix", "remixed", "mix", "mixed", "edit", "rework", "bootleg", "mashup", "medley", "flip",
@@ -767,20 +703,17 @@ class LyricsRepository(
             "sped", "slowed", "reverb", "nightcore", "demo", "dj",
         )
 
-        /**
-         * true kalau [candidateTitle] = judul yang dicari ditambah penanda versi lain (mis. "Despacito (Live)",
-         * "Despacito (Versión Salsa)", "Despacito - Remix"). Penanda yang memang ada di judul yang dicari tidak dihitung.
-         */
+        /** true kalau [candidateTitle] = judul yang dicari ditambah penanda versi lain (mis. "Despacito", "Despacito", "Despacito - Remix") */
         internal fun isAltVersion(candidateTitle: String, wantedTitle: String): Boolean {
             fun words(x: String) = x.lowercase().split(Regex("""[^\p{L}\p{N}]+""")).filter { it.isNotEmpty() }.toSet()
             if ((words(candidateTitle) - words(wantedTitle)).any { it in ALT_VERSION_WORDS }) return true
-            // "Lagu A & Lagu B" di luar kurung = medley / gabungan dua lagu, bukan lagu ini saja.
+            // "Lagu A & Lagu B" di luar kurung = medley / gabungan dua lagu
             val joiner = Regex("""\s(?:&|\+|/|x)\s""")
             val outside = candidateTitle.replace(Regex("""[(\[][^)\]]*[)\]]"""), " ")
             return joiner.containsMatchIn(outside) && !joiner.containsMatchIn(wantedTitle)
         }
 
-        /** "A, B", "A & B", "A x B", "A - Topic" -> ["A", "B"]. */
+        /** "A, B", "A & B", "A x B", "A - Topic" -> ["A", "B"] */
         private val LYRICS_PLUS_MIRRORS = listOf(
             "https://lyricsplus.prjktla.my.id",
             "https://lyricsplus.binimum.org",
@@ -795,7 +728,7 @@ class LyricsRepository(
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
 
-        /** Buang embel-embel judul YouTube: "(Official Video)", "[Lyrics]", "feat. X", "Artis - Judul", dsb. */
+        /** Buang embel-embel judul YouTube: "(Official Video)", "[Lyrics]", "feat */
         internal fun cleanTitle(raw: String, artist: String): String {
             var t = raw
             t = t.replace(
@@ -808,7 +741,7 @@ class LyricsRepository(
             t = t.replace(Regex("""\s*[-|–]\s*(official|lyrics?|lirik|audio|video).*$""", RegexOption.IGNORE_CASE), "")
             t = t.replace(Regex("""\s+(feat\.?|ft\.?|featuring)\s+.*$""", RegexOption.IGNORE_CASE), "")
 
-            // Format "Artis - Judul": ambil bagian judul kalau bagian kiri adalah nama artisnya.
+            // Format "Artis - Judul": ambil bagian judul kalau bagian kiri adalah nama artisnya
             val dash = t.indexOf(" - ")
             if (dash > 0 && artist.isNotEmpty()) {
                 val left = t.substring(0, dash).trim()
@@ -821,11 +754,7 @@ class LyricsRepository(
     }
 }
 
-/**
- * Mengubah TTML (mis. dari Better Lyrics) menjadi teks LRC. Kalau `<p>` berisi `<span begin end>` per kata /
- * suku kata, hasilnya LRC "enhanced" dengan waktu tiap potongan: "[mm:ss.xxx]<mm:ss.xxx>kata <mm:ss.xxx>lagi<mm:ss.xxx>"
- * (dipakai untuk sorotan per huruf). Tanpa span berwaktu: satu baris biasa "[mm:ss.xxx]teks".
- */
+/** Mengubah TTML (mis. dari Better Lyrics) menjadi teks LRC */
 internal object TtmlParser {
     private val P = Regex("""<p\b([^>]*)>(.*?)</p>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
     private val BEGIN = Regex("""\bbegin\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
@@ -855,7 +784,7 @@ internal object TtmlParser {
             val pEnd = END.find(m.groupValues[1])?.groupValues?.get(1)?.let { parseTime(it) }
             val inner = m.groupValues[2]
 
-            // Pecah isi <p> menjadi potongan berwaktu (span) dan teks lepas (spasi / teks tanpa waktu).
+            // Pecah isi <p> menjadi potongan berwaktu dan teks lepas
             val segs = ArrayList<Seg>()
             var carry = "" // teks lepas sebelum potongan berwaktu pertama
             for (piece in PIECE.findAll(inner)) {
@@ -875,7 +804,7 @@ internal object TtmlParser {
                     val text = WS.replace(decode(piece.groupValues[3]), " ")
                     if (segs.isNotEmpty()) {
                         val last = segs.last()
-                        // Spasi antar kata menempel di ujung potongan sebelumnya (tanpa menggandakan spasi).
+                        // Spasi antar kata menempel di ujung potongan sebelumnya
                         last.text += if (last.text.endsWith(" ") && text.startsWith(" ")) text.drop(1) else text
                     } else carry += text
                 }
@@ -892,7 +821,7 @@ internal object TtmlParser {
                 sb.append(stamp(s.begin!!, '<', '>')).append(s.text)
                 val next = timed.getOrNull(i + 1)
                 val end = s.end
-                // Ada jeda sebelum potongan berikutnya: tulis akhir potongan ini supaya sorotan berhenti tepat.
+                // Ada jeda sebelum potongan berikutnya
                 if (next != null && end != null && end + 40 < next.begin!!) sb.append(stamp(end, '<', '>'))
             }
             val lastEnd = timed.last().end ?: pEnd
@@ -902,7 +831,7 @@ internal object TtmlParser {
         return sb.toString()
     }
 
-    /** "12.5", "1:02.345", "1:02:03.5", "12.5s" -> milidetik. */
+    /** "12.5", "1:02.345", "1:02:03.5", "12.5s" -> milidetik */
     private fun parseTime(raw: String): Long? {
         val t = raw.trim().removeSuffix("s")
         val parts = t.split(':')
@@ -920,11 +849,7 @@ internal object TtmlParser {
 }
 
 
-/**
- * Mengubah balasan Lyrics Plus (/v2/lyrics/get) ke LRC "enhanced" yang dipahami [LrcParser]:
- * "[mm:ss.xxx]<mm:ss.xxx>kata <mm:ss.xxx>kata<mm:ss.xxx>". Semua waktu di JSON dalam milidetik.
- * Lirik per baris saja (tanpa syllabus) menjadi LRC biasa.
- */
+/** Mengubah balasan Lyrics Plus ke LRC "enhanced" yang dipahami [LrcParser] */
 internal object LyricsPlusParser {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -942,10 +867,10 @@ internal object LyricsPlusParser {
     private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.num(k: String): Long? = (this[k] as? JsonPrimitive)?.doubleOrNull?.toLong()
 
-    /** Aksen dan huruf bertanda selalu satu bentuk (NFC), supaya potongan suku kata cocok dengan teks barisnya. */
+    /** Aksen dan huruf bertanda selalu satu bentuk */
     private fun nfc(x: String) = java.text.Normalizer.normalize(x, java.text.Normalizer.Form.NFC)
 
-    /** Judul lagu yang dipilih server (metadata.title), kalau ada. */
+    /** Judul lagu yang dipilih server (metadata.title), kalau ada */
     fun metaTitle(body: String): String? {
         val root = json.parseToJsonElement(body) as? JsonObject ?: return null
         return (root["metadata"] as? JsonObject)?.str("title")
@@ -977,10 +902,7 @@ internal object LyricsPlusParser {
                 continue
             }
 
-            // Teks tiap potongan diambil dari teks baris (spasi dan tanda baca persis seperti di baris): potongan
-            // berakhir tepat di awal potongan berikutnya. Potongan dari server belum tentu membawa spasi / tanda baca,
-            // dan kalau ada potongan yang tidak ketemu di teks baris, waktu per kata baris itu dibuang (jadi per baris
-            // saja) daripada menampilkan kata yang rusak.
+            // Teks tiap potongan diambil dari teks baris
             val starts = ArrayList<Int>()
             val used = ArrayList<Piece>()
             var cursor = 0
@@ -1011,7 +933,7 @@ internal object LyricsPlusParser {
                 sb.append(stamp(p.begin, '<', '>')).append(p.text)
                 val next = timed.getOrNull(i + 1)
                 val end = p.end
-                // Ada jeda sebelum potongan berikutnya: tulis akhir potongan ini supaya sorotan berhenti tepat.
+                // Ada jeda sebelum potongan berikutnya
                 if (next != null && end != null && end + 40 < next.begin) sb.append(stamp(end, '<', '>'))
             }
             val lastEnd = timed.last().end ?: line.num("duration")?.let { start + it }

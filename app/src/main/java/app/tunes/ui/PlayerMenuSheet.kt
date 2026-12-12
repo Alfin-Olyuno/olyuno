@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.ui
 
 import androidx.compose.foundation.layout.Box
@@ -13,11 +14,7 @@ import androidx.compose.ui.unit.dp
 import app.tunes.data.SleepTimerState
 import app.tunes.i18n.t
 
-/**
- * Menu singkat di halaman player (tombol titik tiga di sebelah "Sedang diputar"), gaya action sheet iOS.
- * Dua kartu: aksi (Timer tidur, Unduh, Mulai radio, Tambah ke playlist, Olyuno AI) dan kontrol
- * (slider volume perangkat, Normalisasi volume, Jaga layar tetap hidup), lalu kartu Tutup.
- */
+/** Menu singkat di halaman player, gaya action sheet iOS */
 @Composable
 fun PlayerMenuSheet(
     sleep: SleepTimerState,
@@ -26,17 +23,17 @@ fun PlayerMenuSheet(
     downloadProgress: Float?,
     downloadFailed: Boolean,
     onDownload: () -> Unit,
-    /** Lagu perangkat: "Mulai radio" disembunyikan (butuh id YouTube). */
+    /** Lagu perangkat: "Mulai radio" disembunyikan */
     isLocal: Boolean,
     onStartRadio: () -> Unit,
     onAddToPlaylist: () -> Unit,
-    /** Alur Pilih lagu > Buat poster. */
+    /** Alur Pilih lagu > Buat poster */
     onPoster: () -> Unit,
-    /** Buka Olyuno AI untuk lagu yang sedang diputar (dulu ada di menu lirik). */
+    /** Buka Olyuno AI untuk lagu yang sedang diputar */
     onOpenAi: () -> Unit,
     normalizeVolume: Boolean,
     onNormalizeVolumeChange: (Boolean) -> Unit,
-    /** Sama dengan "Jaga layar tetap hidup" di menu lirik dan Pengaturan > Lirik (satu pengaturan yang sama). */
+    /** Sama dengan "Jaga layar tetap hidup" di menu lirik dan Pengaturan > Lirik */
     keepAwake: Boolean,
     onKeepAwakeChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,

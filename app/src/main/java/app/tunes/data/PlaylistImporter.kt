@@ -1,3 +1,4 @@
+// #Playlist
 package app.tunes.data
 
 import app.tunes.i18n.t
@@ -15,15 +16,15 @@ import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 
-/** Satu lagu dari sumber luar. [loose] = urutan artis/judul tidak pasti (daftar teks), jadi dicoba dua arah. */
+/** Satu lagu dari sumber luar */
 data class ImportTrack(val title: String, val artist: String, val durationSec: Int = 0, val loose: Boolean = false)
 
-/** Hasil impor: playlist yang dibuat, jumlah lagu yang cocok, dan lagu yang tidak ditemukan. */
+/** Hasil impor: playlist yang dibuat, jumlah lagu yang cocok */
 data class ImportResult(val name: String, val matched: Int, val total: Int, val missed: List<String>)
 
 class ImportException(message: String) : Exception(message)
 
-/** Keadaan dialog impor playlist. */
+/** Keadaan dialog impor playlist */
 sealed interface ImportUi {
     data object Idle : ImportUi
     data class Running(val done: Int, val total: Int) : ImportUi
@@ -31,10 +32,7 @@ sealed interface ImportUi {
     data class Failed(val message: String) : ImportUi
 }
 
-/**
- * Impor playlist dari link YouTube Music / YouTube (langsung), Spotify dan Deezer (daftar lagu dicocokkan ke
- * YouTube Music lewat pencarian), atau dari teks / CSV yang ditempel. Playlist hasilnya masuk ke playlist lokal.
- */
+/** Impor playlist dari link YouTube Music / YouTube, Spotify dan Deezer, atau dari teks / CSV yang ditempel */
 class PlaylistImporter(
     private val tube: InnerTube,
     private val playlists: PlaylistRepository,
@@ -75,7 +73,7 @@ class PlaylistImporter(
         return ImportResult(name, found.size, total, missed)
     }
 
-    // ------------------------------------------------------------ baca sumber
+    // #baca sumber
 
     private suspend fun load(input: String): Source {
         if (input.isEmpty()) throw ImportException(t("Tempel link playlist atau daftar lagu dulu"))
@@ -144,7 +142,7 @@ class PlaylistImporter(
         return Source(head.optString("title"), tracks.filter { it.title.isNotBlank() }.take(MAX_TRACKS))
     }
 
-    // ------------------------------------------------------------ teks / CSV
+    // #teks / CSV
 
     private fun textSource(text: String): Source {
         val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -195,7 +193,7 @@ class PlaylistImporter(
         return out
     }
 
-    // ------------------------------------------------------------ pencocokan
+    // #pencocokan
 
     private suspend fun match(tr: ImportTrack): SongItem? {
         val q = listOf(tr.artist, tr.title).filter { it.isNotBlank() }.joinToString(" ")

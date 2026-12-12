@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.ui
 
 import androidx.compose.material.icons.Icons
@@ -15,11 +16,7 @@ import androidx.compose.runtime.Composable
 import app.tunes.MainViewModel
 import app.tunes.i18n.t
 
-/**
- * Isi menu titik tiga untuk satu baris di antrean pemutar: jadikan berikutnya, naikkan / turunkan, atau hapus.
- * [index] = posisi lagu di antrean, [current] = posisi lagu yang sedang diputar, [size] = jumlah lagu.
- * Lagu yang sedang diputar tidak bisa dijadikan berikutnya atau dihapus dari sini.
- */
+/** Isi menu titik tiga untuk satu baris di antrean pemutar */
 @Composable
 fun QueueMenu(vm: MainViewModel, song: SongItem, index: Int, current: Int, size: Int, dismiss: () -> Unit) {
     if (index != current && index != current + 1) {

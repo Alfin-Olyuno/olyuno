@@ -1,3 +1,4 @@
+// #Streak & Lencana
 package app.tunes.ui
 
 import androidx.compose.ui.graphics.Color
@@ -9,10 +10,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-/**
- * Ikon khusus halaman Lencana (kotak 24x24, warna mengikuti tint dari Icon). Isian penuh, atau garis 2 dengan ujung
- * membulat, supaya setara dengan ikon lencana lain.
- */
+/** Ikon khusus halaman Lencana */
 
 private fun icon(name: String, build: ImageVector.Builder.() -> Unit): ImageVector =
     ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
@@ -32,7 +30,7 @@ private fun ImageVector.Builder.line(d: String) = addPath(
     strokeLineJoin = StrokeJoin.Round,
 )
 
-/** Bentuk api yang sama dengan halaman Streak (`FlamePath` di StreakIcons.kt), kotak 100x100. */
+/** Bentuk api yang sama dengan halaman Streak, kotak 100x100 */
 private const val STREAK_FLAME =
     "M50 4C52 22 80 36 82 64C83 82 69 95 50 95C31 95 17 82 18 64C18.5 52 26 44 32 36C34 46 38 50 42 52C40 36 44 18 50 4Z"
 
@@ -44,15 +42,15 @@ private fun flame(name: String, scale: Float) =
             clearGroup()
         }.build()
 
-/** Api yang makin besar: bentuk Streak yang sama, hanya skalanya (7, 30, 100 hari). */
+/** Api yang makin besar: bentuk Streak yang sama, hanya skalanya */
 val FlameSmallIcon: ImageVector by lazy { flame("FlameSmall", 0.43f) }
 val FlameMediumIcon: ImageVector by lazy { flame("FlameMedium", 0.61f) }
 val FlameLargeIcon: ImageVector by lazy { flame("FlameLarge", 0.86f) }
 
-/** Api Streak ukuran menu (menu Streak di halaman Anda). */
+/** Api Streak ukuran menu (menu Streak di halaman Anda) */
 val FlameIcon: ImageVector by lazy { flame("Flame", 0.88f) }
 
-/** Piala untuk menu Lencana: cangkir isi penuh, gagang garis, batang dan alas. */
+/** Piala untuk menu Lencana: cangkir isi penuh, gagang garis, batang dan alas */
 val MedalIcon: ImageVector by lazy {
     icon("Medal") {
         fill("M7 3h10v6a5 5 0 0 1-10 0z")
@@ -62,7 +60,7 @@ val MedalIcon: ImageVector by lazy {
     }
 }
 
-/** Dua not bersambung (lencana 500 lagu). */
+/** Dua not bersambung (lencana 500 lagu) */
 val NotesIcon: ImageVector by lazy {
     icon("Notes") {
         line("M9 18V6l11-2v12M9 10l11-2")
@@ -71,7 +69,7 @@ val NotesIcon: ImageVector by lazy {
     }
 }
 
-/** Not kecil dan tiga baris lirik. */
+/** Not kecil dan tiga baris lirik */
 val LyricNoteIcon: ImageVector by lazy {
     icon("LyricNote") {
         line("M8.8 16.5V5.5l3 1.5M14.5 8H21M14.5 12.5H21M14.5 17H21")
@@ -79,7 +77,7 @@ val LyricNoteIcon: ImageVector by lazy {
     }
 }
 
-/** Matahari terbit di garis horizon (lencana jam 04.00 sampai 07.00). */
+/** Matahari terbit di garis horizon */
 val SunriseIcon: ImageVector by lazy {
     icon("Sunrise") {
         fill("M6.5 16a5.5 5.5 0 0 1 11 0z")
@@ -87,7 +85,7 @@ val SunriseIcon: ImageVector by lazy {
     }
 }
 
-/** Kompas berisi penuh, jarum dilubangi. */
+/** Kompas berisi penuh, jarum dilubangi */
 val CompassFilledIcon: ImageVector by lazy {
     icon("CompassFilled") {
         fill("M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM16.2 7.8l-2.2 6.2-6.2 2.2 2.2-6.2z", evenOdd = true)

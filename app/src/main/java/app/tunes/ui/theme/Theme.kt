@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui.theme
 
 import android.app.Activity
@@ -36,13 +37,8 @@ import app.tunes.ui.LocalSmoothAnim
 import app.tunes.ui.LocalTopTint
 import androidx.compose.runtime.CompositionLocalProvider
 
-/**
- * Palet Olyuno: hitam & putih netral, tanpa semburat warna (bukan warna wallpaper).
- * Gelap = latar hitam pekat, permukaan dan aksen abu netral (Arang Lembut), elemen aktif putih asli. Terang = latar putih bersih, aksen hitam.
- * Permukaan bertingkat gaya iOS: halaman -> kartu/sheet (Low, Container, High) -> isi di dalamnya (surfaceVariant, Highest).
- * Tiap lapis bersarang naik satu langkah, jadi tidak ada yang sama warnanya dengan wadahnya.
- */
-/** Teks utama dan aksen tampilan gelap: putih asli. */
+/** Palet Olyuno: hitam & putih netral, tanpa semburat warna */
+/** Teks utama dan aksen tampilan gelap: putih asli */
 internal val OlyunoSoftInk = Color(0xFFFFFFFF)
 internal val OlyunoSoftAccent = Color(0xFFFFFFFF)
 private val SoftActive = Color(0xFF3A3A3A)
@@ -81,10 +77,7 @@ private val DarkScheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF282828),
 )
 
-/**
- * Tampilan gelap "Arang Lembut": permukaan (kartu, menu, sheet) selalu abu netral, tanpa semburat warna latar,
- * dan dihitung dari kecerahan [bg] supaya selalu lebih terang dari latar (tidak menyatu), apa pun warna latarnya.
- */
+/** Tampilan gelap "Arang Lembut" */
 private fun ColorScheme.softOn(bg: Color): ColorScheme {
     val g = bg.red * 0.2126f + bg.green * 0.7152f + bg.blue * 0.0722f
     fun gray(d: Float): Color { val v = (g + d).coerceIn(0f, 1f); return Color(v, v, v) }
@@ -139,7 +132,7 @@ private val LightScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE5E5E5),
 )
 
-/** Sudut seragam dan tidak berlebihan (menu, snackbar, kartu, dialog, dll). */
+/** Sudut seragam dan tidak berlebihan */
 private val OlyunoShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
@@ -151,11 +144,7 @@ private val OlyunoShapes = Shapes(
 private val Ink = Color(0xFF000000)
 private val Paper = Color(0xFFFFFFFF)
 
-/**
- * Mengganti warna latar skema dengan [bg]; permukaan kartu / menu / sheet diturunkan dari [bg]
- * (digeser ke putih kalau latarnya gelap, ke hitam kalau terang) supaya tetap terbaca bertingkat.
- * Warna aksen (primary dll) tetap dari skema dasar.
- */
+/** Mengganti warna latar skema dengan [bg] */
 private fun ColorScheme.withBackground(
     bg: Color,
     onBg: Color,
@@ -187,7 +176,7 @@ private fun contrast(a: Color, b: Color): Float {
     return (maxOf(l1, l2) + 0.05f) / (minOf(l1, l2) + 0.05f)
 }
 
-/** Menggeser [c] ke putih (latar gelap) / hitam (latar terang) sampai kontrasnya ke [bg] cukup untuk komponen UI. */
+/** Menggeser [c] ke putih / hitam sampai kontrasnya ke [bg] cukup untuk komponen UI */
 private fun ensureContrast(c: Color, bg: Color, dark: Boolean, min: Float = 3.5f): Color {
     var out = c
     val toward = if (dark) Color.White else Color.Black
@@ -199,10 +188,10 @@ private fun ensureContrast(c: Color, bg: Color, dark: Boolean, min: Float = 3.5f
     return out
 }
 
-/** Warna teks yang paling terbaca di atas [bg]. */
+/** Warna teks yang paling terbaca di atas [bg] */
 private fun readableOn(bg: Color): Color = if (contrast(bg, Paper) >= contrast(bg, Ink)) Paper else Ink
 
-/** Aksen selaras latar: warna sama dengan latar (kalau berwarna), cukup terang / gelap supaya kontras. */
+/** Aksen selaras latar: warna sama dengan latar, cukup terang / gelap supaya kontras */
 private fun accentFor(bg: Color, dark: Boolean, fallback: Color, override: Color? = null): Color {
     if (override != null) return ensureContrast(override, bg, dark, min = 3.5f)
     val hsv = FloatArray(3)
@@ -213,10 +202,7 @@ private fun accentFor(bg: Color, dark: Boolean, fallback: Color, override: Color
     return ensureContrast(raw, bg, dark, min = 4.5f)
 }
 
-/**
- * Untuk mode Hitam dan Kustom: aksen, tombol, penanda tab terpilih, toggle, teks abu-abu, garis, dan
- * snackbar ikut diturunkan dari latar yang dipilih (bukan warna wallpaper), dengan kontras teks dijaga.
- */
+/** Untuk mode Hitam dan Kustom */
 private fun ColorScheme.tunedTo(bg: Color, onBg: Color, dark: Boolean, accentFallback: Color, accentOverride: Color? = null): ColorScheme {
     val accent = accentFor(bg, dark, accentFallback, accentOverride)
     val onAccent = readableOn(accent)
@@ -246,10 +232,7 @@ private fun ColorScheme.tunedTo(bg: Color, onBg: Color, dark: Boolean, accentFal
     )
 }
 
-/**
- * Untuk mode Ikuti sistem / Putih / Hitam: hanya aksen (tombol, toggle, penanda terpilih) yang diganti dengan [override]
- * dari Gaya UI; latar dan teks tetap dari skema dasar. Dengan ini aksen Gaya UI berlaku di warna tampilan apa pun.
- */
+/** Untuk mode Ikuti sistem / Putih / Hitam */
 private fun ColorScheme.withAccent(bg: Color, onBg: Color, dark: Boolean, override: Color): ColorScheme {
     val accent = ensureContrast(override, bg, dark, min = 3.5f)
     val container = lerp(bg, accent, if (dark) 0.30f else 0.22f)
@@ -289,22 +272,21 @@ private fun applyRefreshRate(window: Window, display: Display?, high: Boolean) {
     } else null
     val modeId = best?.modeId ?: 0
     val rate = best?.refreshRate ?: 0f
-    // Fungsi ini dipanggil dari SideEffect (tiap rekomposisi tema). Menetapkan window.attributes memanggil
-    // WindowManager.updateViewLayout (IPC ke sistem), jadi lewati kalau nilainya sudah sama.
+    // Fungsi ini dipanggil dari SideEffect (tiap rekomposisi tema)
     if (attrs.preferredDisplayModeId == modeId && attrs.preferredRefreshRate == rate) return
     attrs.preferredDisplayModeId = modeId
     attrs.preferredRefreshRate = rate
     window.attributes = attrs
 }
 
-/** Skema terang (putih bersih, netral) untuk bottom sheet saat Warna tampilan = Ikuti sistem. */
+/** Skema terang untuk bottom sheet saat Warna tampilan = Ikuti sistem */
 @Composable
 fun systemLightScheme(): ColorScheme = LightScheme
 
-/** Skema warna aplikasi yang asli. Diisi layar pemutar (yang memakai skema berwarna lagu) supaya sheet dan modal tetap memakai tema Olyuno. Null di luar pemutar. */
+/** Skema warna aplikasi yang asli */
 val LocalAppColorScheme = androidx.compose.runtime.staticCompositionLocalOf<ColorScheme?> { null }
 
-/** Jalankan [content] dengan skema warna aplikasi (bukan skema berwarna lagu); tidak berpengaruh di luar layar pemutar. */
+/** Jalankan [content] dengan skema warna aplikasi */
 @Composable
 fun AppSchemeScope(content: @Composable () -> Unit) {
     val app = LocalAppColorScheme.current
@@ -332,13 +314,13 @@ fun OlyunoTheme(content: @Composable () -> Unit) {
         ColorMode.System -> systemDark
         ColorMode.Light -> false
         ColorMode.Dark -> true
-        // Terang / gelap ditentukan oleh teks mana yang lebih terbaca di atas warna kustom (bukan batas kecerahan tetap).
+        // Terang / gelap ditentukan oleh teks mana yang lebih terbaca di atas warna kustom
         ColorMode.Custom -> readableOn(Color(custom)) == Paper
     }
-    // Ikuti sistem hanya mengikuti terang/gelap sistem; warnanya selalu hitam-putih netral (tanpa warna wallpaper).
+    // Ikuti sistem hanya mengikuti terang/gelap sistem
     val base = if (dark) DarkScheme else LightScheme
     val fixedBase = base
-    // Aksen netral bila latarnya tidak berwarna (hitam / abu-abu): putih keabuan di latar gelap, arang di latar terang.
+    // Aksen netral bila latarnya tidak berwarna
     val neutralAccent = if (dark) Color(0xFFFFFFFF) else Color(0xFF000000)
     val scheme = when (mode) {
         ColorMode.System, ColorMode.Light, ColorMode.Dark ->
@@ -346,7 +328,7 @@ fun OlyunoTheme(content: @Composable () -> Unit) {
         ColorMode.Custom -> {
             val bg = Color(custom)
             if (dark) {
-                // Gelap: permukaan abu netral dan aksen abu (kecuali aksen pilihan Gaya UI), tidak berwarna seperti latar.
+                // Gelap: permukaan abu netral dan aksen abu
                 val soft = DarkScheme.softOn(bg)
                 accentOverride?.let { soft.withAccent(bg, OlyunoSoftInk, true, Color(it)) } ?: soft
             } else {
@@ -357,7 +339,7 @@ fun OlyunoTheme(content: @Composable () -> Unit) {
         }
     }
 
-    // Refresh rate tinggi: kunci layar di refresh rate tertinggi yang didukung HP (resolusi tetap); mati = bawaan sistem.
+    // Refresh rate tinggi: kunci layar di refresh rate tertinggi yang didukung HP
     val refreshView = LocalView.current
     if (!refreshView.isInEditMode) {
         SideEffect {
@@ -366,7 +348,7 @@ fun OlyunoTheme(content: @Composable () -> Unit) {
         }
     }
 
-    // Ikon status bar & bilah navigasi mengikuti terang/gelapnya latar yang dipilih (bukan sistem).
+    // Ikon status bar & bilah navigasi mengikuti terang/gelapnya latar yang dipilih
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -374,19 +356,18 @@ fun OlyunoTheme(content: @Composable () -> Unit) {
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = !dark
             controller.isAppearanceLightNavigationBars = !dark
-            // Latar jendela = warna latar yang dipilih: tanpa ini jendela memakai warna tema sistem (putih / abu-abu)
-            // dan tampak di tepi, saat transisi halaman, dan saat keyboard muncul, jadi Hitam / Kustom terasa tidak nyambung.
+            // Latar jendela = warna latar yang dipilih
             window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(scheme.background.toArgb()))
-            // Bilah status & navigasi benar-benar transparan (tanpa scrim abu-abu bawaan navigasi 3 tombol).
+            // Bilah status & navigasi benar-benar transparan
             window.statusBarColor = android.graphics.Color.TRANSPARENT
             window.navigationBarColor = android.graphics.Color.TRANSPARENT
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         }
     }
 
-    // Gaya Kaca/Biasa untuk seluruh aplikasi; latar yang di-blur (backdrop) diisi oleh layar yang punya bilah.
+    // Gaya Kaca/Biasa untuk seluruh aplikasi
     val glass = remember(uiStyle) { GlassConfig(enabled = uiStyle == UiStyle.Glass, backdrop = null) }
-    // Tanpa semburat warna di atas layar: latar polos supaya bersih.
+    // Tanpa semburat warna di atas layar: latar polos supaya bersih
     val topTint = Color.Unspecified
     CompositionLocalProvider(
         LocalTopTint provides topTint,
@@ -398,7 +379,7 @@ fun OlyunoTheme(content: @Composable () -> Unit) {
     }
 }
 
-/** Halaman Olyuno AI: putih asli di mode terang (Ikuti sistem / Terang); mode lain tidak berubah. */
+/** Halaman Olyuno AI: putih asli di mode terang; mode lain tidak berubah */
 @Composable
 fun AiWhiteTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current

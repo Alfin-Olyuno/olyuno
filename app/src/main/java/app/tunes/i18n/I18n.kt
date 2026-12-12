@@ -1,3 +1,4 @@
+// #Bahasa
 package app.tunes.i18n
 
 import android.content.Context
@@ -8,17 +9,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.util.Locale
 
-/** Pilihan bahasa aplikasi. [System] = mengikuti bahasa perangkat. */
+/** Pilihan bahasa aplikasi */
 enum class AppLanguage { System, Indonesian, English }
 
-/**
- * i18n aplikasi. Bahasa sumber = Indonesia: kode menulis teks Indonesia lewat [t], dan kalau bahasa efektif
- * English, teks dicari di [EnglishStrings]. Pilihan "Default sistem": perangkat berbahasa Indonesia -> Indonesia,
- * bahasa lain apa pun -> English.
- *
- * Bahasa efektif disimpan di state Compose, jadi setiap composable yang memanggil [t] otomatis tergambar ulang
- * begitu bahasa diganti (tanpa restart).
- */
+/** i18n aplikasi */
 object I18n {
     private const val PREFS = "language"
     private const val KEY = "choice"
@@ -28,7 +22,7 @@ object I18n {
     var choice by mutableStateOf(AppLanguage.System)
         private set
 
-    /** Bahasa yang benar-benar dipakai: selalu Indonesian atau English. */
+    /** Bahasa yang benar-benar dipakai: selalu Indonesian atau English */
     var effective by mutableStateOf(AppLanguage.Indonesian)
         private set
 
@@ -45,7 +39,7 @@ object I18n {
         refresh()
     }
 
-    /** Hitung ulang bahasa efektif (dipanggil juga saat aplikasi dibuka lagi, kalau bahasa perangkat berubah). */
+    /** Hitung ulang bahasa efektif */
     fun refresh() {
         effective = when (choice) {
             AppLanguage.Indonesian -> AppLanguage.Indonesian
@@ -54,7 +48,7 @@ object I18n {
         }
     }
 
-    /** Android lama melaporkan Indonesia sebagai "in", yang baru "id". */
+    /** Android lama melaporkan Indonesia sebagai "in", yang baru "id" */
     private fun deviceIsIndonesian(): Boolean {
         val lang = runCatching { Resources.getSystem().configuration.locales.get(0).language }
             .getOrDefault(Locale.getDefault().language)
@@ -65,8 +59,8 @@ object I18n {
         if (effective == AppLanguage.English) EnglishStrings[id] ?: id else id
 }
 
-/** Terjemahkan teks Indonesia [id] ke bahasa aplikasi saat ini. */
+/** Terjemahkan teks Indonesia [id] ke bahasa aplikasi saat ini */
 fun t(id: String): String = I18n.translate(id)
 
-/** Seperti [t], lalu mengisi %s / %d dengan [args]. */
+/** Seperti [t], lalu mengisi %s / %d dengan [args] */
 fun t(id: String, vararg args: Any?): String = String.format(Locale.ROOT, I18n.translate(id), *args)

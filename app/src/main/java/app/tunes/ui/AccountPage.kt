@@ -1,3 +1,4 @@
+// #Akun & Sinkron
 package app.tunes.ui
 
 import androidx.compose.foundation.background
@@ -45,11 +46,7 @@ import app.tunes.i18n.t
 import app.tunes.innertube.AccountTab
 import app.tunes.player.PlayerState
 
-/**
- * Halaman "Akun": perpustakaan akun YouTube Music dalam empat tab (Playlist, Artis, Album, Podcast).
- * Barisnya geser ke samping kalau layar tidak cukup; isi setiap tab diambil dari YouTube Music lewat InnerTube
- * (dimuat saat tab pertama kali dibuka). Ketuk satu baris = buka halaman artis / album / playlist / podcast itu.
- */
+/** Halaman "Akun": perpustakaan akun YouTube Music dalam empat tab */
 @Composable
 fun AccountPage(
     vm: MainViewModel,
@@ -123,7 +120,7 @@ fun AccountPage(
     }
 }
 
-/** Baris "Disukai" di atas tab Playlist: sama seperti kartu Disukai di Beranda (gradien ungu ke pink + jempol). */
+/** Baris "Disukai" di atas tab Playlist */
 @Composable
 private fun LikedRow(count: Int, onClick: () -> Unit) {
     Row(

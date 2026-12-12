@@ -1,3 +1,4 @@
+// #Notifikasi
 package app.tunes.player
 
 import android.app.NotificationChannel
@@ -24,11 +25,7 @@ import app.tunes.data.UpdateResult
 import app.tunes.i18n.t
 import java.util.concurrent.TimeUnit
 
-/**
- * Notifikasi pembaruan: pekerja latar belakang (WorkManager) tiap ~6 jam memakai [UpdateChecker] yang sama
- * dengan Periksa pembaruan (rilis terbaru GitHub Olyuno). Satu notifikasi per versi: versi yang sudah diberi tahu
- * dicatat, jadi tidak diulang tiap pemeriksaan. Ketuk membuka Olyuno dan langsung memunculkan modal pembaruan (tanpa pindah ke Tentang Olyuno).
- */
+/** Notifikasi pembaruan: pekerja latar belakang tiap ~6 jam memakai [UpdateChecker] yang sama dengan Periksa pembaruan */
 object UpdateNotifier {
     private const val WORK_NAME = "app_update_check"
     private const val CHANNEL = "app_updates"
@@ -37,7 +34,7 @@ object UpdateNotifier {
     private const val REQ_OPEN = 4401
     private const val NOTIF_ID = 4402
 
-    /** Jadwalkan pemeriksaan berkala (aman dipanggil berulang). */
+    /** Jadwalkan pemeriksaan berkala (aman dipanggil berulang) */
     fun schedule(context: Context) {
         ensureChannel(context)
         clearIfCurrent(context)
@@ -54,16 +51,12 @@ object UpdateNotifier {
         mgr.createNotificationChannel(NotificationChannel(CHANNEL, t("Pembaruan Olyuno"), NotificationManager.IMPORTANCE_DEFAULT))
     }
 
-    /** Hapus notifikasi pembaruan dari bilah notifikasi (mis. versinya sudah terpasang). */
+    /** Hapus notifikasi pembaruan dari bilah notifikasi */
     internal fun dismiss(context: Context) {
         runCatching { NotificationManagerCompat.from(context).cancel(NOTIF_ID) }
     }
 
-    /**
-     * Setelah Olyuno diperbarui, notifikasi "Olyuno x.y.z sudah tersedia" yang belum diketuk tidak ikut hilang dan
-     * menipu seolah masih ada pembaruan. Dipanggil tiap aplikasi dimulai: kalau versi yang diberitahukan sudah
-     * terpasang (atau lebih lama), notifikasinya dibuang.
-     */
+    /** Setelah Olyuno diperbarui, notifikasi "Olyuno x.y.z sudah tersedia" yang belum diketuk tidak ikut hilang dan menipu seolah masih ada pembaruan */
     private fun clearIfCurrent(context: Context) {
         val notified = prefs(context).getString(KEY_NOTIFIED, null) ?: return
         val current = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: return
@@ -72,7 +65,7 @@ object UpdateNotifier {
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Tampilkan notifikasi untuk [info] kalau versi ini belum pernah diberi tahu. */
+    /** Tampilkan notifikasi untuk [info] kalau versi ini belum pernah diberi tahu */
     internal fun notifyOnce(context: Context, info: UpdateInfo) {
         if (prefs(context).getString(KEY_NOTIFIED, null) == info.versionName) return
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return

@@ -1,3 +1,4 @@
+// #Akun & Sinkron
 package app.tunes.ui
 
 import android.annotation.SuppressLint
@@ -37,10 +38,7 @@ private const val BROWSER_UA =
     "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
         "Chrome/130.0.0.0 Mobile Safari/537.36"
 
-/**
- * Halaman penuh berisi login Google (lewat WebView). Begitu sampai di music.youtube.com dan cookie
- * login sudah ada, cookie diserahkan lewat [onCookie] sekali saja.
- */
+/** Halaman penuh berisi login Google (lewat WebView) */
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -69,14 +67,14 @@ fun LoginScreen(onCookie: (String) -> Unit, onBack: () -> Unit) {
                         settings.userAgentString = BROWSER_UA
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         webViewClient = object : WebViewClient() {
-                            // Hanya https yang boleh dibuka di sini; skema lain (http, intent:, file:, dll.) diblokir.
+                            // Hanya https yang boleh dibuka di sini; skema lain diblokir
                             override fun shouldOverrideUrlLoading(
                                 view: WebView?,
                                 request: WebResourceRequest?,
                             ): Boolean = request?.url?.scheme?.equals("https", ignoreCase = true) != true
 
                             override fun onPageFinished(view: WebView?, url: String?) {
-                                // Host harus persis music.youtube.com (startsWith akan meloloskan music.youtube.com.evil.com).
+                                // Host harus persis music.youtube.com
                                 val u = url?.let(Uri::parse)
                                 if (u == null || u.scheme != "https" || u.host != "music.youtube.com") return
                                 val cookie = CookieManager.getInstance().getCookie(MUSIC_URL).orEmpty()

@@ -1,3 +1,4 @@
+// #Unduhan
 package app.tunes.data
 
 import android.content.Context
@@ -5,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Pengaturan penyimpanan: batas ukuran cache audio streaming (MB). Bawaan 512 MB. */
+/** Pengaturan penyimpanan: batas ukuran cache audio streaming */
 class StoragePrefsStore(context: Context) {
     private val prefs = context.getSharedPreferences("storage_prefs", Context.MODE_PRIVATE)
 

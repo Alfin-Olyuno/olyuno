@@ -1,3 +1,4 @@
+// #Lirik
 package app.tunes.ui
 
 import androidx.compose.animation.AnimatedVisibility
@@ -42,16 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tunes.i18n.t
 
-/** Keadaan yang ditampilkan [TranslationStatusPill]. */
+/** Keadaan yang ditampilkan [TranslationStatusPill] */
 enum class TranslationPillKind { Loading, Error }
 
-/**
- * Status terjemahan lirik, gaya iOS: kapsul gelap tembus pandang di atas layar, di bawah bilah status.
- * Memuat = indikator putar kecil + "Menerjemahkan…". Gagal = judul
- * "Gagal menerjemahkan" dengan keterangan "Ketuk untuk coba lagi" (seluruh bagian kiri bisa diketuk),
- * dan tombol X bulat di kanan untuk menutupnya. [kind] null = disembunyikan (dengan animasi).
- * Warnanya tetap gelap di atas lirik apa pun, jadi tidak ikut tema.
- */
+/** Status terjemahan lirik, gaya iOS */
 @Composable
 fun TranslationStatusPill(
     kind: TranslationPillKind?,
@@ -59,7 +54,7 @@ fun TranslationStatusPill(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Keadaan terakhir ditahan supaya isi tidak berubah di tengah animasi keluar.
+    // Keadaan terakhir ditahan supaya isi tidak berubah di tengah animasi keluar
     var held by remember { mutableStateOf(TranslationPillKind.Loading) }
     if (kind != null) held = kind
 

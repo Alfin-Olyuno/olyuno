@@ -1,3 +1,4 @@
+// #Unduhan
 package app.tunes.ui
 
 import androidx.activity.compose.BackHandler
@@ -52,10 +53,7 @@ import app.tunes.innertube.CollectionKind
 import app.tunes.player.PlayerState
 import app.tunes.i18n.t
 
-/**
- * Halaman penuh "Diunduh": yang sedang diunduh / antre / gagal di atas, lalu paket playlist / album
- * (satu baris per paket: sampul + nama), lalu lagu yang diunduh sendiri. Semuanya bisa diputar tanpa internet.
- */
+/** Halaman penuh "Diunduh": yang sedang diunduh / antre / gagal di atas */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadsPage(
@@ -74,7 +72,7 @@ fun DownloadsPage(
     val search = rememberListSearch()
     ListSearchBackHandler(search)
     val bars = rememberBarsCollapse(countUnconsumed = true)
-    // Lagu yang hanya bagian dari paket tidak ditampilkan sendiri; paketnya yang tampil.
+    // Lagu yang hanya bagian dari paket tidak ditampilkan sendiri
     val allPending = entries.filter { !it.done && it.standalone }
     val sortState = rememberSortState(vm, "downloads", t("Terbaru diunduh"))
     sortState.Sheet()
@@ -83,7 +81,7 @@ fun DownloadsPage(
     val allDone = sortState.sorted(entries.filter { it.done && it.standalone }.sortedByDescending { it.addedAt }.map { it.song })
     val allPacks = collections.sortedByDescending { it.addedAt }
     val q = search.query.trim()
-    // Pencarian menyaring lagu (judul / artis) dan paket (nama playlist atau album).
+    // Pencarian menyaring lagu dan paket
     val pending = if (q.isEmpty()) allPending else allPending.filter { listOf(it.song).filterBySearch(q).isNotEmpty() }
     val done = allDone.filterBySearch(q)
     val packs = if (q.isEmpty()) allPacks else allPacks.filter { it.ref.title.contains(q, ignoreCase = true) }
@@ -211,7 +209,7 @@ private fun PendingDownloadRow(
     }
 }
 
-/** Satu paket playlist / album: sampul + nama; ketuk untuk membuka halaman playlist-nya. */
+/** Satu paket playlist / album */
 @Composable
 private fun DownloadedCollectionRow(
     collection: DownloadedCollection,

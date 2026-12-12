@@ -1,3 +1,4 @@
+// #Olyuno AI
 package app.tunes.data
 
 import android.content.Context
@@ -5,29 +6,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Pilihan model untuk Olyuno AI. [label] = nama tampilan di aplikasi, [defaultId] = ID model Gemini yang dipanggil
- * (bisa diganti pengguna di pengaturan karena daftar model gratis Google sering berubah).
- */
+/** Pilihan model untuk Olyuno AI */
 enum class AiModel(val label: String, val defaultId: String) {
-    /** Model buatan Olyuno sendiri (hasil fine-tune), berjalan di server Olyuno; kalau server mati, proxy memakai Gemini. */
+    /** Model buatan Olyuno sendiri, berjalan di server Olyuno */
     Olyuno10("Olyuno 1.0", "olyuno-1.0"),
     Olyuno35("Gemini 3.5 Flash", "gemini-3.5-flash"),
 }
 
-/**
- * Pengaturan Olyuno AI: ID perangkat acak (untuk pembatas laju di server), model terpilih, dan ID model.
- * Kunci API Gemini TIDAK ada di aplikasi: disimpan di server Olyuno dan dikelola lewat APK admin.
- * Sengaja TIDAK diekspor di cadangan (Backup.kt) dan tidak pernah dicatat di log.
- */
+/** Pengaturan Olyuno AI: ID perangkat acak, model terpilih, dan ID model */
 class AiPrefsStore(context: Context) {
     private val prefs = context.getSharedPreferences("ai_prefs", Context.MODE_PRIVATE)
 
-    /** ID acak per pemasangan; hanya dipakai server untuk membatasi laju, tidak terkait identitas pengguna. */
+    /** ID acak per pemasangan; hanya dipakai server untuk membatasi laju */
     val deviceId: String = (prefs.getString(DEVICE, null)?.takeIf { it.length in 16..64 } ?: newDeviceId().also {
         prefs.edit().putString(DEVICE, it).apply()
     }).also {
-        // Bersihkan sisa kunci API dari versi lama (kalau ada).
+        // Bersihkan sisa kunci API dari versi lama (kalau ada)
         if (prefs.contains(KEY)) prefs.edit().remove(KEY).apply()
     }
 
@@ -40,7 +34,7 @@ class AiPrefsStore(context: Context) {
     val modelIds: StateFlow<Map<AiModel, String>> = _modelIds.asStateFlow()
 
     private val _saveHistory = MutableStateFlow(prefs.getBoolean(SAVE_HISTORY, true))
-    /** Simpan obrolan Olyuno AI ke Riwayat chat (bawaan nyala). */
+    /** Simpan obrolan Olyuno AI ke Riwayat chat (bawaan nyala) */
     val saveHistory: StateFlow<Boolean> = _saveHistory.asStateFlow()
 
     fun setSaveHistory(on: Boolean) {

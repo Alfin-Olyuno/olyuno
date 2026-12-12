@@ -1,3 +1,4 @@
+// #Bagikan
 package app.tunes.share
 
 import android.Manifest
@@ -43,28 +44,23 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Video yang selesai dirender dan tinggal dibagikan lewat menu berbagi (hanya saat halaman Bagikan video terlihat). */
+/** Video yang selesai dirender dan tinggal dibagikan lewat menu berbagi */
 class ExportFinished(val file: File, val song: SongItem)
 
-/** Keadaan pembuatan video untuk halaman Bagikan video dan notifikasi. */
+/** Keadaan pembuatan video untuk halaman Bagikan video dan notifikasi */
 data class ExportState(
     val running: Boolean = false,
-    /** Dihentikan pengguna; potongan yang sudah jadi tersimpan dan bisa dilanjutkan. */
+    /** Dihentikan pengguna; potongan yang sudah jadi tersimpan dan bisa dilanjutkan */
     val paused: Boolean = false,
     val progress: Float = 0f,
     val songId: String? = null,
     val songTitle: String? = null,
-    /** true = hasilnya disimpan ke Galeri, false = dibagikan. */
+    /** true = hasilnya disimpan ke Galeri, false = dibagikan */
     val save: Boolean = false,
     val finished: ExportFinished? = null,
 )
 
-/**
- * Pemilik pembuatan video "Bagikan video". Pekerjaannya tidak terikat ke halaman, jadi render tetap jalan walau
- * halaman ditutup atau aplikasi dikirim ke latar belakang. Kalau "Render video" di halaman Notifikasi nyala,
- * [ExportService] (foreground service) menjaga prosesnya tetap hidup dan menampilkan notifikasi progres dan hasil.
- * Kalau dimatikan, tidak ada layanan dan tidak ada notifikasi: render berhenti saat halamannya ditutup.
- */
+/** Pemilik pembuatan video "Bagikan video" */
 class ShareExportManager(context: Context, private val prefs: NotificationPrefsStore) {
     private val app = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -73,14 +69,14 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
     private val _state = MutableStateFlow(ExportState())
     val state: StateFlow<ExportState> = _state.asStateFlow()
 
-    /** true selama halaman Bagikan video tampil di layar (diisi oleh halamannya). */
+    /** true selama halaman Bagikan video tampil di layar */
     @Volatile
     var uiVisible = false
 
     private var job: Job? = null
     private var session: VideoExporter.Session? = null
 
-    /** Permintaan terakhir, dipakai tombol \"Lanjutkan\" di notifikasi (semua isinya sudah berupa salinan, aman dipakai ulang). */
+    /** Permintaan terakhir, dipakai tombol \"Lanjutkan\" di notifikasi */
     private var lastRequest: Request? = null
 
     class Request(
@@ -96,7 +92,7 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
 
     private val backgroundOn get() = prefs.renderVideo.value
 
-    /** Mulai, atau lanjutkan kalau sesi dengan [Request.key] yang sama masih tersimpan. */
+    /** Mulai, atau lanjutkan kalau sesi dengan [Request.key] yang sama masih tersimpan */
     fun start(req: Request) {
         if (_state.value.running) return
         lastRequest = req
@@ -111,14 +107,14 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
         )
         if (backgroundOn) startService()
         job = scope.launch {
-            // Tunggu render sebelumnya (yang dijeda) benar-benar berhenti supaya berkas sementara tidak bentrok.
+            // Tunggu render sebelumnya benar-benar berhenti supaya berkas sementara tidak bentrok
             previous?.join()
             val dir = File(app.cacheDir, "share/video")
             val existing = session
             val sess: VideoExporter.Session = if (existing != null && existing.key == req.key) {
                 existing
             } else {
-                // Sesi baru (atau pilihan berubah): buang sisa lama, mulai dari awal.
+                // Sesi baru: buang sisa lama, mulai dari awal
                 withContext(Dispatchers.IO) {
                     existing?.close()
                     dir.deleteRecursively()
@@ -165,31 +161,31 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
         _state.update { if (it.running) it.copy(progress = maxOf(it.progress, p)) else it }
     }
 
-    /** Tombol berhenti: render dijeda, potongan yang sudah jadi tersimpan. */
+    /** Tombol berhenti: render dijeda, potongan yang sudah jadi tersimpan */
     fun pause() {
         if (!_state.value.running) return
         job?.cancel()
         _state.update { it.copy(running = false, paused = true) }
     }
 
-    /** Tombol \"Lanjutkan\" di notifikasi: sambung render yang dijeda dari potongan yang sudah jadi. */
+    /** Tombol \"Lanjutkan\" di notifikasi */
     fun resume() {
         val req = lastRequest ?: return
         if (_state.value.paused && !_state.value.running) start(req)
     }
 
-    /** Buang render (berjalan atau dijeda) beserta berkas sementaranya. */
+    /** Buang render beserta berkas sementaranya */
     fun discard() {
         job?.cancel()
         lastRequest = null
-        nm.cancel(PROGRESS_ID) // notifikasi \"Dijeda\" tidak lagi dipegang service, jadi dihapus di sini
+        nm.cancel(PROGRESS_ID) // notifikasi \"Dijeda\" tidak lagi dipegang service
         val old = session
         session = null
         _state.value = ExportState()
         if (old != null) Thread { old.close() }.start()
     }
 
-    /** Halaman Bagikan video ditutup: render yang berjalan tetap lanjut hanya kalau latar belakang diizinkan. */
+    /** Halaman Bagikan video ditutup */
     fun onPageClosed() {
         if (_state.value.running && backgroundOn) return
         discard()
@@ -199,11 +195,11 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
         _state.update { if (it.finished != null) it.copy(finished = null) else it }
     }
 
-    // ------------------------------------------------------------------ hasil
+    // #hasil
 
     private suspend fun complete(req: Request, out: File, name: String) {
         if (!req.save) {
-            // Tombol "Bagikan video": salinan hasil render juga otomatis masuk ke Galeri (Movies/Olyuno).
+            // Tombol "Bagikan video": salinan hasil render juga otomatis masuk ke Galeri
             val ok = withContext(Dispatchers.IO) {
                 runCatching { saveVideoToGallery(app, out, "olyuno-$name") }.getOrDefault(false)
             }
@@ -218,7 +214,7 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
                 toast(text, Toast.LENGTH_SHORT)
             }
         } else if (backgroundOn && !uiVisible) {
-            // Aplikasi tidak sedang menampilkan halamannya: menu berbagi dibuka dari ketukan notifikasi.
+            // Aplikasi tidak sedang menampilkan halamannya
             _state.value = ExportState()
             val chooser = shareVideoChooser(app, out, req.song).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val pi = PendingIntent.getActivity(app, 1, chooser, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -226,14 +222,14 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
                 _state.value = ExportState(finished = ExportFinished(out, req.song))
             }
         } else {
-            // Halaman terlihat (atau render tanpa notifikasi): halamannya yang membuka menu berbagi.
+            // Halaman terlihat: halamannya yang membuka menu berbagi
             _state.value = ExportState(finished = ExportFinished(out, req.song))
         }
     }
 
     private fun fail(e: Throwable) {
         _state.value = ExportState()
-        // Detail teknis hanya ke log; pengguna melihat kalimat yang sudah disaring (tanpa nama class / pesan library).
+        // Detail teknis hanya ke log
         android.util.Log.w("ShareExport", "export gagal", e)
         val msg = e.failMessage("Video gagal dibuat", "Video gagal dibuat. Coba lagi.")
         val shown = backgroundOn && !uiVisible && postResult(t("Video gagal dibuat"), msg, null, failed = true)
@@ -241,11 +237,11 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
     }
 
     private fun toast(text: String, length: Int) {
-        // Hasil simpan atau gagal: selalu Toast bawaan perangkat, baik aplikasi tampil maupun di latar belakang.
+        // Hasil simpan atau gagal: selalu Toast bawaan perangkat, baik aplikasi tampil maupun di latar belakang
         SystemToast.show(text, long = length == Toast.LENGTH_LONG)
     }
 
-    // ------------------------------------------------------------- notifikasi
+    // #notifikasi
 
     private fun canNotify(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -261,7 +257,7 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Notifikasi progres (juga dipakai sebagai notifikasi foreground service). */
+    /** Notifikasi progres */
     internal fun buildProgress(s: ExportState): Notification {
         val pct = (s.progress * 100).toInt().coerceIn(0, 100)
         fun action(code: Int, name: String) = PendingIntent.getBroadcast(
@@ -293,7 +289,7 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
             .build()
     }
 
-    /** true kalau notifikasinya benar-benar diposting. */
+    /** true kalau notifikasinya benar-benar diposting */
     private fun postResult(title: String, text: String, tap: PendingIntent?, failed: Boolean = false): Boolean {
         if (!canNotify()) return false
         val n = NotificationCompat.Builder(app, CHANNEL_DONE)
@@ -317,7 +313,7 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
         try {
             ContextCompat.startForegroundService(app, Intent(app, ExportService::class.java))
         } catch (_: Exception) {
-            // Tidak boleh dijalankan dari sini: render tetap jalan selama proses hidup, tanpa jaminan di latar belakang.
+            // Tidak boleh dijalankan dari sini
         }
     }
 
@@ -342,10 +338,7 @@ class ShareExportManager(context: Context, private val prefs: NotificationPrefsS
     }
 }
 
-/**
- * Foreground service (tipe dataSync) yang menjaga render video tetap hidup di latar belakang. Nyala selama render
- * berjalan, berhenti sendiri begitu selesai, dijeda, atau dibatalkan.
- */
+/** Foreground service yang menjaga render video tetap hidup di latar belakang */
 class ExportService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
@@ -360,7 +353,7 @@ class ExportService : Service() {
             job = scope.launch {
                 manager.state.collect { s ->
                     if (s.paused && !s.running) {
-                        // Dijeda: notifikasi dipertahankan (tombol Lanjutkan), tapi layanan tidak perlu tetap foreground.
+                        // Dijeda: notifikasi dipertahankan, tapi layanan tidak perlu tetap foreground
                         try {
                             NotificationManagerCompat.from(this@ExportService)
                                 .notify(ShareExportManager.PROGRESS_ID, manager.buildProgress(s))
@@ -377,7 +370,7 @@ class ExportService : Service() {
                                 .notify(ShareExportManager.PROGRESS_ID, manager.buildProgress(s))
                         } catch (_: SecurityException) {
                         }
-                        // Batasi ~2x/detik; StateFlow sendiri sudah menggabung nilai yang menumpuk.
+                        // Batasi ~2x/detik; StateFlow sendiri sudah menggabung nilai yang menumpuk
                         delay(500)
                     }
                 }
@@ -386,7 +379,7 @@ class ExportService : Service() {
         return START_NOT_STICKY
     }
 
-    /** Android 15+: batas waktu foreground service dataSync; berhenti dengan rapi. */
+    /** Android 15+: batas waktu foreground service dataSync */
     override fun onTimeout(startId: Int, fgsType: Int) {
         stopSelf()
     }
@@ -397,7 +390,7 @@ class ExportService : Service() {
     }
 }
 
-/** Tombol "Jeda" / "Lanjutkan" / "Batalkan" di notifikasi progres render. */
+/** Tombol "Jeda" / "Lanjutkan" / "Batalkan" di notifikasi progres render */
 class ExportActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val manager = (context.applicationContext as OlyunoApp).container.shareExport

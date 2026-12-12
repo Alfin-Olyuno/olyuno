@@ -1,3 +1,4 @@
+// #Olyuno AI
 package app.tunes.data
 
 import android.content.Context
@@ -8,10 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/**
- * Satu percakapan Olyuno AI = satu lagu: lagunya, model terakhir, dan obrolan "Tanya lebih lanjut".
- * Hasil analisisnya sendiri ada di cache LyricsAnalyzer; membuka entri memakai cache itu (atau memanggil AI lagi bila hilang).
- */
+/** Satu percakapan Olyuno AI = satu lagu */
 data class BedahEntry(
     val videoId: String,
     val title: String,
@@ -20,26 +18,26 @@ data class BedahEntry(
     val thumbnail: String?,
     val model: String,
     val updatedAt: Long,
-    /** (dariPengguna, teks). */
+    /** (dariPengguna, teks) */
     val chat: List<Pair<Boolean, String>>,
-    /** True kalau [title] sudah dibuat model (judul singkat); false = judul sementara dari pesan pertama. */
+    /** True kalau [title] sudah dibuat model */
     val titled: Boolean = false,
 )
 
-/** Riwayat Olyuno AI, disimpan sebagai satu berkas JSON di filesDir (tidak ikut cadangan karena allowBackup mati). */
+/** Riwayat Olyuno AI, disimpan sebagai satu berkas JSON di filesDir */
 class BedahHistoryStore(context: Context) {
     private val file = File(context.filesDir, "bedah_history.json")
     private val lock = Any()
 
     private val _entries = MutableStateFlow(load())
-    /** Terbaru di atas. */
+    /** Terbaru di atas */
     val entries: StateFlow<List<BedahEntry>> = _entries.asStateFlow()
 
     fun get(videoId: String): BedahEntry? = _entries.value.firstOrNull { it.videoId == videoId }
 
     fun upsert(entry: BedahEntry) {
         synchronized(lock) {
-            // Judul yang sudah dibuat model tidak ditimpa lagi oleh judul sementara.
+            // Judul yang sudah dibuat model tidak ditimpa lagi oleh judul sementara
             val old = _entries.value.firstOrNull { it.videoId == entry.videoId }
             val e = if (old?.titled == true) entry.copy(title = old.title, titled = true) else entry
             val list = (listOf(e) + _entries.value.filter { it.videoId != entry.videoId }).take(MAX)
@@ -48,7 +46,7 @@ class BedahHistoryStore(context: Context) {
         }
     }
 
-    /** Pasang judul buatan model tanpa mengubah urutan atau waktu pembaruan. */
+    /** Pasang judul buatan model tanpa mengubah urutan atau waktu pembaruan */
     fun setTitle(videoId: String, title: String) {
         synchronized(lock) {
             if (_entries.value.none { it.videoId == videoId }) return
@@ -66,10 +64,10 @@ class BedahHistoryStore(context: Context) {
         }
     }
 
-    /** Semua percakapan (terbaru di atas) untuk disimpan ke akun Olyuno. */
+    /** Semua percakapan untuk disimpan ke akun Olyuno */
     fun exportAll(): List<BedahEntry> = _entries.value
 
-    /** Gabungkan dari akun: per lagu, yang lebih baru dipakai. Judul buatan model tidak diganti judul sementara. */
+    /** Gabungkan dari akun: per lagu, yang lebih baru dipakai */
     fun mergeImported(incoming: List<BedahEntry>) {
         if (incoming.isEmpty()) return
         synchronized(lock) {

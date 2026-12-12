@@ -1,3 +1,4 @@
+// #Pengaturan
 package app.tunes.ui
 
 import android.Manifest
@@ -75,7 +76,7 @@ private fun Context.findOwner(): LifecycleOwner? {
     return null
 }
 
-/** Buka pengaturan notifikasi aplikasi di Android (per channel: suara, getar, layar kunci). */
+/** Buka pengaturan notifikasi aplikasi di Android */
 private fun openAppNotificationSettings(context: Context) {
     val attempts = listOf(
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
@@ -91,7 +92,7 @@ private fun openAppNotificationSettings(context: Context) {
     }
 }
 
-/** Baris izin: lingkaran silang merah (belum) / centang hijau (sudah), seperti di halaman Dynamic Island. */
+/** Baris izin: lingkaran silang merah / centang hijau, seperti di halaman Dynamic Island */
 @Composable
 private fun NotificationPermissionRow(granted: Boolean, onClick: () -> Unit) {
     val badge by animateColorAsState(
@@ -136,11 +137,7 @@ private fun NotificationPermissionRow(granted: Boolean, onClick: () -> Unit) {
     }
 }
 
-/**
- * Halaman Notifikasi: status izin (silang merah / centang hijau), saklar Unduhan gagal & Unduhan selesai,
- * keterangan notifikasi yang selalu tampil (progres unduhan, kontrol pemutar), dan pintasan ke pengaturan
- * notifikasi Android.
- */
+/** Halaman Notifikasi: status izin, saklar Unduhan gagal & Unduhan selesai, keterangan notifikasi yang selalu tampil */
 @Composable
 fun NotificationsPage(
     vm: MainViewModel,
@@ -161,7 +158,7 @@ fun NotificationsPage(
     val lastMin by vm.streakLastMinute.collectAsStateWithLifecycle()
     var granted by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
 
-    // Diperiksa ulang tiap kembali ke aplikasi (izin bisa diubah dari pengaturan sistem).
+    // Diperiksa ulang tiap kembali ke aplikasi
     val owner = context.findOwner()
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -174,11 +171,11 @@ fun NotificationsPage(
     }
 
     var requestedAt by remember { mutableStateOf(0L) }
-    // Pemilih jam roda: 0 = Waktu pengingat, 1 = Waktu pengingat terakhir, null = tertutup.
+    // Pemilih jam roda: 0 = Waktu pengingat, 1 = Waktu pengingat terakhir, null = tertutup
     var timeEdit by remember { mutableStateOf<Int?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         granted = NotificationManagerCompat.from(context).areNotificationsEnabled()
-        // Dialog izin tidak muncul (sudah ditolak berkali-kali): hasilnya datang seketika -> buka pengaturan sistem.
+        // Dialog izin tidak muncul: hasilnya datang seketika -> buka pengaturan sistem
         if (!ok && SystemClock.elapsedRealtime() - requestedAt < 400) openAppNotificationSettings(context)
     }
 

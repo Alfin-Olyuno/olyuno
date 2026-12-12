@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -20,11 +21,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Gestur ketuk dan geser dengan guard, dipakai bersama oleh [GuardedSlider] dan [CleanSlider].
- * Aturannya ada di KDoc [GuardedSlider]. [inset] = jarak sisi kiri / kanan jalur ke tepi komponen (setengah lebar
- * gagang). [onActiveChange] true saat jari menyentuh, false saat gestur selesai atau batal (dipakai untuk animasi tekan).
- */
+/** Gestur ketuk dan geser dengan guard, dipakai bersama oleh [GuardedSlider] dan [CleanSlider] */
 @Composable
 internal fun Modifier.sliderGuard(
     valueRange: ClosedFloatingPointRange<Float>,
@@ -54,7 +51,7 @@ internal fun Modifier.sliderGuard(
                 val r = currentRange.value
                 val span = r.endInclusive - r.start
                 val trackW = (size.width - 2f * insetPx).coerceAtLeast(1f)
-                // Nilai di titik x (menempel ke langkah terdekat kalau slider bertahap).
+                // Nilai di titik x
                 fun valueAt(x: Float): Float {
                     var f = ((x - insetPx) / trackW).coerceIn(0f, 1f)
                     val st = currentSteps.value
@@ -70,7 +67,7 @@ internal fun Modifier.sliderGuard(
                     }
                 }
                 var armed = false
-                // Menyentuh untuk menghentikan scroll yang masih meluncur sudah dikonsumsi induk: bukan ketukan.
+                // Menyentuh untuk menghentikan scroll yang masih meluncur sudah dikonsumsi induk
                 var tapOk = !down.isConsumed
                 var total = Offset.Zero
                 var aborted = false
@@ -95,7 +92,7 @@ internal fun Modifier.sliderGuard(
                         break
                     }
                     total += change.positionChange()
-                    // Jari kedua, atau induk (scroll) sudah mengambil gestur: bukan ketukan dan tidak boleh menggeser.
+                    // Jari kedua, atau induk sudah mengambil gestur
                     if (!armed && (event.changes.size > 1 || change.isConsumed)) {
                         aborted = true
                         tapOk = false
@@ -105,9 +102,9 @@ internal fun Modifier.sliderGuard(
                     if (!armed) {
                         val ax = abs(total.x)
                         val ay = abs(total.y)
-                        // Gerakan menegak lebih dulu = scroll: gestur ini tidak boleh menggeser slider.
+                        // Gerakan menegak lebih dulu = scroll
                         if (ay > slop && ay >= ax) aborted = true
-                        // Gerakan mendatar yang jelas, dari bagian mana pun: loncat ke jari lalu mengikutinya.
+                        // Gerakan mendatar yang jelas, dari bagian mana pun
                         else if (ax > slop && ax > ay * 1.5f) {
                             armed = true
                             emit(change.position.x)
@@ -123,23 +120,7 @@ internal fun Modifier.sliderGuard(
     }
 }
 
-/**
- * Slider yang tidak berubah kalau tersentuh sambil scroll atau diketuk tidak sengaja.
- *
- * Ketuk: ketukan di bagian mana pun pada slider langsung melompat ke titik itu, tapi hanya kalau benar-benar
- * ketukan: satu jari, jari tidak bergeser lebih dari ambang sentuh, dilepas sebelum batas tekan lama, dan
- * sentuhannya tidak diambil scroll induk (menyentuh untuk menghentikan scroll yang masih meluncur tidak dihitung).
- *
- * Geser: sentuh di bagian mana pun lalu geser mendatar dengan jelas (melewati ambang sentuh dan lebih mendatar
- * daripada menegak): slider langsung loncat ke jari dan mengikutinya sampai dilepas. Nilai selalu dihitung dari
- * posisi jari oleh gestur ini sendiri (callback slider Material tidak dipakai), jadi guard berlaku untuk semuanya.
- *
- * Gerakan menegak lebih dulu (scroll), sentuhan dua jari, tekan lama, dan sentuhan yang sudah diambil scroll
- * tidak pernah mengubah nilai.
- *
- * [thumbWidth] = lebar gagang yang dipakai slider (bawaan Material 20dp; gagang kustom: isi sesuai ukurannya,
- * tanpa gagang: 0.dp), dipakai untuk mencocokkan posisi jari dengan jalur slider.
- */
+/** Slider yang tidak berubah kalau tersentuh sambil scroll atau diketuk tidak sengaja */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GuardedSlider(
@@ -164,8 +145,7 @@ fun GuardedSlider(
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,
     )
-    // Semua perubahan nilai (ketuk dan geser) datang dari gestur di atas, bukan dari slider Material,
-    // jadi nilainya selalu mengikuti jari dan guard berlaku untuk semuanya.
+    // Semua perubahan nilai datang dari gestur di atas
     val change: (Float) -> Unit = {}
     val finished: () -> Unit = {}
     if (thumb != null && track != null) {

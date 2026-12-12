@@ -1,3 +1,4 @@
+// #Pengaturan
 package app.tunes.ui
 
 import androidx.compose.foundation.BorderStroke
@@ -38,7 +39,7 @@ import app.tunes.data.activeUiPreset
 import app.tunes.i18n.t
 import app.tunes.player.PlayerState
 
-/** Warna mini untuk pratinjau kartu; hanya gambaran kasar, bukan warna final aplikasi. */
+/** Warna mini untuk pratinjau kartu */
 private class PreviewColors(val bg: Color, val card: Color, val nav: Color, val accent: Color, val ink: Color)
 
 private fun previewOf(p: UiPreset): PreviewColors = when (p) {
@@ -48,11 +49,7 @@ private fun previewOf(p: UiPreset): PreviewColors = when (p) {
     UiPreset.MinimalWhite -> PreviewColors(Color(0xFFFFFFFF), Color(0xFFF1F1F1), Color(0xFFF1F1F1), Color(0xFF000000), Color(0xFF000000))
 }
 
-/**
- * Halaman Gaya UI (dibuka dari Tampilan): kartu pratinjau per gaya. Memilih satu kartu langsung menerapkan
- * kaca, font, kilau, dan aksen; warna ikut berubah hanya untuk gaya yang punya warna sendiri (Minimal Putih). Gaya tetap dikenali di Warna tampilan apa pun; kalau kaca, font, kilau,
- * atau aksen diubah satu per satu setelahnya, gaya aktif tampil sebagai "Kustom".
- */
+/** Halaman Gaya UI: kartu pratinjau per gaya */
 @Composable
 fun StylePage(
     vm: MainViewModel,
@@ -157,7 +154,7 @@ private fun PresetCard(
     }
 }
 
-/** Layar mini: dua baris lagu, lalu pemutar mini dan bilah navigasi di bagian bawah. */
+/** Layar mini: dua baris lagu */
 @Composable
 private fun PresetThumb(c: PreviewColors) {
     Box(

@@ -1,3 +1,4 @@
+// #Pengaturan
 package app.tunes.ui
 
 import androidx.activity.compose.BackHandler
@@ -69,7 +70,7 @@ import app.tunes.data.InfoMessage
 import app.tunes.player.PlayerState
 import app.tunes.i18n.t
 
-/** Halaman Informasi: daftar pesan (yang belum dibuka diberi titik), ketuk untuk membaca isinya. */
+/** Halaman Informasi: daftar pesan, ketuk untuk membaca isinya */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InfoPage(
@@ -83,13 +84,13 @@ fun InfoPage(
 ) {
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     val open = messages.firstOrNull { it.id == openId }
-    // Tarik pengumuman terbaru setiap kali halaman Informasi dibuka.
+    // Tarik pengumuman terbaru setiap kali halaman Informasi dibuka
     LaunchedEffect(Unit) { vm.refreshInfo() }
-    // Pesan ditandai terbaca begitu dibuka.
+    // Pesan ditandai terbaca begitu dibuka
     LaunchedEffect(open?.id) { open?.let { onMarkRead(it.id) } }
     PageBackHandler { if (open != null) openId = null else onBack() }
     val bars = rememberBarsCollapse(countUnconsumed = true)
-    // Buka / tutup satu pesan: pemutar mini kembali membesar.
+    // Buka / tutup satu pesan: pemutar mini kembali membesar
     LaunchedEffect(open?.id) { bars.expand() }
 
     PageSurface {
@@ -151,7 +152,7 @@ fun InfoPage(
     }
 }
 
-/** Kotak ikon bersudut membulat: berwarna aksen kalau pesan belum dibuka, netral kalau sudah. */
+/** Kotak ikon bersudut membulat */
 @Composable
 private fun InfoTile(icon: ImageVector, accent: Boolean, size: androidx.compose.ui.unit.Dp = 44.dp) {
     val scheme = MaterialTheme.colorScheme
@@ -171,10 +172,10 @@ private fun InfoTile(icon: ImageVector, accent: Boolean, size: androidx.compose.
     }
 }
 
-/** Tanggal singkat untuk daftar (mis. "3 Des" / "Dec 3"); null kalau waktunya tidak diketahui (pesan bawaan). */
+/** Tanggal singkat untuk daftar; null kalau waktunya tidak diketahui */
 private fun infoDateShort(ms: Long): String? = infoDate(ms, short = true)
 
-/** Tanggal lengkap untuk isi pesan (mis. "3 Desember 2026" / "December 3, 2026"). */
+/** Tanggal lengkap untuk isi pesan */
 private fun infoDateFull(ms: Long): String? = infoDate(ms, short = false)
 
 private fun infoDate(ms: Long, short: Boolean): String? {
@@ -237,7 +238,7 @@ private fun InfoRow(msg: InfoMessage, unread: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Ikon untuk butir fitur menurut labelnya; label lain jatuh ke ikon centang. */
+/** Ikon untuk butir fitur menurut labelnya */
 private fun bulletIcon(label: String): ImageVector = when (label.trim().lowercase()) {
     "temukan" -> Icons.Rounded.Explore
     "pencarian" -> IosIcons.Search
@@ -283,7 +284,7 @@ private fun InfoDetail(msg: InfoMessage) {
                     i++
                 }
                 is InfoBlock.Bullet -> {
-                    // Butir yang berurutan dikumpulkan jadi satu kartu.
+                    // Butir yang berurutan dikumpulkan jadi satu kartu
                     val group = ArrayList<InfoBlock.Bullet>()
                     while (i < blocks.size && blocks[i] is InfoBlock.Bullet) {
                         group += blocks[i] as InfoBlock.Bullet
@@ -310,7 +311,7 @@ private fun InfoDetail(msg: InfoMessage) {
             Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Logo APK Olyuno (lingkaran "O" yang sama dengan halaman Tentang), bukan huruf "O" di lingkaran polos.
+            // Logo APK Olyuno, bukan huruf "O" di lingkaran polos
             androidx.compose.foundation.Image(
                 painter = androidx.compose.ui.res.painterResource(app.tunes.data.AppIcons.selected.logo),
                 contentDescription = null,

@@ -1,14 +1,9 @@
+// #YouTube Music
 package app.tunes.innertube
 
 import kotlinx.serialization.json.JsonPrimitive
 
-/**
- * Konfigurasi client InnerTube.
- *
- * Kalau pemutaran tiba-tiba gagal (playabilityStatus bukan OK / HTTP 4xx), biasanya yang perlu
- * diperbarui hanya file ini: clientVersion dan userAgent. Cek nilai terbaru di proyek seperti
- * yt-dlp, NewPipeExtractor, atau Metrolist.
- */
+/** Konfigurasi client InnerTube */
 data class ClientConfig(
     val name: String,
     val version: String,
@@ -16,13 +11,13 @@ data class ClientConfig(
     val userAgent: String,
     val host: String = "www.youtube.com",
     val extra: Map<String, JsonPrimitive> = emptyMap(),
-    /** Diisi untuk client embed: dikirim sebagai context.thirdParty.embedUrl. */
+    /** Diisi untuk client embed: dikirim sebagai context.thirdParty.embedUrl */
     val embedUrl: String? = null,
 )
 
 object Clients {
 
-    /** Dipakai untuk search / next (metadata saja, bukan streaming). */
+    /** Dipakai untuk search / next (metadata saja, bukan streaming) */
     val WEB_REMIX = ClientConfig(
         name = "WEB_REMIX",
         version = "1.20250310.01.00",
@@ -31,10 +26,7 @@ object Clients {
         host = "music.youtube.com",
     )
 
-    /**
-     * Jalur utama untuk URL audio. Per catatan yt-dlp, client ini tidak butuh PO Token untuk
-     * streaming; batasannya: video "made for kids" tidak tersedia.
-     */
+    /** Jalur utama untuk URL audio */
     val ANDROID_VR = ClientConfig(
         name = "ANDROID_VR",
         version = "1.61.48",
@@ -50,7 +42,7 @@ object Clients {
         ),
     )
 
-    /** Cadangan. Bisa butuh PO Token, jadi sering gagal; dibiarkan sebagai fallback murah. */
+    /** Cadangan */
     val IOS = ClientConfig(
         name = "IOS",
         version = "20.10.4",
@@ -64,10 +56,7 @@ object Clients {
         ),
     )
 
-    /**
-     * Client visionOS: tidak butuh PO Token dan memberi URL langsung (audio dan video adaptif,
-     * tanpa format progresif). Nilai mengikuti yt-dlp INNERTUBE_CLIENTS['visionos'] (Des 2026).
-     */
+    /** Client visionOS: tidak butuh PO Token dan memberi URL langsung */
     val VISIONOS = ClientConfig(
         name = "VISIONOS",
         version = "1.02",
@@ -82,7 +71,7 @@ object Clients {
         ),
     )
 
-    /** Client Android biasa: dulu masih memberi format progresif (itag 18). Dipakai hanya untuk mode Video. */
+    /** Client Android biasa: dulu masih memberi format progresif */
     val ANDROID = ClientConfig(
         name = "ANDROID",
         version = "20.10.38",
@@ -95,7 +84,7 @@ object Clients {
         ),
     )
 
-    /** Client TV embed: sering memberi format progresif tanpa PO token. Dipakai hanya untuk mode Video. */
+    /** Client TV embed: sering memberi format progresif tanpa PO token */
     val TV_EMBEDDED = ClientConfig(
         name = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
         version = "2.0",
@@ -104,9 +93,9 @@ object Clients {
         embedUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
     )
 
-    /** Urutan percobaan saat mengambil URL stream. Tambah client baru di sini. */
+    /** Urutan percobaan saat mengambil URL stream */
     val PLAYER_CHAIN = listOf(VISIONOS, ANDROID_VR, IOS)
 
-    /** Urutan untuk mode Video: PLAYER_CHAIN ditambah client yang masih memberi format progresif. */
+    /** Urutan untuk mode Video: PLAYER_CHAIN ditambah client yang masih memberi format progresif */
     val VIDEO_CHAIN = PLAYER_CHAIN + listOf(ANDROID, TV_EMBEDDED)
 }

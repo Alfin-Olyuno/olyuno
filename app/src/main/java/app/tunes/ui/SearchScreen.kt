@@ -1,3 +1,4 @@
+// #Pencarian
 package app.tunes.ui
 
 import androidx.activity.compose.BackHandler
@@ -107,10 +108,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 
-/** Jumlah riwayat pencarian yang tampil saat kolom cari tidak sedang difokus. */
+/** Jumlah riwayat pencarian yang tampil saat kolom cari tidak sedang difokus */
 private const val COLLAPSED_SEARCH_HISTORY = 5
 
-/** Lama animasi baris riwayat yang dihapus (memudar + menciut), dalam ms. Data baru dihapus sesudahnya. */
+/** Lama animasi baris riwayat yang dihapus, dalam ms */
 private const val SEARCH_HISTORY_REMOVE_MS = 200
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -127,7 +128,7 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
     var pendingRemove by remember { mutableStateOf<SongItem?>(null) }
     var focused by remember { mutableStateOf(false) }
 
-    // Sumber cari: YouTube Music (bawaan) atau lagu di perangkat. Mode Perangkat mencari lokal, tanpa jaringan.
+    // Sumber cari: YouTube Music (bawaan) atau lagu di perangkat
     var deviceMode by rememberSaveable { mutableStateOf(false) }
     var deviceQuery by remember { mutableStateOf("") }
     var filter by remember(state) { mutableStateOf(SearchFilter.All) }
@@ -146,16 +147,15 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
     val canAskAgain = !askedBefore ||
         (activity != null && androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, AudioPermission))
 
-    // Isi kolom cari disimpan sebagai TextFieldValue supaya posisi kursor bisa diatur (mis. ke ujung teks).
+    // Isi kolom cari disimpan sebagai TextFieldValue supaya posisi kursor bisa diatur
     var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
     val fieldFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    // Query berubah dari luar (dikosongkan, dipilih dari riwayat, dsb.): ikuti, kursor di ujung teks.
+    // Query berubah dari luar: ikuti, kursor di ujung teks
     LaunchedEffect(query) {
         if (field.text != query) field = TextFieldValue(query, TextRange(query.length))
     }
-    // Panah di riwayat / saran: isi kolom cari dengan kata itu tanpa mencari, kursor langsung di paling akhir,
-    // dan keyboard terbuka supaya bisa langsung dilanjutkan mengetik.
+    // Panah di riwayat / saran: isi kolom cari dengan kata itu tanpa mencari, kursor langsung di paling akhir
     val fillQuery: (String) -> Unit = { text ->
         val filled = "$text "
         field = TextFieldValue(filled, TextRange(filled.length))
@@ -164,7 +164,7 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
         keyboard?.show()
     }
 
-    // Dikte suara (STT) ke kolom cari: hasil yang dikenali langsung dicari. Bahasa mengikuti pilihan di halaman Cari lagu.
+    // Dikte suara ke kolom cari: hasil yang dikenali langsung dicari
     val dictation = rememberDictation { text, _ ->
         val heard = text.trim()
         field = TextFieldValue(heard, TextRange(heard.length))
@@ -175,7 +175,7 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
         }
     }
 
-    // Tombol kembali setelah keyboard tertutup: lepas fokus supaya "Terakhir diputar" muncul lagi.
+    // Tombol kembali setelah keyboard tertutup
     BackHandler(enabled = focused) { focus.clearFocus() }
 
     if (confirmClear) {
@@ -217,7 +217,7 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
 
     Column(Modifier.fillMaxSize().padding(top = LocalTabTopInset.current)) {
         if (dictation.listening) {
-            // Sedang mendengarkan: batal, gelombang suara + teks sementara, selesai.
+            // Sedang mendengarkan: batal, gelombang suara + teks sementara, selesai
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -279,11 +279,11 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
         val typing = !deviceMode && focused && query.isNotBlank()
         val q0 = if (deviceMode) deviceQuery else query
 
-        // Pilihan sumber (YouTube / Perangkat): hanya di tampilan awal, sebelum mengetik.
+        // Pilihan sumber: hanya di tampilan awal, sebelum mengetik
         if (q0.isBlank() && (deviceMode || (state is SearchState.Idle && !typing))) {
             SourceChips(deviceMode, setSource)
         }
-        // Chip filter hasil: Semua / Lagu / Artis / Album / Playlist (Perangkat: tanpa Album dan Playlist).
+        // Chip filter hasil: Semua / Lagu / Artis / Album / Playlist
         if (deviceMode) {
             if (granted && q0.isNotBlank() && deviceState is DeviceSongsState.Loaded) {
                 SearchFilterChips(listOf(SearchFilter.All, SearchFilter.Songs, SearchFilter.Artists), filter) { filter = it }
@@ -316,7 +316,7 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                 },
             )
         } else if (typing) {
-            // Saran saat mengetik: lagu yang pernah diputar (dengan sampul), saran YouTube Music, lalu riwayat yang cocok.
+            // Saran saat mengetik: lagu yang pernah diputar, saran YouTube Music
             val q = query.trim()
             val recent = remember(history, q) { history.filter { it.title.contains(q, ignoreCase = true) }.take(3) }
             val ytSuggest = remember(suggestions, q) { suggestions.take(SEARCH_SUGGESTION_COUNT) }
@@ -364,7 +364,7 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
             }
         } else when (val s = state) {
             SearchState.Idle -> when {
-                // Mengetuk kolom cari (belum mengetik): hanya riwayat pencarian.
+                // Mengetuk kolom cari: hanya riwayat pencarian
                 focused -> if (searchHistory.isEmpty()) {
                     EmptyState(EmptyKind.SearchHistory)
                 } else {
@@ -385,7 +385,7 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                 }
 
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomInset.current)) {
-                    // Jelajahi genre: chip cepat yang membuka halaman genre (sama seperti di Beranda).
+                    // Jelajahi genre: chip cepat yang membuka halaman genre
                     if (moods.isNotEmpty()) {
                         item(key = "genre_header") {
                             Text(
@@ -434,7 +434,7 @@ fun SearchScreen(vm: MainViewModel, currentId: String?) {
                             }
                         }
                         item(key = "recent_row") {
-                            // Terbaru di kiri, makin ke kanan makin lama; digeser kalau tidak muat.
+                            // Terbaru di kiri, makin ke kanan makin lama; digeser kalau tidak muat
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -490,7 +490,7 @@ private fun SearchChip(selected: Boolean, onClick: () -> Unit, modifier: Modifie
     ) { content() }
 }
 
-/** Dua chip lebar sama di bawah kolom cari: YouTube / Perangkat. */
+/** Dua chip lebar sama di bawah kolom cari: YouTube / Perangkat */
 @Composable
 private fun SourceChips(deviceMode: Boolean, onSelect: (Boolean) -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -530,7 +530,7 @@ private fun SuggestIcon(icon: ImageVector) {
     }
 }
 
-/** Satu baris saran: ikon / sampul, teks (bagian yang diketik tebal), dan panah isi-kolom. */
+/** Satu baris saran: ikon / sampul, teks, dan panah isi-kolom */
 @Composable
 private fun SuggestionRow(
     leading: @Composable () -> Unit,
@@ -578,7 +578,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionHeader(key: St
     }
 }
 
-/** Kartu \"Hasil teratas\": sampul besar, nama, info, dan tombol putar/jeda untuk lagu dan tombol Ikuti untuk artis. */
+/** Kartu \"Hasil teratas\": sampul besar, nama, info */
 @Composable
 private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
     val scheme = MaterialTheme.colorScheme
@@ -597,7 +597,7 @@ private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
         )
     }
     val open = { when (hit) { is SearchHit.Track -> vm.playSong(hit.song); is SearchHit.Entity -> vm.openCollection(hit.ref) } }
-    // Tombol bulat ikut keadaan pemutar: lagu hasil teratas sedang diputar -> Jeda, dijeda -> Putar (lanjut).
+    // Tombol bulat ikut keadaan pemutar
     val trackId = (hit as? SearchHit.Track)?.song?.videoId
     val isThisTrack by remember(trackId) { vm.player.map { trackId != null && it.current?.videoId == trackId }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = false)
@@ -626,7 +626,7 @@ private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
             Spacer(Modifier.size(2.dp))
             Text(meta, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        // Artis: tombol Ikuti / Mengikuti di kanan, tampilan sama di kedua keadaan (hanya teks yang berganti).
+        // Artis: tombol Ikuti / Mengikuti di kanan, tampilan sama di kedua keadaan
         if (isArtist) {
             val followSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             androidx.compose.material3.Button(
@@ -645,7 +645,7 @@ private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
                 )
             }
         }
-        // Lagu: Putar/Jeda sungguhan. Album dan playlist: seluruh kartu bisa diketuk, tanpa tombol tambahan.
+        // Lagu: Putar/Jeda sungguhan
         if (hit is SearchHit.Track) {
             Box(
                 Modifier.size(44.dp).softClickable(pressedScale = 0.95f) { onRound() }.glassChip(CircleShape, selected = true),
@@ -659,7 +659,7 @@ private fun TopResultCard(hit: SearchHit, vm: MainViewModel) {
 
 private data class TopInfo(val name: String, val meta: String, val thumb: String?, val round: Boolean)
 
-/** Catatan koreksi salah ketik + ketuk \"Ya, cari itu\" untuk mencari persis yang diketik. */
+/** Catatan koreksi salah ketik + ketuk \"Ya, cari itu\" untuk mencari persis yang diketik */
 @Composable
 private fun DidYouMeanNote(fixed: String, original: String, onLiteral: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -746,7 +746,7 @@ private fun ResultsBody(vm: MainViewModel, s: SearchState.Results, filter: Searc
                     if (moreDone) {
                         Text(t("Sudah semua"), Modifier.fillMaxWidth().padding(20.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        // Footer ini tampil = sudah sampai bawah: muat halaman berikutnya.
+                        // Footer ini tampil = sudah sampai bawah: muat halaman berikutnya
                         LaunchedEffect(more.size) { vm.loadMoreSongs() }
                         Text(t("Memuat lagi…"), Modifier.fillMaxWidth().padding(20.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -785,7 +785,7 @@ private fun NoneOfType(word: String) {
     }
 }
 
-/** Isi tab Cari saat sumbernya Perangkat: izin, daftar lagu, dan pencarian lokal (lagu + artis). */
+/** Isi tab Cari saat sumbernya Perangkat */
 @Composable
 private fun DeviceBody(
     vm: MainViewModel,
@@ -889,10 +889,7 @@ private fun SearchGenreChip(genre: app.tunes.innertube.CollectionRef, onClick: (
     }
 }
 
-/**
- * Header "Riwayat pencarian" (+ Hapus semua, konfirmasi lewat dialog Olyuno) dan daftar kata kunci,
- * terbaru di atas. Awalnya 5 teratas; "Lihat semua" membuka sisanya.
- */
+/** Header "Riwayat pencarian" dan daftar kata kunci, terbaru di atas */
 private fun androidx.compose.foundation.lazy.LazyListScope.searchHistorySection(
     entries: List<String>,
     expanded: Boolean,
@@ -940,10 +937,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchHistorySection(
     }
 }
 
-/**
- * Satu baris Riwayat pencarian. Saat dihapus, baris memudar dan menciut dulu ([SEARCH_HISTORY_REMOVE_MS]) baru datanya
- * dihapus, supaya baris di bawahnya naik bersama dan teksnya tidak saling menimpa. Animasi smooth mati: langsung dihapus.
- */
+/** Satu baris Riwayat pencarian */
 @Composable
 private fun SearchHistoryRow(
     q: String,
@@ -992,7 +986,7 @@ private fun SearchHistoryRow(
             }) {
                 Icon(IosIcons.Close, contentDescription = t("Hapus dari riwayat"))
             }
-            // Panah: isi kolom cari dengan kata ini (tanpa mencari), kursor di paling akhir.
+            // Panah: isi kolom cari dengan kata ini, kursor di paling akhir
             SmoothIconButton(onClick = { if (!removing) onFill(q) }) {
                 Icon(Icons.Rounded.NorthWest, contentDescription = t("Pakai riwayat ini"))
             }
@@ -1000,11 +994,7 @@ private fun SearchHistoryRow(
     }
 }
 
-/**
- * Kartu lagu untuk deretan horizontal "Terakhir diputar": sampul di atas, judul (2 baris) & artis di bawah.
- * Isi kartu diberi jarak 6dp dari tepi supaya teks tidak terpotong sudut membulat; tombol titik tiga
- * melayang di pojok sampul sehingga judul bisa memakai seluruh lebar kartu.
- */
+/** Kartu lagu untuk deretan horizontal "Terakhir diputar" */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RecentSongCard(

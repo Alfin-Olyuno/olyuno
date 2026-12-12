@@ -1,3 +1,4 @@
+// #Koleksi
 package app.tunes.data
 
 import android.content.Context
@@ -9,10 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Artis yang diikuti. Tanpa login ini satu-satunya penyimpanan (lokal). Setelah login, isinya jadi cermin
- * daftar langganan akun YouTube Music supaya tombol Ikuti langsung tahu statusnya tanpa memuat ulang.
- */
+/** Artis yang diikuti */
 class FollowedArtistStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("followed_artists", Context.MODE_PRIVATE)
 
@@ -48,7 +46,7 @@ class FollowedArtistStore(context: Context) {
 
     fun remove(ref: CollectionRef) = save(_artists.value.filterNot { matches(it, ref) })
 
-    /** Ganti seluruh isi dengan daftar dari akun (akun = sumber kebenaran saat login). */
+    /** Ganti seluruh isi dengan daftar dari akun */
     fun replaceAll(list: List<CollectionRef>) = save(list.distinctBy { it.browseId ?: it.title.lowercase() })
 
     private fun matches(a: CollectionRef, b: CollectionRef): Boolean =

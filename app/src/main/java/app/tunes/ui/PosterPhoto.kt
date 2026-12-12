@@ -1,3 +1,4 @@
+// #Poster
 package app.tunes.ui
 
 import ai.onnxruntime.OnnxTensor
@@ -37,10 +38,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * Bitmap yang diburamkan (r216): Gaussian blur sungguhan (3x box blur per sumbu, tepi dijepit) di ukuran kerja kecil,
- * lalu dibesarkan halus. Tidak ada kotak/pola bergaris, jalan di semua versi Android, dan ikut tersimpan di hasil.
- */
+/** Bitmap yang diburamkan: Gaussian blur sungguhan di ukuran kerja kecil */
 internal fun blurBitmap(src: Bitmap, amount: Float): Bitmap {
     if (amount <= 0f) return src
     val sc = minOf(1f, 400f / maxOf(src.width, src.height))
@@ -94,7 +92,7 @@ private fun boxBlurV(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int) {
     }
 }
 
-/** Pelebaran area [a] sejauh 1 piksel ke segala arah (kotak 3x3). */
+/** Pelebaran area [a] sejauh 1 piksel ke segala arah */
 private fun dilate(a: BooleanArray, w: Int, h: Int): BooleanArray {
     val t = BooleanArray(a.size)
     val o = BooleanArray(a.size)
@@ -103,10 +101,7 @@ private fun dilate(a: BooleanArray, w: Int, h: Int): BooleanArray {
     return o
 }
 
-/**
- * Latar tanpa objek: area objek ([cut], dilebarkan sedikit) diisi warna sekitarnya dengan metode pull-push di ukuran kecil,
- * lalu dicampur lembut ke foto asli. Null = tidak ada yang perlu diisi atau gagal (latar memakai foto utuh).
- */
+/** Latar tanpa objek: area objek diisi warna sekitarnya dengan metode pull-push di ukuran kecil */
 internal fun inpaintBackground(src: Bitmap, cut: Bitmap): Bitmap? {
     val sc = 160f / maxOf(src.width, src.height)
     val w = maxOf(4, Math.round(src.width * sc))
@@ -120,7 +115,7 @@ internal fun inpaintBackground(src: Bitmap, cut: Bitmap): Bitmap? {
     repeat(3) { hole = dilate(hole, w, h) }
     val holes = hole.count { it }
     if (holes == 0 || holes == n) return null
-    // Piramida: warna berbobot (bobot 1 = piksel foto yang dikenal, 0 = lubang), tiap tingkat rata-rata 2x2.
+    // Piramida: warna berbobot, tiap tingkat rata-rata 2x2
     val lc = ArrayList<FloatArray>()
     val lw = ArrayList<FloatArray>()
     val dw = ArrayList<Int>()
@@ -213,26 +208,22 @@ internal fun inpaintBackground(src: Bitmap, cut: Bitmap): Bitmap? {
     return Bitmap.createBitmap(sp, bw, bh, Bitmap.Config.ARGB_8888)
 }
 
-/** Bagian foto yang ikut bergeser saat editor digeser: keduanya, hanya latar foto, atau hanya objek potongan. */
+/** Bagian foto yang ikut bergeser saat editor digeser */
 internal enum class PhotoPan { All, Bg, Fg }
 
-/**
- * Foto opsional di poster. [bitmap] = foto utuh (latarnya tetap ada) dan jadi lapisan di belakang kartu; [cut] = objek hasil potong
- * (ukuran sama dengan [bitmap]) yang digambar paling depan. [s] = zoom (persen, 100 = pas menutup poster). [bgX]/[fgX] = geseran
- * kiri-kanan (persen lebar poster). Foto tidak bisa digeser sendiri; yang digeser adalah editornya ([photoPan]).
- */
+/** Foto opsional di poster */
 internal class PosterPhoto(val bitmap: Bitmap) {
     var cut by mutableStateOf<Bitmap?>(null)
-    /** Foto tanpa objek potongan (areanya diisi warna sekitar) untuk lapisan latar, supaya objek tidak muncul dua kali. Null = pakai [bitmap]. */
+    /** Foto tanpa objek potongan untuk lapisan latar */
     var bgFill by mutableStateOf<Bitmap?>(null)
     var cutting by mutableStateOf(true)
     var progress by mutableFloatStateOf(0f)
-    /** Pekerjaan potong yang sedang jalan (untuk tombol Batal di modal). */
+    /** Pekerjaan potong yang sedang jalan */
     var cutJob: kotlinx.coroutines.Job? = null
     var s by mutableFloatStateOf(100f)
-    /** Keburaman latar foto 0..100 (objek potongan tetap tajam). */
+    /** Keburaman latar foto 0..100 (objek potongan tetap tajam) */
     var blur by mutableFloatStateOf(18f)
-    /** Gelapkan latar foto 0..70 persen (objek potongan tidak ikut). */
+    /** Gelapkan latar foto 0..70 persen (objek potongan tidak ikut) */
     var dim by mutableFloatStateOf(0f)
     var bgX by mutableFloatStateOf(0f)
     var fgX by mutableFloatStateOf(0f)
@@ -240,12 +231,12 @@ internal class PosterPhoto(val bitmap: Bitmap) {
 
     private fun cover(pw: Float, ph: Float) = maxOf(pw / bitmap.width, ph / bitmap.height) * s / 100f
 
-    /** Batas geser latar foto (persen lebar poster) supaya tepi foto tidak terbuka. */
+    /** Batas geser latar foto supaya tepi foto tidak terbuka */
     fun bgLimit(pw: Float, ph: Float): Float = maxOf(0f, (bitmap.width * cover(pw, ph) - pw) / 2f / pw * 100f)
     fun bgOffset(pw: Float, ph: Float): Float = bgX.coerceIn(-bgLimit(pw, ph), bgLimit(pw, ph))
     fun fgOffset(): Float = fgX.coerceIn(-FG_LIMIT, FG_LIMIT)
 
-    /** Geser editor sebesar [dx] persen lebar poster sesuai [pan]. */
+    /** Geser editor sebesar [dx] persen lebar poster sesuai [pan] */
     fun panBy(dx: Float, pw: Float, ph: Float) {
         val lim = bgLimit(pw, ph)
         when (pan) {
@@ -270,7 +261,7 @@ private suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { c
     addOnFailureListener { c.resumeWithException(it) }
 }
 
-/** Baca foto dari [uri] (sisi terpanjang maks 1024, orientasi EXIF dihormati). Semua di perangkat. */
+/** Baca foto dari [uri] */
 private fun decodePhoto(context: Context, uri: Uri): Bitmap? {
     val cr = context.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -297,7 +288,7 @@ private fun decodePhoto(context: Context, uri: Uri): Bitmap? {
     return if (m.isIdentity) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
 }
 
-/** Pangkas piksel transparan di tepi supaya ukuran foto mengikuti subjeknya. */
+/** Pangkas piksel transparan di tepi supaya ukuran foto mengikuti subjeknya */
 private fun trimTransparent(src: Bitmap): Bitmap {
     val w = src.width
     val h = src.height
@@ -316,7 +307,7 @@ private fun trimTransparent(src: Bitmap): Bitmap {
     return Bitmap.createBitmap(src, l, t, r - l + 1, b - t + 1)
 }
 
-/** Model matting IS-Net (ONNX) di `assets/poster_cutout.onnx`. Bila file tidak ada, dipakai ML Kit sebagai cadangan. */
+/** Model matting IS-Net di `assets/poster_cutout.onnx`. Bila file tidak ada, dipakai ML Kit sebagai cadangan */
 private const val CUTOUT_ASSET = "poster_cutout.onnx"
 private const val CUTOUT_SIZE = 1024
 
@@ -324,7 +315,7 @@ private object Cutout {
     private var env: OrtEnvironment? = null
     private var session: OrtSession? = null
 
-    /** Sesi dibuat sekali lalu dipakai ulang. Null = model tidak ada atau gagal dimuat. */
+    /** Sesi dibuat sekali lalu dipakai ulang */
     @Synchronized
     fun get(context: Context): Pair<OrtEnvironment, OrtSession>? {
         val e = env; val s = session
@@ -348,7 +339,7 @@ private object Cutout {
     }
 }
 
-/** Potong latar dengan model ONNX: mask 1024px dinaikkan ke ukuran foto, tepinya dihaluskan lalu jadi alpha. */
+/** Potong latar dengan model ONNX */
 private fun cutWithModel(env: OrtEnvironment, session: OrtSession, src: Bitmap, onProgress: (Float) -> Unit, running: (Boolean) -> Unit): Bitmap {
     val n = CUTOUT_SIZE
     val plane = n * n
@@ -389,7 +380,7 @@ private fun cutWithModel(env: OrtEnvironment, session: OrtSession, src: Bitmap, 
     big.recycle()
     if (big !== mask) mask.recycle()
     for (i in sp.indices) {
-        // Kurva halus: buang bercak redup di latar, pertegas bagian dalam, tepi tetap lembut.
+        // Kurva halus: buang bercak redup di latar, pertegas bagian dalam, tepi tetap lembut
         val t = (((mp[i] ushr 24) / 255f - 0.12f) / 0.76f).coerceIn(0f, 1f)
         val a = (t * t * (3f - 2f * t) * 255f + 0.5f).toInt()
         sp[i] = (a shl 24) or (sp[i] and 0xFFFFFF)
@@ -397,14 +388,10 @@ private fun cutWithModel(env: OrtEnvironment, session: OrtSession, src: Bitmap, 
     return Bitmap.createBitmap(sp, w, h, Bitmap.Config.ARGB_8888)
 }
 
-/** Baca foto dari [uri] (orientasi EXIF dihormati). Null = foto tidak terbaca. Foto langsung bisa ditampilkan sebelum dipotong. */
+/** Baca foto dari [uri] (orientasi EXIF dihormati) */
 internal suspend fun readPosterPhoto(context: Context, uri: Uri): Bitmap? = withContext(Dispatchers.Default) { decodePhoto(context, uri) }
 
-/**
- * Potong objek dari [src] (ukuran hasil sama dengan [src], latar jadi transparan): model ONNX di perangkat, cadangan ML Kit Subject
- * Segmentation (foto tidak dikirim ke server). [onProgress] 0..1 dipanggil per tahap; saat model berjalan nilainya naik pelan
- * supaya persen terus bergerak. Null = pemotongan gagal, foto tetap dipakai utuh.
- */
+/** Potong objek dari [src]: model ONNX di perangkat, cadangan ML Kit Subject Segmentation */
 internal suspend fun cutPosterPhoto(context: Context, src: Bitmap, onProgress: (Float) -> Unit): Bitmap? = withContext(Dispatchers.Default) {
     onProgress(0.05f)
     var running = false
@@ -458,10 +445,7 @@ internal suspend fun cutPosterPhoto(context: Context, src: Bitmap, onProgress: (
     }
 }
 
-/**
- * Foto + garis tepi putih + bayangan jadi satu bitmap (dengan ruang kosong di tepi). Ukuran garis dan bayangan
- * relatif ke lebar foto, jadi perubahan ukuran foto cukup menskala bitmap ini.
- */
+/** Foto + garis tepi putih + bayangan jadi satu bitmap */
 internal fun renderPhotoComposite(src: Bitmap, stroke: Float, shadow: Float): Bitmap {
     val strokePx = stroke / 200f * src.width
     val blurPx = shadow / 400f * src.width
@@ -474,7 +458,7 @@ internal fun renderPhotoComposite(src: Bitmap, stroke: Float, shadow: Float): Bi
             color = AColor.argb(0xB3, 0, 0, 0)
             maskFilter = BlurMaskFilter(maxOf(blurPx, 1f), BlurMaskFilter.Blur.NORMAL)
         }
-        // Bayangan dari bentuk foto + garis tepinya.
+        // Bayangan dari bentuk foto + garis tepinya
         val silhouette = Bitmap.createBitmap(src.width + pad * 2, src.height + pad * 2, Bitmap.Config.ARGB_8888)
         drawOutlined(Canvas(silhouette), src, pad.toFloat(), strokePx)
         c.drawBitmap(silhouette.extractAlpha(), 0f, offY, p)

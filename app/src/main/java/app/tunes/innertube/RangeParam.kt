@@ -1,10 +1,7 @@
+// #YouTube Music
 package app.tunes.innertube
 
-/**
- * Tambahkan `range=N-(clen-1)` ke URL googlevideo (panjang file dari `clen` di URL atau fragment
- * `#clen=`). Fragment dibuang dari hasil. Dipakai sebagai satu-satunya penanda rentang; jangan
- * kirim header `Range` bersamaan, karena server menghitungnya relatif terhadap parameter ini.
- */
+/** Tambahkan `range=N-(clen-1)` ke URL googlevideo */
 fun withRangeParam(url: String, start: Long): String {
     val base = url.substringBefore('#')
     if (base.contains("&range=") || base.contains("?range=")) return base

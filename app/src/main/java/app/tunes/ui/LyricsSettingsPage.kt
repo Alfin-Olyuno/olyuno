@@ -1,3 +1,4 @@
+// #Lirik
 package app.tunes.ui
 
 import androidx.compose.animation.AnimatedVisibility
@@ -63,10 +64,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import app.tunes.player.PlayerState
 
-/**
- * Halaman Lirik (dari Pengaturan): teks "Lirik" di paling atas, lalu tombol "Warna teks lirik >" yang membuka
- * bottom sheet pilihan warna teks lirik (gaya sama dengan sheet "Warna tampilan").
- */
+/** Halaman Lirik: teks "Lirik" di paling atas */
 @Composable
 fun LyricsSettingsPage(
     vm: MainViewModel,
@@ -75,7 +73,7 @@ fun LyricsSettingsPage(
     onOpenPlayer: () -> Unit,
 ) {
     val mode by vm.lyricsTextMode.collectAsStateWithLifecycle()
-    // Sama dengan toggle "Mengikuti per lirik" di menu titik tiga layar lirik (satu pengaturan yang sama).
+    // Sama dengan toggle "Mengikuti per lirik" di menu titik tiga layar lirik
     val followLine by vm.lyricsFollowLine.collectAsStateWithLifecycle()
     val translate by vm.lyricsTranslate.collectAsStateWithLifecycle()
     val targetLang by vm.lyricsTargetLang.collectAsStateWithLifecycle()
@@ -84,9 +82,9 @@ fun LyricsSettingsPage(
     val prompt by vm.lyricsPrompt.collectAsStateWithLifecycle()
     var engineMenu by remember { mutableStateOf(false) }
     var showPrompt by rememberSaveable { mutableStateOf(false) }
-    // Sumber lirik: pilihan & sheet yang sama dengan di layar lirik (Otomatis / LRCLIB / Better Lyrics / BiniLyrics).
+    // Sumber lirik: pilihan & sheet yang sama dengan di layar lirik
     val source by vm.lyricsSource.collectAsStateWithLifecycle()
-    // Sama dengan "Jaga layar tetap hidup" di menu titik tiga layar lirik (satu pengaturan yang sama).
+    // Sama dengan "Jaga layar tetap hidup" di menu titik tiga layar lirik
     val keepAwake by vm.keepScreenAwake.collectAsStateWithLifecycle()
     var showSourceSheet by rememberSaveable { mutableStateOf(false) }
     val currentSong = player.current
@@ -147,8 +145,7 @@ fun LyricsSettingsPage(
             }
             SectionTitle(t("Terjemahan & Romanisasi"))
             MenuGroup {
-                // Sama dengan "Terjemahkan lirik" + "Pilih bahasa" di menu titik tiga layar lirik:
-                // nyala = baris "Pilih bahasa" muncul di bawahnya, mati = tersembunyi.
+                // Sama dengan "Terjemahkan lirik" + "Pilih bahasa" di menu titik tiga layar lirik
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.Translate) },
                     label = t("Terjemahkan lirik"),
@@ -277,7 +274,7 @@ fun LyricsSettingsPage(
                     }
                 }
                 MenuDivider()
-                // Sama dengan "Romanisasi lirik" di menu titik tiga layar lirik (satu pengaturan yang sama).
+                // Sama dengan "Romanisasi lirik" di menu titik tiga layar lirik
                 val romanize by vm.lyricsRomanize.collectAsStateWithLifecycle()
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.Translate) },
@@ -306,7 +303,7 @@ fun LyricsSettingsPage(
                     )
                 }
                 if (currentSong != null) {
-                    // Per lagu: berlaku untuk lagu yang sedang diputar (sama dengan di menu titik tiga layar lirik).
+                    // Per lagu: berlaku untuk lagu yang sedang diputar
                     MenuDivider()
                     val offsetMs by vm.lyricsOffsetMs.collectAsStateWithLifecycle()
                     MenuRow(
@@ -322,8 +319,7 @@ fun LyricsSettingsPage(
     }
 
     if (showSourceSheet) {
-        // Sheet ini berteks putih (dirancang untuk layar pemutar yang gelap), jadi dibungkus skema gelap
-        // supaya tetap terbaca di halaman Pengaturan yang terang.
+        // Sheet ini berteks putih, jadi dibungkus skema gelap supaya tetap terbaca di halaman Pengaturan yang terang
         MaterialTheme(colorScheme = darkColorScheme(), typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
             LyricsSourceSheet(
                 current = source,
@@ -354,10 +350,7 @@ fun LyricsSettingsPage(
     }
 }
 
-/**
- * Modal "Warna teks lirik" (gaya sama dengan modal "Warna Dynamic Island"): Ikuti sistem (seperti bawaan),
- * Putih, Hitam.
- */
+/** Modal "Warna teks lirik": Ikuti sistem, Putih, Hitam */
 @Composable
 private fun LyricsTextColorDialog(
     mode: ColorMode,
@@ -375,7 +368,7 @@ private fun LyricsTextColorDialog(
     }
 }
 
-/** Dialog gaya terjemahan Gemini: hanya gaya, maksimal [TranslationPrompt.MAX] karakter. Aturan inti ada di kode. */
+/** Dialog gaya terjemahan Gemini */
 @Composable
 private fun TranslationPromptDialog(saved: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     val default = TranslationPrompt.DEFAULT

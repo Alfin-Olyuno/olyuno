@@ -1,3 +1,4 @@
+// #Pencarian
 package app.tunes.ui
 
 import android.Manifest
@@ -72,11 +73,7 @@ import app.tunes.innertube.SearchHit
 import app.tunes.innertube.SongItem
 import app.tunes.player.PlayerState
 
-/**
- * Halaman "Cari lagu": tombol mikrofon di tengah. Ketuk, lalu nyanyikan / ucapkan potongan lirik (atau judul);
- * suaranya diubah jadi teks oleh pengenal suara bawaan perangkat, lalu dipakai mencari lagu di YouTube Music.
- * Ketuk lagi untuk mengakhiri lebih cepat. Hasil berupa daftar lagu yang bisa langsung diputar.
- */
+/** Halaman "Cari lagu": tombol mikrofon di tengah */
 @Composable
 fun SongFinderPage(
     vm: MainViewModel,
@@ -92,12 +89,12 @@ fun SongFinderPage(
     var heardText by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var level by remember { mutableFloatStateOf(0f) }
-    // Bahasa pengenal suara: "" = otomatis (ikut HP), atau kode seperti "id-ID" / "en-US". Disimpan antar-sesi.
+    // Bahasa pengenal suara: "" = otomatis, atau kode seperti "id-ID" / "en-US"
     val prefs = remember { context.getSharedPreferences("find_song", android.content.Context.MODE_PRIVATE) }
     var lang by remember { mutableStateOf(prefs.getString("lang", "") ?: "") }
     var editing by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
-    // Pilihan Musik / Lirik dihapus: halaman ini selalu mode Musik (kode mode Lirik di bawah tidak terjangkau lagi).
+    // Pilihan Musik / Lirik dihapus: halaman ini selalu mode Musik
     val mode = "music"
 
     val available = remember { SpeechRecognizer.isRecognitionAvailable(context) }
@@ -113,7 +110,7 @@ fun SongFinderPage(
                 override fun onEndOfSpeech() {}
 
                 override fun onRmsChanged(rmsdB: Float) {
-                    // rmsdB kira-kira -2..10; jadikan 0..1 untuk denyut lingkaran.
+                    // rmsdB kira-kira -2..10; jadikan 0..1 untuk denyut lingkaran
                     level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
                 }
 
@@ -127,7 +124,7 @@ fun SongFinderPage(
                 override fun onResults(results: Bundle?) {
                     listening = false
                     level = 0f
-                    // Pengenal suara memberi beberapa tebakan; yang pertama dipakai utama, sisanya membantu kalau salah dengar.
+                    // Pengenal suara memberi beberapa tebakan
                     val all = results
                         ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.map { it.trim() }
@@ -222,7 +219,7 @@ fun SongFinderPage(
         } else {
         val hasSearch = findState !is SearchState.Idle
         if (!hasSearch) {
-            // Tampilan awal: mikrofon besar di tengah halaman.
+            // Tampilan awal: mikrofon besar di tengah halaman
             Column(
                 Modifier
                     .fillMaxSize()
@@ -242,7 +239,7 @@ fun SongFinderPage(
                     style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center,
                 )
-                // Teks kecil di bawahnya hanya muncul kalau ada isinya (hasil dengar sementara).
+                // Teks kecil di bawahnya hanya muncul kalau ada isinya
                 val sub = when {
                     listening -> heardText.takeIf { it.isNotBlank() }
                     else -> null
@@ -260,7 +257,7 @@ fun SongFinderPage(
                 LanguageChips(selected = lang, onSelect = chooseLang)
             }
         } else {
-            // Setelah suara dikenali: mikrofon mengecil di atas, hasil lagu di bawahnya.
+            // Setelah suara dikenali: mikrofon mengecil di atas, hasil lagu di bawahnya
             Column(Modifier.fillMaxSize().padding(top = LocalTopInset.current)) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -346,7 +343,7 @@ fun SongFinderPage(
     }
 }
 
-/** Tombol mikrofon bulat; saat mendengarkan: ikon berubah jadi "berhenti" dan lingkaran di belakangnya berdenyut mengikuti volume suara. */
+/** Tombol mikrofon bulat; saat mendengarkan */
 @Composable
 internal fun MicButton(listening: Boolean, level: Float, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val transition = rememberInfiniteTransition(label = "mic_pulse")
@@ -360,7 +357,7 @@ internal fun MicButton(listening: Boolean, level: Float, size: androidx.compose.
     val color = MaterialTheme.colorScheme.primary
     Box(Modifier.size(size * 1.9f), contentAlignment = Alignment.Center) {
         if (listening) {
-            // Cincin yang melebar dan memudar, plus lingkaran yang membesar mengikuti volume suara.
+            // Cincin yang melebar dan memudar, plus lingkaran yang membesar mengikuti volume suara
             Box(
                 Modifier
                     .size(size)
@@ -402,7 +399,7 @@ internal fun MicButton(listening: Boolean, level: Float, size: androidx.compose.
     }
 }
 
-/** Pilihan bahasa pengenal suara: tombol "Otomatis >" yang membuka action sheet khas Olyuno (Otomatis, Indonesia, English). */
+/** Pilihan bahasa pengenal suara */
 @Composable
 private fun LanguageChips(selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val options = listOf(

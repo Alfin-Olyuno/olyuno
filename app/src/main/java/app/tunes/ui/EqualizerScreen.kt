@@ -1,3 +1,4 @@
+// #Ekualiser
 package app.tunes.ui
 
 import androidx.compose.foundation.clickable
@@ -56,18 +57,18 @@ private fun freqLabel(hz: Int): String =
 private fun dbLabel(milliBel: Int): String {
     val db = milliBel / 100f
     val v = (db * 10).roundToInt() / 10f
-    // Bilangan bulat tanpa ".0" ("+6 dB", "0 dB"); pecahan (dari preset) tetap satu desimal.
+    // Bilangan bulat tanpa ".0"; pecahan tetap satu desimal
     val text = if (v % 1f == 0f) v.toInt().toString() else v.toString()
     return if (v > 0f) "+$text dB" else "$text dB"
 }
 
-/** Langkah penggeser Ekualiser: 1 dB (100 mB), dihitung dari 0 dB, supaya 0 dB dan nilai bulat mudah didapat. */
+/** Langkah penggeser Ekualiser */
 private const val EQ_STEP_MB = 100
 
 private fun snapEqLevel(raw: Float, min: Int, max: Int): Int =
     ((raw / EQ_STEP_MB).roundToInt() * EQ_STEP_MB).coerceIn(min, max)
 
-/** Halaman Ekualiser: satu penggeser per frekuensi untuk menyesuaikan suara. */
+/** Halaman Ekualiser: satu penggeser per frekuensi untuk menyesuaikan suara */
 @Composable
 fun EqualizerPage(
     vm: MainViewModel,
@@ -102,7 +103,7 @@ fun EqualizerPage(
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
-            // Preset: satu ketukan mengatur semua band; menggeser band manual melepas pilihan preset.
+            // Preset: satu ketukan mengatur semua band
             Text(
                 t("Preset"),
                 style = MaterialTheme.typography.labelLarge,
@@ -179,8 +180,7 @@ fun EqualizerPage(
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.width(64.dp),
                     )
-                    // Per 1 dB (bukan per 0,01 dB): jari tidak perlu presisi, 0 dB mudah didapat. Langkah dipakai
-                    // hanya kalau rentang perangkat kelipatan 1 dB (umumnya -15..+15 dB); selain itu dibulatkan manual.
+                    // Per 1 dB: jari tidak perlu presisi, 0 dB mudah didapat
                     val gridOk = state.minLevel % EQ_STEP_MB == 0 && state.maxLevel % EQ_STEP_MB == 0
                     CleanSlider(
                         value = level.toFloat(),
@@ -229,8 +229,7 @@ fun EqualizerPage(
                     )
                 }
             }
-            // Atur ulang di kiri, tombol "Simpan sebagai preset" mengisi sisa lebar. Warna dari solidColors():
-            // hitam di tampilan terang, putih di gelap, aksen di Kustom, jadi tidak menyatu dengan latar.
+            // Atur ulang di kiri, tombol "Simpan sebagai preset" mengisi sisa lebar
             val solidBtn = solidColors()
             Row(
                 Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -278,7 +277,7 @@ fun EqualizerPage(
     }
 }
 
-/** Modal khas Olyuno untuk menamai preset ekualiser baru (satu kolom "Nama preset", maks. 24 karakter). */
+/** Modal khas Olyuno untuk menamai preset ekualiser baru */
 @Composable
 private fun SavePresetDialog(existing: List<String>, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }

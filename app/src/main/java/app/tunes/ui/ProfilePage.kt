@@ -1,3 +1,4 @@
+// #Akun & Sinkron
 package app.tunes.ui
 
 import android.net.Uri
@@ -57,11 +58,7 @@ import app.tunes.innertube.AccountInfo
 import app.tunes.player.PlayerState
 import kotlinx.coroutines.flow.map
 
-/**
- * Halaman Profil Anda (andaPage == 19), dibuka dari baris akun di tab Anda atau Pengaturan.
- * Isi: foto + nama + email + status terhubung, tiga angka ringkas (hari streak, lagu diputar, waktu dengar),
- * kartu Akun (Nama Olyuno bisa diganti, Akun Google, Sinkronisasi), dan Keluar di kartu sendiri di bawah.
- */
+/** Halaman Profil Anda, dibuka dari baris akun di tab Anda atau Pengaturan */
 @Composable
 fun ProfilePage(
     account: AccountInfo,
@@ -78,20 +75,20 @@ fun ProfilePage(
     player: PlayerState,
     onBack: () -> Unit,
     onOpenPlayer: () -> Unit,
-    /** Teks status di bawah email; bawaan untuk akun YouTube Music. */
+    /** Teks status di bawah email; bawaan untuk akun YouTube Music */
     statusText: String = t("Terhubung ke YouTube Music"),
-    /** Baris Sinkronisasi (riwayat putar ke YouTube Music): hanya untuk akun YouTube Music. */
+    /** Baris Sinkronisasi: hanya untuk akun YouTube Music */
     showSync: Boolean = true,
 ) {
     var renaming by rememberSaveable { mutableStateOf(false) }
-    // Sheet foto profil: dibuka dari tombol Edit profil atau ketukan di foto.
+    // Sheet foto profil: dibuka dari tombol Edit profil atau ketukan di foto
     var photoSheet by rememberSaveable { mutableStateOf(false) }
-    // Pemilih gambar bawaan Android (tanpa izin penyimpanan).
+    // Pemilih gambar bawaan Android (tanpa izin penyimpanan)
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) onPickPhoto(uri)
     }
     val streak by vm.streak.collectAsStateWithLifecycle()
-    // Semua waktu (from = 0): jumlah putaran dan perkiraan total waktu dengar.
+    // Semua waktu: jumlah putaran dan perkiraan total waktu dengar
     val rows: List<PlayRow>? by remember { vm.playRows(0L).map<List<PlayRow>, List<PlayRow>?> { it } }
         .collectAsStateWithLifecycle(initialValue = null)
     val stats = remember(rows) { rows?.toStats(1) }
@@ -103,12 +100,12 @@ fun ProfilePage(
                 .verticalScroll(rememberScrollState())
                 .padding(top = LocalTopInset.current, bottom = 16.dp + LocalBottomInset.current),
         ) {
-            // Kepala profil.
+            // Kepala profil
             Column(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Foto bisa diketuk (buka sheet foto); lencana kamera kecil di pojok kanan bawah sebagai petunjuk.
+                // Foto bisa diketuk; lencana kamera kecil di pojok kanan bawah sebagai petunjuk
                 Box(Modifier.size(92.dp)) {
                     Artwork(
                         url = account.photoUrl,
@@ -163,7 +160,7 @@ fun ProfilePage(
                     Spacer(Modifier.width(6.dp))
                     Text(statusText, style = MaterialTheme.typography.bodySmall)
                 }
-                // Tombol Edit profil: membuka sheet yang sama dengan ketukan di foto.
+                // Tombol Edit profil: membuka sheet yang sama dengan ketukan di foto
                 Text(
                     t("Edit profil"),
                     style = MaterialTheme.typography.labelLarge,
@@ -178,7 +175,7 @@ fun ProfilePage(
                 )
             }
 
-            // Tiga angka ringkas.
+            // Tiga angka ringkas
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -195,7 +192,7 @@ fun ProfilePage(
                 StatCell(stats?.let { formatListen(it.totalSec) } ?: "–", t("Waktu dengar"))
             }
 
-            // Akun.
+            // Akun
             SectionTitle(t("Akun"))
             MenuGroup(top = 0.dp) {
                 ProfileRow(label = t("Nama Olyuno"), onClick = { renaming = true }) {
@@ -220,8 +217,7 @@ fun ProfilePage(
                         googleLabel,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        // Email tampil penuh: tanpa bobot, jadi diukur lebih dulu dan mengambil lebar yang dibutuhkan;
-                        // kalau tetap terlalu panjang, turun ke baris berikutnya (rata kanan), tidak dipotong "…".
+                        // Email tampil penuh: tanpa bobot
                         textAlign = TextAlign.End,
                         modifier = Modifier.padding(start = 12.dp),
                     )
@@ -235,7 +231,7 @@ fun ProfilePage(
                 }
             }
 
-            // Keluar: kartu sendiri di bawah. YouTube Music merah; akun Olyuno bergaya baris menu biasa.
+            // Keluar: kartu sendiri di bawah
             MenuGroup(top = 22.dp) {
                 if (showSync) {
                     ProfileRow(
@@ -274,7 +270,7 @@ fun ProfilePage(
     }
 }
 
-/** Sheet foto profil (gaya sheet Olyuno): kepala dengan foto dan nama, lalu Ubah foto (dan Pakai foto asli kalau sudah diganti). */
+/** Sheet foto profil: kepala dengan foto dan nama, lalu Ubah foto */
 @Composable
 private fun ProfilePhotoSheet(
     account: AccountInfo,
@@ -296,7 +292,7 @@ private fun ProfilePhotoSheet(
     }
 }
 
-/** Satu baris kartu Profil: label di kiri (ikon di depannya opsional), isi kanan lewat [trailing]. */
+/** Satu baris kartu Profil: label di kiri, isi kanan lewat [trailing] */
 @Composable
 private fun ProfileRow(
     label: String,
@@ -305,9 +301,7 @@ private fun ProfileRow(
     onClick: (() -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
-    // SpaceBetween: sisi kiri (ikon + label) mepet kiri, sisi kanan ([trailing]) selalu mentok kanan. Dulu pakai
-    // Spacer berbobot, tapi label berbobot fill=false meninggalkan sisa ruang yang hilang, jadi toggle berhenti
-    // di tengah-kanan dan tidak mepet tepi kartu.
+    // SpaceBetween: sisi kiri mepet kiri, sisi kanan selalu mentok kanan
     Row(
         Modifier
             .fillMaxWidth()
@@ -371,7 +365,7 @@ private fun StatDivider() {
 
 private fun formatCount(n: Int): String = java.text.NumberFormat.getIntegerInstance().format(n)
 
-/** Total waktu dengar: "86 j" kalau sudah sejam atau lebih, selain itu "N mnt". */
+/** Total waktu dengar: "86 j" kalau sudah sejam atau lebih, selain itu "N mnt" */
 private fun formatListen(totalSec: Long): String {
     val hours = totalSec / 3600
     return if (hours >= 1) "$hours ${t("j")}" else "${totalSec / 60} ${t("mnt")}"

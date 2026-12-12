@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.foundation.layout.width
@@ -15,9 +16,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.tunes.i18n.t
 
-/**
- * Dialog konfirmasi hapus yang seragam: judul & keterangan di tengah, tombol Batal (teks) dan Oke (merah, membulat).
- */
+/** Dialog konfirmasi hapus yang seragam */
 @Composable
 fun ConfirmDeleteDialog(
     title: String,

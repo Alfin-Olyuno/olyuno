@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.ui.graphics.Color
@@ -7,11 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/**
- * Ikon tebal untuk pemutar mini (putar, jeda, berikutnya). Semuanya bentuk isi penuh (tanpa garis tepi)
- * yang lebih besar dan lebih gemuk dari ikon Material, dengan sudut membulat. Warna ditentukan oleh `tint`
- * di Icon, jadi warna di sini tidak berpengaruh.
- */
+/** Ikon tebal untuk pemutar mini (putar, jeda, berikutnya) */
 internal object BoldIcons {
     private const val PLAY = "M5.50,5.80 Q5.50,3.50 7.52,4.61 L18.98,10.89 Q21.00,12.00 18.98,13.11 L7.52,19.39 Q5.50,20.50 5.50,18.20 Z"
     private const val PAUSE = "M4.50,5.70 Q4.50,3.80 6.40,3.80 L7.90,3.80 Q9.80,3.80 9.80,5.70 L9.80,18.30 Q9.80,20.20 7.90,20.20 L6.40,20.20 Q4.50,20.20 4.50,18.30 Z M14.20,5.70 Q14.20,3.80 16.10,3.80 L17.60,3.80 Q19.50,3.80 19.50,5.70 L19.50,18.30 Q19.50,20.20 17.60,20.20 L16.10,20.20 Q14.20,20.20 14.20,18.30 Z"

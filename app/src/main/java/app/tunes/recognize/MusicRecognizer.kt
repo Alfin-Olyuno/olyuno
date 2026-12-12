@@ -1,3 +1,4 @@
+// #Pencarian
 package app.tunes.recognize
 
 import android.annotation.SuppressLint
@@ -14,16 +15,13 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-/** Mikrofon tidak bisa dibuka atau sedang dipakai aplikasi lain. */
+/** Mikrofon tidak bisa dibuka atau sedang dipakai aplikasi lain */
 class MicUnavailableException : Exception()
 
-/**
- * Merekam dari mikrofon lalu mencocokkan di detik ke-4, 8, dan 12; berhenti begitu ketemu. Rekaman hanya ada
- * di memori dan tidak disimpan. Membatalkan coroutine langsung melepas mikrofon.
- */
+/** Merekam dari mikrofon lalu mencocokkan di detik ke-4, 8 */
 class MusicRecognizer(private val client: ShazamClient = ShazamClient()) {
 
-    /** Pemanggil wajib sudah memegang izin RECORD_AUDIO. [onLevel] = volume 0..1 untuk animasi. */
+    /** Pemanggil wajib sudah memegang izin RECORD_AUDIO */
     @SuppressLint("MissingPermission")
     suspend fun recognize(onLevel: (Float) -> Unit): RecognizedTrack? = withContext(Dispatchers.IO) {
         val rate = ShazamSignature.SAMPLE_RATE
@@ -62,7 +60,7 @@ class MusicRecognizer(private val client: ShazamClient = ShazamClient()) {
                     val bytes = signature.encode()
                     val ms = signature.durationMs
                     val request = async { runCatching { client.match(bytes, ms) } }
-                    // Selama menunggu jawaban, mikrofon tetap dibaca supaya sidik jari berikutnya utuh.
+                    // Selama menunggu jawaban, mikrofon tetap dibaca supaya sidik jari berikutnya utuh
                     while (!request.isCompleted && signature.sampleCount < 12 * rate) {
                         ensureActive()
                         val n = record.read(buffer, 0, buffer.size)

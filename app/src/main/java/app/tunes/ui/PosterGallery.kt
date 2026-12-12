@@ -1,3 +1,4 @@
+// #Poster
 package app.tunes.ui
 
 import android.content.Context
@@ -21,9 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -63,10 +64,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** Satu poster yang pernah disimpan atau dibagikan: [name] dari pengguna, gambarnya ada di folder aplikasi (`posters/<id>.jpg`). */
+/** Satu poster yang pernah disimpan atau dibagikan */
 internal data class SavedPoster(val id: String, val name: String, val time: Long, val live: Boolean = false)
 
-/** Daftar poster tersimpan untuk halaman Poster. Gambar poster (JPEG, maks. 1080 px) + `index.json` di `filesDir/posters`; semua di perangkat. */
+/** Daftar poster tersimpan untuk halaman Poster */
 internal object PosterGallery {
     val items = mutableStateListOf<SavedPoster>()
     private var loaded = false
@@ -101,7 +102,7 @@ internal object PosterGallery {
         }
     }
 
-    /** Catat poster yang baru disimpan atau dibagikan. Dipanggil dari thread utama. */
+    /** Catat poster yang baru disimpan atau dibagikan */
     suspend fun add(app: Context, name: String, bmp: Bitmap, video: File? = null) {
         load(app)
         val id = System.currentTimeMillis().toString()
@@ -114,7 +115,7 @@ internal object PosterGallery {
             }.getOrDefault(false)
         }
         if (!ok) return
-        // Foto live: simpan videonya juga supaya Buka poster bisa memutarnya.
+        // Foto live: simpan videonya juga supaya Buka poster bisa memutarnya
         val live = video != null && withContext(Dispatchers.IO) {
             runCatching { video!!.copyTo(File(dir(app), "$id.mp4"), overwrite = true); true }.getOrDefault(false)
         }
@@ -134,17 +135,17 @@ internal object PosterGallery {
         removeLocalOnly(app, id)
     }
 
-    /** Hapus di perangkat ini saja, tanpa catatan penghapusan (poster sudah dihapus di perangkat lain). */
+    /** Hapus di perangkat ini saja, tanpa catatan penghapusan */
     suspend fun removeLocalOnly(app: Context, id: String) {
         items.removeAll { it.id == id }
         withContext(Dispatchers.IO) { runCatching { File(dir(app), "$id.jpg").delete(); File(dir(app), "$id.mp4").delete() } }
         persist(app)
     }
 
-    // ---- sinkron ke akun Olyuno (lihat PosterCloud)
+    // #sinkron ke akun Olyuno (lihat PosterCloud)
     private fun syncPrefs(app: Context) = app.getSharedPreferences("poster_sync", Context.MODE_PRIVATE)
 
-    /** Id poster yang dihapus pengguna (urut dari yang terlama); dikirim ke akun supaya perangkat lain ikut menghapus. */
+    /** Id poster yang dihapus pengguna */
     fun deletedIds(app: Context): Set<String> =
         syncPrefs(app).getString("deleted", null)?.split(',')?.filter { it.isNotBlank() }?.toCollection(LinkedHashSet()) ?: LinkedHashSet()
 
@@ -161,7 +162,7 @@ internal object PosterGallery {
 
     fun jpgFile(app: Context, id: String): File = File(dir(app), "$id.jpg")
 
-    /** Pasang poster dari akun. false = gambarnya rusak atau tidak wajar. Dipanggil dari thread utama. */
+    /** Pasang poster dari akun. false = gambarnya rusak atau tidak wajar */
     suspend fun importRemote(app: Context, id: String, name: String, time: Long, bytes: ByteArray): Boolean {
         load(app)
         if (items.any { it.id == id }) return true
@@ -183,7 +184,7 @@ internal object PosterGallery {
         return true
     }
 
-    /** Kosongkan semua poster di perangkat (pindah ke akun Olyuno lain). */
+    /** Kosongkan semua poster di perangkat */
     suspend fun clearLocal(app: Context) {
         load(app)
         items.clear()
@@ -195,14 +196,14 @@ internal object PosterGallery {
         }
     }
 
-    /** [sample] 1 = ukuran penuh (Buka poster), 2 = setengah (kotak kecil di daftar). */
+    /** [sample] 1 = ukuran penuh, 2 = setengah */
     fun videoFile(app: Context, id: String): File = File(dir(app), "$id.mp4")
 
     fun loadImage(app: Context, id: String, sample: Int): ImageBitmap? =
         BitmapFactory.decodeFile(File(dir(app), "$id.jpg").path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
 }
 
-/** Halaman "Poster": tombol Buat poster di atas, di bawahnya poster yang pernah disimpan atau dibagikan (gambar + nama dari pengguna). */
+/** Halaman "Poster": tombol Buat poster di atas, di bawahnya poster yang pernah disimpan atau dibagikan */
 @Composable
 internal fun PosterListPage(state: PosterState, onBack: () -> Unit) {
     val app = LocalContext.current.applicationContext
@@ -210,7 +211,7 @@ internal fun PosterListPage(state: PosterState, onBack: () -> Unit) {
     LaunchedEffect(Unit) { PosterGallery.load(app) }
     var menu by remember { mutableStateOf<SavedPoster?>(null) }
     var renaming by remember { mutableStateOf<SavedPoster?>(null) }
-    val list = PosterGallery.items
+    val list = PosterGallery.items.sortedBy { it.time }
     var deleting by remember { mutableStateOf<SavedPoster?>(null) }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
@@ -219,8 +220,7 @@ internal fun PosterListPage(state: PosterState, onBack: () -> Unit) {
             Modifier
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp)
                 .fillMaxWidth()
-                // Gerak tekan dipasang SEBELUM clip / background supaya seluruh tombol (latar ikut) mengecil dan
-                // lapisan tekan mengikuti sudut bulatnya, seperti tombol lain (r132).
+                // Gerak tekan dipasang SEBELUM clip / background supaya seluruh tombol mengecil dan lapisan tekan mengikuti sudut bulatnya, seperti tombol lain
                 .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(28.dp)) { state.reset(); state.step = 0 }
                 .clip(RoundedCornerShape(28.dp))
                 .background(MaterialTheme.colorScheme.primary)
@@ -233,6 +233,8 @@ internal fun PosterListPage(state: PosterState, onBack: () -> Unit) {
                 Text(t("Buat poster"), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
         }
+        // Celah polos di bawah tombol
+        Spacer(Modifier.height(16.dp))
         if (list.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(horizontal = 32.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -247,11 +249,11 @@ internal fun PosterListPage(state: PosterState, onBack: () -> Unit) {
                 }
             }
         } else {
-            LazyVerticalStaggeredGrid(
-                columns = StaggeredGridCells.Fixed(2),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 32.dp),
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalItemSpacing = 20.dp,
+                verticalArrangement = Arrangement.spacedBy(20.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(list, key = { it.id }) { p -> PosterTile(p) { menu = p } }
@@ -321,10 +323,7 @@ private fun PosterTile(p: SavedPoster, onClick: () -> Unit) {
     }
 }
 
-/**
- * Modal nama poster, bentuknya sama dengan modal Ganti nama akun ([RenameAccountDialog]): satu kolom teks (maks. 40 karakter),
- * Batal, dan tombol [confirmLabel]. [requireChange] true (Ganti nama) = tombol baru aktif setelah nama berubah.
- */
+/** Modal nama poster, bentuknya sama dengan modal Ganti nama akun */
 @Composable
 internal fun PosterNameDialog(
     title: String,
@@ -363,14 +362,14 @@ internal fun PosterNameDialog(
     }
 }
 
-/** Tampilan penuh satu poster (Buka poster): latar hitam, poster utuh di tengah, tombol kembali dan nama di atas. */
+/** Tampilan penuh satu poster */
 @Composable
 private fun PosterViewer(p: SavedPoster, onBack: () -> Unit) {
     val app = LocalContext.current.applicationContext
     val bmp by produceState<ImageBitmap?>(null, p.id) { value = withContext(Dispatchers.IO) { PosterGallery.loadImage(app, p.id, 1) } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val area = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 56.dp, bottom = 8.dp)
-        // Foto live: videonya diputar berulang (satu putaran cahaya mulus); gambar diam tampil sampai video siap.
+        // Foto live: videonya diputar berulang
         var videoReady by remember(p.id) { mutableStateOf(false) }
         if (p.live) {
             androidx.compose.ui.viewinterop.AndroidView(

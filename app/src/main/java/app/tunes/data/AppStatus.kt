@@ -1,3 +1,4 @@
+// #Aplikasi
 package app.tunes.data
 
 import kotlinx.coroutines.Dispatchers
@@ -16,17 +17,14 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.util.concurrent.TimeUnit
 
-/** Status layanan yang diatur dari admin panel. [mode]: normal, gangguan, atau perbaikan. */
+/** Status layanan yang diatur dari admin panel */
 data class AppStatus(val mode: String, val message: String) {
     companion object {
         private val http = OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build()
 
         private val wsHttp = OkHttpClient.Builder().build()
 
-        /**
-         * Memberi sinyal seketika setiap [table] berubah (Supabase Realtime). Flow berakhir dengan error
-         * kalau koneksi putus; pemanggil mengulang dan tetap punya cek berkala sebagai cadangan.
-         */
+        /** Memberi sinyal seketika setiap [table] berubah */
         fun changes(table: String = "app_status"): Flow<Unit> = callbackFlow {
             val url = SUPABASE_URL.replaceFirst("https://", "wss://") +
                 "/realtime/v1/websocket?apikey=$SUPABASE_ANON&vsn=1.0.0"
@@ -53,7 +51,7 @@ data class AppStatus(val mode: String, val message: String) {
             awaitClose { ws.cancel() }
         }
 
-        /** Status terakhir yang diterima, disimpan supaya halaman gangguan/perbaikan langsung tampil saat aplikasi dibuka. Null = normal. */
+        /** Status terakhir yang diterima, disimpan supaya halaman gangguan/perbaikan langsung tampil saat aplikasi dibuka */
         fun cached(context: android.content.Context): AppStatus? {
             val p = context.getSharedPreferences("service_status", android.content.Context.MODE_PRIVATE)
             val mode = p.getString("mode", null) ?: return null
@@ -65,10 +63,10 @@ data class AppStatus(val mode: String, val message: String) {
                 .putString("mode", s.mode).putString("message", s.message).apply()
         }
 
-        /** True setelah cek status pertama selesai (berhasil atau gagal); dipakai splash supaya aplikasi tidak terlihat sekejap. */
+        /** True setelah cek status pertama selesai */
         val firstCheckDone = kotlinx.coroutines.flow.MutableStateFlow(false)
 
-        /** null = status tidak bisa diambil. */
+        /** null = status tidak bisa diambil */
         suspend fun fetch(): AppStatus? = withContext(Dispatchers.IO) {
             runCatching {
                 val req = Request.Builder()

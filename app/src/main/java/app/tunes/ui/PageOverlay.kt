@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.foundation.layout.Box
@@ -12,24 +13,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-/**
- * Tempat halaman layar penuh yang dibuka dari layar pemutar (Poster, Bagikan video). Digambar langsung di
- * jendela utama (di atas semua halaman, mini player, dan layar pemutar), bukan di jendela `Dialog`, karena
- * jendela dialog di sebagian HP tidak mau menembus status bar dan bilah navigasi (strip hitam di atas dan bawah).
- * Diisi lewat [LocalPageOverlay] dan digambar di `OlyunoRoot`.
- */
+/** Tempat halaman layar penuh yang dibuka dari layar pemutar */
 val LocalPageOverlay = compositionLocalOf<MutableState<(@Composable () -> Unit)?>?> { null }
 
-/** Lapisan penuh yang menahan sentuhan supaya tidak tembus ke halaman di bawahnya. */
+/** Lapisan penuh yang menahan sentuhan supaya tidak tembus ke halaman di bawahnya */
 @Composable
 fun PageOverlayHost(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().pointerInput(Unit) {}) { content() }
 }
 
-/**
- * Ikon status bar dan bilah navigasi mengikuti terang / gelapnya latar halaman ([darkBackground]); nilai
- * sebelumnya dikembalikan saat halaman ditutup.
- */
+/** Ikon status bar dan bilah navigasi mengikuti terang / gelapnya latar halaman */
 @Composable
 fun OverlaySystemBars(darkBackground: Boolean) {
     val hostView = LocalView.current

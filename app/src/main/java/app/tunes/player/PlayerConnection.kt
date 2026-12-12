@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.player
 
 import android.content.ComponentName
@@ -22,10 +23,7 @@ import app.tunes.i18n.withPeriod
 
 data class PlayerState(
     val current: SongItem? = null,
-    /**
-     * true saat "ingin memutar" (termasuk sedang buffering). Dipakai untuk ikon play/pause.
-     * Offline dan lagunya tidak bisa diputar tanpa internet: tetap false (tombol tidak langsung menyala).
-     */
+    /** true saat "ingin memutar" (termasuk sedang buffering) */
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
     val durationMs: Long = 0L,
@@ -38,11 +36,7 @@ data class PlayerState(
     val error: String? = null,
 )
 
-/**
- * Ulang bagian lagu. [songId] != null = mode aktif untuk lagu itu; [startMs] = awal, [endMs] = akhir bagian.
- * [lineStart]..[lineEnd] = baris lirik yang dipilih di halaman lirik (indeks daftar lirik).
- * Looping berjalan kalau awal dan akhir terisi. Tidak disimpan: hilang saat ganti lagu atau aplikasi ditutup.
- */
+/** Ulang bagian lagu */
 data class AbLoop(
     val songId: String? = null,
     val startMs: Long? = null,
@@ -54,11 +48,11 @@ data class AbLoop(
     val active: Boolean get() = startMs != null && endMs != null && endMs > startMs
 }
 
-/** Jembatan UI <-> [PlaybackService] lewat MediaController. */
+/** Jembatan UI <-> [PlaybackService] lewat MediaController */
 class PlayerConnection(
     private val context: Context,
     scope: CoroutineScope,
-    /** true kalau lagu [id] bisa diputar tanpa internet (unduhan / lagu perangkat). */
+    /** true kalau lagu [id] bisa diputar tanpa internet */
     private val playableOffline: (String) -> Boolean = { true },
 ) {
     private var controller: MediaController? = null
@@ -70,13 +64,11 @@ class PlayerConnection(
     private val _abLoop = MutableStateFlow(AbLoop())
     val abLoop: StateFlow<AbLoop> = _abLoop.asStateFlow()
 
-    // Posisi lagu dipisah dari PlayerState: berubah tiap 500 ms, jadi kalau ikut di PlayerState seluruh layar
-    // yang membaca state ini ikut direkomposisi terus selama lagu diputar (patah-patah di refresh rate tinggi).
-    // Sekarang hanya komponen yang benar-benar menampilkan posisi (garis progres, slider) yang membacanya.
+    // Posisi lagu dipisah dari PlayerState
     private val _position = MutableStateFlow(0L)
     val position: StateFlow<Long> = _position.asStateFlow()
 
-    // Antrean dibangun ulang hanya saat daftar / metadata berubah, bukan di setiap event pemutar.
+    // Antrean dibangun ulang hanya saat daftar / metadata berubah
     private var queueCache: List<SongItem> = emptyList()
     private var queueCacheCount = -1
 
@@ -100,7 +92,7 @@ class PlayerConnection(
             ContextCompat.getMainExecutor(context),
         )
 
-        // Jaringan putus / kembali tidak memicu event pemutar: sinkronkan ulang supaya ikon putar ikut benar.
+        // Jaringan putus / kembali tidak memicu event pemutar
         runCatching {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
             val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -110,9 +102,7 @@ class PlayerConnection(
             }, handler)
         }
 
-        // Posisi tidak punya event sendiri; poll ringan saat sedang bermain. Saat ulang A-B aktif, polling
-        // dirapatkan hanya menjelang titik B (paling cepat tiap 30 ms) supaya lompatan ke A tepat, dan kembali
-        // 500 ms begitu mode dimatikan, jadi tanpa A-B tidak ada beban tambahan.
+        // Posisi tidak punya event sendiri; poll ringan saat sedang bermain
         scope.launch {
             while (isActive) {
                 var wait = 500L
@@ -127,7 +117,7 @@ class PlayerConnection(
                             c.seekTo(a)
                             p = a
                         }
-                        // Pengguna menggeser lewat titik B: biarkan lagu jalan, loop tidak memaksa kembali.
+                        // Pengguna menggeser lewat titik B
                         wait = if (p <= b) (b - p).coerceIn(30L, 250L) else 500L
                     }
                     _position.value = p
@@ -159,13 +149,13 @@ class PlayerConnection(
         val queue = queueCache
         val index = c.currentMediaItemIndex
         val current = if (c.currentMediaItem != null) queue.getOrNull(index) else null
-        // Ganti lagu: titik A-B milik lagu sebelumnya dibuang.
+        // Ganti lagu: titik A-B milik lagu sebelumnya dibuang
         val loopSong = _abLoop.value.songId
         if (loopSong != null && loopSong != current?.videoId) _abLoop.value = AbLoop()
         val duration = c.duration.takeIf { it != C.TIME_UNSET && it > 0 }
             ?: ((current?.durationSec ?: 0) * 1000L)
         val state = c.playbackState
-        // Offline + lagu streaming yang belum bisa jalan: tombol putar jangan langsung berubah jadi "sedang diputar".
+        // Offline + lagu streaming yang belum bisa jalan
         val offlineStuck = current != null && state == Player.STATE_BUFFERING && isOffline() && !playableOffline(current.videoId)
         _state.value = PlayerState(
             current = current,
@@ -196,7 +186,7 @@ class PlayerConnection(
         if (c != null) block(c) else pending.addLast(block)
     }
 
-    // ------------------------------------------------------------ perintah
+    // #perintah
 
     fun play(songs: List<SongItem>, index: Int) = withController { c ->
         c.setMediaItems(songs.map { it.toMediaItem() }, index, 0L)
@@ -218,28 +208,28 @@ class PlayerConnection(
         }
     }
 
-    /** Pindahkan satu lagu di antrean: [to] = posisi barunya setelah dipindah. Lagu yang sedang diputar tetap terus berbunyi. */
+    /** Pindahkan satu lagu di antrean: [to] = posisi barunya setelah dipindah */
     fun moveQueueItem(from: Int, to: Int) = withController { c ->
         val n = c.mediaItemCount
         if (from in 0 until n && to in 0 until n && from != to) c.moveMediaItem(from, to)
     }
 
-    /** Jadikan lagu di [index] sebagai berikutnya setelah lagu yang sedang diputar. */
+    /** Jadikan lagu di [index] sebagai berikutnya setelah lagu yang sedang diputar */
     fun moveQueueItemNext(index: Int) = withController { c ->
         val n = c.mediaItemCount
         val cur = c.currentMediaItemIndex
         if (index !in 0 until n || cur < 0 || index == cur) return@withController
-        // Dari atas lagu sekarang: setelah dicabut, lagu sekarang bergeser satu ke atas.
+        // Dari atas lagu sekarang: setelah dicabut, lagu sekarang bergeser satu ke atas
         val to = if (index < cur) cur else cur + 1
         if (to != index) c.moveMediaItem(index, to.coerceIn(0, n - 1))
     }
 
-    /** Hapus satu lagu dari antrean (lagu yang sedang diputar tidak bisa dihapus dari sini). */
+    /** Hapus satu lagu dari antrean */
     fun removeQueueItem(index: Int) = withController { c ->
         if (index in 0 until c.mediaItemCount && index != c.currentMediaItemIndex) c.removeMediaItem(index)
     }
 
-    /** Hapus semua lagu setelah yang sedang diputar. */
+    /** Hapus semua lagu setelah yang sedang diputar */
     fun clearUpcoming() = withController { c ->
         val cur = c.currentMediaItemIndex
         if (cur >= 0 && cur < c.mediaItemCount - 1) c.removeMediaItems(cur + 1, c.mediaItemCount)
@@ -259,7 +249,7 @@ class PlayerConnection(
     fun next() = withController { it.seekToNextMediaItem() }
     fun previous() = withController { it.seekToPrevious() }
 
-    /** Langsung ke lagu sebelumnya di antrean (tidak mengulang lagu ini dari awal seperti [previous]). */
+    /** Langsung ke lagu sebelumnya di antrean */
     fun previousItem() = withController { it.seekToPreviousMediaItem() }
     fun seekTo(ms: Long) = withController { it.seekTo(ms) }
     fun skipTo(index: Int) = withController { it.seekToDefaultPosition(index) }
@@ -274,16 +264,13 @@ class PlayerConnection(
         }
     }
 
-    /** Buka mode ulang untuk lagu yang sedang diputar (awal dan akhir masih kosong). */
+    /** Buka mode ulang untuk lagu yang sedang diputar */
     fun abOpen() {
         val id = _state.value.current?.videoId ?: return
         _abLoop.value = AbLoop(songId = id)
     }
 
-    /**
-     * Atur bagian yang diulang (ms lagu) dari baris lirik [lineStart]..[lineEnd]. [endMs] null = akhir lagu.
-     * Awal dipaksa di dalam lagu dan akhir minimal [AB_MIN_MS] sesudah awal.
-     */
+    /** Atur bagian yang diulang dari baris lirik [lineStart]..[lineEnd] */
     fun abSetRange(startMs: Long, endMs: Long?, lineStart: Int, lineEnd: Int) {
         if (!_abLoop.value.open) abOpen()
         if (!_abLoop.value.open) return
@@ -300,14 +287,14 @@ class PlayerConnection(
         _abLoop.value = AbLoop()
     }
 
-    /** Posisi terkini (diekstrapolasi MediaController), dibaca di main thread. Untuk sinkronisasi lirik. */
+    /** Posisi terkini, dibaca di main thread */
     fun positionNow(): Long = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
 
     private companion object {
-        /** Akhir bagian minimal sekian ms setelah awal. */
+        /** Akhir bagian minimal sekian ms setelah awal */
         const val AB_MIN_MS = 500L
 
-        /** Lompat ke A hanya kalau posisi baru melewati B kurang dari ini; lebih jauh = pengguna menggeser sendiri. */
+        /** Lompat ke A hanya kalau posisi baru melewati B kurang dari ini */
         const val AB_WINDOW_MS = 2_000L
     }
 
@@ -316,10 +303,7 @@ class PlayerConnection(
 }
 
 
-/**
- * Pesan gagal putar untuk pengguna: nama error yang ramah (tanpa kode, nama client, atau alamat server).
- * Penyebab teknis lengkap sengaja tidak ditampilkan.
- */
+/** Pesan gagal putar untuk pengguna: nama error yang ramah */
 private fun describeError(e: androidx.media3.common.PlaybackException): String {
     var c: Throwable? = e.cause
     var inner: app.tunes.innertube.InnerTubeException? = null

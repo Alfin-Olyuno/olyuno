@@ -1,3 +1,4 @@
+// #Rekap & Statistik
 package app.tunes.ui
 
 import android.content.Context
@@ -64,13 +65,13 @@ import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 
-/** Satu baris lagu / artis di gambar Recap. [subtitle] = nama artis untuk lagu, null untuk artis. */
+/** Satu baris lagu / artis di gambar Recap */
 data class RekapEntry(val title: String, val subtitle: String?, val thumbnail: String?)
 
-/** Isi gambar Recap (yang dibagikan) untuk satu periode. */
+/** Isi gambar Recap (yang dibagikan) untuk satu periode */
 data class RekapData(
     val periodLabel: String,
-    /** true = gambar gelap (arang berlapis), false = putih bersih. Ikut tampilan yang dipakai saat Recap dibuka. */
+    /** true = gambar gelap (arang berlapis), false = putih bersih */
     val dark: Boolean = false,
     val minutes: Long,
     val songs: Int,
@@ -82,13 +83,13 @@ data class RekapData(
 
 private fun number(n: Long): String = NumberFormat.getIntegerInstance(Locale.getDefault()).format(n)
 
-// ------------------------------------------------------------------ gambar untuk dibagikan
+// #gambar untuk dibagikan
 
 private const val W = 1080
 private const val H = 1920
 private const val PAD = 84f
 
-/** Membuat gambar 1080x1920 dari [data], menyimpannya di cache, lalu membuka menu berbagi. false = gagal / tak ada aplikasi tujuan. */
+/** Membuat gambar 1080x1920 dari [data], menyimpannya di cache */
 internal suspend fun shareRekapImage(context: Context, data: RekapData): Boolean {
     val file = withContext(Dispatchers.IO) {
         runCatching {
@@ -150,10 +151,7 @@ private fun Canvas.drawCover(bmp: Bitmap?, rect: RectF, circle: Boolean, radius:
     restore()
 }
 
-/**
- * Ikon launcher yang dipilih, digambar dari lapisan yang sama dengan ikon adaptif (latar + gambar depan, diperbesar
- * 1,5x karena kanvas adaptif 108dp hanya menampilkan 72dp), dipotong squircle, dengan garis tepi tipis.
- */
+/** Ikon launcher yang dipilih, digambar dari lapisan yang sama dengan ikon adaptif, dipotong squircle */
 private fun Canvas.drawAppIcon(context: Context, icon: AppIcon, rect: RectF, strokeColor: Int) {
     val radius = rect.width() * 0.3f
     val path = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
@@ -186,12 +184,12 @@ private suspend fun renderRekap(context: Context, data: RekapData): Bitmap {
     val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val dark = data.dark
-    // Terang: putih bersih + kartu abu muda. Gelap: arang berlapis + kartu lebih terang dari latar, supaya tidak menyatu.
+    // Terang: putih bersih + kartu abu muda
     val white = if (dark) 0xFFF5F5F7.toInt() else 0xFF0A0A0B.toInt()   // warna teks utama
     val tileFill = if (dark) 0xFF1C1D21.toInt() else 0xFFF2F3F6.toInt()
     val tileStroke = if (dark) AColor.argb(36, 255, 255, 255) else AColor.argb(20, 0, 0, 0)
 
-    // Latar: gradasi tipis + kilau lembut di kanan atas.
+    // Latar: gradasi tipis
     c.drawRect(
         0f, 0f, W.toFloat(), H.toFloat(),
         Paint().apply {
@@ -200,16 +198,6 @@ private suspend fun renderRekap(context: Context, data: RekapData): Bitmap {
                 if (dark) intArrayOf(0xFF141518.toInt(), 0xFF0B0B0D.toInt(), 0xFF050506.toInt())
                 else intArrayOf(0xFFFFFFFF.toInt(), 0xFFFAFBFD.toInt(), 0xFFF3F5FA.toInt()),
                 floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
-            )
-        },
-    )
-    c.drawRect(
-        0f, 0f, W.toFloat(), H.toFloat(),
-        Paint().apply {
-            shader = RadialGradient(
-                W * 0.85f, H * 0.06f, W * 0.7f,
-                if (dark) AColor.argb(22, 255, 255, 255) else AColor.argb(60, 138, 180, 255),
-                AColor.TRANSPARENT, Shader.TileMode.CLAMP,
             )
         },
     )
@@ -276,7 +264,7 @@ private suspend fun renderRekap(context: Context, data: RekapData): Bitmap {
         }
     }
 
-    // Penutup: logo ikon aplikasi yang dipilih (sama dengan logo di dalam app) di kiri nama Olyuno.
+    // Penutup: logo ikon aplikasi yang dipilih di kiri nama Olyuno
     val logo = RectF(PAD, H - 142f, PAD + 88f, H - 54f)
     c.drawAppIcon(context, AppIcons.selected, logo, tileStroke)
     val footX = logo.right + 24f

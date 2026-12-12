@@ -1,3 +1,4 @@
+// #Notifikasi
 package app.tunes.player
 
 import android.app.NotificationChannel
@@ -27,14 +28,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-/**
- * Notifikasi rilis baru dari artis yang diikuti (album, single, EP). Tanpa server tambahan: pekerja latar belakang
- * (WorkManager) tiap ~1 jam membuka halaman tiap artis yang diikuti lewat [newReleases] (yang sama dengan bagian
- * "Rilis baru" di Beranda) dan memberi notifikasi untuk rilisan yang belum pernah dilihat.
- *
- * Supaya tidak membanjiri notifikasi: rilisan yang sudah ada saat sebuah artis pertama kali dicek (atau saat saklarnya
- * baru dinyalakan) hanya dicatat sebagai "sudah dilihat", dan baru rilisan sesudahnya yang diberi tahu.
- */
+/** Notifikasi rilis baru dari artis yang diikuti */
 object ReleaseNotifier {
     private const val WORK_NAME = "new_release_check"
     private const val CHANNEL = "new_releases"
@@ -43,12 +37,12 @@ object ReleaseNotifier {
     private const val KEY_SEEDED = "seeded"
     private const val REQ_OPEN = 4301
 
-    /** Artis yang dicek tiap pemeriksaan (daftar diikuti: yang terbaru diikuti di depan). */
+    /** Artis yang dicek tiap pemeriksaan */
     internal const val MAX_ARTISTS = 30
     private const val MAX_SHOWN = 3
     private const val MAX_SEEN = 400
 
-    /** Jadwalkan pemeriksaan berkala (aman dipanggil berulang; jadwal lama 12 jam di HP yang sudah terpasang diganti jadi 1 jam). */
+    /** Jadwalkan pemeriksaan berkala */
     fun schedule(context: Context) {
         ensureChannel(context)
         val req = PeriodicWorkRequestBuilder<ReleaseWorker>(1, TimeUnit.HOURS)
@@ -80,28 +74,21 @@ object ReleaseNotifier {
             .apply()
     }
 
-    /**
-     * Lupakan artis mana yang sudah "diawali": pemeriksaan berikutnya mencatat ulang rilisan yang ada tanpa notifikasi.
-     * Dipanggil saat saklar dinyalakan (dan oleh pekerja selama saklar mati / notifikasi dilarang), supaya rilisan yang
-     * muncul selama dimatikan tidak tiba-tiba dikirim sekaligus.
-     */
+    /** Lupakan artis mana yang sudah "diawali" */
     fun forgetSeeded(context: Context) {
         prefs(context).edit().remove(KEY_SEEDED).apply()
     }
 
     internal fun artistKey(ref: CollectionRef): String = (ref.browseId ?: ref.title.trim().lowercase()).replace('\n', ' ')
 
-    /** Tahun terendah yang dihitung "baru": tahun ini (Januari-Februari: sejak tahun lalu), sama dengan Beranda. */
+    /** Tahun terendah yang dihitung "baru": tahun ini, sama dengan Beranda */
     internal fun minYear(): Int {
         val now = Calendar.getInstance()
         val year = now.get(Calendar.YEAR)
         return if (now.get(Calendar.MONTH) <= Calendar.FEBRUARY) year - 1 else year
     }
 
-    /**
-     * Satu notifikasi per rilisan (maksimal 3 sekaligus); ketuk membuka Olyuno. Mengembalikan browseId rilisan yang
-     * benar-benar tampil; sisanya dibiarkan belum dilihat supaya diberi tahu pada pemeriksaan berikutnya.
-     */
+    /** Satu notifikasi per rilisan; ketuk membuka Olyuno */
     internal fun post(context: Context, releases: List<NewRelease>): List<String> {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return emptyList()
         ensureChannel(context)
@@ -159,7 +146,7 @@ class ReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             }
             val key = ReleaseNotifier.artistKey(artist)
             if (key !in seeded) {
-                // Pertama kali artis ini dicek: rilisan yang sudah ada dianggap lama.
+                // Pertama kali artis ini dicek: rilisan yang sudah ada dianggap lama
                 found.forEach { r -> r.ref.browseId?.let { seen += it } }
                 seeded += key
             } else {
@@ -169,7 +156,7 @@ class ReleaseWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val shown = if (fresh.isEmpty()) emptyList() else ReleaseNotifier.post(ctx, fresh.sortedByDescending { it.year })
         seen += shown
         ReleaseNotifier.save(ctx, seen, seeded)
-        // Semua artis gagal (biasanya jaringan putus): coba lagi sebentar lagi, jangan menunggu 1 jam.
+        // Semua artis gagal: coba lagi sebentar lagi, jangan menunggu 1 jam
         return if (failed == artists.size && runAttemptCount < 3) Result.retry() else Result.success()
     }
 }

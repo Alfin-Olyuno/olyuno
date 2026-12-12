@@ -1,3 +1,4 @@
+// #Pencarian
 package app.tunes.recognize
 
 import java.io.IOException
@@ -23,10 +24,7 @@ import okhttp3.Response
 
 data class RecognizedTrack(val title: String, val artist: String, val cover: String?)
 
-/**
- * Pencocokan sidik jari ke layanan Shazam (jalur tidak resmi, bisa berubah sewaktu-waktu). Yang dikirim hanya
- * sidik jari (bukan rekaman suara), tanpa akun; lokasi dan zona waktu diisi angka tetap, bukan milik pengguna.
- */
+/** Pencocokan sidik jari ke layanan Shazam */
 class ShazamClient {
     private val http = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
@@ -34,7 +32,7 @@ class ShazamClient {
         .callTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    /** null = tidak ada yang cocok; [IOException] = jaringan / layanan bermasalah. */
+    /** null = tidak ada yang cocok */
     suspend fun match(signature: ByteArray, durationMs: Int): RecognizedTrack? {
         val now = System.currentTimeMillis()
         val body = buildJsonObject {
@@ -63,7 +61,7 @@ class ShazamClient {
         return parse(fetch(request))
     }
 
-    /** Dibatalkan = panggilan jaringan ikut diputus, supaya mikrofon bisa langsung dilepas. */
+    /** Dibatalkan = panggilan jaringan ikut diputus */
     private suspend fun fetch(request: Request): String = suspendCancellableCoroutine { cont ->
         val call = http.newCall(request)
         cont.invokeOnCancellation { call.cancel() }

@@ -1,3 +1,4 @@
+// #Poster
 package app.tunes.ui
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -26,17 +27,14 @@ import app.tunes.i18n.t
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-/** Keadaan proses render poster: persen 0..1 dan jeda. Dipakai [PosterProgressModal] dan fungsi simpan. */
+/** Keadaan proses render poster: persen 0..1 dan jeda */
 internal class PosterRun {
     var progress by mutableFloatStateOf(0f)
     var paused by mutableStateOf(false)
     suspend fun waitIfPaused() { while (paused) delay(80) }
 }
 
-/**
- * Modal progres di tengah layar (render Foto biasa / Foto live dan potong foto): spinner, judul, persen, bar, lalu Batal dan Jeda.
- * [onPause] null = tombol Jeda tidak ada (proses yang tidak bisa dijeda).
- */
+/** Modal progres di tengah layar */
 @Composable
 internal fun PosterProgressModal(title: String, progress: Float, paused: Boolean, onCancel: () -> Unit, onPause: (() -> Unit)?) {
     val p by animateFloatAsState(progress.coerceIn(0f, 1f), label = "posterProgress")

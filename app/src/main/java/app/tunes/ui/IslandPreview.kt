@@ -1,3 +1,4 @@
+// #Dynamic Island
 package app.tunes.ui
 
 import androidx.compose.animation.core.LinearEasing
@@ -72,11 +73,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
-/**
- * Modal "Preview Dynamic Island": dua kotak bersudut membulat. Atas = island kecil, bawah = island besar,
- * keduanya hidup (equalizer menari, seek bar berjalan) dan mengikuti gaya yang sedang dipilih.
- * Selalu memakai lagu contoh: judul "Judul lagu" dan sampul buatan sendiri.
- */
+/** Modal "Preview Dynamic Island": dua kotak bersudut membulat */
 @Composable
 internal fun IslandPreviewDialog(
     style: IslandStyle,
@@ -97,13 +94,13 @@ internal fun IslandPreviewDialog(
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val look = remember(style, color, custom, dark, corner) { islandLook(style, color, custom, dark, true, corner) }
 
-    // Pratinjau selalu memakai lagu contoh (judul tetap + sampul buatan sendiri), bukan lagu yang sedang diputar.
+    // Pratinjau selalu memakai lagu contoh, bukan lagu yang sedang diputar
     val palette = remember { SongPalette(top = Color(0xFF5A5A62), bottom = Color(0xFF2A2A2F), accent = Color(0xFFF2F2F5)) }
     val (topInt, bottomInt) = remember(look, palette) { islandBackground(look, palette) }
     val raw = palette.accent
     val accent = if (look.lightSurface) androidx.compose.ui.graphics.lerp(raw, Color.Black, 0.5f) else raw
 
-    // Waktu demo yang berputar 0 -> 3:30 terus-menerus.
+    // Waktu demo yang berputar 0 -> 3:30 terus-menerus
     val demo = rememberInfiniteTransition(label = "islandDemo")
     val progress by demo.animateFloat(
         0f, 1f,
@@ -137,8 +134,7 @@ internal fun IslandPreviewDialog(
         title = t("Preview Dynamic Island"),
         actions = listOf(IosAction(t("Tutup"), onDismiss, bold = true)),
     ) {
-        // Isi diberi jarak 16dp kiri-kanan (IosDialog tidak memberi), supaya kotak tidak menempel ke tepi dialog
-        // dan label sejajar dengan kotaknya.
+        // Isi diberi jarak 16dp kiri-kanan
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
             StageLabel(t("Kartu kecil"))
             Spacer(Modifier.height(8.dp))
@@ -161,7 +157,7 @@ private fun StageLabel(text: String) {
     )
 }
 
-/** Tambahan tinggi di atas dan bawah kotak supaya kartu besar yang diperbesar tidak terpotong. */
+/** Tambahan tinggi di atas dan bawah kotak supaya kartu besar yang diperbesar tidak terpotong */
 private fun bigExtra(d: PreviewData): androidx.compose.ui.unit.Dp {
     val h = (if (d.showButtons) 184f else 132f) + (if (d.showLyrics) 24f else 0f)
     return (h * (d.bigScale - 1f).coerceAtLeast(0f) / 2f).dp
@@ -188,10 +184,7 @@ private class PreviewData(
     val showLyrics: Boolean = false,
 )
 
-/**
- * Kotak bersudut membulat berlatar gelap tempat island ditaruh. [statusLine] = garis tipis seperti batas
- * status bar (kartu kecil); [glow] = pendar warna cover di sekeliling kartu (kartu diperluas).
- */
+/** Kotak bersudut membulat berlatar gelap tempat island ditaruh */
 @Composable
 private fun PreviewStage(
     modifier: Modifier,
@@ -209,13 +202,6 @@ private fun PreviewStage(
             .border(1.dp, (if (dark) Color.White else Color.Black).copy(alpha = if (dark) 0.08f else 0.06f), RoundedCornerShape(20.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        if (glow != null) {
-            Box(
-                Modifier.matchParentSize().background(
-                    Brush.radialGradient(listOf(glow.copy(alpha = 0.05f), Color.Transparent)),
-                ),
-            )
-        }
         Box(
             Modifier.padding(horizontal = 14.dp, vertical = if (statusLine) 0.dp else 14.dp + extraV),
             contentAlignment = Alignment.Center,
@@ -237,7 +223,7 @@ private fun islandSurface(d: PreviewData, radiusDp: Float): Modifier {
 @Composable
 private fun IslandMini(d: PreviewData) {
     if (d.circle) {
-        // Bentuk Bulat: lingkaran 40dp, hanya logo lagu di tengah.
+        // Bentuk Bulat: lingkaran 40dp, hanya logo lagu di tengah
         Box(
             Modifier
                 .size(40.dp)
@@ -279,9 +265,9 @@ private fun IslandBig(d: PreviewData) {
         Modifier
             .graphicsLayer(scaleX = d.bigScale, scaleY = d.bigScale)
             .widthIn(max = 400.dp)
-            // Lebar dikecilkan sebesar skala supaya kartu yang diperbesar tetap muat di dalam kotak.
+            // Lebar dikecilkan sebesar skala supaya kartu yang diperbesar tetap muat di dalam kotak
             .fillMaxWidth(1f / d.bigScale.coerceAtLeast(1f))
-            // Baris lirik menambah 24dp (sama dengan kartu asli).
+            // Baris lirik menambah 24dp (sama dengan kartu asli)
             .height((if (d.showButtons) 184.dp else 132.dp) + (if (d.showLyrics) 24.dp else 0.dp))
             .then(islandSurface(d, d.look.bigR))
             .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
@@ -296,7 +282,7 @@ private fun IslandBig(d: PreviewData) {
                     Text(d.artist, color = Color(d.look.sub), fontSize = (13f * d.textScale).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            // Tombol Love hanya di kartu besar: kotak 40dp, hati 22dp (outline).
+            // Tombol Love hanya di kartu besar: kotak 40dp, hati 22dp
             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                 Icon(IosIcons.Heart, null, tint = main, modifier = Modifier.size(20.dp))
             }
@@ -358,7 +344,7 @@ private fun IslandBig(d: PreviewData) {
     }
 }
 
-/** Sampul lagu contoh: kotak abu polos dengan not musik. */
+/** Sampul lagu contoh: kotak abu polos dengan not musik */
 @Composable
 private fun PreviewArt(d: PreviewData, sizeDp: Int, radiusDp: Int) {
     Box(
@@ -377,7 +363,7 @@ private fun PreviewArt(d: PreviewData, sizeDp: Int, radiusDp: Int) {
     }
 }
 
-/** Lima batang equalizer (3dp, ujung bulat, tumbuh dari tengah, 4-18dp, amplitudo berbentuk lonceng); turun jadi titik saat dijeda. */
+/** Lima batang equalizer; turun jadi titik saat dijeda */
 @Composable
 private fun Bars(playing: Boolean, color: Color, modifier: Modifier) {
     val tr = rememberInfiniteTransition(label = "bars")

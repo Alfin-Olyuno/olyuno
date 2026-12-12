@@ -1,3 +1,4 @@
+// #Playlist
 package app.tunes.ui
 
 import androidx.compose.foundation.clickable
@@ -65,9 +66,9 @@ import app.tunes.i18n.t
 import app.tunes.innertube.SongItem
 import app.tunes.player.PlayerState
 
-// ------------------------------------------------------------ dialog nama
+// #dialog nama
 
-/** Dialog satu kolom untuk nama playlist (buat baru / ganti nama). */
+/** Dialog satu kolom untuk nama playlist */
 @Composable
 private fun PlaylistNameDialog(
     title: String,
@@ -91,12 +92,9 @@ private fun PlaylistNameDialog(
     }
 }
 
-// ------------------------------------------------------------ dialog impor playlist
+// #dialog impor playlist
 
-/**
- * Impor playlist: tempel link Spotify / YouTube Music / YouTube / Deezer (playlist publik) atau daftar lagu / CSV.
- * Tiga keadaan mengikuti [MainViewModel.importUi]: isian, proses, lalu hasil (atau gagal).
- */
+/** Impor playlist: tempel link Spotify / YouTube Music / YouTube / Deezer atau daftar lagu / CSV */
 @Composable
 private fun PlaylistImportDialog(vm: MainViewModel, onClose: () -> Unit) {
     val ui by vm.importUi.collectAsStateWithLifecycle()
@@ -182,12 +180,9 @@ private fun PlaylistImportDialog(vm: MainViewModel, onClose: () -> Unit) {
     }
 }
 
-// ------------------------------------------------------------ pemilih playlist
+// #pemilih playlist
 
-/**
- * Pemilih "Tambah ke playlist". Terbuka bila [MainViewModel.playlistPicker] berisi lagu: pilih playlist yang ada atau
- * buat yang baru (langsung berisi lagu itu). Digambar sekali di OlyunoRoot supaya bisa dipanggil dari menu lagu mana pun.
- */
+/** Pemilih "Tambah ke playlist" */
 @Composable
 fun PlaylistPickerHost(vm: MainViewModel) {
     val songs by vm.playlistPicker.collectAsStateWithLifecycle()
@@ -249,9 +244,9 @@ private fun PickerRow(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
     }
 }
 
-// ------------------------------------------------------------ halaman daftar playlist
+// #halaman daftar playlist
 
-/** Halaman "Playlist saya": buat playlist baru, buka, ganti nama, atau hapus. */
+/** Halaman "Playlist saya": buat playlist baru, buka, ganti nama, atau hapus */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun LocalPlaylistsPage(
@@ -326,7 +321,7 @@ fun LocalPlaylistsPage(
         }
     }
 
-    // Titik tiga di tiap baris: bottom sheet (putar, acak, antrean, ganti nama, YouTube Music, hapus).
+    // Titik tiga di tiap baris: bottom sheet
     val menuPlaylist = playlists.firstOrNull { it.id == menuForId }
     if (menuPlaylist != null) {
         PlaylistMenuSheet(
@@ -410,9 +405,9 @@ private fun PlaylistRow(
     }
 }
 
-// ------------------------------------------------------------ halaman isi playlist
+// #halaman isi playlist
 
-/** Isi satu playlist: Putar / Acak, lalu daftar lagu dengan menu (naikkan, turunkan, hapus dari playlist). */
+/** Isi satu playlist: Putar / Acak, lalu daftar lagu dengan menu */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun LocalPlaylistDetailPage(
@@ -427,7 +422,7 @@ fun LocalPlaylistDetailPage(
     val search = rememberListSearch()
     ListSearchBackHandler(search)
     val bars = rememberBarsCollapse(countUnconsumed = true)
-    // Playlist dihapus saat halaman ini terbuka: kembali ke daftar.
+    // Playlist dihapus saat halaman ini terbuka: kembali ke daftar
     LaunchedEffect(playlist == null) { if (playlist == null) onBack() }
     val songs: List<SongItem> = playlist?.songs.orEmpty()
     val playMode = rememberPlayButtonMode(player, songs)
@@ -435,11 +430,11 @@ fun LocalPlaylistDetailPage(
     sortState.Sheet()
     val listState = rememberLazyListState()
     KeepScrollOnSort(sortState, listState)
-    // Urutan pilihan hanya tampilan; urutan playlist yang sebenarnya (Naikkan / Turunkan) tidak berubah.
+    // Urutan pilihan hanya tampilan
     val ordered = remember(songs, sortState.cacheKey) { sortState.sorted(songs) }
     val shown = remember(ordered, search.query) { ordered.filterBySearch(search.query) }
     val filtering = search.query.isNotBlank()
-    // Naikkan / Turunkan hanya masuk akal di urutan playlist sendiri, tanpa pencarian.
+    // Naikkan / Turunkan hanya masuk akal di urutan playlist sendiri
     val canReorder = !filtering && sortState.sort == app.tunes.data.SongSort.DEFAULT
 
     PageSurface {
@@ -480,7 +475,7 @@ fun LocalPlaylistDetailPage(
                                 shape = RoundedCornerShape(50),
                                 modifier = Modifier.weight(1f),
                             ) {
-                                // Putar → Jeda saat lagu dari playlist ini sedang diputar → Lanjutkan saat dijeda.
+                                // Putar → Jeda saat lagu dari playlist ini sedang diputar → Lanjutkan saat dijeda
                                 PlayButtonContent(playMode, iconSize = 20.dp) { label ->
                                     Text(
                                         label,
@@ -531,11 +526,7 @@ fun LocalPlaylistDetailPage(
 }
 
 
-/**
- * Sampul playlist ala Spotify: kolase 2x2 dari sampul empat lagu pertama (urutan: kiri atas, kanan atas,
- * kiri bawah, kanan bawah). Bila sampul yang berbeda kurang dari empat (mis. satu album), tampil satu sampul
- * dari lagu pertama. Playlist kosong menampilkan ikon not musik.
- */
+/** Sampul playlist ala Spotify: kolase 2x2 dari sampul empat lagu pertama */
 @Composable
 fun PlaylistCover(
     songs: List<SongItem>,

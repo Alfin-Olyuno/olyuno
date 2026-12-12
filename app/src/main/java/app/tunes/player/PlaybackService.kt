@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.player
 
 import app.tunes.i18n.t
@@ -40,15 +41,15 @@ class PlaybackService : MediaSessionService() {
 
     private var session: MediaSession? = null
     private var island: IslandOverlay? = null
-    // Error tak terduga (mis. jaringan putus) di pekerjaan latar tidak boleh menutup aplikasi.
+    // Error tak terduga di pekerjaan latar tidak boleh menutup aplikasi
     private val safeHandler = kotlinx.coroutines.CoroutineExceptionHandler { _, _ -> }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + safeHandler)
-    // Timer tidur: dijalankan di thread utama karena memegang pemutar.
+    // Timer tidur: dijalankan di thread utama karena memegang pemutar
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main + safeHandler)
-    // true setelah timer tidur "Akhir lagu" menjeda pemutar, supaya autoplay tidak melanjutkan lagi.
+    // true setelah timer tidur "Akhir lagu" menjeda pemutar
     private var sleepStopped = false
 
-    // Retry otomatis kalau URL ternyata kedaluwarsa / ditolak (mis. HTTP 403).
+    // Retry otomatis kalau URL ternyata kedaluwarsa / ditolak
     private var retryId: String? = null
     private var retryCount = 0
 
@@ -56,21 +57,21 @@ class PlaybackService : MediaSessionService() {
     private lateinit var stallCheck: Runnable
     private var netCallback: android.net.ConnectivityManager.NetworkCallback? = null
 
-    // Sisa antrean streaming yang terputus karena offline; dilanjutkan setelah online lagi.
+    // Sisa antrean streaming yang terputus karena offline
     private var pendingResume: List<androidx.media3.common.MediaItem> = emptyList()
 
-    // Lagu unduhan pengganti yang ditambahkan otomatis (dibuang lagi kalau antrean asli dilanjutkan).
+    // Lagu unduhan pengganti yang ditambahkan otomatis
     private var fallbackIds: Set<String> = emptySet()
 
-    // true sebentar saat antrean terakhir dipulihkan: bukan pemutaran baru, jadi jangan dicatat ke riwayat.
+    // true sebentar saat antrean terakhir dipulihkan
     private var restoring = false
     private lateinit var resumeTick: Runnable
 
-    // true selama service sendiri mengubah antrean (supaya tidak dikira pengguna memulai antrean baru).
+    // true selama service sendiri mengubah antrean
     private var selfEdit = false
     private var topUpBusy = false
 
-    // Pemutar kedua untuk crossfade: lagu berikutnya yang disiapkan lebih dulu; null = tidak ada.
+    // Pemutar kedua untuk crossfade
     private var incoming: ExoPlayer? = null
 
     private enum class Cross { Idle, Prewarm, SkipWait, Fade, Handoff }
@@ -79,12 +80,11 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         val container = (application as OlyunoApp).container
 
-        // Cache dipakai bersama pengunduh (lihat MediaCaches): lagu yang sudah diunduh diputar dari sana.
+        // Cache dipakai bersama pengunduh
         val caches = container.caches
         val cached = caches.playbackFactory()
 
-        // Buffer besar (hingga 3 menit): gangguan jaringan beberapa detik tidak terasa, dan lagu
-        // berikutnya di antrean ikut terisi lebih dulu sehingga skip nyaris instan.
+        // Buffer besar: gangguan jaringan beberapa detik tidak terasa
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 /* minBufferMs = */ 60_000,
@@ -95,7 +95,7 @@ class PlaybackService : MediaSessionService() {
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
-        // Jalur audio dipasangi pengukur level asli (AudioLevels) untuk gelombang di Dynamic Island.
+        // Jalur audio dipasangi pengukur level asli untuk gelombang di Dynamic Island
         val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: android.content.Context,
@@ -127,14 +127,12 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
-        // Cadangan stream progresif (itag 18) berisi video; kita hanya butuh audionya.
+        // Cadangan stream progresif berisi video; kita hanya butuh audionya
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
             .build()
 
-        // Normalisasi volume: turunkan volume pemutar untuk lagu yang lebih keras dari patokan YouTube.
-        // Hanya menurunkan (seperti YouTube), tidak pernah menaikkan, jadi tidak ada risiko distorsi.
-        // normBase = volume dari normalisasi; fadeGain = pengali dari Pudar antar lagu (1 = tidak memudar).
+        // Normalisasi volume: turunkan volume pemutar untuk lagu yang lebih keras dari patokan YouTube
         var normBase = 1f
         var fadeGain = 1f
         val applyNormalization = {
@@ -144,14 +142,7 @@ class PlaybackService : MediaSessionService() {
             player.volume = normBase * fadeGain
         }
 
-        // Crossfade asli dengan dua pemutar (cara kerja mirip aplikasi musik besar):
-        //  1. Beberapa detik sebelum lagu habis, lagu berikutnya disiapkan di pemutar kedua ("incoming"): diam, sudah
-        //     di-buffer dan siap bunyi.
-        //  2. Saat waktunya, pemutar utama TETAP memutar lagu lama sambil memudar, incoming memutar lagu baru sambil
-        //     naik. Keduanya sudah berjalan, jadi tidak ada seek / buffering di bagian yang terdengar (tidak ada jeda).
-        //  3. Setelah pudar selesai, pemutar utama pindah ke lagu baru pada posisi yang sama dengan incoming (diam-diam,
-        //     incoming terus bunyi), lalu serah-terima dengan pudar singkat. Antrean, sesi media, dan tampilan pindah
-        //     ke lagu baru pada saat serah-terima.
+        // Crossfade asli dengan dua pemutar: 1
         var cross = Cross.Idle
         var crossStart = 0L
         var crossMs = 0L
@@ -174,7 +165,7 @@ class PlaybackService : MediaSessionService() {
             incoming?.let { g -> runCatching { g.stop(); g.release() } }
             incoming = null
         }
-        // Kembali normal: pemutar utama memegang kendali penuh, incoming dilepas.
+        // Kembali normal: pemutar utama memegang kendali penuh, incoming dilepas
         val abortCross = {
             releaseIncoming()
             cross = Cross.Idle
@@ -185,7 +176,7 @@ class PlaybackService : MediaSessionService() {
                 player.volume = normBase
             }
         }
-        // Dijeda saat pudar / serah-terima: selesaikan diam-diam, pemutar utama berhenti di lagu baru.
+        // Dijeda saat pudar / serah-terima
         val finishPaused = {
             val g = incoming
             val pos = g?.currentPosition ?: 0L
@@ -218,7 +209,7 @@ class PlaybackService : MediaSessionService() {
                 .build()
             return g
         }
-        // Siapkan lagu berikutnya di incoming (diam). Mengembalikan false kalau tidak ada lagu berikutnya.
+        // Siapkan lagu berikutnya di incoming (diam)
         fun prepareIncoming(): Boolean {
             val ni = player.nextMediaItemIndex
             if (ni == C.INDEX_UNSET || ni == player.currentMediaItemIndex) return false
@@ -230,7 +221,7 @@ class PlaybackService : MediaSessionService() {
             g.setMediaItem(item, 0L)
             g.addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
-                    // Incoming gagal: pemutar utama lanjut seperti biasa (tanpa crossfade).
+                    // Incoming gagal: pemutar utama lanjut seperti biasa
                     if (incoming === g) abortCross()
                 }
             })
@@ -246,7 +237,7 @@ class PlaybackService : MediaSessionService() {
             g.playWhenReady = true
             cross = Cross.Fade
             crossStart = now
-            // Selesai sedikit sebelum lagu lama habis supaya serah-terima tidak berbenturan dengan pindah lagu alami.
+            // Selesai sedikit sebelum lagu lama habis supaya serah-terima tidak berbenturan dengan pindah lagu alami
             crossMs = minOf(full, maxOf(left - 500L, 800L))
         }
         fun beginHandoff(now: Long) {
@@ -287,7 +278,7 @@ class PlaybackService : MediaSessionService() {
                             if (incoming != null) { releaseIncoming(); cross = Cross.Idle }
                         }
                         if (eligible && left <= full + 8_000L) {
-                            // Disiapkan 8 detik lebih awal supaya sudah siap bunyi saat dibutuhkan.
+                            // Disiapkan 8 detik lebih awal supaya sudah siap bunyi saat dibutuhkan
                             if (incoming == null && prepareIncoming()) cross = Cross.Prewarm
                             val g = incoming
                             if (g != null && left <= full && g.playbackState == Player.STATE_READY) {
@@ -305,7 +296,7 @@ class PlaybackService : MediaSessionService() {
                             val remain = if (dur == C.TIME_UNSET) Long.MAX_VALUE / 4 else dur - player.currentPosition
                             startFade(g, now, full, remain)
                         } else if (now - stateSince > 3_000L) {
-                            // Lagu berikutnya terlalu lama siap: skip biasa saja.
+                            // Lagu berikutnya terlalu lama siap: skip biasa saja
                             abortCross()
                             player.seekToNextMediaItem()
                         }
@@ -316,11 +307,11 @@ class PlaybackService : MediaSessionService() {
                             abortCross()
                         } else {
                             val k = ((now - crossStart).toFloat() / crossMs).coerceIn(0f, 1f)
-                            // Kurva daya-sama: volume gabungan dua lagu tetap rata di tengah transisi.
+                            // Kurva daya-sama: volume gabungan dua lagu tetap rata di tengah transisi
                             fadeGain = kotlin.math.cos(k * half)
                             player.volume = normBase * fadeGain
                             g.volume = nextBase * kotlin.math.sin(k * half)
-                            // Pemutar utama sudah pindah sendiri (lagu lama habis lebih dulu): langsung serah-terima.
+                            // Pemutar utama sudah pindah sendiri: langsung serah-terima
                             if (k >= 1f || player.currentMediaItemIndex == nextIndex) beginHandoff(now)
                         }
                     }
@@ -347,7 +338,7 @@ class PlaybackService : MediaSessionService() {
                                 lastLatency = (now - seekAt).coerceIn(60L, 1_500L)
                                 val drift = player.currentPosition - g.currentPosition
                                 if (kotlin.math.abs(drift) > 100L && handoffTries < 4) {
-                                    // Posisi belum sama: seek lagi dengan perkiraan lama seek yang sudah terukur.
+                                    // Posisi belum sama: seek lagi dengan perkiraan lama seek yang sudah terukur
                                     handoffTries++
                                     selfSeek = true
                                     seekAt = now
@@ -393,7 +384,7 @@ class PlaybackService : MediaSessionService() {
             }
         }
 
-        // Ekualiser dipasang ke audio session pemutar ini.
+        // Ekualiser dipasang ke audio session pemutar ini
         container.equalizer.attach(player.audioSessionId)
 
         stallCheck = object : Runnable {
@@ -405,19 +396,18 @@ class PlaybackService : MediaSessionService() {
                 if (player.playbackState != Player.STATE_BUFFERING || !player.playWhenReady) return
                 val id = player.currentMediaItem?.mediaId
                 if (id != null && isOffline() && !isPlayableOffline(id, downloadedIds(container.downloads))) {
-                    // Lagu streaming sudah berhenti sendiri karena offline: baru sekarang pindah ke unduhan.
+                    // Lagu streaming sudah berhenti sendiri karena offline
                     switchToDownloadedAfterCurrent(player, container.downloads, includeCurrent = true)
                     if (nextPlayableOffline(player, container.downloads)) {
                         player.seekToNextMediaItem()
                         player.prepare()
                         player.play()
                     } else {
-                        // Tidak ada lagu unduhan lain: jangan loncat ke lagu streaming berikutnya (macet lagi lalu
-                        // ganti lagi terus). Jeda saja; lanjut lewat tombol putar setelah online.
+                        // Tidak ada lagu unduhan lain
                         player.pause()
                     }
                 } else {
-                    // Masih macet tapi jaringan ada / lagunya unduhan: cek lagi nanti, mungkin jaringan putus belakangan.
+                    // Masih macet tapi jaringan ada / lagunya unduhan
                     mainHandler.postDelayed(this, STALL_RECHECK_MS)
                 }
             }
@@ -426,17 +416,16 @@ class PlaybackService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 PlaybackFailure.current.value = null
-                // Pindah lagu oleh service sendiri (serah-terima crossfade) diabaikan. Pindah lain (skip, seek antrean)
-                // membatalkan crossfade; pindah alami saat pudar ditangani oleh tick (langsung serah-terima).
+                // Pindah lagu oleh service sendiri diabaikan
                 if (!selfSeek) {
                     if (cross == Cross.Fade && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                         // tick yang menangani
                     } else if (cross != Cross.Idle) abortCross()
                 }
-                // Streak: waktu dengar lagu dihitung dari nol untuk lagu baru / putar ulang.
+                // Streak: waktu dengar lagu dihitung dari nol untuk lagu baru / putar ulang
                 container.streak.onSongChanged()
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && !selfEdit) {
-                    // Pengguna memulai antrean lain: sisa antrean lama tidak perlu dilanjutkan.
+                    // Pengguna memulai antrean lain
                     pendingResume = emptyList()
                     fallbackIds = emptySet()
                 }
@@ -445,7 +434,7 @@ class PlaybackService : MediaSessionService() {
                 val song = mediaItem.toSongItem()
                 val private = container.playbackPrefs.privateMode.value
                 if (!private) scope.launch { container.songs.markPlayed(song) }
-                // Antrean cerdas: sudah di lagu terakhir -> tambah lagu serupa sekarang, jadi tidak ada jeda saat antrean habis.
+                // Antrean cerdas: sudah di lagu terakhir -> tambah lagu serupa sekarang
                 if (player.repeatMode == Player.REPEAT_MODE_OFF && !player.shuffleModeEnabled && !player.hasNextMediaItem()) {
                     autoplayRadio(player, container, early = true)
                 }
@@ -455,19 +444,19 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                // Lagu sudah berjalan normal: jatah retry diisi ulang untuk gangguan berikutnya.
+                // Lagu sudah berjalan normal
                 if (playbackState == Player.STATE_READY) {
                     retryCount = 0
                     PlaybackFailure.current.value = null
-                    // Kekerasan lagu baru diketahui setelah stream-nya diambil; sekarang sudah pasti ada.
+                    // Kekerasan lagu baru diketahui setelah stream-nya diambil
                     applyNormalization()
                 }
-                // Lagu streaming macet (buffer habis): beri jeda dulu, jangan langsung ganti ke unduhan.
+                // Lagu streaming macet: beri jeda dulu, jangan langsung ganti ke unduhan
                 mainHandler.removeCallbacks(stallCheck)
                 if (playbackState == Player.STATE_BUFFERING) mainHandler.postDelayed(stallCheck, STALL_GRACE_MS)
                 if (playbackState == Player.STATE_ENDED && !sleepStopped) {
                     if (!loopDownloadedQueueIfOffline(player, container.downloads)) {
-                        // Offline: ke lagu unduhan kalau ada. Online: autoplay (radio).
+                        // Offline: ke lagu unduhan kalau ada
                         if (isOffline()) switchToDownloadedAfterCurrent(player, container.downloads)
                         else autoplayRadio(player, container)
                     }
@@ -480,7 +469,7 @@ class PlaybackService : MediaSessionService() {
                 } else if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM &&
                     container.sleepTimer.state.value.untilTrackEnd
                 ) {
-                    // Timer tidur "Akhir lagu": lagu selesai dan pemutar sudah dijeda; timer selesai.
+                    // Timer tidur "Akhir lagu": lagu selesai dan pemutar sudah dijeda
                     sleepStopped = true
                     container.sleepTimer.cancel()
                 }
@@ -493,7 +482,7 @@ class PlaybackService : MediaSessionService() {
             private fun handlePlayerError(player: Player, error: PlaybackException) {
                 val id = player.currentMediaItem?.mediaId ?: return
                 if (isOffline() && !isPlayableOffline(id, downloadedIds(container.downloads))) {
-                    // Lagu streaming terputus karena offline: percuma di-retry, pindah ke lagu unduhan.
+                    // Lagu streaming terputus karena offline
                     switchToDownloadedAfterCurrent(player, container.downloads, includeCurrent = true)
                     if (nextPlayableOffline(player, container.downloads)) {
                         retryCount = 0
@@ -501,7 +490,7 @@ class PlaybackService : MediaSessionService() {
                         player.prepare()
                         player.play()
                     } else {
-                        // Tidak ada lagu unduhan lain: jangan loncat antar lagu streaming, jeda saja.
+                        // Tidak ada lagu unduhan lain
                         player.pause()
                     }
                     return
@@ -511,7 +500,7 @@ class PlaybackService : MediaSessionService() {
                     retryCount = 0
                 }
                 if (retryCount++ < 3) {
-                    // Retry yang sebenarnya sudah dilakukan di ChunkedYoutubeDataSource; ini jaring kedua.
+                    // Retry yang sebenarnya sudah dilakukan di ChunkedYoutubeDataSource
                     container.streamResolver.invalidate(id)
                     runCatching { caches.playbackCache.removeResource("tunes://$id") }
                     player.prepare()
@@ -519,7 +508,7 @@ class PlaybackService : MediaSessionService() {
                 }
                 app.tunes.data.ErrorReporter.report(this@PlaybackService, "playback", error.errorCodeName)
                 if ((application as app.tunes.OlyunoApp).appVisible.value) {
-                    // Aplikasi sedang dilihat: jeda dan biarkan pengguna memilih.
+                    // Aplikasi sedang dilihat: jeda dan biarkan pengguna memilih
                     player.pause()
                     PlaybackFailure.current.value = PlaybackFailure(
                         retry = {
@@ -538,7 +527,7 @@ class PlaybackService : MediaSessionService() {
                         }),
                     )
                 } else if (player.hasNextMediaItem()) {
-                    // Lagu ini benar-benar tidak bisa diputar: lanjut ke berikutnya, jangan berhenti.
+                    // Lagu ini benar-benar tidak bisa diputar
                     retryCount = 0
                     player.seekToNextMediaItem()
                     player.prepare()
@@ -552,13 +541,11 @@ class PlaybackService : MediaSessionService() {
             0,
             Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                // Ketuk notifikasi -> langsung buka layar "Sedang diputar".
+                // Ketuk notifikasi -> langsung buka layar "Sedang diputar"
                 .putExtra(MainActivity.EXTRA_OPEN_PLAYER, true),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        // Skip manual (tombol next dari notifikasi/layar pemutar): kalau "Crossfade saat skip" nyala, lagu berikutnya
-        // disiapkan dulu di pemutar kedua sementara lagu sekarang tetap bunyi; begitu siap, keduanya dipudarkan silang.
-        // true = skip diambil alih (jangan seek biasa). Panggilan internal service memakai [player] langsung.
+        // Skip manual: kalau "Crossfade saat skip" nyala, lagu berikutnya disiapkan dulu di pemutar kedua sementara lagu sekarang tetap bunyi
         val skipFade = {
             val prefs = container.playbackPrefs
             if (prefs.crossfade.value && prefs.crossfadeSkip.value && (cross == Cross.Idle || cross == Cross.Prewarm) &&
@@ -586,7 +573,7 @@ class PlaybackService : MediaSessionService() {
         }
         session = MediaSession.Builder(this, sessionPlayer).setSessionActivity(openApp).build()
 
-        // Widget layar utama: ikuti lagu dan status putar pemutar.
+        // Widget layar utama: ikuti lagu dan status putar pemutar
         val widgetSync = {
             val m = player.currentMediaItem?.mediaMetadata
             OlyunoWidget.publish(
@@ -598,7 +585,7 @@ class PlaybackService : MediaSessionService() {
                 m?.artworkUri?.toString(),
             )
         }
-        // Hati di widget: ikuti status suka lagu yang sedang diputar (berubah juga kalau disukai dari layar pemutar).
+        // Hati di widget: ikuti status suka lagu yang sedang diputar
         val widgetSongId = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
         mainScope.launch {
             @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -617,7 +604,7 @@ class PlaybackService : MediaSessionService() {
         registerOnlineWatcher(player)
         setupResumeLast(player, container)
 
-        // Gangguan / perbaikan dari admin: hentikan pemutaran dan tolak semua perintah putar (island, notifikasi, widget, headset).
+        // Gangguan / perbaikan dari admin
         mainScope.launch { app.tunes.data.ServiceBlock.watch(this@PlaybackService) }
         mainScope.launch {
             app.tunes.data.ServiceBlock.blocked.collect { if (it) { player.pause(); incoming?.pause() } }
@@ -631,7 +618,7 @@ class PlaybackService : MediaSessionService() {
             .combine(app.tunes.data.ServiceBlock.blocked) { e, b -> e && !b }
             .stateIn(mainScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
 
-        // Dynamic Island: kartu lagu melayang; nyala/mati mengikuti pengaturan, muncul hanya saat Olyuno tidak dibuka.
+        // Dynamic Island: kartu lagu melayang
         island = IslandOverlay(
             this, player, mainScope, islandEnabled, (application as OlyunoApp).appVisible,
             container.islandPrefs.style,
@@ -655,7 +642,7 @@ class PlaybackService : MediaSessionService() {
             loadLyrics = { item -> container.lyrics.load(item.toSongItem(), container.lyricsSource.source.value) },
             lyricsOffsetMs = { id -> container.lyricsOffsets.all.value[id] ?: 0 },
             isLikedFlow = { id -> container.songs.isLiked(id) },
-            // Sama dengan tombol love di mini player (MainViewModel.toggleLike) dan widget: balik status suka lalu sinkron ke akun.
+            // Sama dengan tombol love di mini player dan widget
             toggleLike = { item ->
                 val song = item.toSongItem()
                 mainScope.launch(Dispatchers.IO) {
@@ -676,29 +663,28 @@ class PlaybackService : MediaSessionService() {
         )
             .also { it.start() }
 
-        // Kualitas audio di Data diganti: stream di cache dibuang (kecuali lagu yang sedang diputar) supaya lagu berikutnya
-        // memakai kualitas baru; yang sedang diputar tidak berganti format di tengah lagu.
+        // Kualitas audio di Data diganti
         mainScope.launch {
             container.playbackPrefs.dataQuality.drop(1).collect {
                 container.streamResolver.dropExcept(player.currentMediaItem?.mediaId)
             }
         }
 
-        // Kualitas audio di Wi-Fi diganti: perlakuan sama.
+        // Kualitas audio di Wi-Fi diganti: perlakuan sama
         mainScope.launch {
             container.playbackPrefs.wifiQuality.drop(1).collect {
                 container.streamResolver.dropExcept(player.currentMediaItem?.mediaId)
             }
         }
 
-        // Hemat data dinyalakan/dimatikan: kualitas efektif berubah, stream di cache dibuang seperti di atas.
+        // Hemat data dinyalakan/dimatikan
         mainScope.launch {
             container.playbackPrefs.dataSaver.drop(1).collect {
                 container.streamResolver.dropExcept(player.currentMediaItem?.mediaId)
             }
         }
 
-        // Lewati bagian hening & Normalisasi volume mengikuti pengaturan langsung.
+        // Lewati bagian hening & Normalisasi volume mengikuti pengaturan langsung
         mainScope.launch {
             container.playbackPrefs.skipSilence.collect { player.skipSilenceEnabled = it }
         }
@@ -706,7 +692,7 @@ class PlaybackService : MediaSessionService() {
             container.playbackPrefs.normalize.collect { applyNormalization() }
         }
 
-        // Kecepatan pemutaran + Jaga nada: berlaku langsung dan tetap untuk lagu-lagu berikutnya.
+        // Kecepatan pemutaran + Jaga nada
         mainScope.launch {
             kotlinx.coroutines.flow.combine(
                 container.playbackPrefs.speed,
@@ -716,14 +702,14 @@ class PlaybackService : MediaSessionService() {
             }
         }
 
-        // Timer tidur: "Akhir lagu" = jeda otomatis di akhir lagu; menit = jeda saat waktunya habis.
+        // Timer tidur: "Akhir lagu" = jeda otomatis di akhir lagu
         mainScope.launch {
             container.sleepTimer.state.collectLatest { st ->
                 player.setPauseAtEndOfMediaItems(st.untilTrackEnd)
                 if (st.endAtMs > 0L) {
                     val wait = st.endAtMs - android.os.SystemClock.elapsedRealtime()
                     if (wait > 0L) {
-                        // Pudarkan volume ~8 detik terakhir (kalau diaktifkan dan sedang memutar), lalu jeda.
+                        // Pudarkan volume ~8 detik terakhir, lalu jeda
                         val fadeMs = if (container.playbackPrefs.sleepFade.value) minOf(8_000L, wait) else 0L
                         delay(wait - fadeMs)
                         if (fadeMs > 0L && player.isPlaying) {
@@ -751,9 +737,9 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    // ------------------------------------------------ lanjutkan terakhir diputar
+    // #lanjutkan terakhir diputar
 
-    /** Simpan antrean + posisi supaya bisa dipulihkan saat aplikasi dibuka lagi. Dipanggil di thread utama. */
+    /** Simpan antrean + posisi supaya bisa dipulihkan saat aplikasi dibuka lagi */
     private fun saveResume(player: Player, container: app.tunes.AppContainer, withQueue: Boolean) {
         if (restoring || !container.playbackPrefs.resumeLast.value) return
         val n = player.mediaItemCount
@@ -771,7 +757,7 @@ class PlaybackService : MediaSessionService() {
     private fun setupResumeLast(player: Player, container: app.tunes.AppContainer) {
         val prefs = container.playbackPrefs
 
-        // Pulihkan antrean terakhir dalam keadaan jeda (tidak langsung bunyi, tidak mengambil stream dulu).
+        // Pulihkan antrean terakhir dalam keadaan jeda
         if (prefs.resumeLast.value && player.mediaItemCount == 0) {
             prefs.loadResume()?.let { st ->
                 restoring = true
@@ -779,7 +765,7 @@ class PlaybackService : MediaSessionService() {
                 try {
                     var pos = st.positionMs
                     val durSec = st.queue[st.index].durationSec
-                    // Posisi sudah di ujung lagu: mulai dari awal saja.
+                    // Posisi sudah di ujung lagu: mulai dari awal saja
                     if (durSec > 0 && pos >= durSec * 1000L - 1_000L) pos = 0L
                     player.setMediaItems(st.queue.map { it.toMediaItem() }, st.index, pos)
                     player.shuffleModeEnabled = st.shuffle
@@ -806,13 +792,13 @@ class PlaybackService : MediaSessionService() {
                         Player.EVENT_REPEAT_MODE_CHANGED,
                     )
                 ) {
-                    // Antrean sangat panjang hanya disimpan sebagian (sekitar lagu aktif): perbarui jendelanya.
+                    // Antrean sangat panjang hanya disimpan sebagian: perbarui jendelanya
                     saveResume(p, container, withQueue = p.mediaItemCount > 300 && events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION))
                 }
             }
         })
 
-        // Posisi lagu disimpan berkala selama memutar.
+        // Posisi lagu disimpan berkala selama memutar
         resumeTick = object : Runnable {
             override fun run() {
                 if (player.isPlaying) saveResume(player, container, false)
@@ -821,18 +807,18 @@ class PlaybackService : MediaSessionService() {
         }
         mainHandler.postDelayed(resumeTick, RESUME_SAVE_MS)
 
-        // Streak: tiap detik catat waktu putar nyata; toast muncul sekali sehari saat hari ini terhitung.
+        // Streak: tiap detik catat waktu putar nyata
         val streakTick = object : Runnable {
             override fun run() {
                 val dur = player.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET && it > 0 } ?: 0L
-                // Mode privat: waktu dengar tidak dihitung untuk streak.
+                // Mode privat: waktu dengar tidak dihitung untuk streak
                 val event = if (container.playbackPrefs.privateMode.value) null
                 else runCatching { container.streak.onTick(player.isPlaying, dur) }.getOrNull()
                 if (event != null) {
                     showStreakToast(event)
                     runCatching { container.badges.onStreakChanged() }
                 }
-                // Lencana: ikut aturan streak (mode privat dan jam mencurigakan tidak dihitung).
+                // Lencana: ikut aturan streak
                 if (!container.playbackPrefs.privateMode.value && !container.streak.state.value.clockSuspicious) {
                     runCatching { container.badges.onTick(player.isPlaying, dur, player.currentMediaItem?.mediaId) }
                 }
@@ -841,8 +827,7 @@ class PlaybackService : MediaSessionService() {
         }
         mainHandler.postDelayed(streakTick, 1_000L)
 
-        // Lanjut saat headset tersambung: hanya kalau musik terhenti otomatis karena headset terputus (bukan dijeda
-        // pengguna) dan belum lewat 10 menit. Ditandai dari alasan jeda "audio becoming noisy".
+        // Lanjut saat headset tersambung
         var autoPausedAt = 0L
         player.addListener(object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -856,13 +841,13 @@ class PlaybackService : MediaSessionService() {
         val audioManager = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
         val callback = object : android.media.AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out android.media.AudioDeviceInfo>) {
-                // Dipanggil juga sekali saat didaftarkan (untuk perangkat yang sudah ada): autoPausedAt masih 0, jadi diabaikan.
+                // Dipanggil juga sekali saat didaftarkan
                 if (autoPausedAt == 0L || !prefs.resumeOnHeadset.value) return
                 if (addedDevices.none { it.isSink && isHeadsetType(it.type) }) return
                 val fresh = android.os.SystemClock.elapsedRealtime() - autoPausedAt <= HEADSET_RESUME_WINDOW_MS
                 autoPausedAt = 0L
                 if (!fresh || player.playWhenReady || player.mediaItemCount == 0) return
-                // Beri jeda singkat supaya jalur audio ke headset siap sebelum mulai bunyi.
+                // Beri jeda singkat supaya jalur audio ke headset siap sebelum mulai bunyi
                 mainHandler.postDelayed({
                     if (!player.playWhenReady && player.mediaItemCount > 0) player.play()
                 }, 800L)
@@ -871,28 +856,23 @@ class PlaybackService : MediaSessionService() {
         audioManager.registerAudioDeviceCallback(callback, mainHandler)
         deviceCallback = callback
 
-        // Dimatikan: hapus simpanan. Dinyalakan lagi: simpan antrean yang sedang ada.
+        // Dimatikan: hapus simpanan
         mainScope.launch {
             prefs.resumeLast.drop(1).collect { on -> if (on) saveResume(player, container, true) }
         }
     }
 
-    /**
-     * Antrean selesai dan perangkat offline: lagu di antrean yang sudah diunduh (playlist/album unduhan,
-     * atau daftar lagu unduhan) diputar ulang dari titik acak (urutan tetap melingkar, jadi semua lagu
-     * terputar satu putaran penuh) alih-alih berhenti. Mengembalikan true kalau berhasil memutar ulang.
-     * Kalau online, perilaku lama dipertahankan (berhenti di akhir antrean).
-     */
+    /** Antrean selesai dan perangkat offline */
     private fun loopDownloadedQueueIfOffline(player: Player, downloads: SongDownloads): Boolean {
         val n = player.mediaItemCount
         if (n == 0 || !isOffline()) return false
         val done = downloadedIds(downloads)
-        // Lagu streaming yang tersisa di antrean tidak bisa diputar offline: hanya yang sudah diunduh diulang.
+        // Lagu streaming yang tersisa di antrean tidak bisa diputar offline
         val items = List(n) { player.getMediaItemAt(it) }.filter { isPlayableOffline(it.mediaId, done) }
         if (items.isEmpty()) return false
         val lastId = player.currentMediaItem?.mediaId
         val m = items.size
-        // Jangan mulai dari lagu yang barusan selesai (kecuali cuma ada satu lagu).
+        // Jangan mulai dari lagu yang barusan selesai
         val start = if (m > 1) (0 until m).filter { items[it].mediaId != lastId }.ifEmpty { listOf(0) }.random() else 0
         val rotated = items.drop(start) + items.take(start)
         selfEdit = true
@@ -906,14 +886,10 @@ class PlaybackService : MediaSessionService() {
         return true
     }
 
-    /**
-     * Putar otomatis: antrean streaming habis dan online -> ambil radio dari lagu terakhir lalu lanjut diputar
-     * (seperti Autoplay Spotify). Tidak berlaku untuk antrean yang semuanya sudah diunduh, dan bisa dimatikan
-     * di Pengaturan. Kalau gagal / tidak ada hasil, berhenti seperti biasa.
-     */
+    /** Putar otomatis: antrean streaming habis dan online -> ambil radio dari lagu terakhir lalu lanjut diputar */
     private fun autoplayRadio(player: Player, container: app.tunes.AppContainer, early: Boolean = false) {
         if (early && topUpBusy) return
-        // Hemat data: tidak mengambil lagu serupa (radio) saat antrean habis.
+        // Hemat data: tidak mengambil lagu serupa saat antrean habis
         if (!container.playbackPrefs.autoplay.value || container.playbackPrefs.dataSaver.value || isOffline()) return
         val n = player.mediaItemCount
         if (n == 0) return
@@ -936,13 +912,13 @@ class PlaybackService : MediaSessionService() {
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 topUpBusy = false
                 if (early) {
-                    // Lagu terakhir masih berjalan: cukup tambahkan ke ujung antrean tanpa mengganggu pemutaran.
+                    // Lagu terakhir masih berjalan
                     if (player.playbackState != Player.STATE_ENDED && player.mediaItemCount == n) {
                         player.addMediaItems(radio.map { it.toMediaItem() })
                     }
                     return@withContext
                 }
-                // Pengguna belum mengubah antrean / memulai lagu lain selama radio dimuat.
+                // Pengguna belum mengubah antrean / memulai lagu lain selama radio dimuat
                 if (player.playbackState == Player.STATE_ENDED && player.mediaItemCount == n) {
                     player.addMediaItems(radio.map { it.toMediaItem() })
                     player.seekTo(n, 0L)
@@ -954,12 +930,12 @@ class PlaybackService : MediaSessionService() {
     }
 
     private companion object {
-        /** Lama menunggu lagu streaming yang macet sebelum dianggap berhenti dan diganti ke unduhan. */
+        /** Lama menunggu lagu streaming yang macet sebelum dianggap berhenti dan diganti ke unduhan */
         const val STALL_GRACE_MS = 10_000L
         const val STALL_RECHECK_MS = 5_000L
         const val RESUME_SAVE_MS = 5_000L
 
-        /** Setelah headset terputus, musik hanya lanjut otomatis kalau headset tersambung lagi dalam waktu ini. */
+        /** Setelah headset terputus, musik hanya lanjut otomatis kalau headset tersambung lagi dalam waktu ini */
         const val HEADSET_RESUME_WINDOW_MS = 10 * 60_000L
     }
 
@@ -969,7 +945,7 @@ class PlaybackService : MediaSessionService() {
     private fun isPlayableOffline(id: String, done: Set<String>): Boolean =
         id.startsWith(app.tunes.innertube.LOCAL_ID_PREFIX) || id in done
 
-    /** Lagu berikutnya di antrean bisa diputar tanpa internet (unduhan / lagu perangkat)? */
+    /** Lagu berikutnya di antrean bisa diputar tanpa internet? */
     private fun nextPlayableOffline(player: Player, downloads: SongDownloads): Boolean {
         if (!player.hasNextMediaItem()) return false
         val i = player.nextMediaItemIndex
@@ -977,14 +953,7 @@ class PlaybackService : MediaSessionService() {
         return isPlayableOffline(player.getMediaItemAt(i).mediaId, downloadedIds(downloads))
     }
 
-    /**
-     * Dipanggil hanya setelah lagu streaming benar-benar berhenti sendiri karena offline (macet melewati
-     * jeda, error, atau antrean habis), bukan saat jaringan baru putus. Lagu streaming berikutnya di antrean
-     * dibuang, lalu lanjut ke lagu yang sudah diunduh (urutan acak). Belum ada unduhan: tidak mengubah apa pun.
-     *
-     * Bagian yang dibuang (dan lagu yang terputus kalau [includeCurrent]) diingat di [pendingResume] supaya
-     * bisa dilanjutkan lagi oleh [resumeOriginalQueue] saat online kembali.
-     */
+    /** Dipanggil hanya setelah lagu streaming benar-benar berhenti sendiri karena offline */
     private fun switchToDownloadedAfterCurrent(player: Player, downloads: SongDownloads, includeCurrent: Boolean = false) {
         val n = player.mediaItemCount
         if (n == 0 || !isOffline()) return
@@ -1012,9 +981,9 @@ class PlaybackService : MediaSessionService() {
             val known = pendingResume.map { it.mediaId }.toSet()
             pendingResume = pendingResume + lost.filter { it.mediaId !in known }
 
-            // Masih ada lagu unduhan berikutnya di antrean: biarkan.
+            // Masih ada lagu unduhan berikutnya di antrean: biarkan
             if (player.mediaItemCount > cur + 1) return
-            // Lagu sekarang sudah unduhan dan antrean habis: putar ulang acak ditangani saat antrean selesai.
+            // Lagu sekarang sudah unduhan dan antrean habis
             if (curId != null && isPlayableOffline(curId, done) && !wasEnded) return
             val inQueue = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }.toSet()
             val next = entries.map { it.song }
@@ -1035,11 +1004,7 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    /**
-     * Online lagi: lagu unduhan yang sedang diputar dibiarkan selesai, lalu lanjut ke bagian antrean streaming
-     * yang tadi terputus (lagu yang berhenti, lalu sisa playlist / album / antrean). Lagu unduhan pengganti
-     * yang belum diputar dibuang supaya tidak menyela.
-     */
+    /** Online lagi: lagu unduhan yang sedang diputar dibiarkan selesai */
     private fun resumeOriginalQueue(player: Player) {
         if (pendingResume.isEmpty() || isOffline()) return
         val n = player.mediaItemCount
@@ -1073,7 +1038,7 @@ class PlaybackService : MediaSessionService() {
         val cm = getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         val cb = object : android.net.ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: android.net.Network) {
-                // Jeda singkat supaya koneksi sempat stabil sebelum antrean lama disambung.
+                // Jeda singkat supaya koneksi sempat stabil sebelum antrean lama disambung
                 mainHandler.postDelayed({ resumeOriginalQueue(player) }, 1_500)
             }
         }
@@ -1100,9 +1065,9 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
-    /** Aplikasi digeser dari recent apps: hentikan musik dan hilangkan notifikasinya. */
+    /** Aplikasi digeser dari recent apps */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Simpan dulu sebelum antrean dikosongkan, supaya bisa dilanjutkan saat aplikasi dibuka lagi.
+        // Simpan dulu sebelum antrean dikosongkan
         session?.player?.let { saveResume(it, (application as OlyunoApp).container, true) }
         session?.player?.run {
             stop()
@@ -1123,7 +1088,7 @@ class PlaybackService : MediaSessionService() {
             (type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET || type == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER)
     }
 
-    /** Toast streak, gaya sama dengan toast \"Kamu kembali online.\" (toast sistem, singkat, satu kalimat). */
+    /** Toast streak, gaya sama dengan toast \"Kamu kembali online.\" */
     private fun showStreakToast(event: app.tunes.data.StreakEvent) {
         val text = when (event) {
             is app.tunes.data.StreakEvent.Started -> t("Streak dimulai.")

@@ -1,3 +1,4 @@
+// #YouTube Music
 package app.tunes.innertube
 
 import kotlinx.coroutines.CancellationException
@@ -11,17 +12,14 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
-/**
- * Fitur "jelajah" di atas [InnerTube]: pencarian berkelompok, Pilihan cepat, Genre, dan isi
- * artis / album / playlist. Seperti sisanya, parsing dilakukan dengan menelusuri pohon JSON.
- */
+/** Fitur "jelajah" di atas [InnerTube] */
 
 private const val GENRE_PAGE = "FEmusic_moods_and_genres"
 private const val GENRE_CATEGORY_PAGE = "FEmusic_moods_and_genres_category"
 private const val MAX_GENRE_PLAYLISTS = 3
 private const val MAX_COLLECTION_SONGS = 100
 
-// ------------------------------------------------------------ helpers
+// #helpers
 
 private fun List<JsonObject>.joined() = joinToString("") { it["text"].text.orEmpty() }
 
@@ -70,12 +68,12 @@ internal suspend fun InnerTube.browse(
         if (params != null) put("params", params)
     }
 
-// ------------------------------------------------------------- search
+// #search
 
-/** Filter "Songs" milik pencarian YouTube Music: hanya rekaman lagu resmi, tanpa video kompilasi / unggahan pengguna. */
+/** Filter "Songs" milik pencarian YouTube Music */
 private const val SONGS_FILTER_PARAMS = "EgWKAQIIAWoMEA4QChADEAQQCRAF"
 
-/** Batas durasi lagu untuk daftar rekomendasi: video yang lebih panjang hampir pasti kompilasi / mix. */
+/** Batas durasi lagu untuk daftar rekomendasi */
 private const val MAX_SONG_SECONDS = 12 * 60
 
 private val COMPILATION_TITLE = Regex(
@@ -84,14 +82,14 @@ private val COMPILATION_TITLE = Regex(
     RegexOption.IGNORE_CASE,
 )
 
-/** Kolom artis berisi tanggal unggah ("Aug 20, 2024" / "20 Agu 2024"): tanda baris itu video, bukan lagu. */
+/** Kolom artis berisi tanggal unggah: tanda baris itu video, bukan lagu */
 private val DATE_ARTIST = Regex("^\\p{L}{3,9}\\.? \\d{1,2}, \\d{4}$|^\\d{1,2} \\p{L}{3,9}\\.? \\d{4}$")
 
-/** true kalau [this] kemungkinan besar video kompilasi / mix, bukan satu lagu. */
+/** true kalau [this] kemungkinan besar video kompilasi / mix */
 internal fun SongItem.looksLikeCompilation(): Boolean =
     durationSec > MAX_SONG_SECONDS || DATE_ARTIST.matches(artist.trim()) || COMPILATION_TITLE.containsMatchIn(title)
 
-/** Buang video kompilasi dari daftar rekomendasi (Beranda, Genre, Mood). Bukan untuk halaman Cari / artis / playlist. */
+/** Buang video kompilasi dari daftar rekomendasi */
 internal fun List<SongItem>.musicOnly(): List<SongItem> = filterNot { it.looksLikeCompilation() }
 
 private fun InnerTube.parseHit(item: JsonObject): SearchHit? {
@@ -119,10 +117,10 @@ private fun InnerTube.cardHit(card: JsonObject): SearchHit? {
         ?.let { SearchHit.Entity(it) }
 }
 
-/** Jumlah saran pencarian yang ditampilkan saat pengguna mengetik. */
+/** Jumlah saran pencarian yang ditampilkan saat pengguna mengetik */
 const val SEARCH_SUGGESTION_COUNT = 5
 
-/** Saran pencarian YouTube Music untuk [query] (maksimal [SEARCH_SUGGESTION_COUNT]), urutan dari server. */
+/** Saran pencarian YouTube Music untuk [query], urutan dari server */
 suspend fun InnerTube.searchSuggestions(query: String): List<String> {
     val root = post(Clients.WEB_REMIX, "music/get_search_suggestions") { put("input", query) }
     return root.findAll("searchSuggestionRenderer")
@@ -135,7 +133,7 @@ suspend fun InnerTube.searchSuggestions(query: String): List<String> {
         .take(SEARCH_SUGGESTION_COUNT)
 }
 
-/** Hasil filter "Lagu" (rilisan studio) untuk [query]; kosong kalau gagal atau lebih dari 4 detik. Tidak jatuh ke pencarian biasa. */
+/** Hasil filter "Lagu" untuk [query] */
 private suspend fun InnerTube.studioSongs(query: String): List<SongItem> =
     try {
         kotlinx.coroutines.withTimeoutOrNull(4_000L) {
@@ -153,7 +151,7 @@ private suspend fun InnerTube.studioSongs(query: String): List<SongItem> =
         emptyList()
     }
 
-/** Cari lalu kelompokkan: Teratas, Lainnya (lagu), Artis, Playlist, Album. */
+/** Cari lalu kelompokkan: Teratas, Lainnya, Artis, Playlist, Album */
 suspend fun InnerTube.searchAll(query: String): SearchResults {
     val root = post(Clients.WEB_REMIX, "search") { put("query", query) }
 
@@ -161,7 +159,7 @@ suspend fun InnerTube.searchAll(query: String): SearchResults {
         if (hit != null) putIfAbsent(hit.key, hit)
     }
 
-    // Teratas: kartu "top result" + lagu-lagu di dalam kartunya.
+    // Teratas: kartu "top result" + lagu-lagu di dalam kartunya
     val top = LinkedHashMap<String, SearchHit>()
     root.findAll("musicCardShelfRenderer").firstOrNull()?.let { card ->
         top.add(cardHit(card))
@@ -172,12 +170,9 @@ suspend fun InnerTube.searchAll(query: String): SearchResults {
     root.findAll("musicResponsiveListItemRenderer").forEach { all.add(parseHit(it)) }
 
     var topList: List<SearchHit> = top.values.take(4)
-    // Tanpa kartu: hasil pertama dianggap yang teratas.
+    // Tanpa kartu: hasil pertama dianggap yang teratas
     if (topList.isEmpty()) topList = all.values.take(1)
-    // Lagu yang sama bisa punya beberapa videoId (versi audio / video). Judul + artis yang sama dianggap satu:
-    // yang di Teratas atau yang muncul lebih dulu dipertahankan, sisanya disembunyikan dari "Lainnya".
-    // Tanda versi yang tidak mengubah lagunya, mis. "(Official)", "(Official Video)", "[Lyrics]", "(Audio)",
-    // dibuang saat membandingkan. Versi lain seperti "Live", "Remix", "Slowed", "Indonesia Version" tetap dianggap berbeda.
+    // Lagu yang sama bisa punya beberapa videoId
     val noiseTag = Regex(
         "\\s*[(\\[](?:official|video|audio|lyrics?|lirik|visuali[sz]er|music video|mv|hd|hq|4k|remastered)[^)\\]]*[)\\]]",
         RegexOption.IGNORE_CASE,
@@ -188,11 +183,7 @@ suspend fun InnerTube.searchAll(query: String): SearchResults {
         val title = s.title.replace(noiseTag, "").trim().lowercase()
         return "$title|${cleanArtist(s)}"
     }
-    // Teratas untuk pencarian judul lagu: hanya 1 lagu, yaitu versi aslinya (judul + artis sama dengan hasil
-    // teratas, bukan live / remix / slowed / dll kecuali memang diketik) dengan durasi paling pendek.
-    // Kalau teratasnya artis / album / playlist, daftar Teratas tidak diubah.
-    // Hasil teratas dari YouTube Music sering berupa video klip (durasi lebih panjang, ada intro), bukan rilisan studio,
-    // sehingga lirik tidak sinkron. Ambil juga hasil filter "Lagu" (rilisan studio) dan pilih dari situ lebih dulu.
+    // Teratas untuk pencarian judul lagu
     val studio: List<SongItem> = if (topList.firstOrNull() is SearchHit.Track) studioSongs(query) else emptyList()
     (topList.firstOrNull() as? SearchHit.Track)?.song?.let { head ->
         val q = query.lowercase()
@@ -203,7 +194,7 @@ suspend fun InnerTube.searchAll(query: String): SearchResults {
         ).filter { it !in q }
         val markerRe = markers.takeIf { it.isNotEmpty() }
             ?.let { Regex("\\b(" + it.joinToString("|") + ")(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE) }
-        // "Album Version" / "Single Version" tetap versi asli, jadi tidak dihitung sebagai tanda versi lain.
+        // "Album Version" / "Single Version" tetap versi asli
         val plainVersion = Regex("(album|single) version", RegexOption.IGNORE_CASE)
         fun baseTitle(s: SongItem) = s.title.replace(noiseTag, "").trim().lowercase()
         val pool = (topList.filterIsInstance<SearchHit.Track>() + all.values.filterIsInstance<SearchHit.Track>())
@@ -213,14 +204,14 @@ suspend fun InnerTube.searchAll(query: String): SearchResults {
             baseTitle(it) == baseTitle(head) && cleanArtist(it) == cleanArtist(head) &&
                 (markerRe == null || !markerRe.containsMatchIn(it.title.replace(plainVersion, ""))) &&
                 it.durationSec >= 60
-        // Rilisan studio dulu (urutan dari YouTube Music); kalau tidak ada, aturan lama: durasi paling pendek.
+        // Rilisan studio dulu; kalau tidak ada, aturan lama
         val best = studio.firstOrNull { sameSong(it) } ?: pool.filter { sameSong(it) }.minByOrNull { it.durationSec }
         topList = listOf(SearchHit.Track(best ?: head))
     }
     val used = topList.map { it.key }.toSet()
     val seenSongs = HashSet<String>()
     topList.filterIsInstance<SearchHit.Track>().forEach { seenSongs.add(songSig(it.song)) }
-    // Lagu rilisan studio (hasil filter "Lagu") ditaruh di depan daftar Lagu, lalu sisanya seperti semula.
+    // Lagu rilisan studio ditaruh di depan daftar Lagu
     val ordered = LinkedHashMap<String, SearchHit>()
     studio.forEach { ordered.putIfAbsent("s_${it.videoId}", SearchHit.Track(it)) }
     all.forEach { (k, v) -> ordered.putIfAbsent(k, v) }
@@ -238,7 +229,7 @@ suspend fun InnerTube.searchAll(query: String): SearchResults {
     )
 }
 
-// --------------------------------------------------------- lagu dari JSON
+// #lagu dari JSON
 
 private fun InnerTube.listItemSong(
     item: JsonObject,
@@ -253,7 +244,7 @@ private fun InnerTube.listItemSong(
     var song = buildSong(id, title, sub, thumbs) ?: return null
 
     if (strictArtist) {
-        // Halaman album: kolom ke-2 sering berisi jumlah putar, jadi hanya terima run bertipe artis.
+        // Halaman album: kolom ke-2 sering berisi jumlah putar
         val artists = sub.filter { r ->
             val type = r.path(
                 "navigationEndpoint", "browseEndpoint", "browseEndpointContextSupportedConfigs",
@@ -275,7 +266,7 @@ private fun InnerTube.listItemSong(
     return song
 }
 
-/** Kartu dua baris (dipakai di halaman genre / beranda) yang menunjuk ke satu lagu. */
+/** Kartu dua baris yang menunjuk ke satu lagu */
 private fun InnerTube.twoRowSong(item: JsonObject): SongItem? {
     val id = item.path("navigationEndpoint", "watchEndpoint", "videoId").text ?: return null
     val title = item.path("title", "runs").objects().joined()
@@ -291,12 +282,12 @@ internal fun InnerTube.collectSongs(
     fallbackArtist: String = "",
     strictArtist: Boolean = false,
 ): List<SongItem> {
-    // Halaman playlist: pakai isi daftarnya saja, bukan rak "saran lagu" di bawahnya.
+    // Halaman playlist: pakai isi daftarnya saja
     val scopes = root.findAll("musicPlaylistShelfRenderer").ifEmpty { listOf(root) }
     val rows = scopes.flatMap { it.findAll("musicResponsiveListItemRenderer") }
         .mapNotNull { listItemSong(it, fallbackThumb, fallbackArtist, strictArtist) }
     val tiles = if (includeTwoRow) root.findAll("musicTwoRowItemRenderer").mapNotNull { twoRowSong(it) } else emptyList()
-    // Episode podcast (halaman acara podcast) memakai baris multi-kolom, bukan baris lagu biasa.
+    // Episode podcast memakai baris multi-kolom, bukan baris lagu biasa
     val episodes = root.findAll("musicMultiRowListItemRenderer").mapNotNull { episodeSong(it, fallbackThumb, fallbackArtist) }
     return (rows + tiles + episodes).distinctBy { it.videoId }
 }
@@ -309,13 +300,9 @@ private fun InnerTube.episodeSong(item: JsonObject, fallbackThumb: String?, fall
     return SongItem(id, title, fallbackArtist, 0, thumb)
 }
 
-// -------------------------------------------------------- Pilihan cepat
+// #Pilihan cepat
 
-/**
- * Lagu untuk "Pilihan cepat". Bila ada [seedVideoId] (lagu yang sering diputar), pakai radio-nya supaya
- * terasa personal; selain itu ambil rak "Quick picks" di beranda YouTube Music, lalu cadangan terakhir
- * lewat pencarian.
- */
+/** Lagu untuk "Pilihan cepat" */
 suspend fun InnerTube.quickPicks(seedVideoId: String?): List<SongItem> {
     if (seedVideoId != null) {
         try {
@@ -350,14 +337,11 @@ suspend fun InnerTube.quickPicks(seedVideoId: String?): List<SongItem> {
     return searchSongsOnly("popular songs ${app.tunes.data.MusicRegion.name(homeRegions.firstOrNull() ?: gl)}")
 }
 
-// ------------------------------------------------------- Sedang trending
+// #Sedang trending
 
-/**
- * Lagu yang sedang trending: rak tangga lagu (Trending / Top songs) di halaman "Charts" YouTube Music;
- * bila tidak ada, cadangan lewat pencarian kata kunci trending.
- */
+/** Lagu yang sedang trending */
 suspend fun InnerTube.trendingSongs(): List<SongItem> {
-    // Wilayah selera pengguna (atau negara perangkat) + tangga lagu global, digabung selang-seling.
+    // Wilayah selera pengguna + tangga lagu global, digabung selang-seling
     val regions = (homeRegions.ifEmpty { listOf(gl) }.take(2) + app.tunes.data.MusicRegion.GLOBAL).distinct()
     val lists = coroutineScope {
         regions.map { r ->
@@ -382,7 +366,7 @@ suspend fun InnerTube.trendingSongs(): List<SongItem> {
     return merged.take(MAX_TRENDING)
 }
 
-/** Tangga lagu satu wilayah; bila rak tangga lagu tidak ada, cadangan lewat pencarian kata kunci trending. */
+/** Tangga lagu satu wilayah; bila rak tangga lagu tidak ada, cadangan lewat pencarian kata kunci trending */
 private suspend fun InnerTube.chartSongs(region: String): List<SongItem> {
     try {
         val root = browse("FEmusic_charts", region = region)
@@ -391,7 +375,7 @@ private suspend fun InnerTube.chartSongs(region: String): List<SongItem> {
             "header", "musicCarouselShelfBasicHeaderRenderer", "title", "runs", 0, "text",
         ).text.orEmpty()
 
-        // Tangga lagu dulu ("Top songs"); rak bertema video ("Trending" / "Top music videos") sering berisi kompilasi.
+        // Tangga lagu dulu; rak bertema video sering berisi kompilasi
         val keys = listOf("top song", "lagu teratas", "trending", "tren")
         val candidates = shelves.filterNot { titleOf(it).contains("video", ignoreCase = true) }
         val shelf = keys.firstNotNullOfOrNull { k -> candidates.firstOrNull { titleOf(it).contains(k, ignoreCase = true) } }
@@ -414,21 +398,21 @@ private suspend fun InnerTube.chartSongs(region: String): List<SongItem> {
 
 private const val MAX_TRENDING = 20
 
-// --------------------------------------------------------------- Genre
+// #Genre
 
-/** Cadangan bila daftar genre dari YouTube Music gagal dimuat: dibuka lewat pencarian kata kunci. */
+/** Cadangan bila daftar genre dari YouTube Music gagal dimuat */
 val fallbackGenres: List<CollectionRef> = listOf(
     "Pop", "Rock", "Hip-hop", "Afrobeats", "Indie", "R&B", "Jazz", "K-pop", "Elektronik",
     "Dance", "Reggae", "Metal", "Akustik", "Klasik", "Country", "Latin",
 ).map { CollectionRef(CollectionKind.QUERY, it, query = "$it music") }
 
-/** Daftar genre dari YouTube Music ("Moods & genres"). Kosong bila tidak ditemukan. */
+/** Daftar genre dari YouTube Music ("Moods & genres") */
 suspend fun InnerTube.genres(): List<CollectionRef> {
     val root = browse(GENRE_PAGE)
     val grids = root.findAll("gridRenderer")
     fun titleOf(g: JsonObject) = g.path("header", "gridHeaderRenderer", "title", "runs", 0, "text").text.orEmpty()
 
-    // Halaman ini memuat bagian "Moods & moments" dan "Genres"; kita hanya butuh yang kedua.
+    // Halaman ini memuat bagian "Moods & moments" dan "Genres"
     val chosen = grids.filter { titleOf(it).contains("genre", ignoreCase = true) }.ifEmpty { grids }
     return chosen.flatMap { g ->
         g["items"].objects().mapNotNull { it["musicNavigationButtonRenderer"] as? JsonObject }
@@ -473,7 +457,7 @@ private suspend fun InnerTube.genreSongs(ref: CollectionRef): List<SongItem> {
         }.awaitAll()
     }
 
-    // Selang-seling antar playlist supaya genre terasa beragam, bukan satu playlist habis dulu.
+    // Selang-seling antar playlist supaya genre terasa beragam
     val mixed = ArrayList<SongItem>()
     val longest = fromPlaylists.maxOfOrNull { it.size } ?: 0
     for (i in 0 until longest) fromPlaylists.forEach { l -> l.getOrNull(i)?.let(mixed::add) }
@@ -481,13 +465,9 @@ private suspend fun InnerTube.genreSongs(ref: CollectionRef): List<SongItem> {
     return (direct + mixed).distinctBy { it.videoId }.musicOnly().take(MAX_COLLECTION_SONGS)
 }
 
-// ------------------------------------------------------ Genre cepat (mood)
+// #Genre cepat (mood)
 
-/**
- * Kumpulan genre cepat (chip di bawah sapaan beranda); yang tampil dipilih acak lewat [pickQuickGenres].
- * Tiap genre memakai beberapa kata kunci (dipisah "|") yang condong ke lagu yang sedang trending;
- * hasilnya digabung selang-seling.
- */
+/** Kumpulan genre cepat; yang tampil dipilih acak lewat [pickQuickGenres] */
 val quickGenrePool: List<CollectionRef> = listOf(
     "Feel good" to "feel good songs trending 2026|happy upbeat pop hits|good vibes playlist|id:lagu semangat bahagia trending",
     "Sad" to "sad songs trending 2026|heartbreak sad ballads|crying sad songs playlist|id:lagu galau sedih trending",
@@ -509,13 +489,10 @@ val quickGenrePool: List<CollectionRef> = listOf(
     "Gaming" to "gaming music playlist|gaming electronic music|id:musik gaming semangat",
 ).map { (title, q) -> CollectionRef(CollectionKind.MOOD, title, query = q) }
 
-/** Jumlah chip genre cepat yang tampil sekaligus di Beranda. */
+/** Jumlah chip genre cepat yang tampil sekaligus di Beranda */
 const val QUICK_GENRE_COUNT = 8
 
-/**
- * Pilih [QUICK_GENRE_COUNT] chip dari [quickGenrePool] dengan urutan acak. Kalau [previous] diberikan,
- * hasilnya diusahakan berbeda dari itu (isi atau urutan) supaya muat ulang Beranda terasa berganti.
- */
+/** Pilih [QUICK_GENRE_COUNT] chip dari [quickGenrePool] dengan urutan acak */
 fun pickQuickGenres(previous: List<CollectionRef> = emptyList()): List<CollectionRef> {
     var picked = quickGenrePool.shuffled().take(QUICK_GENRE_COUNT)
     repeat(5) {
@@ -536,17 +513,13 @@ private fun SongItem.isVariant() = VARIANT_WORDS.containsMatchIn(title.lowercase
 
 private fun SongItem.primaryArtist() = artist.lowercase().split(',', '&', '\u2022').first().trim()
 
-/** Kunci lagu yang sama: judul tanpa tanda kurung / tag slowed-reverb, plus artis utama. */
+/** Kunci lagu yang sama: judul tanpa tanda kurung / tag slowed-reverb, plus artis utama */
 private fun SongItem.dedupKey(): String {
     val t = title.lowercase().replace(TITLE_BRACKETS, " ").replace(VARIANT_WORDS, " ").replace(NON_ALNUM, " ").trim()
     return t.ifBlank { title.lowercase() } + "|" + primaryArtist()
 }
 
-/**
- * Susun lagu genre cepat dari beberapa daftar berbobot. Lagu yang muncul di banyak daftar dan urutan atas naik
- * (konsensus antar kata kunci / playlist); versi slowed/reverb/sped up digabung ke aslinya dan diturunkan; tiap artis
- * paling banyak 2 lagu di depan, sisanya di belakang supaya tidak didominasi satu artis.
- */
+/** Susun lagu genre cepat dari beberapa daftar berbobot */
 private fun rankMood(lists: List<Pair<List<SongItem>, Double>>): List<SongItem> {
     val score = LinkedHashMap<String, Double>()
     val best = LinkedHashMap<String, SongItem>()
@@ -573,14 +546,10 @@ private fun rankMood(lists: List<Pair<List<SongItem>, Double>>): List<SongItem> 
     return front + back
 }
 
-/** Batas waktu satu permintaan pencarian mood; yang lambat dilewati supaya halaman tidak menunggu lama. */
+/** Batas waktu satu permintaan pencarian mood */
 private const val MOOD_REQUEST_TIMEOUT_MS = 7_000L
 
-/**
- * Kata kunci mood sesuai bahasa selera pengguna. Wilayah pertama (paling sering didengar) dapat 2 kata kunci,
- * wilayah kedua 1. Indonesia memakai kata kunci berawalan "id:"; wilayah lain: nama bahasa + kata kunci Inggris,
- * mis. "Korean sad songs trending 2026". Mengembalikan pasangan (kata kunci, bobot).
- */
+/** Kata kunci mood sesuai bahasa selera pengguna */
 private fun InnerTube.moodQueries(ref: CollectionRef): List<Pair<String, Double>> {
     val all = (ref.query ?: ref.title).split("|").map { it.trim() }.filter { it.isNotEmpty() }
     val local = all.filter { it.startsWith("id:") }.map { it.removePrefix("id:").trim() }
@@ -601,11 +570,11 @@ private fun InnerTube.moodQueries(ref: CollectionRef): List<Pair<String, Double>
     return out.distinctBy { it.first }
 }
 
-/** Lagu + playlist untuk satu genre cepat: kata kunci sesuai bahasa selera pengguna, lagu berbahasa lain disaring. */
+/** Lagu + playlist untuk satu genre cepat */
 private suspend fun InnerTube.moodData(ref: CollectionRef): CollectionData {
     val queries = moodQueries(ref)
     val allowed = homeRegions.filter { it != app.tunes.data.MusicRegion.GLOBAL }.ifEmpty { listOf(gl) }
-    // Satu pencarian lagu + satu pencarian umum (untuk playlist) per kata kunci, semua paralel dan berbatas waktu.
+    // Satu pencarian lagu + satu pencarian umum per kata kunci, semua paralel dan berbatas waktu
     class Found(val songs: List<SongItem>, val playlists: List<CollectionRef>, val weight: Double)
     val results = coroutineScope {
         queries.map { (q, w) ->
@@ -632,11 +601,10 @@ private suspend fun InnerTube.moodData(ref: CollectionRef): CollectionData {
         for (i in 0 until longest) lists.forEach { l -> l.getOrNull(i)?.let(mixed::add) }
         return mixed
     }
-    // Playlist berbahasa lain (mis. "Bollywood Romantic" untuk pendengar Indonesia) dibuang.
+    // Playlist berbahasa lain dibuang
     val plAll = results.flatMap { it.playlists }.distinctBy { it.key }
         .filterNot { app.tunes.data.MusicRegion.isForeign(it.title, allowed) }
-    // Playlist mood paling atas (utamakan yang dibuat YouTube Music) dibuka untuk diambil lagunya: isinya dipilih
-    // manusia untuk suasana itu, jadi lebih tepat daripada hasil pencarian kata kunci saja.
+    // Playlist mood paling atas dibuka untuk diambil lagunya
     val plRefs = plAll
         .sortedByDescending { it.subtitle?.contains("YouTube Music", ignoreCase = true) == true }
         .take(MOOD_SOURCE_PLAYLISTS)
@@ -658,8 +626,7 @@ private suspend fun InnerTube.moodData(ref: CollectionRef): CollectionData {
     val ranked = rankMood(
         results.map { it.songs to it.weight } + fromPlaylists.map { it to 1.3 },
     )
-    // Lagu yang jelas berbahasa lain dibuang; lagu sesuai selera pengguna naik ke depan. Kalau hasilnya terlalu
-    // sedikit, lagu asing hanya ditaruh paling belakang (bukan dibuang) supaya halaman tidak kosong.
+    // Lagu yang jelas berbahasa lain dibuang
     val (foreign, fine) = ranked.partition { app.tunes.data.MusicRegion.isForeign("${it.title} ${it.artist}", allowed) }
     val (mine, other) = fine.partition { app.tunes.data.MusicRegion.regionOf(it) in allowed }
     val songs = (if (fine.size >= MIN_MOOD_SONGS) mine + other else mine + other + foreign)
@@ -672,7 +639,7 @@ private suspend fun InnerTube.moodData(ref: CollectionRef): CollectionData {
 
 private const val MIN_MOOD_SONGS = 12
 
-/** Pencarian khusus playlist (satu permintaan, tanpa permintaan tambahan seperti [searchAll]). */
+/** Pencarian khusus playlist */
 private suspend fun InnerTube.searchPlaylistsOnly(query: String): List<CollectionRef> {
     val root = post(Clients.WEB_REMIX, "search") { put("query", query) }
     return root.findAll("musicResponsiveListItemRenderer")
@@ -681,7 +648,7 @@ private suspend fun InnerTube.searchPlaylistsOnly(query: String): List<Collectio
         .distinctBy { it.key }
 }
 
-// -------------------------------------------------- Artis / Album / Playlist
+// #Artis / Album / Playlist
 
 private suspend fun InnerTube.collectionData(ref: CollectionRef, headers: Map<String, String> = emptyMap()): CollectionData {
     val id = ref.browseId ?: return CollectionData(emptyList())
@@ -699,7 +666,7 @@ private suspend fun InnerTube.collectionData(ref: CollectionRef, headers: Map<St
     val result = when (ref.kind) {
         CollectionKind.ARTIST -> {
             var songs = collectSongs(root, includeTwoRow = false, fallbackArtist = ref.title)
-            // Rak lagu di halaman artis hanya memuat sebagian; tombol "lainnya" menuju daftar lengkap.
+            // Rak lagu di halaman artis hanya memuat sebagian
             val moreId = root.findAll("musicShelfRenderer").firstNotNullOfOrNull {
                 it.path("bottomEndpoint", "browseEndpoint", "browseId").text
                     ?: it.path("title", "runs", 0, "navigationEndpoint", "browseEndpoint", "browseId").text
@@ -725,21 +692,21 @@ private suspend fun InnerTube.collectionData(ref: CollectionRef, headers: Map<St
 
         else -> collectSongs(
             root, includeTwoRow = false, fallbackThumb = headerThumb,
-            // Acara podcast: nama acara jadi "artis" tiap episode.
+            // Acara podcast: nama acara jadi "artis" tiap episode
             fallbackArtist = if (id.startsWith("MPSPP")) ref.title else "",
         )
     }
     return CollectionData(result, collectionInfo(header, headerThumb))
 }
 
-/** Deskripsi, pemilik (mis. "YouTube Music"), dan gambar besar dari header halaman koleksi. */
+/** Deskripsi, pemilik, dan gambar besar dari header halaman koleksi */
 private fun collectionInfo(header: JsonObject?, headerThumb: String?): CollectionInfo {
     if (header == null) return CollectionInfo(thumbnail = headerThumb?.hiRes(1080))
     val description = header.path("description", "musicDescriptionShelfRenderer", "description", "runs").objects().joined()
         .ifBlank { header.path("description", "runs").objects().joined() }
         .trim().takeIf { it.isNotBlank() }
     val owner = header.path("straplineTextOne", "runs").objects().joined().trim().ifBlank {
-        // Header lama: subtitle "Playlist • YouTube Music • 2024" -> ambil bagian ke-2.
+        // Header lama: subtitle "Playlist • YouTube Music • 2024" -> ambil bagian ke-2
         val parts = header.path("subtitle", "runs").objects()
             .map { it["text"].text.orEmpty().trim() }
             .filter { it.isNotBlank() && it != "•" }
@@ -748,17 +715,15 @@ private fun collectionInfo(header: JsonObject?, headerThumb: String?): Collectio
     return CollectionInfo(description, owner, headerThumb?.hiRes(1080))
 }
 
-/** Muat daftar lagu + info header untuk [ref] (genre, artis, album, playlist, atau kata kunci). */
+/** Muat daftar lagu + info header untuk [ref] */
 suspend fun InnerTube.loadCollection(ref: CollectionRef, cookie: String? = null): CollectionData {
-    // Playlist pribadi (mis. dari tab Akun / "Mix untukmu") hanya bisa dibuka atas nama akun pemiliknya.
-    // Tanpa login, YouTube Music mengembalikan halaman kosong dan dulu jatuh ke hasil pencarian judulnya (isi salah).
+    // Playlist pribadi hanya bisa dibuka atas nama akun pemiliknya
     val headers = if (ref.kind == CollectionKind.PLAYLIST) cookie?.let(::authHeaders).orEmpty() else emptyMap()
     val data = when (ref.kind) {
         CollectionKind.QUERY -> CollectionData(querySongs(ref.query ?: ref.title))
         CollectionKind.GENRE -> CollectionData(genreSongs(ref))
         CollectionKind.MOOD -> moodData(ref)
-        // Artis dari statistik (mis. "Andalanmu") hanya punya nama: cari halaman artis aslinya dulu.
-        // Kalau tidak ketemu yang namanya sama persis, cadangannya lagu-lagu hasil pencarian nama itu.
+        // Artis dari statistik hanya punya nama: cari halaman artis aslinya dulu
         CollectionKind.ARTIST -> if (ref.browseId != null) {
             collectionData(ref)
         } else {
@@ -768,16 +733,15 @@ suspend fun InnerTube.loadCollection(ref: CollectionRef, cookie: String? = null)
         }
         else -> collectionData(ref, headers)
     }
-    // Halaman kosong (mis. genre tanpa lagu langsung): cadangan lewat pencarian judulnya.
-    // Playlist akun yang dibuka dengan login tidak boleh diganti hasil pencarian: kosong ya kosong.
+    // Halaman kosong: cadangan lewat pencarian judulnya
     val noSearchFallback = ref.kind == CollectionKind.QUERY || ref.kind == CollectionKind.MOOD || headers.isNotEmpty()
     val songs = data.songs.ifEmpty { if (noSearchFallback) data.songs else querySongs(ref.title) }
         .take(MAX_COLLECTION_SONGS)
     return data.copy(songs = songs)
 }
 
-/** Cari halaman artis YouTube Music untuk [name]; hanya yang namanya sama persis (tanpa beda huruf besar/kecil). */
-/** Pencarian khusus lagu (filter Songs). Bila server menolak filter / hasilnya kosong, pakai pencarian biasa lalu disaring. */
+/** Cari halaman artis YouTube Music untuk [name] */
+/** Pencarian khusus lagu (filter Songs) */
 private suspend fun InnerTube.searchSongsOnly(query: String): List<SongItem> {
     try {
         val root = post(Clients.WEB_REMIX, "search") {
@@ -806,25 +770,22 @@ private suspend fun InnerTube.resolveArtist(name: String): CollectionRef? {
         .firstOrNull { it.title.trim().equals(q, ignoreCase = true) }
 }
 
-/** Foto profil artis di YouTube Music untuk [name] (hanya yang namanya sama persis), atau null kalau tidak ketemu. */
+/** Foto profil artis di YouTube Music untuk [name], atau null kalau tidak ketemu */
 suspend fun InnerTube.artistRef(name: String): CollectionRef? = resolveArtist(name)
 
 suspend fun InnerTube.artistPhoto(name: String): String? =
     resolveArtist(name)?.thumbnail?.takeIf { it.isNotBlank() }?.hiRes(400)
 
-/** Batas artis mirip per bagian "Mirip dengan", dan batas bawah supaya bagiannya layak tampil. */
+/** Batas artis mirip per bagian "Mirip dengan" */
 private const val MAX_SIMILAR_ARTISTS = 12
 private const val MIN_SIMILAR_ARTISTS = 3
 
-/**
- * Artis yang mirip dengan [name] (rak "Fans might also like" di halaman artis YouTube Music), untuk bagian
- * "Mirip dengan" di Beranda. Null bila halaman artisnya tidak ketemu atau artis miripnya terlalu sedikit.
- */
+/** Artis yang mirip dengan [name], untuk bagian "Mirip dengan" di Beranda */
 suspend fun InnerTube.similarArtists(name: String, fallbackThumb: String? = null): SimilarArtists? {
     val artist = resolveArtist(name) ?: return null
     val id = artist.browseId ?: return null
     val root = browse(id)
-    // Rak album / single / playlist juga berisi kartu dua baris, tapi bukan bertipe artis, jadi tersaring di bawah.
+    // Rak album / single / playlist juga berisi kartu dua baris, tapi bukan bertipe artis
     val similar = root.findAll("musicTwoRowItemRenderer").mapNotNull { r ->
         val title = r.path("title", "runs").objects().joined().trim()
         if (title.isBlank()) return@mapNotNull null
@@ -842,22 +803,18 @@ suspend fun InnerTube.similarArtists(name: String, fallbackThumb: String? = null
     return SimilarArtists(name, artist.thumbnail ?: fallbackThumb, artist, similar)
 }
 
-/** Batas rilisan per artis di "Rilis baru", supaya satu artis yang produktif tidak memenuhi seluruh baris. */
+/** Batas rilisan per artis di "Rilis baru" */
 private const val MAX_NEW_RELEASES_PER_ARTIST = 3
 private val RELEASE_YEAR = Regex("\\b(?:19|20)\\d{2}\\b")
 private val RELEASE_EP = Regex("\\bEP\\b", RegexOption.IGNORE_CASE)
 private val RELEASE_SINGLE = Regex("\\bSingle\\b", RegexOption.IGNORE_CASE)
 
-/**
- * Album / single / EP [name] yang dirilis antara tahun [minYear] dan [maxYear], dari rak "Albums" dan
- * "Singles & EPs" di halaman artisnya, terbaru di depan. YouTube Music hanya memberi tahun rilis di kartu itu,
- * jadi kartu tanpa tahun dilewati. Kosong bila halaman artisnya tidak ketemu atau tidak ada rilisan baru.
- */
+/** Album / single / EP [name] yang dirilis antara tahun [minYear] dan [maxYear], dari rak "Albums" dan "Singles & EPs" di halaman artisnya, terbaru di depan */
 suspend fun InnerTube.newReleases(name: String, minYear: Int, maxYear: Int): List<NewRelease> {
     val artist = resolveArtist(name) ?: return emptyList()
     val id = artist.browseId ?: return emptyList()
     val root = browse(id)
-    // Kartu dua baris juga dipakai rak video, "Featured on", dan "Fans might also like"; hanya yang bertipe album yang lolos.
+    // Kartu dua baris juga dipakai rak video, "Featured on"
     return root.findAll("musicTwoRowItemRenderer").mapNotNull { r ->
         val title = r.path("title", "runs").objects().joined().trim()
         if (title.isBlank()) return@mapNotNull null
@@ -876,7 +833,7 @@ suspend fun InnerTube.newReleases(name: String, minYear: Int, maxYear: Int): Lis
             RELEASE_SINGLE.containsMatchIn(sub) -> "Single"
             else -> "Album"
         }
-        // Subtitle dibuat seperti hasil pencarian album ("Jenis • Artis • Tahun") supaya halaman album tahu nama artisnya.
+        // Subtitle dibuat seperti hasil pencarian album supaya halaman album tahu nama artisnya
         NewRelease(ref.copy(subtitle = "$type • $name • $year"), name, year, type)
     }.distinctBy { it.ref.browseId }
         .sortedByDescending { it.year }
@@ -885,10 +842,7 @@ suspend fun InnerTube.newReleases(name: String, minYear: Int, maxYear: Int): Lis
 
 private suspend fun InnerTube.querySongs(q: String): List<SongItem> = searchSongsOnly(q)
 
-/**
- * Judul + lagu satu playlist YouTube Music / YouTube untuk fitur impor playlist. Memakai cookie akun kalau ada
- * (supaya playlist pribadi pengguna sendiri bisa dibuka). Hanya halaman pertama (sekitar 100 lagu).
- */
+/** Judul + lagu satu playlist YouTube Music / YouTube untuk fitur impor playlist */
 suspend fun InnerTube.importPlaylistData(playlistId: String, cookie: String?): Pair<String, List<SongItem>> {
     val id = playlistId.removePrefix("VL")
     val headers = cookie?.let(::authHeaders).orEmpty()

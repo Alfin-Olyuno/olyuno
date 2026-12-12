@@ -1,3 +1,4 @@
+// #Dynamic Island
 package app.tunes.player
 
 import android.content.Context
@@ -20,17 +21,9 @@ import app.tunes.lyrics.LyricWord
 import kotlin.math.abs
 import kotlin.math.exp
 
-/**
- * Baris lirik kartu besar Dynamic Island. Satu baris tanpa "...":
- *  - Baris yang muat tampil di tengah. Baris yang kepanjangan bergeser ke kanan sendiri mengikuti nyanyian
- *    (per kata kalau ada waktu per kata, kalau tidak merata sepanjang durasi barisnya), dengan pudar di tepi.
- *  - Bisa digeser manual dengan jari; otomatis ikut lagi [HOLD_MS] setelah jari dilepas.
- *  - Kalau layanan lirik membawa waktu per kata / suku kata, sorotan menyapu huruf demi huruf (sama dengan layar lirik).
- *
- * Posisi lagu dibaca tiap frame lewat [positionMs]; frame hanya diminta selama ada yang bergerak.
- */
+/** Baris lirik kartu besar Dynamic Island */
 class IslandLyricView(ctx: Context) : View(ctx) {
-    /** Posisi lagu (ms) yang sudah termasuk geseran lirik dan lead waktu. */
+    /** Posisi lagu yang sudah termasuk geseran lirik dan lead waktu */
     var positionMs: () -> Long = { 0L }
     var isPlaying: () -> Boolean = { false }
 
@@ -55,7 +48,7 @@ class IslandLyricView(ctx: Context) : View(ctx) {
     private var sweep = LinearGradient(0f, 0f, softW, 0f, textColor, dimColor, Shader.TileMode.CLAMP)
     private val sweepM = Matrix()
 
-    // Waktu per huruf untuk currentText (kosong kalau barisnya hanya per baris).
+    // Waktu per huruf untuk currentText
     private var karaoke = false
     private var cs = LongArray(0)
     private var ce = LongArray(0)
@@ -101,7 +94,7 @@ class IslandLyricView(ctx: Context) : View(ctx) {
         invalidate()
     }
 
-    /** Pasang satu baris. [words] kosong = hanya waktu per baris. Teks kosong tampil sebagai nada. */
+    /** Pasang satu baris */
     fun show(text: String, words: List<LyricWord>, startMs: Long, endMs: Long) {
         val a = text.indexOfFirst { !it.isWhitespace() }
         lineStart = startMs
@@ -125,12 +118,12 @@ class IslandLyricView(ctx: Context) : View(ctx) {
         invalidate()
     }
 
-    /** Mulai lagi permintaan frame (dipanggil berkala saat kartu terbuka, mis. lagu lanjut diputar). */
+    /** Mulai lagi permintaan frame */
     fun kick() {
         if (currentText.isNotEmpty()) invalidate()
     }
 
-    /** Huruf-huruf satu potongan membagi durasinya sama rata, jadi sorotan merambat huruf demi huruf. */
+    /** Huruf-huruf satu potongan membagi durasinya sama rata */
     private fun buildTiming(raw: String, words: List<LyricWord>, a: Int, b: Int) {
         val n = raw.length
         val s = LongArray(n)
@@ -174,7 +167,7 @@ class IslandLyricView(ctx: Context) : View(ctx) {
         scroll = scroll.coerceIn(0f, maxScroll())
     }
 
-    /** Ujung kanan sorotan (x di dalam teks) untuk posisi [pos]. */
+    /** Ujung kanan sorotan (x di dalam teks) untuk posisi [pos] */
     private fun frontX(pos: Long): Float {
         var f = 0f
         for (i in currentText.indices) {
@@ -201,7 +194,7 @@ class IslandLyricView(ctx: Context) : View(ctx) {
         val max = maxScroll()
         val overflow = max > 0f
 
-        // mode: 0 = terang penuh, 1 = redup penuh (belum mulai), 2 = sapuan sampai [front].
+        // mode: 0 = terang penuh, 1 = redup penuh, 2 = sapuan sampai [front]
         var mode = 0
         var front = 0f
         if (karaoke) {
@@ -304,7 +297,7 @@ class IslandLyricView(ctx: Context) : View(ctx) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val max = maxScroll()
         when (e.actionMasked) {
-            // Hanya baris yang kepanjangan yang menangkap sentuhan; baris pendek tetap lewat ke kartu seperti dulu.
+            // Hanya baris yang kepanjangan yang menangkap sentuhan
             MotionEvent.ACTION_DOWN -> {
                 if (max <= 0f || currentText.isEmpty()) return false
                 downX = e.x
@@ -325,7 +318,7 @@ class IslandLyricView(ctx: Context) : View(ctx) {
                 val dy = e.y - downY
                 if (!dragging) {
                     if (abs(dy) > slop && abs(dy) >= abs(dx)) {
-                        // Gerakan menegak lebih dulu: bukan geser lirik, serahkan ke kartu (tarik / sapu).
+                        // Gerakan menegak lebih dulu: bukan geser lirik, serahkan ke kartu
                         grabbed = false
                         parent?.requestDisallowInterceptTouchEvent(false)
                         return true
@@ -361,7 +354,7 @@ class IslandLyricView(ctx: Context) : View(ctx) {
         return super.onTouchEvent(e)
     }
 
-    /** Ketukan tanpa geser diteruskan ke kartu (yang punya klik), seperti saat baris ini belum menangkap sentuhan. */
+    /** Ketukan tanpa geser diteruskan ke kartu, seperti saat baris ini belum menangkap sentuhan */
     private fun tapParent() {
         var p = parent
         while (p is View) {
@@ -381,11 +374,11 @@ class IslandLyricView(ctx: Context) : View(ctx) {
     }
 
     private companion object {
-        /** Kecerahan huruf yang belum dinyanyikan, dibanding yang sudah disorot (sama dengan layar lirik). */
+        /** Kecerahan huruf yang belum dinyanyikan, dibanding yang sudah disorot */
         const val UNSUNG_ALPHA = 0.5f
-        /** Sorotan dijaga sekitar 40% dari kiri baris saat menggeser otomatis. */
+        /** Sorotan dijaga sekitar 40% dari kiri baris saat menggeser otomatis */
         const val FOLLOW_AT = 0.4f
-        /** Setelah digeser manual, geser otomatis lanjut lagi setelah jeda ini. */
+        /** Setelah digeser manual, geser otomatis lanjut lagi setelah jeda ini */
         const val HOLD_MS = 3000L
     }
 }

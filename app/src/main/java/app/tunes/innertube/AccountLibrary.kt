@@ -1,3 +1,4 @@
+// #Akun & Sinkron
 package app.tunes.innertube
 
 import kotlinx.coroutines.CancellationException
@@ -7,12 +8,12 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.put
 
-/** Tab di halaman "Akun": isi perpustakaan akun YouTube Music. */
+/** Tab di halaman "Akun": isi perpustakaan akun YouTube Music */
 enum class AccountTab { PLAYLIST, ARTIST, ALBUM, PODCAST }
 
 private const val LIB_PAGES = 8
 
-/** Satu halaman browse + halaman lanjutannya (maks. [maxPages]). Halaman lanjutan yang gagal diabaikan. */
+/** Satu halaman browse + halaman lanjutannya */
 internal suspend fun InnerTube.browsePages(
     browseId: String,
     headers: Map<String, String>,
@@ -53,7 +54,7 @@ private fun List<JsonObject>.rows() = flatMap { it.findAll("musicResponsiveListI
 
 private fun List<JsonObject>.playlistRefs(): List<CollectionRef> = tiles().mapNotNull { r ->
     val id = r.path("navigationEndpoint", "browseEndpoint", "browseId").text ?: return@mapNotNull null
-    // Disukai & "Episode untuk nanti" punya halaman sendiri; hanya playlist biasa (VL...) yang ditampilkan di sini.
+    // Disukai & "Episode untuk nanti" punya halaman sendiri
     if (id == "VLLM" || id == "LM" || id == "VLSE" || id == "SE" || !id.startsWith("VL")) return@mapNotNull null
     val title = r.runsText("title", "runs").ifBlank { return@mapNotNull null }
     CollectionRef(CollectionKind.PLAYLIST, title, id, null, r.runsText("subtitle", "runs").takeIf { it.isNotBlank() }, r.tileThumb())
@@ -77,7 +78,7 @@ private fun List<JsonObject>.albumRefs(): List<CollectionRef> = tiles().mapNotNu
     CollectionRef(CollectionKind.ALBUM, title, id, null, r.flexText(1).takeIf { it.isNotBlank() }, r.rowThumb())
 }
 
-/** Acara podcast yang diikuti akun (browseId MPSPP...). Dibuka lewat halaman koleksi: episodenya jadi daftar putar. */
+/** Acara podcast yang diikuti akun (browseId MPSPP...) */
 private fun List<JsonObject>.podcastRefs(): List<CollectionRef> = tiles().mapNotNull { r ->
     val id = r.path("navigationEndpoint", "browseEndpoint", "browseId").text ?: return@mapNotNull null
     if (!id.startsWith("MPSPP")) return@mapNotNull null
@@ -90,15 +91,11 @@ private fun List<JsonObject>.podcastRefs(): List<CollectionRef> = tiles().mapNot
     CollectionRef(CollectionKind.PLAYLIST, title, id, null, r.flexText(1).takeIf { it.isNotBlank() }, r.rowThumb())
 }
 
-/** Artis yang benar-benar di-subscribe akun (tanpa artis dari lagu di perpustakaan). */
+/** Artis yang benar-benar di-subscribe akun */
 suspend fun InnerTube.fetchSubscribedArtists(cookie: String): List<CollectionRef> =
     browsePages("FEmusic_library_corpus_artists", requireAuth(cookie)).artistRefs().distinctBy { it.browseId }
 
-/**
- * Isi satu tab halaman "Akun", seluruhnya dari perpustakaan akun YouTube Music (butuh login):
- * playlist (FEmusic_liked_playlists), artis (FEmusic_library_corpus_artists + artis dari lagu di perpustakaan),
- * album (FEmusic_liked_albums), podcast (FEmusic_library_non_music_audio_list).
- */
+/** Isi satu tab halaman "Akun", seluruhnya dari perpustakaan akun YouTube Music */
 suspend fun InnerTube.fetchAccountTab(cookie: String, tab: AccountTab): List<CollectionRef> {
     val headers = requireAuth(cookie)
     val refs = when (tab) {

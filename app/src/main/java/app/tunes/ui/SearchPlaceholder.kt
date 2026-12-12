@@ -1,3 +1,4 @@
+// #Pencarian
 package app.tunes.ui
 
 import androidx.compose.animation.AnimatedContent
@@ -30,16 +31,7 @@ private const val HINT_INTERVAL_MS = 3400L
 private const val HINT_MOVE_MS = 380
 private const val HINT_FADE_MS = 240
 
-/**
- * Placeholder kolom cari khas Olyuno: kata depan ([lead], mis. "Cari") tetap diam berwarna redup, lalu satu kata
- * contoh ([words]) berganti pelan dari bawah ke atas dengan warna yang sedikit lebih tegas. Hanya hitam-putih
- * (warna tema), tanpa ikon tambahan, tanpa kursor berkedip, tanpa efek ketik.
- *
- * - [lead] boleh kosong: [words] lalu dipakai sebagai kalimat utuh yang bergantian.
- * - Satu kata saja = diam (tanpa animasi dan tanpa timer).
- * - "Animasi smooth" mati = ganti kata langsung tanpa gerak.
- * - Timer hanya jalan selama placeholder tampil (kolom kosong); begitu mengetik, placeholder lepas dan timer berhenti.
- */
+/** Placeholder kolom cari khas Olyuno */
 @Composable
 fun SearchPlaceholder(
     lead: String,
@@ -93,10 +85,7 @@ fun SearchPlaceholder(
     }
 }
 
-/**
- * Kata contoh untuk kolom cari di dalam daftar lagu (pasangan kata depan "Cari"):
- * "Cari judul" -> "Cari artis" -> "Cari di 128 lagu". Jumlah lagu hanya ikut kalau sudah ada isinya.
- */
+/** Kata contoh untuk kolom cari di dalam daftar lagu */
 @Composable
 fun songSearchWords(count: Int): List<String> = buildList {
     add(t("judul"))
@@ -104,7 +93,7 @@ fun songSearchWords(count: Int): List<String> = buildList {
     if (count > 0) add(t("di %d lagu", count))
 }
 
-/** Kata contoh untuk kolom cari di daftar playlist: "Cari nama playlist" -> "Cari di 12 playlist". */
+/** Kata contoh untuk kolom cari di daftar playlist */
 @Composable
 fun playlistSearchWords(count: Int): List<String> = buildList {
     add(t("nama playlist"))

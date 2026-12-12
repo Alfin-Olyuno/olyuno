@@ -1,3 +1,4 @@
+// #YouTube Music
 package app.tunes.innertube
 
 import kotlinx.serialization.json.JsonArray
@@ -7,7 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
-/** Cari semua objek dengan key [key] di seluruh pohon JSON (respons InnerTube dalam sekali). */
+/** Cari semua objek dengan key [key] di seluruh pohon JSON */
 internal fun JsonElement.findAll(key: String): List<JsonObject> {
     val out = ArrayList<JsonObject>()
     fun walk(e: JsonElement) {
@@ -24,7 +25,7 @@ internal fun JsonElement.findAll(key: String): List<JsonObject> {
     return out
 }
 
-/** Telusuri path campuran: String untuk key objek, Int untuk index array. */
+/** Telusuri path campuran: String untuk key objek, Int untuk index array */
 internal fun JsonElement?.path(vararg keys: Any): JsonElement? {
     var cur: JsonElement? = this
     for (k in keys) {
@@ -47,13 +48,13 @@ internal val JsonElement?.int: Int?
 internal fun JsonElement?.objects(): List<JsonObject> =
     (this as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
 
-/** "3:45" -> 225, "1:02:03" -> 3723, selain itu null. */
+/** "3:45" -> 225, "1:02:03" -> 3723, selain itu null */
 internal fun parseDuration(s: String): Int? {
     val p = s.trim().split(":")
     if (p.size !in 2..3 || p.any { it.toIntOrNull() == null }) return null
     return p.fold(0) { acc, v -> acc * 60 + v.toInt() }
 }
 
-/** Thumbnail YouTube Music berukuran kecil (=w60-h60...) dinaikkan ke resolusi lebih besar. */
+/** Thumbnail YouTube Music berukuran kecil dinaikkan ke resolusi lebih besar */
 internal fun String.hiRes(size: Int = 544): String =
     replace(Regex("=w\\d+-h\\d+.*$"), "=w$size-h$size-l90-rj")

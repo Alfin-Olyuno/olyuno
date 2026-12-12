@@ -1,3 +1,4 @@
+// #Dynamic Island
 package app.tunes.data
 
 import android.content.Context
@@ -6,33 +7,33 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.roundToInt
 
-/** Gaya tampilan Dynamic Island: iPhone (bawaan, gradien warna cover), Kaca (tembus + blur), Biasa (solid). */
+/** Gaya tampilan Dynamic Island: iPhone, Kaca, Biasa */
 enum class IslandStyle(val label: String, val description: String) {
     IPhone("iPhone", "Kartu hitam dengan warna dari cover lagu, seperti di iPhone."),
     Glass("Kaca", "Kartu tembus pandang dengan efek blur."),
     Normal("Biasa", "Kartu polos yang mengikuti warna aplikasi."),
 }
 
-/** Warna kartu Dynamic Island: Default (ikut gaya, hitam seperti iPhone), Putih (teks hitam), atau Kustom. */
+/** Warna kartu Dynamic Island: Default, Putih, atau Kustom */
 enum class IslandColor(val label: String, val description: String) {
     Default("Default", "Hitam, seperti di iPhone"),
     White("Putih", "Kartu putih dengan teks hitam"),
     Custom("Kustom", "Pilih warna sendiri"),
 }
 
-/** Bentuk Dynamic Island kecil: Persegi membulat (bawaan) atau Bulat (hanya logo). Kartu besar selalu sama. */
+/** Bentuk Dynamic Island kecil: Persegi membulat atau Bulat */
 enum class IslandShape(val label: String, val description: String) {
     Rounded("Persegi membulat", "Persegi panjang dengan sudut membulat (bawaan)."),
     Circle("Bulat", "Bulat, hanya menampilkan logo lagu. Kartu besar tidak berubah."),
 }
 
-/** Gaya tombol kontrol di Dynamic Island: Terisi (bawaan, tombol putar berlatar bulat) atau Garis tepi (hanya garis ikon). */
+/** Gaya tombol kontrol di Dynamic Island: Terisi atau Garis tepi */
 enum class IslandButtonStyle(val label: String, val description: String) {
     Filled("Terisi", "Ikon padat, tombol putar berlatar bulat (bawaan)."),
     Outline("Garis tepi", "Ikon hanya berupa garis tepi, tanpa latar bulat."),
 }
 
-/** Pengaturan Dynamic Island. Nyala hanya bisa kalau izin "Tampilkan di atas aplikasi lain" sudah diberikan. */
+/** Pengaturan Dynamic Island */
 class IslandPrefsStore(context: Context) {
     private val prefs = context.getSharedPreferences("island_prefs", Context.MODE_PRIVATE)
 
@@ -64,7 +65,7 @@ class IslandPrefsStore(context: Context) {
         _color.value = c
     }
 
-    /** Warna kartu (ARGB) saat [color] = Kustom. */
+    /** Warna kartu (ARGB) saat [color] = Kustom */
     private val _custom = MutableStateFlow(prefs.getInt(CUSTOM, DEFAULT_CUSTOM))
     val custom: StateFlow<Int> = _custom.asStateFlow()
 
@@ -83,18 +84,18 @@ class IslandPrefsStore(context: Context) {
         _shape.value = shape
     }
 
-    /** Kelengkungan sudut kartu: 0f..1f, 1f (100%) = sudut bawaan gaya. */
+    /** Kelengkungan sudut kartu: 0f..1f, 1f = sudut bawaan gaya */
     private val _corner = MutableStateFlow(prefs.getFloat(CORNER, 1f).coerceIn(0f, 1f))
     val corner: StateFlow<Float> = _corner.asStateFlow()
 
-    /** [persist] false = hanya pratinjau langsung (saat slider digeser). */
+    /** [persist] false = hanya pratinjau langsung */
     fun setCorner(v: Float, persist: Boolean = true) {
         val value = v.coerceIn(0f, 1f)
         if (persist) prefs.edit().putFloat(CORNER, value).apply()
         _corner.value = value
     }
 
-    /** Opasitas kartu: [MIN_OPACITY]..1f, 1f (100%) = tidak tembus. */
+    /** Opasitas kartu: [MIN_OPACITY]..1f, 1f (100%) = tidak tembus */
     private val _opacity = MutableStateFlow(prefs.getFloat(OPACITY, 1f).coerceIn(MIN_OPACITY, 1f))
     val opacity: StateFlow<Float> = _opacity.asStateFlow()
 
@@ -104,7 +105,7 @@ class IslandPrefsStore(context: Context) {
         _opacity.value = value
     }
 
-    /** Lebar kartu besar dalam dp ([MIN_CARD_WIDTH]..[MAX_CARD_WIDTH]); seluruh kartu ikut diskalakan. Bawaan = terbesar. */
+    /** Lebar kartu besar dalam dp; seluruh kartu ikut diskalakan */
     private val _cardWidth = MutableStateFlow(prefs.getFloat(CARD_WIDTH, MAX_CARD_WIDTH).coerceIn(MIN_CARD_WIDTH, MAX_CARD_WIDTH))
     val cardWidth: StateFlow<Float> = _cardWidth.asStateFlow()
 
@@ -114,7 +115,7 @@ class IslandPrefsStore(context: Context) {
         _cardWidth.value = value
     }
 
-    /** Skala ukuran teks island: [MIN_TEXT_SCALE]..[MAX_TEXT_SCALE], 1f (100%) = ukuran bawaan. */
+    /** Skala ukuran teks island: [MIN_TEXT_SCALE]..[MAX_TEXT_SCALE], 1f = ukuran bawaan */
     private val _textScale = MutableStateFlow(prefs.getFloat(TEXT_SCALE, 1f).coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE))
     val textScale: StateFlow<Float> = _textScale.asStateFlow()
 
@@ -134,7 +135,7 @@ class IslandPrefsStore(context: Context) {
         _buttonStyle.value = style
     }
 
-    /** Tampilkan tombol kontrol (sebelumnya/putar/berikutnya) di kartu besar. Bawaan: ya. */
+    /** Tampilkan tombol kontrol di kartu besar */
     private val _showButtons = MutableStateFlow(prefs.getBoolean(SHOW_BUTTONS, true))
     val showButtons: StateFlow<Boolean> = _showButtons.asStateFlow()
 
@@ -143,7 +144,7 @@ class IslandPrefsStore(context: Context) {
         _showButtons.value = on
     }
 
-    /** Tampilkan nama artis di kartu besar. Bawaan: ya. */
+    /** Tampilkan nama artis di kartu besar */
     private val _showArtist = MutableStateFlow(prefs.getBoolean(SHOW_ARTIST, true))
     val showArtist: StateFlow<Boolean> = _showArtist.asStateFlow()
 
@@ -152,7 +153,7 @@ class IslandPrefsStore(context: Context) {
         _showArtist.value = on
     }
 
-    /** Tampilkan nama lagu di kartu kecil dan kartu besar. Bawaan: ya. */
+    /** Tampilkan nama lagu di kartu kecil dan kartu besar */
     private val _showTitle = MutableStateFlow(prefs.getBoolean(SHOW_TITLE, true))
     val showTitle: StateFlow<Boolean> = _showTitle.asStateFlow()
 
@@ -161,7 +162,7 @@ class IslandPrefsStore(context: Context) {
         _showTitle.value = on
     }
 
-    /** Tampilkan baris lirik yang sedang dinyanyikan di bawah seek bar kartu besar (hanya bila lagu punya lirik tersinkron). Bawaan: ya. */
+    /** Tampilkan baris lirik yang sedang dinyanyikan di bawah seek bar kartu besar */
     private val _showLyrics = MutableStateFlow(prefs.getBoolean(SHOW_LYRICS, true))
     val showLyrics: StateFlow<Boolean> = _showLyrics.asStateFlow()
 
@@ -170,7 +171,7 @@ class IslandPrefsStore(context: Context) {
         _showLyrics.value = on
     }
 
-    /** Kartu hanya tampil saat lagu sedang diputar (disembunyikan saat dijeda). Bawaan: mati. */
+    /** Kartu hanya tampil saat lagu sedang diputar */
     private val _onlyWhenPlaying = MutableStateFlow(prefs.getBoolean(ONLY_WHEN_PLAYING, false))
     val onlyWhenPlaying: StateFlow<Boolean> = _onlyWhenPlaying.asStateFlow()
 
@@ -179,7 +180,7 @@ class IslandPrefsStore(context: Context) {
         _onlyWhenPlaying.value = on
     }
 
-    /** Geser kartu ke kanan = lagu sebelumnya, ke kiri = lagu berikutnya. Bawaan: nyala. */
+    /** Geser kartu ke kanan = lagu sebelumnya, ke kiri = lagu berikutnya */
     private val _swipeToSkip = MutableStateFlow(prefs.getBoolean(SWIPE_TO_SKIP, true))
     val swipeToSkip: StateFlow<Boolean> = _swipeToSkip.asStateFlow()
 
@@ -188,20 +189,20 @@ class IslandPrefsStore(context: Context) {
         _swipeToSkip.value = on
     }
 
-    /** Detik sebelum kartu besar mengecil otomatis: [MIN_COLLAPSE_SEC]..[MAX_COLLAPSE_SEC], bawaan 5. */
+    /** Detik sebelum kartu besar mengecil otomatis */
     private val _collapseSec = MutableStateFlow(
         prefs.getFloat(COLLAPSE_SEC, DEFAULT_COLLAPSE_SEC).roundToInt().toFloat().coerceIn(MIN_COLLAPSE_SEC, MAX_COLLAPSE_SEC),
     )
     val collapseSec: StateFlow<Float> = _collapseSec.asStateFlow()
 
-    /** Dibulatkan ke detik penuh. [persist] false = hanya pratinjau nilai saat slider digeser. */
+    /** Dibulatkan ke detik penuh */
     fun setCollapseSec(v: Float, persist: Boolean = true) {
         val value = v.roundToInt().toFloat().coerceIn(MIN_COLLAPSE_SEC, MAX_COLLAPSE_SEC)
         if (persist) prefs.edit().putFloat(COLLAPSE_SEC, value).apply()
         _collapseSec.value = value
     }
 
-    /** Detik setelah dijeda sampai kartu disembunyikan (0..[MAX_PAUSE_HIDE_SEC], langkah 5), bawaan 30. Hanya berlaku saat "hanya saat diputar" nyala. */
+    /** Detik setelah dijeda sampai kartu disembunyikan, bawaan 30 */
     private val _pauseHideSec = MutableStateFlow(
         (prefs.getFloat(PAUSE_HIDE_SEC, DEFAULT_PAUSE_HIDE_SEC) / 5f).roundToInt().times(5f).coerceIn(0f, MAX_PAUSE_HIDE_SEC),
     )
@@ -213,10 +214,7 @@ class IslandPrefsStore(context: Context) {
         _pauseHideSec.value = value
     }
 
-    /**
-     * Kembalikan semua pengaturan tampilan dan perilaku kartu ke nilai bawaan. Saklar "Aktifkan Dynamic Island"
-     * tidak disentuh (nyala/matinya terikat izin "Tampilkan di atas aplikasi lain", bukan soal tampilan).
-     */
+    /** Kembalikan semua pengaturan tampilan dan perilaku kartu ke nilai bawaan */
     fun resetAppearance() {
         setStyle(IslandStyle.IPhone)
         setColor(IslandColor.Default)
@@ -258,7 +256,7 @@ class IslandPrefsStore(context: Context) {
         const val MIN_CARD_WIDTH = 240f
         const val MAX_CARD_WIDTH = 400f
         private const val CARD_WIDTH = "card_width"
-        /** Batas bawah opasitas supaya kartu tidak hilang sama sekali. */
+        /** Batas bawah opasitas supaya kartu tidak hilang sama sekali */
         const val MIN_OPACITY = 0.3f
         private const val COLOR = "color"
         private const val CORNER = "corner"

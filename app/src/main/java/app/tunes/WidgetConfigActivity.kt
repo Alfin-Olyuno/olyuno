@@ -1,3 +1,4 @@
+// #Widget
 package app.tunes
 
 import app.tunes.ui.IosIcons
@@ -72,11 +73,7 @@ import app.tunes.player.OlyunoWidget
 import app.tunes.player.OlyunoWidgetSquare
 import app.tunes.ui.theme.OlyunoTheme
 
-/**
- * Pengaturan widget Olyuno. Terbuka otomatis saat widget ditaruh di layar utama (peluncur memanggilnya dengan
- * id widget; Selesai = widget jadi, Kembali = batal), dan dari Pengaturan > Widget (tanpa id). Pratinjau di atas
- * langsung mengikuti pilihan; perubahan baru disimpan saat Selesai ditekan.
- */
+/** Pengaturan widget Olyuno */
 class WidgetConfigActivity : ComponentActivity() {
 
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -84,12 +81,12 @@ class WidgetConfigActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Batal secara bawaan: kalau pengguna keluar tanpa Selesai, peluncur tidak menaruh widget.
+        // Batal secara bawaan: kalau pengguna keluar tanpa Selesai, peluncur tidak menaruh widget
         setResult(Activity.RESULT_CANCELED)
         widgetId = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
         val start = OlyunoWidget.look(this)
-        // Widget 1x1 yang baru ditaruh langsung membuka pratinjau 1x1.
+        // Widget 1x1 yang baru ditaruh langsung membuka pratinjau 1x1
         val startSquare = widgetId != AppWidgetManager.INVALID_APPWIDGET_ID &&
             AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider?.className?.endsWith("OlyunoWidgetSquare") == true
         setContent {
@@ -99,7 +96,7 @@ class WidgetConfigActivity : ComponentActivity() {
                     var kind by remember { mutableStateOf(if (startSquare) 1 else 0) } // 0 = 4x1, 1 = 1x1
                     var playing by remember { mutableStateOf(true) }
                     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                        // Pratinjau widget yang dipilih, selalu di paling atas.
+                        // Pratinjau widget yang dipilih, selalu di paling atas
                         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
                             Text(t("Pengaturan widget"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(12.dp))
@@ -110,7 +107,7 @@ class WidgetConfigActivity : ComponentActivity() {
                             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            // Dari peluncur, jenis widget sudah ditentukan oleh widget yang ditaruh, jadi pilihan disembunyikan.
+                            // Dari peluncur, jenis widget sudah ditentukan oleh widget yang ditaruh
                             if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
                             Text(t("Pilih widget"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(
@@ -172,19 +169,16 @@ class WidgetConfigActivity : ComponentActivity() {
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             setResult(Activity.RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
         } else {
-            // Dibuka dari Pengaturan: kalau jenis yang dipilih belum ada di layar utama, minta peluncur menaruhnya.
+            // Dibuka dari Pengaturan: kalau jenis yang dipilih belum ada di layar utama, minta peluncur menaruhnya
             pinIfMissing(this, kind == 1)
         }
         finish()
     }
 
     companion object {
-        /**
-         * Dari Pengaturan > Widget: kalau sudah ada widget, buka pengaturannya; kalau belum, minta peluncur
-         * menaruhnya (satu ketukan di Android 8+), atau tampilkan petunjuk manual bila peluncur tidak mendukung.
-         */
+        /** Dari Pengaturan > Widget: kalau sudah ada widget, buka pengaturannya */
         fun open(ctx: Context) {
-            // Selalu buka pengaturan dulu: di sana pengguna memilih 4x1 atau 1x1, lalu Selesai menaruh jenis yang dipilih.
+            // Selalu buka pengaturan dulu
             ctx.startActivity(Intent(ctx, WidgetConfigActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
 
@@ -211,7 +205,7 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
     }
 }
 
-/** Tiruan widget asli (4x1) dengan data contoh, mengikuti pilihan di bawahnya. */
+/** Tiruan widget asli dengan data contoh, mengikuti pilihan di bawahnya */
 @Composable
 private fun WidgetPreview(look: OlyunoWidget.Companion.Look, playing: Boolean, onPlayPause: () -> Unit) {
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xFF3A4458).copy(alpha = 0.35f)).padding(14.dp)) {
@@ -253,7 +247,7 @@ private fun WidgetPreview(look: OlyunoWidget.Companion.Look, playing: Boolean, o
     }
 }
 
-/** Tiruan widget 1x1: ketuk memunculkan tombol putar / jeda, hilang sendiri setelah 3 detik. */
+/** Tiruan widget 1x1: ketuk memunculkan tombol putar / jeda, hilang sendiri setelah 3 detik */
 @Composable
 private fun SquarePreview(look: OlyunoWidget.Companion.Look, playing: Boolean, onPlayPause: () -> Unit) {
     var show by remember { mutableStateOf(false) }

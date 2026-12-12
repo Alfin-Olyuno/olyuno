@@ -1,3 +1,4 @@
+// #Bagikan
 package app.tunes.ui
 
 import androidx.compose.ui.graphics.Color
@@ -6,7 +7,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-/** Ikon TikTok polos (not musik bergaya TikTok). Warnanya mengikuti tint dari Icon / lencana menu. */
+/** Ikon TikTok polos (not musik bergaya TikTok) */
 val TikTokIcon: ImageVector by lazy {
     ImageVector.Builder(
         name = "TikTok",

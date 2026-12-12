@@ -1,3 +1,4 @@
+// #Koleksi
 package app.tunes.ui
 
 import android.Manifest
@@ -71,10 +72,7 @@ internal fun Context.findActivity(): Activity? {
     return null
 }
 
-/**
- * Halaman penuh "Lagu perangkat". Belum ada izin: tampil ajakan + tombol "Izinkan". Sudah diizinkan:
- * semua lagu di perangkat dimuat (kerangka shimmer selama memuat) dan bisa langsung diputar.
- */
+/** Halaman penuh "Lagu perangkat" */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeviceSongsPage(
@@ -88,7 +86,7 @@ fun DeviceSongsPage(
     PageBackHandler(onBack = onBack)
     val search = rememberListSearch()
     ListSearchBackHandler(search)
-    // Daftar dari MediaStore sudah urut judul A–Z; itu urutan aslinya, jadi "Judul" tidak ditawarkan lagi.
+    // Daftar dari MediaStore sudah urut judul A–Z
     val sortState = rememberSortState(
         vm, "device", t("Judul (A–Z)"),
         options = app.tunes.data.SongSort.entries.filter { it != app.tunes.data.SongSort.TITLE },
@@ -105,14 +103,14 @@ fun DeviceSongsPage(
         granted = ok
         askedBefore = true
     }
-    // Kembali dari pengaturan aplikasi: cek ulang izinnya.
+    // Kembali dari pengaturan aplikasi: cek ulang izinnya
     LifecycleResumeEffect(Unit) {
         granted = hasAudioPermission(context)
         onPauseOrDispose { }
     }
     LaunchedEffect(granted) { if (granted) vm.loadDeviceSongs() }
 
-    // Sudah pernah ditolak dan sistem tidak mau menampilkan dialog lagi: arahkan ke pengaturan aplikasi.
+    // Sudah pernah ditolak dan sistem tidak mau menampilkan dialog lagi
     val activity = context.findActivity()
     val canAskAgain = !askedBefore ||
         (activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, AudioPermission))

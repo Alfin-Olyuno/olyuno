@@ -1,3 +1,4 @@
+// #Pengaturan
 package app.tunes.ui
 
 import android.content.Intent
@@ -99,17 +100,17 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
-/** Nama pembuat yang tampil di halaman Tentang Olyuno. */
+/** Nama pembuat yang tampil di halaman Tentang Olyuno */
 private const val DEVELOPER = "PINZZ"
 
-/** Halaman Privacy Policy Olyuno di web. */
+/** Halaman Privacy Policy Olyuno di web */
 private const val PRIVACY_POLICY_URL = "https://olyuno.my.id/privacy-policy"
 
-/** Akun TikTok pembuat. */
+/** Akun TikTok pembuat */
 private const val TIKTOK_HANDLE = "@pinzz1018"
 private const val TIKTOK_URL = "https://www.tiktok.com/@pinzz1018"
 
-/** Info aplikasi & perangkat yang dibaca langsung dari sistem (bukan teks tetap). */
+/** Info aplikasi & perangkat yang dibaca langsung dari sistem */
 private data class AboutInfo(
     val versionName: String,
     val versionCode: Long,
@@ -138,15 +139,11 @@ private fun readAboutInfo(context: Context): AboutInfo {
 private fun copyText(context: Context, text: String, message: String) {
     val cm = context.getSystemService(ClipboardManager::class.java) ?: return
     cm.setPrimaryClip(ClipData.newPlainText("Olyuno", text))
-    // Android 13+ sudah menampilkan konfirmasi salin sendiri.
+    // Android 13+ sudah menampilkan konfirmasi salin sendiri
     if (Build.VERSION.SDK_INT < 33) SystemToast.show(message)
 }
 
-/**
- * Halaman Tentang Olyuno: logo + versi, pembuat (PINZZ), info teknis (versi, kode versi, paket, Android,
- * perangkat, arsitektur, terakhir diperbarui; ketuk satu baris untuk menyalin, atau salin semuanya).
- * Dibuka dari Pengaturan maupun tab Anda.
- */
+/** Halaman Tentang Olyuno: logo + versi, pembuat, info teknis */
 @Composable
 fun AboutPage(
     vm: MainViewModel,
@@ -240,7 +237,7 @@ fun AboutPage(
     }
 }
 
-/** Kepala halaman: logo Olyuno (tanpa latar), nama, semboyan singkat, dan label versi. */
+/** Kepala halaman: logo Olyuno, nama, semboyan singkat, dan label versi */
 @Composable
 private fun Hero(versionName: String) {
     val scheme = MaterialTheme.colorScheme
@@ -248,7 +245,7 @@ private fun Hero(versionName: String) {
         Modifier.fillMaxWidth().padding(top = 28.dp, start = 24.dp, end = 24.dp, bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Logo Olyuno saja (tanpa latar kotak): lingkaran "O" dengan bagian tengah gelap tetap utuh, sisi luarnya transparan.
+        // Logo Olyuno saja: lingkaran "O" dengan bagian tengah gelap tetap utuh, sisi luarnya transparan
         Image(
             painter = painterResource(app.tunes.data.AppIcons.selected.logo),
             contentDescription = null,
@@ -291,7 +288,7 @@ private fun DeveloperCard() {
     }
 }
 
-/** Baris akun TikTok pembuat; diketuk membuka aplikasi TikTok (atau browser kalau belum terpasang). */
+/** Baris akun TikTok pembuat; diketuk membuka aplikasi TikTok */
 @Composable
 private fun TikTokRow() {
     val context = LocalContext.current
@@ -315,7 +312,7 @@ private fun TikTokRow() {
     }
 }
 
-/** Baris info teknis: label, nilainya di bawah, ikon salin di kanan; diketuk = nilai disalin. */
+/** Baris info teknis: label, nilainya di bawah, ikon salin di kanan */
 @Composable
 private fun InfoRow(icon: ImageVector, label: String, value: String, copiedMessage: String) {
     val context = LocalContext.current
@@ -373,7 +370,7 @@ private fun Footer() {
     }
 }
 
-/** Status kartu Periksa pembaruan. */
+/** Status kartu Periksa pembaruan */
 private sealed interface UpState {
     data object Idle : UpState
     data object Checking : UpState
@@ -382,11 +379,7 @@ private sealed interface UpState {
     data class Available(val r: UpdateResult.Available) : UpState
 }
 
-/**
- * Kartu Periksa pembaruan: ikon berputar saat mengecek, centang memantul kalau sudah terbaru,
- * modal catatan versi (IosDialog) muncul kalau ada versi baru; ketuk kartu lagi untuk membukanya. Unduh membuka situs Olyuno.
- * Sengaja tanpa goyang (gagal) dan tanpa gelombang hijau (ada pembaruan).
- */
+/** Kartu Periksa pembaruan: ikon berputar saat mengecek, centang memantul kalau sudah terbaru, modal catatan versi muncul kalau ada versi baru */
 @Composable
 private fun UpdateSection(versionName: String) {
     val scope = rememberCoroutineScope()
@@ -401,7 +394,7 @@ private fun UpdateSection(versionName: String) {
         scope.launch {
             val started = System.currentTimeMillis()
             val res = UpdateChecker.check(versionName)
-            // Minimal 700 ms supaya animasi putar tidak berkedip.
+            // Minimal 700 ms supaya animasi putar tidak berkedip
             delay((700 - (System.currentTimeMillis() - started)).coerceAtLeast(0))
             state = when (res) {
                 UpdateResult.Latest -> UpState.Latest
@@ -424,7 +417,7 @@ private fun UpdateSection(versionName: String) {
         UpState.Failed -> t("Gagal")
         is UpState.Available -> t("Versi %s tersedia", s.r.info.versionName)
     }
-    // Header kartu padat: badge | judul + deskripsi (rapat) | panah. Panah otomatis di tengah-kanan karena satu Row.
+    // Header kartu padat: badge | judul + deskripsi | panah
     Row(
         Modifier
             .fillMaxWidth()
@@ -435,7 +428,7 @@ private fun UpdateSection(versionName: String) {
         Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { UpdateBadge(state, okColor) }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(t("Periksa pembaruan"), style = MaterialTheme.typography.titleMedium)
-            // Deskripsi bisa berganti dengan animasi dan berwarna.
+            // Deskripsi bisa berganti dengan animasi dan berwarna
             AnimatedContent(
                 targetState = desc,
                 transitionSpec = { (fadeIn(tween(250)) + slideInVertically(tween(250)) { it / 3 }) togetherWith fadeOut(tween(120)) },
@@ -459,12 +452,12 @@ private fun UpdateSection(versionName: String) {
         )
     }
 
-    // Ada versi baru: modal yang sama dengan saat aplikasi dibuka dan saat notifikasi diketuk (UpdatePrompt.kt).
+    // Ada versi baru: modal yang sama dengan saat aplikasi dibuka dan saat notifikasi diketuk
     val avail = state as? UpState.Available
     if (showDialog && avail != null) UpdateDialog(avail.r.info, versionName) { showDialog = false }
 }
 
-/** Lencana ikon: putar saat mengecek, hijau + centang memantul saat terbaru. */
+/** Lencana ikon: putar saat mengecek, hijau + centang memantul saat terbaru */
 @Composable
 private fun UpdateBadge(state: UpState, okColor: Color) {
     val scheme = MaterialTheme.colorScheme

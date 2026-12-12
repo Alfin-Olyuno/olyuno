@@ -1,3 +1,4 @@
+// #Pengaturan
 package app.tunes.ui
 
 import androidx.compose.foundation.layout.Box
@@ -33,14 +34,7 @@ import app.tunes.innertube.AccountInfo
 import app.tunes.player.PlayerState
 import app.tunes.i18n.t
 
-/**
- * Halaman Pengaturan. Baris akun membuka Profil Anda (Keluar ada di sana); toggle = Otomatis sinkronisasi dengan akun (tersimpan);
- * Tampilan membuka halaman Warna tampilan / Gaya tampilan; Lirik membuka halaman Warna teks lirik.
- *
- * Semua baris memakai [MenuRow] seperti menu di tab Anda, jadi tinggi, jarak, dan posisi label seragam.
- * Ikon memakai ulang yang sudah ada di aplikasi: Sync (halaman Anda), LyricsBubbleIcon (tombol lirik
- * di pemutar), foto akun (Artwork).
- */
+/** Halaman Pengaturan */
 @Composable
 fun SettingsPage(
     account: AccountInfo?,
@@ -67,8 +61,7 @@ fun SettingsPage(
                 .verticalScroll(rememberScrollState())
                 .padding(top = LocalTopInset.current, bottom = 16.dp + LocalBottomInset.current),
         ) {
-            // Satu kelompok = satu kartu dengan garis tipis di antara barisnya; beda jenis = kartu terpisah
-            // dengan jarak (dari padding atas MenuGroup).
+            // Satu kelompok = satu kartu dengan garis tipis di antara barisnya
             if (account != null) {
                 MenuGroup {
                     AccountNameRow(account, onOpenProfile)
@@ -81,7 +74,7 @@ fun SettingsPage(
                     )
                 }
             }
-            // Umum: tampilan & bahasa aplikasi.
+            // Umum: tampilan & bahasa aplikasi
             MenuGroup {
                 MenuItem(Icons.Rounded.Palette, t("Tampilan"), onOpenAppearance)
                 MenuDivider()
@@ -94,7 +87,7 @@ fun SettingsPage(
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 MenuItem(Icons.Rounded.Widgets, t("Widget"), { app.tunes.WidgetConfigActivity.open(ctx) })
             }
-            // Pemutar: perilaku pemutaran (termasuk audio), lirik & Olyuno AI.
+            // Pemutar: perilaku pemutaran, lirik & Olyuno AI
             MenuGroup {
                 MenuItem(Icons.Rounded.QueueMusic, t("Pemutaran"), onOpenPlayback)
                 MenuDivider()
@@ -102,7 +95,7 @@ fun SettingsPage(
                 MenuDivider()
                 MenuItem(OlyunoAiIcon, t("Olyuno AI"), onOpenAi)
             }
-            // Tentang: info aplikasi & pembuat.
+            // Tentang: info aplikasi & pembuat
             MenuGroup {
                 MenuItem(Icons.Rounded.Info, t("Tentang Olyuno"), onOpenAbout)
             }

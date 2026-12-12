@@ -1,3 +1,4 @@
+// #Poster
 package app.tunes.ui
 
 import androidx.compose.foundation.background
@@ -42,11 +43,7 @@ import androidx.compose.ui.unit.dp
 import app.tunes.i18n.t
 import kotlinx.coroutines.launch
 
-/**
- * Sheet pengaturan hasil poster (setelah memilih Foto biasa / Foto live).
- * Foto biasa: resolusi 480/720 (bawaan)/1080 px, rasio terkunci, format PNG atau JPG (JPG: slider kualitas).
- * Foto live: resolusi 720p/1080p (bawaan)/1440p, rasio terkunci, FPS, durasi, kualitas video, suara (lagu dari kartu + detik mulai).
- */
+/** Sheet pengaturan hasil poster */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun PosterSaveSheet(
@@ -58,13 +55,13 @@ internal fun PosterSaveSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    // Pilihan digulir di area terbatas (sekitar 40% tinggi layar); judul, ukuran, dan tombol Simpan tetap terlihat.
+    // Pilihan digulir di area terbatas
     val listMaxH = (LocalConfiguration.current.screenHeightDp * 0.4f).dp
     val scope = rememberCoroutineScope()
     val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) onDismiss() } }
     val saveScroll = rememberScrollState()
     val tapGuard = remember { TapGuard() }
-    var res by remember { mutableIntStateOf(1) }
+    var res by remember { mutableIntStateOf(if (live) 2 else 1) }
     var jpg by remember { mutableStateOf(false) }
     var jq by remember { mutableIntStateOf(90) }
     var fpsI by remember { mutableIntStateOf(1) }
@@ -75,7 +72,7 @@ internal fun PosterSaveSheet(
     var start by remember { mutableIntStateOf(0) }
     var pickSong by remember { mutableStateOf(false) }
     val songs = remember(state.cards.size) { state.cards.map { it.song }.distinctBy { it.videoId } }
-    val widths = if (live) listOf(720, 1080, 1440) else listOf(480, 720, 1080)
+    val widths = if (live) listOf(480, 720, 1080) else listOf(480, 720, 1080)
     val fpsList = listOf(24, 30, 60)
     val durList = listOf(4, 8, 12)
     val w = widths[res]
@@ -89,7 +86,7 @@ internal fun PosterSaveSheet(
         "$w × $h px · ${fpsList[fpsI]} fps · ${durList[durI]} " + t("dtk") + " · ± " + Math.max(1, Math.round(mb)) + " MB"
     }
     val ratioLabel = when (state.format) { PosterFormat.Story -> t("9:16 Story"); PosterFormat.Feed -> t("4:5 Feed"); PosterFormat.Square -> t("1:1 Kotak") }
-    ModalBottomSheet(
+    if (!pickSong) ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         scrimColor = ModalScrim,
@@ -206,7 +203,7 @@ internal fun PosterSaveSheet(
             }
         }
     }
-    // r219: sheet pilih lagu memakai sheet pilihan khas Olyuno (sama dengan sheet Foto biasa/Foto live dan Timer tidur).
+    // Sheet pilih lagu memakai sheet pilihan khas Olyuno
     if (pickSong) ChoiceActionSheet(
         title = t("Pilih lagu"),
         options = songs.mapIndexed { i, s -> ChoiceOption(i, s.title, s.artist.takeIf { it.isNotBlank() }) },
@@ -227,5 +224,5 @@ private fun SheetLabel(text: String) {
     )
 }
 
-/** Detik jadi menit:detik, mis. 106 jadi 1:46. */
+/** Detik jadi menit:detik, mis. 106 jadi 1:46 */
 private fun clock(sec: Int): String = (sec / 60).toString() + ":" + (sec % 60).toString().padStart(2, '0')

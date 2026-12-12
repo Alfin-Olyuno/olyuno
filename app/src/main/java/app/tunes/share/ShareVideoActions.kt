@@ -1,3 +1,4 @@
+// #Bagikan
 package app.tunes.share
 
 import android.content.ClipData
@@ -13,7 +14,7 @@ import app.tunes.i18n.t
 import app.tunes.innertube.SongItem
 import java.io.File
 
-/** Menu berbagi untuk file video hasil render. Dipakai halaman Bagikan video dan notifikasi "Video siap". */
+/** Menu berbagi untuk file video hasil render */
 internal fun shareVideoChooser(context: Context, file: File, song: SongItem): Intent {
     val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
     val label = listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" — ")
@@ -35,7 +36,7 @@ internal fun shareVideoFile(context: Context, file: File, song: SongItem) {
     }
 }
 
-/** Simpan ke Galeri (Movies/Olyuno). Hanya Android 10+, tanpa izin penyimpanan. */
+/** Simpan ke Galeri (Movies/Olyuno) */
 internal fun saveVideoToGallery(context: Context, file: File, displayName: String): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
     val resolver = context.contentResolver

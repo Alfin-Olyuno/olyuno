@@ -1,3 +1,4 @@
+// #Beranda
 package app.tunes.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -74,9 +75,9 @@ import androidx.compose.ui.text.style.TextAlign
 import app.tunes.i18n.t
 import app.tunes.data.StatArtist
 
-// ------------------------------------------------------------------ sapaan
+// #sapaan
 
-/** Sapaan menurut jam di perangkat (lihat [dayPartOf]): 05.00 pagi, 12.00 siang, 15.00 sore, 18.00 malam (sampai 04.59). */
+/** Sapaan menurut jam di perangkat */
 private fun greetingFor(nowMs: Long): String = when (dayPartOf(nowMs)) {
     DayPart.Pagi -> t("Selamat pagi")
     DayPart.Siang -> t("Selamat siang")
@@ -84,9 +85,9 @@ private fun greetingFor(nowMs: Long): String = when (dayPartOf(nowMs)) {
     DayPart.Malam, DayPart.LarutMalam -> t("Selamat malam")
 }
 
-// ----------------------------------------------------------------- layar
+// #layar
 
-/** Jumlah lagu per kolom di "Pilihan cepat". */
+/** Jumlah lagu per kolom di "Pilihan cepat" */
 private const val QUICK_PICKS_PER_COLUMN = 4
 
 @Composable
@@ -97,10 +98,10 @@ fun HomeScreen(
     onOpenLiked: () -> Unit,
     onOpenAccount: () -> Unit,
     onOpenStreak: () -> Unit = {},
-    /** Buka Olyuno AI; [String] = pertanyaan yang langsung dikirim, null = obrolan kosong. */
+    /** Buka Olyuno AI; [String] = pertanyaan yang langsung dikirim, null = obrolan kosong */
     onOpenAi: (String?) -> Unit = {},
 ) {
-    // Jam perangkat: berganti tiap menit dan langsung saat jam / zona waktu diubah di pengaturan perangkat.
+    // Jam perangkat: berganti tiap menit dan langsung saat jam / zona waktu diubah di pengaturan perangkat
     val now by rememberDeviceNow()
     val greeting = greetingFor(now)
     val quickPicks by vm.quickPicks.collectAsStateWithLifecycle()
@@ -109,7 +110,7 @@ fun HomeScreen(
     val similar by vm.similar.collectAsStateWithLifecycle()
     val replayAll by vm.replay.collectAsStateWithLifecycle()
     val newReleases by vm.newReleases.collectAsStateWithLifecycle()
-    // Yang sudah tampil di "Paling sering diputar" tidak diulang di "Dengarkan lagi".
+    // Yang sudah tampil di "Paling sering diputar" tidak diulang di "Dengarkan lagi"
     val replay = remember(replayAll, mostPlayed) {
         val shown = mostPlayed.mapTo(HashSet()) { it.videoId }
         replayAll.filter { it.videoId !in shown }
@@ -124,17 +125,17 @@ fun HomeScreen(
     val mixStatus by vm.mixStatus.collectAsStateWithLifecycle()
     val likedSongs by vm.liked.collectAsStateWithLifecycle()
     val streak by vm.streak.collectAsStateWithLifecycle()
-    // Tombol muat ulang ditekan: semua bagian tampil sebagai skeleton shimmer sampai selesai dimuat.
+    // Tombol muat ulang ditekan
     val refreshing by vm.homeRefreshing.collectAsStateWithLifecycle()
     val aiSeed by vm.aiSuggestSeed.collectAsStateWithLifecycle()
-    // Kembali ke aplikasi / Beranda: Mix dimuat ulang kalau sudah lama atau sebelumnya gagal.
+    // Kembali ke aplikasi / Beranda
     LifecycleResumeEffect(account?.name) {
         vm.refreshMix()
         vm.refreshStreak()
         onPauseOrDispose { }
     }
 
-    // Tarik ke bawah dari paling atas: Beranda dimuat ulang, bagian-bagiannya tampil sebagai skeleton shimmer.
+    // Tarik ke bawah dari paling atas
     val pullHaptic = LocalHapticFeedback.current
     val pullPx = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
     val pullConnection = remember(refreshing) {
@@ -178,10 +179,10 @@ fun HomeScreen(
             )
         }
 
-        // ---- Streak: kartu kecil tepat di bawah sapaan; ketuk membuka halaman detail.
+        // #Streak: kartu kecil tepat di bawah sapaan; ketuk membuka halaman detail.
         item(key = "streak") { if (refreshing) StreakSkeleton() else StreakHomeCard(streak, onClick = onOpenStreak) }
 
-        // ---- Genre cepat: kotak kecil berjejer ke kanan, bisa digeser; ketuk membuka halaman genre.
+        // #Genre cepat: kotak kecil berjejer ke kanan, bisa digeser; ketuk membuka halaman genre.
         item(key = "mood_row") {
             if (refreshing) {
                 MoodChipsSkeleton()
@@ -199,16 +200,15 @@ fun HomeScreen(
             }
         }
 
-        // ---- Tanya Olyuno AI: kartu dengan saran pertanyaan; ketuk saran = obrolan baru yang langsung dikirim.
+        // #Tanya Olyuno AI: kartu dengan saran pertanyaan; ketuk saran = obrolan baru yang langsung dikirim.
         item(key = "ai_card") { AiHomeCard(now = now, lastSong = recent.firstOrNull(), seed = aiSeed, onOpenAi = onOpenAi) }
 
-        // ---- Lanjutkan: lagu yang terakhir diputar, 2 baris tumbuh ke kanan seperti "Sedang trending".
-        // Disembunyikan sepenuhnya kalau belum ada riwayat putar.
+        // ---- Lanjutkan: lagu yang terakhir diputar, 2 baris tumbuh ke kanan seperti "Sedang trending"
         if (recent.isNotEmpty()) {
             item(key = "continue_header") { HomeSectionTitle(t("Lanjutkan")) }
             item(key = "continue_row") {
                 val list = remember(recent) { recent.take(20) }
-                // Baris mengikuti jumlah lagu (maks. 2): satu lagu = satu baris, tanpa ruang kosong di bawahnya.
+                // Baris mengikuti jumlah lagu
                 val rowCount = list.size.coerceIn(1, 2)
                 if (refreshing) TrendingSkeleton(rows = rowCount) else LazyHorizontalGrid(
                     rows = GridCells.Fixed(rowCount),
@@ -231,7 +231,7 @@ fun HomeScreen(
             }
         }
 
-        // ---- Pilihan cepat: kolom isi 4 lagu (atas ke bawah), kolom berikutnya ke kanan; bisa digeser.
+        // #Pilihan cepat: kolom isi 4 lagu (atas ke bawah), kolom berikutnya ke kanan; bisa digeser.
         item(key = "quick_header") { HomeSectionTitle(t("Pilihan cepat")) }
         item(key = "quick_row") {
             val picks = quickPicks
@@ -243,8 +243,7 @@ fun HomeScreen(
                 )
                 else -> {
                     val columns = remember(picks) { picks.take(20).chunked(QUICK_PICKS_PER_COLUMN) }
-                    // Lebar kolom ~ 88% layar supaya kolom berikutnya mengintip dan jelas bisa digeser.
-                    // Landscape: dibatasi 420dp supaya baris lagu tidak melebar sepanjang layar.
+                    // Lebar kolom ~ 88% layar supaya kolom berikutnya mengintip dan jelas bisa digeser
                     val colWidth = minOf(LocalConfiguration.current.screenWidthDp * 0.88f, 420f).dp
                     LazyRow(
                         modifier = Modifier.staggerIn(2, 70L),
@@ -268,11 +267,10 @@ fun HomeScreen(
             }
         }
 
-        // ---- Mix untukmu: hanya kalau sudah masuk akun. Header akun (ketuk = buka Koleksi), lalu kartu persegi
-        // berjejer ke kanan: Disukai dulu, lalu Mix asli YouTube Music, lalu playlist buatan akun (sampul asli).
+        // ---- Mix untukmu: hanya kalau sudah masuk akun
         account?.let { acc ->
             item(key = "mix_header") {
-                // Nama + foto dari header rak Mix di YouTube Music kalau sudah terbaca, selain itu dari data akun.
+                // Nama + foto dari header rak Mix di YouTube Music kalau sudah terbaca, selain itu dari data akun
                 val shown = AccountInfo(
                     name = customName ?: mixOwner?.name?.takeIf { it.isNotBlank() } ?: acc.name,
                     photoUrl = mixOwner?.photoUrl ?: acc.photoUrl,
@@ -290,7 +288,7 @@ fun HomeScreen(
                     items(mixPlaylists, key = { "mix_" + it.ref.key }) { mix ->
                         MixPlaylistCard(mix, accountName = acc.name, onClick = { vm.openCollection(mix.ref) })
                     }
-                    // Belum ada isi: kerangka saat memuat, atau kartu "Coba lagi" kalau gagal.
+                    // Belum ada isi: kerangka saat memuat, atau kartu "Coba lagi" kalau gagal
                     if (mixPlaylists.isEmpty()) {
                         if (mixStatus == MixStatus.Error) {
                             item(key = "mix_error") { MixErrorCard(onRetry = vm::retryMix) }
@@ -302,7 +300,7 @@ fun HomeScreen(
             }
         }
 
-        // ---- Paling sering diputar: disembunyikan sepenuhnya kalau belum ada data.
+        // #Paling sering diputar: disembunyikan sepenuhnya kalau belum ada data.
         if (mostPlayed.isNotEmpty()) {
             item(key = "most_header") { HomeSectionTitle(t("Paling sering diputar")) }
             item(key = "most_row") {
@@ -325,8 +323,7 @@ fun HomeScreen(
             }
         }
 
-        // ---- Dengarkan lagi: lagu yang dulu sering diputar tapi sudah lama tidak (lihat [replay] di atas).
-        // Disembunyikan sepenuhnya kalau tidak ada yang memenuhi syarat.
+        // ---- Dengarkan lagi: lagu yang dulu sering diputar tapi sudah lama tidak
         if (replay.isNotEmpty()) {
             item(key = "replay_header") { HomeSectionTitle(t("Dengarkan lagi")) }
             item(key = "replay_row") {
@@ -349,8 +346,7 @@ fun HomeScreen(
             }
         }
 
-        // ---- Andalanmu: artis yang paling sering kamu putar, avatar bulat berjejer ke kanan.
-        // Ketuk membuka halaman artis itu (foto + lagunya). Disembunyikan sepenuhnya kalau belum ada riwayat putar.
+        // ---- Andalanmu: artis yang paling sering kamu putar, avatar bulat berjejer ke kanan
         if (topArtists.isNotEmpty()) {
             item(key = "anchor_header") { HomeSectionTitle(t("Andalanmu")) }
             item(key = "anchor_row") {
@@ -371,8 +367,7 @@ fun HomeScreen(
             }
         }
 
-        // ---- Rilis baru: album / single / EP tahun ini dari artis yang paling sering kamu putar.
-        // Skeleton shimmer selama memuat; disembunyikan sepenuhnya kalau belum ada riwayat putar / tidak ada rilisan baru.
+        // ---- Rilis baru: album / single / EP tahun ini dari artis yang paling sering kamu putar
         if (refreshing || newReleases?.isEmpty() != true) {
             item(key = "new_header") { HomeSectionTitle(t("Rilis baru")) }
             item(key = "new_row") {
@@ -394,10 +389,7 @@ fun HomeScreen(
             }
         }
 
-        // ---- Mirip dengan [artis]: sampai 3 bagian berurutan. Tiap bagian = label kecil "Mirip dengan", nama artis
-        // yang sering kamu dengar di bawahnya (ketuk = buka halaman artis), lalu artis-artis yang mirip berjejer ke kanan.
-        // Disembunyikan sepenuhnya kalau belum ada riwayat putar / belum ada hasil.
-        // Selama masih memuat (null) tampil satu bagian skeleton shimmer dengan bentuk yang sama.
+        // ---- Mirip dengan [artis]: sampai 3 bagian berurutan
         if (refreshing || similar == null) {
             item(key = "sim_skeleton") { SimilarSkeleton() }
         }
@@ -421,7 +413,7 @@ fun HomeScreen(
             }
         }
 
-        // ---- Sedang trending: kartu lagu yang bisa digeser ke kanan, tepat di bawah "Paling sering diputar".
+        // #Sedang trending: kartu lagu yang bisa digeser ke kanan, tepat di bawah "Paling sering diputar".
         item(key = "trending_header") { HomeSectionTitle(t("Sedang trending")) }
         item(key = "trending_row") {
             val list = trending
@@ -432,7 +424,7 @@ fun HomeScreen(
                     onClick = { vm.loadTrending(force = true) },
                 )
                 else -> LazyHorizontalGrid(
-                    // Maks. 2 baris lagu, tumbuh ke kanan; digeser kalau tidak muat. Lagu sedikit = baris lebih sedikit.
+                    // Maks. 2 baris lagu, tumbuh ke kanan; digeser kalau tidak muat
                     rows = GridCells.Fixed(list.size.coerceIn(1, 2)),
                     modifier = Modifier.staggerIn(0, 70L).fillMaxWidth().height(gridHeight(list.size.coerceIn(1, 2), TRENDING_CARD_HEIGHT)),
                     contentPadding = PaddingValues(horizontal = 12.dp),
@@ -453,7 +445,7 @@ fun HomeScreen(
             }
         }
 
-        // ---- Genre: ketuk untuk membuka halaman penuh berisi daftar lagunya.
+        // #Genre: ketuk untuk membuka halaman penuh berisi daftar lagunya.
         item(key = "genre_header") {
             HomeSectionTitle(t("Genre"))
         }
@@ -462,7 +454,7 @@ fun HomeScreen(
             if (refreshing || list == null) {
                 GenreSkeleton()
             } else {
-                // 3 baris, tumbuh ke kanan; digeser kalau tidak muat.
+                // 3 baris, tumbuh ke kanan; digeser kalau tidak muat
                 val genreRows = list.size.coerceIn(1, 3)
                 LazyHorizontalGrid(
                     rows = GridCells.Fixed(genreRows),
@@ -480,14 +472,14 @@ fun HomeScreen(
     }
 }
 
-/** Tinggi grid horizontal dengan [rows] baris setinggi [cell] dan jarak antarbaris [gap]. */
+/** Tinggi grid horizontal dengan [rows] baris setinggi [cell] dan jarak antarbaris [gap] */
 private fun gridHeight(rows: Int, cell: androidx.compose.ui.unit.Dp, gap: androidx.compose.ui.unit.Dp = 8.dp) =
     cell * rows + gap * (rows - 1)
 
-/** Tinggi satu kartu lagu (sampul 124dp + judul 2 baris + artis + padding). */
+/** Tinggi satu kartu lagu */
 private val TRENDING_CARD_HEIGHT = 204.dp
 private val GENRE_CHIP_HEIGHT = 52.dp
-// Semua chip genre berukuran sama persis (tidak mengikuti panjang teks).
+// Semua chip genre berukuran sama persis
 private val GENRE_CHIP_WIDTH = 132.dp
 
 @Composable
@@ -501,20 +493,13 @@ private fun HomeSectionTitle(text: String) {
 
 private val MIX_CARD_SIZE = 156.dp
 
-/**
- * Gaya tinggi baris untuk teks Mix: tanpa pemangkasan ruang atas/bawah baris (Trim.None) dan teks di tengah baris.
- * Bawaan Compose memangkas ascent baris pertama, sehingga bagian atas huruf besar, angka, dan "p" ikut terpotong
- * di teks satu baris yang dipangkas (maxLines + ellipsis) pada font aplikasi.
- */
+/** Gaya tinggi baris untuk teks Mix */
 private val MixLineHeight = LineHeightStyle(
     alignment = LineHeightStyle.Alignment.Center,
     trim = LineHeightStyle.Trim.None,
 )
 
-/**
- * Header bergaya "Mix untukmu": foto (atau huruf pertama), label kecil ([label]), nama tebal di bawahnya, panah di kanan.
- * Dipakai juga oleh "Mirip dengan [artis]".
- */
+/** Header bergaya "Mix untukmu" */
 @Composable
 private fun MixHeader(account: AccountInfo, onClick: () -> Unit, label: String = t("Mix untukmu")) {
     Row(
@@ -566,21 +551,19 @@ private fun MixCardText(title: String, subtitle: String) {
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp),
     )
-    // lineHeight dilonggarkan: bawaan labelMedium (16sp) terlalu rapat untuk font aplikasi, sehingga bagian atas
-    // huruf besar / "p" terpotong saat teks dipangkas (maxLines + ellipsis memotong ke batas barisnya).
+    // lineHeight dilonggarkan: bawaan labelMedium terlalu rapat untuk font aplikasi
     Text(
         text = subtitle,
         style = MaterialTheme.typography.labelMedium.copy(lineHeight = 24.sp, lineHeightStyle = MixLineHeight),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        // Padding bawah + samping: kartu dipotong sudut membulat 16dp (untuk ripple), tanpa ini huruf paling kiri
-        // di baris terbawah ikut terpotong sudut itu.
+        // Padding bawah + samping: kartu dipotong sudut membulat 16dp
         modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 0.dp, bottom = 10.dp),
     )
 }
 
-/** Kartu "Disukai": isian solid warna aplikasi dengan ikon hati (sama dengan tombol suka). */
+/** Kartu "Disukai": isian solid warna aplikasi dengan ikon hati */
 @Composable
 private fun MixLikedCard(likedCount: Int, onClick: () -> Unit) {
     val solid = solidColors()
@@ -598,7 +581,7 @@ private fun MixLikedCard(likedCount: Int, onClick: () -> Unit) {
     }
 }
 
-/** Kerangka kartu Mix saat daftar dari YouTube Music masih dimuat: tingginya sama dengan [MixPlaylistCard] (sampul + judul + keterangan). */
+/** Kerangka kartu Mix saat daftar dari YouTube Music masih dimuat */
 @Composable
 private fun MixSkeletonCard() {
     ProvideShimmer {
@@ -618,7 +601,7 @@ private fun MixSkeletonCard() {
     }
 }
 
-/** Deretan kerangka kartu Mix saat Beranda dimuat ulang; kartu di ujung layar terpotong seperti aslinya. */
+/** Deretan kerangka kartu Mix saat Beranda dimuat ulang */
 @Composable
 private fun MixSkeletonRow() {
     LazyRow(
@@ -630,7 +613,7 @@ private fun MixSkeletonRow() {
     }
 }
 
-/** Kartu saat Mix gagal dimuat: ketuk untuk mencoba lagi. */
+/** Kartu saat Mix gagal dimuat: ketuk untuk mencoba lagi */
 @Composable
 private fun MixErrorCard(onRetry: () -> Unit) {
     Column(Modifier.width(MIX_CARD_SIZE).softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(16.dp), onClick = onRetry).clip(RoundedCornerShape(16.dp))) {
@@ -648,7 +631,7 @@ private fun MixErrorCard(onRetry: () -> Unit) {
     }
 }
 
-/** Kartu Mix / playlist akun: sampul asli dari YouTube Music, keterangan aslinya (mis. "Playlist • pinzz • 8 lagu"). */
+/** Kartu Mix / playlist akun */
 @Composable
 private fun MixPlaylistCard(mix: MixPlaylist, accountName: String, onClick: () -> Unit) {
     Column(Modifier.width(MIX_CARD_SIZE).softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(16.dp), onClick = onClick).clip(RoundedCornerShape(16.dp))) {
@@ -661,7 +644,7 @@ private fun MixPlaylistCard(mix: MixPlaylist, accountName: String, onClick: () -
     }
 }
 
-/** Satu artis di "Andalanmu": avatar bulat, nama, dan jumlah putaran. */
+/** Satu artis di "Andalanmu": avatar bulat, nama, dan jumlah putaran */
 @Composable
 private fun AnchorArtistCard(artist: StatArtist, onClick: () -> Unit) {
     Column(
@@ -698,7 +681,7 @@ private fun AnchorArtistCard(artist: StatArtist, onClick: () -> Unit) {
     }
 }
 
-/** Satu artis mirip di "Mirip dengan": avatar bulat + nama (dan keterangan dari YouTube Music kalau ada). */
+/** Satu artis mirip di "Mirip dengan": avatar bulat + nama */
 @Composable
 private fun SimilarArtistCard(ref: CollectionRef, onClick: () -> Unit) {
     Column(
@@ -758,7 +741,7 @@ private fun GenreChip(genre: CollectionRef, onClick: () -> Unit) {
     }
 }
 
-/** Kotak kecil bersudut membulat (bukan lancip) untuk genre cepat. */
+/** Kotak kecil bersudut membulat untuk genre cepat */
 @Composable
 private fun MoodChip(genre: CollectionRef, onClick: () -> Unit) {
     Box(
@@ -776,18 +759,15 @@ private fun MoodChip(genre: CollectionRef, onClick: () -> Unit) {
     }
 }
 
-// --------------------------------------------------------------- Olyuno AI
+// #Olyuno AI
 
-/** Satu saran di kartu Olyuno AI: [label] tampil di chip, [prompt] dikirim ke Olyuno AI. */
+/** Satu saran di kartu Olyuno AI */
 private class AiSuggestion(val label: String, val prompt: String)
 
-/** Jumlah chip saran yang tampil di kartu Olyuno AI. */
+/** Jumlah chip saran yang tampil di kartu Olyuno AI */
 private const val AI_SUGGESTION_COUNT = 5
 
-/**
- * Saran untuk kartu Olyuno AI: kumpulan saran menurut jam, yang berdasar lagu terakhir diputar (kalau ada), dan umum,
- * diacak dengan [seed] lalu diambil beberapa. Seed baru (aplikasi dibuka / Beranda dimuat ulang) = pilihan saran berubah.
- */
+/** Saran untuk kartu Olyuno AI */
 private fun aiSuggestions(nowMs: Long, last: SongItem?, seed: Int): List<AiSuggestion> {
     val byTime = when (dayPartOf(nowMs)) {
         DayPart.Pagi -> listOf(
@@ -826,10 +806,7 @@ private fun aiSuggestions(nowMs: Long, last: SongItem?, seed: Int): List<AiSugge
     return (byTime + byLast + general).shuffled(kotlin.random.Random(seed)).take(AI_SUGGESTION_COUNT)
 }
 
-/**
- * Kartu "Olyuno AI" di Beranda: judul + panah (ketuk = buka Olyuno AI dengan obrolan kosong) dan deretan chip saran
- * yang bisa digeser (ketuk = obrolan baru yang langsung mengirim saran itu).
- */
+/** Kartu "Olyuno AI" di Beranda */
 @Composable
 private fun AiHomeCard(now: Long, lastSong: SongItem?, seed: Int, onOpenAi: (String?) -> Unit) {
     val suggestions = remember(now / 60_000, lastSong?.videoId, lastSong?.title, lastSong?.artist, seed, app.tunes.i18n.I18n.effective) {
@@ -901,7 +878,7 @@ private fun AiHomeCard(now: Long, lastSong: SongItem?, seed: Int, onOpenAi: (Str
     }
 }
 
-/** Dua kolom isi 4 baris, lebar dan tepinya sama dengan "Pilihan cepat" asli (kolom kedua mengintip). */
+/** Dua kolom isi 4 baris, lebar dan tepinya sama dengan "Pilihan cepat" asli */
 @Composable
 private fun QuickPicksSkeleton() {
     val colWidth = minOf(LocalConfiguration.current.screenWidthDp * 0.88f, 420f).dp
@@ -919,7 +896,7 @@ private fun QuickPicksSkeleton() {
     }
 }
 
-/** Kerangka baris kartu lagu (Trending, Lanjutkan, dst.): tinggi tiap baris dan jarak antarbaris sama dengan grid aslinya. */
+/** Kerangka baris kartu lagu */
 @Composable
 private fun TrendingSkeleton(rows: Int = 2) {
     ProvideShimmer {
@@ -929,13 +906,13 @@ private fun TrendingSkeleton(rows: Int = 2) {
     }
 }
 
-/** Kerangka "Rilis baru" saat memuat: satu baris kartu yang sama bentuknya dengan [NewReleaseCard]. */
+/** Kerangka "Rilis baru" saat memuat */
 @Composable
 private fun NewReleasesSkeleton() {
     ProvideShimmer { SongCardRowSkeleton() }
 }
 
-/** Satu rilisan di "Rilis baru": sampul persegi, judul, lalu "Jenis • Artis". Ketuk membuka halaman albumnya. */
+/** Satu rilisan di "Rilis baru" */
 @Composable
 private fun NewReleaseCard(release: NewRelease, onClick: () -> Unit) {
     Column(
@@ -970,7 +947,7 @@ private fun NewReleaseCard(release: NewRelease, onClick: () -> Unit) {
 
 private val ArtistNameWidths = listOf(0.8f, 0.62f, 0.9f, 0.7f, 0.76f)
 
-/** Kerangka satu artis bulat: avatar, nama, dan satu baris keterangan (sama dengan [AnchorArtistCard] / [SimilarArtistCard]). */
+/** Kerangka satu artis bulat: avatar, nama, dan satu baris keterangan */
 @Composable
 private fun ArtistCardSkeleton(index: Int) {
     Column(
@@ -990,7 +967,7 @@ private fun ArtistCardSkeleton(index: Int) {
     }
 }
 
-/** Satu baris avatar artis yang tidak bisa digeser; avatar di ujung layar terpotong seperti aslinya. */
+/** Satu baris avatar artis yang tidak bisa digeser */
 @Composable
 private fun ArtistRowSkeletonLine() {
     LazyRow(
@@ -1002,7 +979,7 @@ private fun ArtistRowSkeletonLine() {
     }
 }
 
-/** Kerangka "Mirip dengan [artis]" saat memuat: header (avatar + label + nama, tinggi sama dengan [MixHeader]) dan deretan avatar bulat. */
+/** Kerangka "Mirip dengan [artis]" saat memuat */
 @Composable
 private fun SimilarSkeleton() {
     ProvideShimmer {
@@ -1030,7 +1007,7 @@ private fun SimilarSkeleton() {
     }
 }
 
-/** Kerangka kartu streak di bawah sapaan: tinggi dan sudutnya sama dengan [StreakHomeCard]. */
+/** Kerangka kartu streak di bawah sapaan */
 @Composable
 private fun StreakSkeleton() {
     val textBlock = skeletonLineHeight(MaterialTheme.typography.titleMedium) +
@@ -1048,7 +1025,7 @@ private fun StreakSkeleton() {
 
 private val MoodChipWidths = listOf(92.dp, 76.dp, 104.dp, 88.dp, 96.dp, 80.dp, 100.dp, 84.dp)
 
-/** Kerangka deretan chip genre cepat di bawah streak: tinggi chip = satu baris teks + padding 10dp atas-bawah, seperti [MoodChip]. */
+/** Kerangka deretan chip genre cepat di bawah streak */
 @Composable
 private fun MoodChipsSkeleton() {
     val chipHeight = skeletonLineHeight(MaterialTheme.typography.labelLarge) + 20.dp
@@ -1066,13 +1043,13 @@ private fun MoodChipsSkeleton() {
     }
 }
 
-/** Kerangka deretan avatar artis bulat ("Andalanmu"). */
+/** Kerangka deretan avatar artis bulat ("Andalanmu") */
 @Composable
 private fun ArtistRowSkeleton() {
     ProvideShimmer { ArtistRowSkeletonLine() }
 }
 
-/** Kerangka grid genre: 3 baris seperti grid aslinya, jadi tinggi bagian ini tidak melonjak saat genre tampil. */
+/** Kerangka grid genre: 3 baris seperti grid aslinya */
 @Composable
 private fun GenreSkeleton() {
     ProvideShimmer {
@@ -1149,7 +1126,7 @@ private fun HomeSongCard(
 }
 
 
-/** Pesan gagal muat di beranda: teks + ikon panah melingkar; seluruh baris bisa diketuk untuk coba lagi. */
+/** Pesan gagal muat di beranda */
 @Composable
 private fun HomeRetry(text: String, onClick: () -> Unit) {
     Row(

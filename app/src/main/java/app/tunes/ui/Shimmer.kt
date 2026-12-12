@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.animation.core.LinearEasing
@@ -50,66 +51,15 @@ import androidx.compose.ui.unit.sp
 import app.tunes.data.ShimmerLevel
 import app.tunes.i18n.t
 
-/**
- * Satu animasi yang dibagi ke semua kotak skeleton di dalamnya, supaya kilauannya
- * bergerak serempak (dan hemat: hanya satu InfiniteTransition untuk satu daftar).
- */
-private val LocalShimmerProgress = compositionLocalOf<State<Float>?> { null }
-
-@Composable
-private fun rememberShimmerProgress(): State<Float> {
-    val transition = rememberInfiniteTransition(label = "shimmer")
-    return transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "shimmerProgress",
-    )
-}
-
-/** Pengaturan "Kilau memuat" (Tema): Mati = kotak skeleton diam tanpa kilau. "Animasi smooth" mati juga = diam. */
 val LocalShimmerLevel = compositionLocalOf { ShimmerLevel.Soft }
 
 @Composable
-fun ProvideShimmer(content: @Composable () -> Unit) {
-    // Mati (Kilau memuat mati atau Animasi smooth mati): tidak ada animasi sama sekali, jadi tidak perlu InfiniteTransition.
-    if (LocalShimmerLevel.current == ShimmerLevel.Off || !LocalSmoothAnim.current) {
-        content()
-        return
-    }
-    val progress = rememberShimmerProgress()
-    CompositionLocalProvider(LocalShimmerProgress provides progress, content = content)
-}
+fun ProvideShimmer(content: @Composable () -> Unit) = content()
 
-/**
- * Isi latar dengan kilau yang menyapu dari kiri ke kanan.
- * [color] = warna dasar kilau (default: onSurface tema). Pakai [Color.White] di atas latar gelap.
- */
+/** Isi latar kerangka memuat: warna rata dan diam (tanpa kilau) */
 fun Modifier.shimmer(color: Color? = null): Modifier = composed {
     val tint = color ?: MaterialTheme.colorScheme.onSurface
-    val level = LocalShimmerLevel.current
-    if (level == ShimmerLevel.Off || !LocalSmoothAnim.current) {
-        return@composed Modifier.drawBehind { drawRect(tint.copy(alpha = 0.14f)) }
-    }
-    val progress = LocalShimmerProgress.current ?: rememberShimmerProgress()
-    val base = tint.copy(alpha = if (level == ShimmerLevel.Strong) 0.14f else 0.12f)
-    val highlight = tint.copy(alpha = if (level == ShimmerLevel.Strong) 0.42f else 0.26f)
-    drawWithCache {
-        val band = size.width * 0.8f
-        onDrawBehind {
-            val x = -band + progress.value * (size.width + band)
-            drawRect(
-                Brush.linearGradient(
-                    colors = listOf(base, highlight, base),
-                    start = Offset(x, 0f),
-                    end = Offset(x + band, size.height * 0.25f),
-                ),
-            )
-        }
-    }
+    Modifier.drawBehind { drawRect(tint.copy(alpha = 0.14f)) }
 }
 
 @Composable
@@ -121,9 +71,9 @@ fun ShimmerBox(
     Box(modifier.clip(shape).shimmer(color))
 }
 
-// ------------------------------------------------------------ teks skeleton
+// #teks skeleton
 
-/** Tinggi satu baris teks bergaya [style] (tinggi barisnya, atau 1,25 x ukuran huruf kalau tidak diatur); ikut skala font. */
+/** Tinggi satu baris teks bergaya [style]; ikut skala font */
 @Composable
 fun skeletonLineHeight(style: TextStyle): Dp {
     val density = LocalDensity.current
@@ -132,10 +82,7 @@ fun skeletonLineHeight(style: TextStyle): Dp {
     }
 }
 
-/**
- * Pengganti teks: tiap elemen [widths] = satu baris. Tiap baris setinggi baris teks aslinya ([style]) dengan batang
- * kilau di tengahnya, jadi tinggi kerangka sama persis dengan teks sungguhan dan tidak ada loncatan saat isi muncul.
- */
+/** Pengganti teks: tiap elemen [widths] = satu baris */
 @Composable
 fun SkeletonText(
     style: TextStyle,
@@ -158,12 +105,12 @@ fun SkeletonText(
     }
 }
 
-// ------------------------------------------------------------ daftar lagu
+// #daftar lagu
 
 private val TitleWidths = listOf(0.62f, 0.48f, 0.74f, 0.56f, 0.68f, 0.42f)
 private val SubWidths = listOf(0.38f, 0.3f, 0.45f, 0.34f, 0.4f, 0.28f)
 
-/** Bentuknya meniru [SongRow] (sampul 52dp + judul + artis, ruang tombol menu) agar tidak ada loncatan layout. */
+/** Bentuknya meniru [SongRow] agar tidak ada loncatan layout */
 @Composable
 fun SongRowSkeleton(index: Int) {
     Row(
@@ -182,7 +129,7 @@ fun SongRowSkeleton(index: Int) {
     }
 }
 
-/** Banyaknya baris dibuat berlebih (hanya yang terlihat yang digambar) supaya layar tinggi pun terisi penuh. */
+/** Banyaknya baris dibuat berlebih supaya layar tinggi pun terisi penuh */
 @Composable
 fun SongListSkeleton(count: Int = 20, modifier: Modifier = Modifier) {
     ProvideShimmer {
@@ -198,17 +145,14 @@ fun SongListSkeleton(count: Int = 20, modifier: Modifier = Modifier) {
     }
 }
 
-// ------------------------------------------------------------ kartu lagu
+// #kartu lagu
 
 private val CardTitleWidths = listOf(
     listOf(0.92f, 0.6f), listOf(0.8f, 0.45f), listOf(0.95f, 0.72f), listOf(0.7f, 0.5f), listOf(0.88f, 0.38f),
 )
 private val CardSubWidths = listOf(0.5f, 0.38f, 0.6f, 0.44f, 0.55f)
 
-/**
- * Kerangka satu kartu lagu / rilisan: lebar 140dp, sampul persegi, judul 2 baris, lalu satu baris keterangan.
- * Sama dengan kartu di Beranda (Trending, Lanjutkan, Rilis baru, dst.) dan halaman Genre.
- */
+/** Kerangka satu kartu lagu / rilisan */
 @Composable
 fun SongCardSkeleton(index: Int = 0, modifier: Modifier = Modifier) {
     Column(modifier.width(140.dp).padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 10.dp)) {
@@ -219,10 +163,7 @@ fun SongCardSkeleton(index: Int = 0, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Satu baris kartu yang tidak bisa digeser. Jarak dan tepinya sama dengan baris aslinya, dan kartu di ujung layar
- * terpotong seperti aslinya (bukan menyempit). [row] hanya mengubah variasi lebar batang teks antarbaris.
- */
+/** Satu baris kartu yang tidak bisa digeser */
 @Composable
 fun SongCardRowSkeleton(modifier: Modifier = Modifier, row: Int = 0) {
     LazyRow(
@@ -235,12 +176,9 @@ fun SongCardRowSkeleton(modifier: Modifier = Modifier, row: Int = 0) {
     }
 }
 
-// ------------------------------------------------------------ hasil Cari
+// #hasil Cari
 
-/**
- * Kerangka hasil Cari: baris jumlah hasil lalu baris lagu. Padding dan jarak sama dengan `ResultsBody`
- * (jumlah hasil bodySmall, tepi 16dp, tanpa jarak atas tambahan) supaya tidak ada loncatan saat isi muncul.
- */
+/** Kerangka hasil Cari: baris jumlah hasil lalu baris lagu */
 @Composable
 fun SearchResultsSkeleton(modifier: Modifier = Modifier) {
     ProvideShimmer {
@@ -259,18 +197,14 @@ fun SearchResultsSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
-// ------------------------------------------------------------------ lirik
+// #lirik
 
 private val LyricWidths = listOf(
     listOf(0.82f), listOf(0.6f), listOf(0.92f, 0.45f), listOf(0.7f), listOf(0.86f), listOf(0.52f, 0.3f),
 )
 private val LyricStyle = TextStyle(fontSize = 30.sp, lineHeight = 38.sp)
 
-/**
- * Baris-baris lirik palsu berwarna putih transparan, cocok di atas latar cover yang gelap.
- * Ukuran dan jaraknya meniru baris lirik asli (huruf 30sp, jarak atas-bawah 11dp, tepi 24dp), dan ada baris yang
- * turun ke baris kedua seperti lirik panjang.
- */
+/** Baris-baris lirik palsu berwarna putih transparan, cocok di atas latar cover yang gelap */
 @Composable
 fun LyricsSkeleton(modifier: Modifier = Modifier) {
     ProvideShimmer {

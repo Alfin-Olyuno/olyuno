@@ -1,3 +1,4 @@
+// #Aplikasi
 package app.tunes.ui
 
 import android.app.Activity
@@ -27,15 +28,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import app.tunes.i18n.t
 import app.tunes.player.PlaybackFailure
 
-/**
- * Halaman penuh saat admin menyalakan mode gangguan / perbaikan. Berubah seketika lewat Realtime, dicek tiap 15 detik sebagai cadangan.
- * Offline = halaman ditutup, supaya lagu unduhan tetap bisa dibuka.
- */
+/** Halaman penuh saat admin menyalakan mode gangguan / perbaikan */
 @Composable
 fun ServiceStatusScreen() {
     val owner = LocalLifecycleOwner.current
     val context = LocalContext.current
-    // Mulai dari status tersimpan (hanya bila ada jaringan) supaya halaman langsung tampil, tanpa menunggu cek jaringan.
+    // Mulai dari status tersimpan supaya halaman langsung tampil
     var status by remember {
         val online = context.getSystemService(ConnectivityManager::class.java)?.activeNetwork != null
         mutableStateOf(if (online) AppStatus.cached(context) else null)
@@ -53,7 +51,7 @@ fun ServiceStatusScreen() {
             }
         }
     }
-    // Perubahan dari admin masuk seketika lewat Realtime; cek berkala di atas jadi cadangan.
+    // Perubahan dari admin masuk seketika lewat Realtime
     LaunchedEffect(owner) {
         owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
@@ -79,7 +77,7 @@ fun ServiceStatusScreen() {
     }
 }
 
-/** Halaman penuh saat lagu gagal diputar. Tombol kembali menutupnya. */
+/** Halaman penuh saat lagu gagal diputar */
 @Composable
 fun PlaybackFailureScreen() {
     val state by PlaybackFailure.current.collectAsState()
@@ -88,7 +86,7 @@ fun PlaybackFailureScreen() {
     Box(
         Modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            // Sentuhan tidak boleh tembus ke layar di belakangnya.
+            // Sentuhan tidak boleh tembus ke layar di belakangnya
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         EmptyState(

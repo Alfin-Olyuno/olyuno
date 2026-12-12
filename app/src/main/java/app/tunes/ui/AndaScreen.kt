@@ -1,3 +1,4 @@
+// #Akun & Sinkron
 package app.tunes.ui
 
 import androidx.compose.animation.togetherWith
@@ -63,11 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import app.tunes.i18n.t
 
-/**
- * Halaman tab Anda. Paling atas "Akun Olyuno": masuk dengan Google atau nama akun + keluar.
- * Lalu bagian "YouTube Music": "Hubungkan YouTube Music" (belum) atau nama akun (ketuk = Profil Anda) + "Keluar".
- * Di bawahnya: menu dalam tiga kartu (Riwayat+Statistik+Streak+Ekualiser, Ekspor+Impor, Pengaturan+Informasi). Keluar juga ada di Pengaturan.
- */
+/** Halaman tab Anda */
 @Composable
 fun AndaScreen(
     olyunoUser: OlyunoUser?,
@@ -99,11 +96,11 @@ fun AndaScreen(
             .verticalScroll(rememberScrollState())
             .padding(top = LocalTabTopInset.current, bottom = LocalBottomInset.current),
     ) {
-        // Akun Olyuno (login Google lewat Supabase), terpisah dari akun YouTube Music di bawahnya.
+        // Akun Olyuno, terpisah dari akun YouTube Music di bawahnya
         SectionTitle(t("Akun Olyuno"))
         MenuGroup {
             if (olyunoUser == null) {
-                // Satu baris yang berganti sesuai tahap: siap masuk, pemilih akun terbuka, menghubungkan.
+                // Satu baris yang berganti sesuai tahap
                 androidx.compose.animation.Crossfade(targetState = olyunoPhase, label = "olyunoLogin") { phase ->
                     if (phase == 0) {
                         MenuRow(
@@ -122,7 +119,7 @@ fun AndaScreen(
                 MenuItem(Icons.AutoMirrored.Rounded.Logout, t("Keluar"), onOlyunoSignOut)
             }
         }
-        // YouTube Music: belum terhubung = "Hubungkan YouTube Music"; sudah = nama akun + "Keluar".
+        // YouTube Music: belum terhubung = "Hubungkan YouTube Music"
         SectionTitle("YouTube Music")
         MenuGroup {
             if (account == null) {
@@ -133,7 +130,7 @@ fun AndaScreen(
                 MenuItem(Icons.AutoMirrored.Rounded.Logout, t("Keluar"), onLogout)
             }
         }
-        // Menu dipisah per kelompok, tiap kelompok satu kartu (gaya sama dengan halaman Pengaturan).
+        // Menu dipisah per kelompok, tiap kelompok satu kartu
         MenuGroup {
             MenuItem(Icons.Rounded.Mic, t("Pengenal lagu"), onOpenFindSong)
             MenuDivider()
@@ -164,11 +161,7 @@ fun AndaScreen(
     }
 }
 
-/**
- * Loading masuk Olyuno: kartu akun berkerangka kilau (foto 32dp, nama, email) dengan spinner di kanan, tanpa teks.
- * Ukuran sama dengan [OlyunoUserRow] supaya tidak ada loncatan saat akun muncul. [phase] 1 (pemilih akun) dan 2
- * (menghubungkan) tampil sama. Kilau diam kalau "Animasi smooth" mati.
- */
+/** Loading masuk Olyuno: kartu akun berkerangka kilau dengan spinner di kanan */
 @Composable
 private fun OlyunoLoginSkeleton() {
     ProvideShimmer {
@@ -189,14 +182,14 @@ private fun OlyunoLoginSkeleton() {
             if (LocalSmoothAnim.current) {
                 OlyunoSpinner(size = 22.dp, color = MaterialTheme.colorScheme.onSurface)
             } else {
-                // Animasi smooth mati: lingkaran diam, tanpa gerak.
+                // Animasi smooth mati: lingkaran diam, tanpa gerak
                 Box(Modifier.size(22.dp).border(2.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
             }
         }
     }
 }
 
-/** Kotak putih berlogo G Google untuk baris "Masuk dengan Google". */
+/** Kotak putih berlogo G Google untuk baris "Masuk dengan Google" */
 @Composable
 private fun GoogleBadge() {
     val shape = RoundedCornerShape(8.dp)
@@ -218,7 +211,7 @@ private fun GoogleBadge() {
     }
 }
 
-/** Kartu "Hubungkan ke YouTube Music": logo, judul, satu kalimat, dan tombol Hubungkan. */
+/** Kartu "Hubungkan ke YouTube Music" */
 @Composable
 private fun YouTubeConnectCard(onConnect: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
@@ -244,10 +237,7 @@ private fun YouTubeConnectCard(onConnect: () -> Unit) {
     }
 }
 
-/**
- * Tombol lebar berisi satu kata, gaya sama dengan "Hubungkan" YouTube Music: warna utama, sudut 14dp, gerak tekan
- * seperti tombol love (mengecil saat ditekan, kembali dengan pegas lembut).
- */
+/** Tombol lebar berisi satu kata, gaya sama dengan "Hubungkan" YouTube Music */
 @Composable
 private fun PressButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -271,7 +261,7 @@ private fun PressButton(text: String, onClick: () -> Unit, modifier: Modifier = 
     }
 }
 
-/** Judul bagian di atas kartu (mis. "Tema"): abu-abu, ukuran sedang, sejajar dengan isi kartu. */
+/** Judul bagian di atas kartu */
 @Composable
 internal fun SectionTitle(text: String) {
     Text(
@@ -283,7 +273,7 @@ internal fun SectionTitle(text: String) {
     )
 }
 
-/** Kartu pembungkus satu kelompok menu. */
+/** Kartu pembungkus satu kelompok menu */
 @Composable
 internal fun MenuGroup(top: androidx.compose.ui.unit.Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -298,17 +288,14 @@ internal fun MenuGroup(top: androidx.compose.ui.unit.Dp = 16.dp, content: @Compo
 @Composable
 internal fun MenuDivider() {
     HorizontalDivider(
-        // Garis penuh dari tepi kiri sampai tepi kanan kartu (tidak lagi menyisakan bagian kiri).
+        // Garis penuh dari tepi kiri sampai tepi kanan kartu
         modifier = Modifier,
         thickness = 1.dp,
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
     )
 }
 
-/**
- * Satu baris menu: [leading] di kiri, label, lalu [trailing] di kanan. Tinggi minimumnya seragam supaya
- * baris dengan panah, toggle, atau foto akun sama tingginya; [onClick] null = baris hanya informasi.
- */
+/** Satu baris menu: [leading] di kiri, label, lalu [trailing] di kanan */
 @Composable
 internal fun MenuRow(
     leading: @Composable () -> Unit,
@@ -321,7 +308,7 @@ internal fun MenuRow(
     onChange: ((Boolean) -> Unit)? = null,
     trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
-    // Dengan checked + onChange baris ini menjadi baris toggle (ketuk baris atau toggle, jalur halus yang sama).
+    // Dengan checked + onChange baris ini menjadi baris toggle
     if (checked != null && onChange != null) {
         SwitchMenuRow(
             leading = leading,
@@ -332,7 +319,7 @@ internal fun MenuRow(
             dimmed = dimmed,
         )
     } else {
-        // Di tampilan Hitam, kotak ikon fitur tetap putih asli walau baris diredupkan; hanya teks dan sisi kanan yang redup.
+        // Di tampilan Hitam, kotak ikon fitur tetap putih asli walau baris diredupkan
         val keepBadgeSolid = dimmed && isHitamTheme()
         Row(
             Modifier
@@ -343,7 +330,7 @@ internal fun MenuRow(
                 .padding(horizontal = 20.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Slot ikon tetap 30dp supaya label semua baris sejajar (ikon polos, foto, atau lencana).
+            // Slot ikon tetap 30dp supaya label semua baris sejajar
             Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { leading() }
             Row(
                 Modifier
@@ -371,17 +358,17 @@ internal fun MenuRow(
     }
 }
 
-/** Tampilan gelap netral (Arang Lembut): latar gelap dan aksen abu bawaan (bukan terang, bukan aksen pilihan). */
+/** Tampilan gelap netral: latar gelap dan aksen abu bawaan */
 @Composable
 internal fun isHitamTheme(): Boolean {
     val cs = MaterialTheme.colorScheme
     return cs.background.luminance() < 0.5f && cs.primary == app.tunes.ui.theme.OlyunoSoftAccent
 }
 
-/** Ikon di dalam kotak kecil berwarna aksen (gaya Pengaturan iOS); dipakai sebagai `leading` baris menu. */
+/** Ikon di dalam kotak kecil berwarna aksen */
 @Composable
 internal fun MenuBadge(icon: ImageVector, destructive: Boolean = false) {
-    // Di tampilan gelap netral kotak ikon abu arang dengan ikon abu terang (tanpa putih).
+    // Di tampilan gelap netral kotak ikon abu arang dengan ikon abu terang
     val hitam = !destructive && isHitamTheme()
     Box(
         Modifier
@@ -409,7 +396,7 @@ internal fun MenuBadge(icon: ImageVector, destructive: Boolean = false) {
     }
 }
 
-/** Menu biasa: ikon dalam lencana berwarna di kiri, label, (badge angka), panah di kanan. */
+/** Menu biasa: ikon dalam lencana berwarna di kiri, label,, panah di kanan */
 @Composable
 internal fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit, badge: Int = 0, description: String? = null) {
     MenuRow(
@@ -429,7 +416,7 @@ internal fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit, bad
     }
 }
 
-/** Baris akun Olyuno: foto + nama + email + panah. Ketuk membuka halaman Profil Anda (edit nama dan foto). */
+/** Baris akun Olyuno: foto + nama + email + panah */
 @Composable
 internal fun OlyunoUserRow(user: OlyunoUser, onClick: (() -> Unit)? = null) {
     MenuRow(
@@ -453,14 +440,11 @@ internal fun OlyunoUserRow(user: OlyunoUser, onClick: (() -> Unit)? = null) {
     }
 }
 
-/**
- * Baris akun: foto + nama + panah. Ketuk membuka halaman Profil Anda (ganti nama ada di sana).
- * Dipakai di tab Anda dan halaman Pengaturan.
- */
+/** Baris akun: foto + nama + panah */
 @Composable
 internal fun AccountNameRow(account: AccountInfo, onOpenProfile: () -> Unit) {
     MenuRow(
-        // Foto 32dp di slot 24dp (requiredSize) supaya label sejajar dengan baris di bawahnya.
+        // Foto 32dp di slot 24dp supaya label sejajar dengan baris di bawahnya
         leading = {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                 Artwork(url = account.photoUrl, modifier = Modifier.requiredSize(32.dp), shape = CircleShape)
@@ -479,7 +463,7 @@ internal fun AccountNameRow(account: AccountInfo, onOpenProfile: () -> Unit) {
     }
 }
 
-/** Modal ganti nama akun: satu kolom teks (maks. 30 karakter), Simpan, Batal, dan Atur ulang ke nama asli. */
+/** Modal ganti nama akun: satu kolom teks, Simpan, Batal */
 @Composable
 internal fun RenameAccountDialog(current: String, canReset: Boolean, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(current) }

@@ -1,3 +1,4 @@
+// #Streak & Lencana
 package app.tunes.player
 
 import android.app.AlarmManager
@@ -18,11 +19,7 @@ import app.tunes.data.StreakState
 import app.tunes.i18n.t
 import java.util.Calendar
 
-/**
- * Pengingat streak: satu alarm harian pada jam pilihan user. Memakai alarm tepat waktu (tetap berbunyi pas jamnya walau
- * HP sedang Doze); kalau izin alarm tepat tidak ada, jatuh ke alarm biasa yang bisa terlambat beberapa menit.
- * Saat berbunyi, notifikasi hanya tampil kalau streak sedang berjalan dan hari ini belum terhitung.
- */
+/** Pengingat streak: satu alarm harian pada jam pilihan user */
 object StreakReminder {
     internal const val ACTION_FIRE = "app.tunes.action.STREAK_REMINDER"
     internal const val ACTION_LAST = "app.tunes.action.STREAK_LAST_CHANCE"
@@ -44,7 +41,7 @@ object StreakReminder {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Alarm tepat waktu bila diizinkan; kalau tidak, alarm biasa (bisa terlambat) supaya pengingat tetap jalan. */
+    /** Alarm tepat waktu bila diizinkan */
     private fun setPrecise(am: AlarmManager, at: Long, pi: PendingIntent) {
         val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || runCatching { am.canScheduleExactAlarms() }.getOrDefault(false)
         if (exact) {
@@ -66,10 +63,7 @@ object StreakReminder {
         if (timeInMillis <= System.currentTimeMillis() + 1_000L) add(Calendar.DAY_OF_YEAR, 1)
     }.timeInMillis
 
-    /**
-     * Pasang (atau batalkan) alarm berikutnya, masing-masing sesuai saklarnya: pengingat di jam pilihan user dan
-     * pengingat terakhir menjelang pergantian hari (dilewati kalau jaraknya kurang dari 1 jam dari pengingat pertama).
-     */
+    /** Pasang alarm berikutnya, masing-masing sesuai saklarnya */
     fun schedule(context: Context, prefs: NotificationPrefsStore) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pi = alarmIntent(context)
@@ -97,14 +91,14 @@ object StreakReminder {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** true kalau satu jam dari sekarang masih di hari yang sama (tunda tidak melewati tengah malam). */
+    /** true kalau satu jam dari sekarang masih di hari yang sama */
     private fun canSnooze(): Boolean {
         val now = Calendar.getInstance()
         val later = Calendar.getInstance().apply { timeInMillis = now.timeInMillis + SNOOZE_MS }
         return now.get(Calendar.DAY_OF_YEAR) == later.get(Calendar.DAY_OF_YEAR)
     }
 
-    /** Tombol "Tunda 1 jam": tutup notifikasi dan bunyikan lagi satu jam kemudian (kalau belum lewat tengah malam). */
+    /** Tombol "Tunda 1 jam": tutup notifikasi dan bunyikan lagi satu jam kemudian */
     internal fun snooze(context: Context) {
         NotificationManagerCompat.from(context).cancel(NOTIF_ID)
         if (!canSnooze()) return
@@ -115,7 +109,7 @@ object StreakReminder {
     internal fun fire(context: Context, last: Boolean = false, snoozed: Boolean = false) {
         val container = (context.applicationContext as OlyunoApp).container
         val prefs = container.notificationPrefs
-        schedule(context, prefs) // rantai alarm hari berikutnya dulu, supaya tetap jalan walau notifikasi dilewati
+        schedule(context, prefs) // rantai alarm hari berikutnya dulu
         if (!(if (snoozed) prefs.streakReminder.value || prefs.lastReminder.value else if (last) prefs.lastReminder.value else prefs.streakReminder.value)) return
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         container.streak.refresh()
@@ -145,14 +139,11 @@ object StreakReminder {
         runCatching { NotificationManagerCompat.from(context).notify(NOTIF_ID, n) }
     }
 
-    /** Pengingat terakhir menjelang pergantian hari. */
+    /** Pengingat terakhir menjelang pergantian hari */
     internal fun lastChanceMessage(s: StreakState): Pair<String, String> =
         t("Nyalakan streak hari ini") to t("Putar satu lagu supaya streak %d harimu tidak putus.", s.current)
 
-    /**
-     * Teks notifikasi. Prioritas: hampir mencapai kelipatan 7 hari > sudah mulai mendengar hari ini >
-     * freeze siaga (hari genap) > variasi umum yang berganti tiap hari.
-     */
+    /** Teks notifikasi */
     internal fun message(s: StreakState): Pair<String, String> {
         val n = s.current
         val next = n + 1
@@ -180,7 +171,7 @@ object StreakReminder {
     }
 }
 
-/** Menerima alarm harian, dan memasang ulang alarm setelah HP restart, aplikasi diperbarui, atau jam/zona waktu berubah. */
+/** Menerima alarm harian, dan memasang ulang alarm setelah HP restart, aplikasi diperbarui, atau jam/zona waktu berubah */
 class StreakReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action

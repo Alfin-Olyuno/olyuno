@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.activity.compose.BackHandler
@@ -47,42 +48,33 @@ import app.tunes.MainViewModel
 import app.tunes.player.PlayerState
 import app.tunes.i18n.t
 
-/** Tinggi area pemutar mini di halaman penuh: atas 4dp + isi 60dp + bawah 10dp (sama dengan CollapsingMiniPlayer). */
+/** Tinggi area pemutar mini di halaman penuh */
 private val MINI_AREA = 74.dp
 
-/** Tinggi bar judul yang melayang (status bar + bar) di halaman penuh; isi memakainya sebagai padding atas supaya bisa digulir di belakang bar. 0 bila halaman tidak punya bar judul melayang. */
+/** Tinggi bar judul yang melayang di halaman penuh */
 val LocalTopInset = compositionLocalOf { 0.dp }
 
-/**
- * Bar judul tanpa latar sama sekali: isi halaman terlihat langsung di belakang panah dan judul, dan
- * tampil di atas blur berwarna atas-layar ([TopScreenBlurForBar]) yang memudar mulus (tanpa tepi keras).
- */
+/** Bar judul tanpa latar sama sekali */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun translucentBarColors(): TopAppBarColors =
     TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
 
-/**
- * Kerangka halaman penuh: [topBar] di atas, isi di bawahnya, dan pemutar mini melayang di atas isi.
- * Isi menjangkau sampai ke tepi bawah layar (tidak berhenti di atas pemutar mini), jadi di sekitar
- * pemutar mini tidak ada latar tersendiri: daftar terlihat di belakangnya (di gaya Kaca di-blur).
- * Ruang untuk ujung daftar diberikan lewat [LocalBottomInset]; daftar / kolom di dalam [content]
- * memakainya sebagai padding bawah supaya item terakhir tidak tertutup.
- */
+/** Kerangka halaman penuh: [topBar] di atas, isi di bawahnya */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MiniPlayerScaffold(
-    /** null = tanpa bar judul (mis. halaman dengan gambar hero). Bila ada, bar melayang agak tembus di atas isi. */
+    /** null = tanpa bar judul (mis. halaman dengan gambar hero) */
     topBar: (@Composable () -> Unit)?,
     bars: BarsCollapseState,
     vm: MainViewModel,
     player: PlayerState,
     onOpenPlayer: () -> Unit,
-    /** false = tanpa pemutar mini melayang di bawah (mis. halaman dengan kolom input tetap di bawah). */
+    /** false = tanpa pemutar mini melayang di bawah */
     showMiniPlayer: Boolean = true,
-    /** false = tanpa blur / pemudaran warna di tepi atas layar. */
+    /** false = tanpa blur / pemudaran warna di tepi atas layar */
     showTopBlur: Boolean = true,
-    /** true (hanya bila [topBar] null) = isi naik sampai tepi atas layar di belakang status bar (mis. foto hero); halamannya mengatur sendiri jarak status bar. */
+    /** true = isi naik sampai tepi atas layar di belakang status bar */
     topEdgeToEdge: Boolean = false,
     content: @Composable () -> Unit,
 ) {
@@ -91,6 +83,8 @@ fun MiniPlayerScaffold(
     val glass = remember(base.enabled, backdrop) { GlassConfig(base.enabled, backdrop) }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val inset = navBottom + if (player.current != null && showMiniPlayer) MINI_AREA else 0.dp
+    // Halaman tanpa pemutar mini
+    if (!showMiniPlayer) NoMiniPlayerPage()
 
     val density = LocalDensity.current
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -108,7 +102,7 @@ fun MiniPlayerScaffold(
                         .padding(top = if (topBar == null && !topEdgeToEdge) padding.calculateTopPadding() else 0.dp)
                         .fillMaxSize()
                         .nestedScroll(bars)
-                        // Hanya halaman dengan bar judul: isinya menjangkau tepi atas layar (di belakang status bar + bar).
+                        // Hanya halaman dengan bar judul: isinya menjangkau tepi atas layar
                         .then(
                             if (topBar != null && showTopBlur) {
                                 Modifier.topBlurSource(solid = (barHeight - 10.dp).coerceAtLeast(0.dp), fade = 24.dp)
@@ -126,9 +120,9 @@ fun MiniPlayerScaffold(
                         }
                     }
                 }
-                // Blur berwarna di atas layar: isi yang digulir ke atas dikaburkan di belakang status bar / bar judul.
+                // Blur berwarna di atas layar
                 if (!showTopBlur) {
-                    // Tanpa blur atas.
+                    // Tanpa blur atas
                 } else if (topBar != null) {
                     TopScreenBlurForBar(barHeight = barHeight, modifier = Modifier.align(Alignment.TopCenter))
                 } else {
@@ -158,7 +152,7 @@ fun MiniPlayerScaffold(
     }
 }
 
-/** Halaman penuh dengan panah kembali di kiri atas, judul, dan mini player di bawah. */
+/** Halaman penuh dengan panah kembali di kiri atas, judul */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubPage(
@@ -172,7 +166,7 @@ fun SubPage(
     content: @Composable () -> Unit,
 ) {
     PageBackHandler(onBack = onBack)
-    // Scroll ke bawah: pemutar mini mengecil; scroll ke atas: membesar lagi.
+    // Scroll ke bawah: pemutar mini mengecil; scroll ke atas: membesar lagi
     val bars = rememberBarsCollapse(countUnconsumed = true)
     PageSurface {
         MiniPlayerScaffold(

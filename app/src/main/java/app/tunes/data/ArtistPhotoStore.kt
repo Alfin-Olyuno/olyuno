@@ -1,3 +1,4 @@
+// #Koleksi
 package app.tunes.data
 
 import android.content.Context
@@ -6,11 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 
-/**
- * Foto profil artis (dari halaman artis YouTube Music) untuk bagian "Andalanmu" di Beranda.
- * Kuncinya nama artis (huruf kecil, tanpa spasi di ujung). Disimpan di SharedPreferences supaya
- * tidak dicari ulang tiap aplikasi dibuka.
- */
+/** Foto profil artis untuk bagian "Andalanmu" di Beranda */
 class ArtistPhotoStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("artist_photos", Context.MODE_PRIVATE)
 

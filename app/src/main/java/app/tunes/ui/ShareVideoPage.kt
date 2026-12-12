@@ -1,3 +1,4 @@
+// #Bagikan
 package app.tunes.ui
 
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -126,10 +127,7 @@ import kotlinx.coroutines.withContext
 
 private const val MIN_CLIP_SEC = 5
 
-/**
- * Halaman "Bagikan video": pratinjau video lirik (diputar dengan audio lagu yang sedang diputar),
- * pilihan ukuran, durasi (Penuh / Kustom), gaya, lalu tombol Bagikan / Simpan yang membuat file MP4.
- */
+/** Halaman "Bagikan video": pratinjau video lirik, pilihan ukuran, durasi, gaya */
 @Composable
 fun ShareVideoPage(
     vm: MainViewModel,
@@ -145,7 +143,7 @@ fun ShareVideoPage(
     val scope = rememberCoroutineScope()
     val stateNow by rememberUpdatedState(state)
 
-    // ---- lirik
+    // #lirik
     val lyrics by vm.lyrics.collectAsStateWithLifecycle()
     val translation by vm.lyricsTranslation.collectAsStateWithLifecycle()
     val translated = (translation as? TranslationState.Done)?.lines
@@ -153,7 +151,7 @@ fun ShareVideoPage(
     val lyricsOffset by vm.lyricsOffsetMs.collectAsStateWithLifecycle()
     val lines = remember(ready, translated, lyricsOffset) { buildVideoLines(ready, translated, lyricsOffset) }
 
-    // ---- pilihan
+    // #pilihan
     var ratio by remember { mutableStateOf(VideoRatio.Story) }
     var res by remember { mutableStateOf(VideoResolution.P720) }
     var bg by remember { mutableStateOf(VideoBg.Lyrics) }
@@ -171,13 +169,13 @@ fun ShareVideoPage(
     val clipStartMs = if (full) 0L else csEff * 1000L
     val clipEndMs = if (full) totalMs else ceEff * 1000L
 
-    // ---- bahan gambar
+    // #bahan gambar
     var cover by remember(song.thumbnail) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(song.thumbnail) { cover = loadCover(context, song.thumbnail) }
-    // Watermark memakai logo sesuai ikon aplikasi yang dipilih pengguna.
+    // Watermark memakai logo sesuai ikon aplikasi yang dipilih pengguna
     val iconColor = app.tunes.data.AppIcons.selected
     val logo = remember(iconColor) { BitmapFactory.decodeResource(context.resources, iconColor.logo) }
-    // Font yang sama dengan halaman Lirik: diselesaikan lewat resolver Compose dari font aplikasi.
+    // Font yang sama dengan halaman Lirik
     val fontResolver = LocalFontFamilyResolver.current
     val fontFamily = MaterialTheme.typography.bodyLarge.fontFamily
     val fonts = remember(fontResolver, fontFamily) {
@@ -187,7 +185,7 @@ fun ShareVideoPage(
     }
     val textArgb = textColor.toArgb()
     val panelArgb = panelColor?.toArgb()
-    // Tiap pemakai (pratinjau, pembuatan file) memegang renderer sendiri: keadaan gulirnya tidak boleh dibagi.
+    // Tiap pemakai memegang renderer sendiri
     fun newRenderer(w: Int, h: Int) = LyricFrameRenderer(
         width = w,
         height = h,
@@ -203,7 +201,7 @@ fun ShareVideoPage(
         panelColor = panelArgb,
         fonts = fonts,
     )
-    // Pratinjau digambar setengah ukuran (proporsi dp sama persis, jadi tampilannya identik dengan hasil video).
+    // Pratinjau digambar setengah ukuran
     val previewW = ratio.w / 2 // ratio.w x ratio.h = ukuran 720p; proporsi sama di semua resolusi
     val previewH = ratio.h / 2
     val previewBmp = remember(ratio) { Bitmap.createBitmap(previewW, previewH, Bitmap.Config.ARGB_8888) }
@@ -214,7 +212,7 @@ fun ShareVideoPage(
 
     val previewPaint = remember { android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG) }
 
-    // ---- pemutaran pratinjau: lagu yang sedang diputar diulang di dalam rentang klip
+    // #pemutaran pratinjau: lagu yang sedang diputar diulang di dalam rentang klip
     var pos by remember { mutableLongStateOf(0L) }
     val origPos = remember { vm.positionNow() }
     val origPlaying = remember { state.isPlaying }
@@ -247,19 +245,17 @@ fun ShareVideoPage(
         }
     }
 
-    // ---- pembuatan file: dikerjakan ShareExportManager, jadi tidak ikut berhenti saat halaman ditutup
-    // (tetap jalan di latar belakang kalau "Render video" di halaman Notifikasi nyala).
+    // ---- pembuatan file: dikerjakan ShareExportManager
     val manager = remember { (context.applicationContext as OlyunoApp).container.shareExport }
     val exportState by manager.state.collectAsStateWithLifecycle()
     val mine = exportState.songId == song.videoId
     val exporting = exportState.running && mine
-    // Tombol utama diketuk saat render: "Dijeda". Potongan yang sudah jadi tersimpan di manager,
-    // jadi diketuk lagi = melanjutkan dari titik berhenti. Tombol stop = batalkan (buang semuanya).
+    // Tombol utama diketuk saat render: "Dijeda"
     val paused = exportState.paused && mine
     val progress = if (mine) exportState.progress else 0f
     val lastSave = exportState.save
 
-    // Semua pilihan yang mempengaruhi isi video; sesi lama tidak bisa dilanjutkan kalau ada yang berubah.
+    // Semua pilihan yang mempengaruhi isi video
     val settingsKey = listOf<Any?>(
         ratio, res, bg, optTranslation, optLetter, optMeta, clipStartMs, clipEndMs, textArgb, panelArgb, song.videoId,
     )
@@ -267,7 +263,7 @@ fun ShareVideoPage(
         if (!exporting && paused) manager.discard()
     }
 
-    // Halaman terlihat atau tidak: menentukan apakah menu berbagi dibuka di sini atau lewat notifikasi.
+    // Halaman terlihat atau tidak
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     var visible by remember { mutableStateOf(true) }
     DisposableEffect(lifecycleOwner) {
@@ -288,7 +284,7 @@ fun ShareVideoPage(
             manager.onPageClosed()
         }
     }
-    // Render selesai saat halaman terlihat: buka menu berbagi.
+    // Render selesai saat halaman terlihat: buka menu berbagi
     val finished = exportState.finished
     LaunchedEffect(finished, visible) {
         if (finished != null && visible) {
@@ -297,9 +293,9 @@ fun ShareVideoPage(
         }
     }
 
-    /** Tombol utama saat render berjalan: jeda (potongan yang sudah jadi tersimpan). */
+    /** Tombol utama saat render berjalan: jeda */
     fun pauseExport() = manager.pause()
-    /** Tombol stop: batalkan render (berjalan atau dijeda) dan buang berkas sementaranya. */
+    /** Tombol stop: batalkan render dan buang berkas sementaranya */
     fun cancelExport() = manager.discard()
     fun startExport(save: Boolean) {
         if (exporting) return
@@ -307,7 +303,7 @@ fun ShareVideoPage(
             TopMessages.show(t("Video lain masih dibuat."))
             return
         }
-        // Tanpa lirik tersinkron video tetap dibuat (sampul, judul, artis, latar, dan watermark); hanya tunggu kalau lirik masih dimuat.
+        // Tanpa lirik tersinkron video tetap dibuat
         if (lines.isEmpty() && lyrics is LyricsState.Loading) {
             TopMessages.show(t("Memuat lirik…"))
             return
@@ -317,7 +313,7 @@ fun ShareVideoPage(
             return
         }
         val (rw, rh) = VideoExporter.resolveSize(ratio, res)
-        // Salinan semua bahan gambar saat tombol diketuk: render bisa berjalan lama setelah halaman ditutup.
+        // Salinan semua bahan gambar saat tombol diketuk
         val sTitle = song.title
         val sArtist = song.artist
         val sLines = lines
@@ -359,7 +355,7 @@ fun ShareVideoPage(
         )
     }
 
-    // ---- tampilan
+    // #tampilan
     Box(
         Modifier
             .fillMaxSize()
@@ -399,7 +395,7 @@ fun ShareVideoPage(
                     else Modifier.height(maxHeight).aspectRatio(aspect)
                     Canvas(sizeMod.clip(RoundedCornerShape(16.dp))) {
                         val t0 = pos
-                        // Digambar ke bitmap lunak dulu (blur & pudar tepi sama dengan hasil video), lalu ditampilkan.
+                        // Digambar ke bitmap lunak dulu, lalu ditampilkan
                         renderer.draw(android.graphics.Canvas(previewBmp), t0)
                         drawIntoCanvas { c ->
                             c.nativeCanvas.drawBitmap(
@@ -447,7 +443,7 @@ fun ShareVideoPage(
                         },
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                         interactionSource = seekSource,
-                        // Tanpa bulatan penanda; garis membesar saat ditekan atau digeser.
+                        // Tanpa bulatan penanda; garis membesar saat ditekan atau digeser
                         thumb = { androidx.compose.foundation.layout.Spacer(Modifier.size(0.dp)) },
                         track = { sliderState ->
                             SliderDefaults.Track(
@@ -614,7 +610,7 @@ fun ShareVideoPage(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    // Saat render berjalan atau dijeda: tombol jadi "stop" yang membatalkan render.
+                    // Saat render berjalan atau dijeda
                     if (exporting || paused) {
                         Icon(Icons.Rounded.Stop, contentDescription = t("Berhenti"), tint = MaterialTheme.colorScheme.onPrimary)
                     } else {
@@ -626,7 +622,7 @@ fun ShareVideoPage(
     }
 }
 
-// ------------------------------------------------------------------ bagian UI
+// #bagian UI
 
 @Composable
 private fun VideoSectionLabel(text: String) {
@@ -700,11 +696,7 @@ private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> U
     }
 }
 
-/**
- * Penggeser rentang klip di atas gelombang lagu: pegangan kiri = awal, pegangan kanan = akhir, geser kotaknya
- * untuk memindahkan seluruh bagian. Garis putih = posisi putar, dan mengikuti pegangan kiri saat digeser.
- * Panjang klip minimal [MIN_CLIP_SEC] detik; boleh dipilih sampai seluruh lagu.
- */
+/** Penggeser rentang klip di atas gelombang lagu */
 @Composable
 private fun ClipRange(
     totalSec: Int,
@@ -807,7 +799,7 @@ private fun ClipRange(
                 val corner = CornerRadius(10.dp.toPx())
                 drawRoundRect(accent.copy(alpha = 0.25f), Offset(xs, 0f), Size(xe - xs, size.height), corner)
                 drawRoundRect(accent, Offset(xs, 0f), Size(xe - xs, size.height), corner, style = Stroke(2.dp.toPx()))
-                // Garis putih: mengikuti pegangan kiri saat digeser, selain itu posisi putar di dalam kotak.
+                // Garis putih: mengikuti pegangan kiri saat digeser, selain itu posisi putar di dalam kotak
                 val head = if (dragging) shownS.toFloat() else playheadSec.coerceIn(shownS.toFloat(), shownE.toFloat())
                 val px = xAt(head)
                 drawLine(inkC, Offset(px, 0f), Offset(px, size.height), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
@@ -836,19 +828,18 @@ private fun RangeStat(label: String, value: String) {
     }
 }
 
-// ------------------------------------------------------------------- bantuan
+// #bantuan
 
 private fun fmtSec(sec: Int): String = "${sec / 60}:${(sec % 60).toString().padStart(2, '0')}"
 
-/** Baris lirik yang bisa dijadikan video: harus tersinkron; baris kosong dibuang. */
+/** Baris lirik yang bisa dijadikan video */
 private fun buildVideoLines(ready: LyricsState.Ready?, translations: List<String>?, offsetMs: Int): List<VideoLine> {
     if (ready == null || !ready.synced) return emptyList()
-    // Sama dengan halaman Lirik: semua baris tersinkron dipertahankan (teks kosong = jeda "• • •"),
-    // terjemahan diambil sesuai nomor barisnya. Pengurutan stabil, jadi nomor baris asli tidak tertukar.
+    // Sama dengan halaman Lirik
     val out = ArrayList<VideoLine>()
     ready.lines.forEachIndexed { i, l ->
         if (l.timeMs < 0) return@forEachIndexed
-        // Geseran lirik per lagu: baris ini dinyanyikan di (waktu lirik - geseran) pada audio.
+        // Geseran lirik per lagu: baris ini dinyanyikan di pada audio
         val words = if (offsetMs == 0) l.words else l.words.map {
             it.copy(startMs = (it.startMs - offsetMs).coerceAtLeast(0L), endMs = (it.endMs - offsetMs).coerceAtLeast(0L))
         }

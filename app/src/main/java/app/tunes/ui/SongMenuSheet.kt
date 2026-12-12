@@ -1,3 +1,4 @@
+// #Koleksi
 package app.tunes.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -19,11 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tunes.innertube.SongItem
 
-/**
- * Menu titik tiga untuk satu lagu, gaya action sheet iOS: kartu melayang berisi kepala (sampul, judul, artis)
- * dan deretan [SheetMenuItem] di bawahnya, lalu kartu Batal terpisah. [content] menerima `dismiss` yang
- * menutup sheet dengan animasi geser turun lalu memanggil [onDismiss].
- */
+/** Menu titik tiga untuk satu lagu, gaya action sheet iOS */
 @Composable
 fun SongMenuSheet(
     song: SongItem,
@@ -40,7 +37,7 @@ fun SongMenuSheet(
     }
 }
 
-/** Kepala kartu menu: gambar kecil di kiri, judul dan keterangan di kanannya. */
+/** Kepala kartu menu: gambar kecil di kiri, judul dan keterangan di kanannya */
 @Composable
 fun SheetMenuHeader(title: String, subtitle: String, cover: @Composable () -> Unit) {
     Row(
@@ -71,11 +68,7 @@ fun SheetMenuHeader(title: String, subtitle: String, cover: @Composable () -> Un
     }
 }
 
-/**
- * Satu baris aksi di kartu menu: label di kiri, ikon di kanan, garis tipis di atasnya.
- * [destructive] = merah (aksi hapus). Parameter ini sengaja sebelum [onClick] supaya lambda tetap bisa
- * ditulis di luar kurung.
- */
+/** Satu baris aksi di kartu menu */
 @Composable
 fun SheetMenuItem(label: String, icon: ImageVector, destructive: Boolean = false, onClick: () -> Unit) {
     IosActionRow(label, icon, destructive, onClick = onClick)

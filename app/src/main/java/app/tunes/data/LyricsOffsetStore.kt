@@ -1,3 +1,4 @@
+// #Lirik
 package app.tunes.data
 
 import android.content.Context
@@ -5,10 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Geseran waktu lirik per lagu (ms), kunci = videoId. Positif = lirik tampil lebih cepat dari aslinya,
- * negatif = lebih lambat. Nol tidak disimpan. Rentang dibatasi ±[MAX_MS].
- */
+/** Geseran waktu lirik per lagu (ms), kunci = videoId */
 class LyricsOffsetStore(context: Context) {
     private val prefs = context.getSharedPreferences("lyrics_offsets", Context.MODE_PRIVATE)
 
@@ -28,13 +26,13 @@ class LyricsOffsetStore(context: Context) {
         }
     }
 
-    /** Hapus semua geseran (pindah ke akun Olyuno lain). */
+    /** Hapus semua geseran (pindah ke akun Olyuno lain) */
     fun clear() {
         prefs.edit().clear().apply()
         _all.value = emptyMap()
     }
 
-    /** Gabungkan dari cadangan: lagu yang sudah punya geseran di perangkat ini tidak ditimpa. */
+    /** Gabungkan dari cadangan: lagu yang sudah punya geseran di perangkat ini tidak ditimpa */
     fun mergeImported(incoming: Map<String, Int>) {
         incoming.forEach { (id, ms) -> if (id !in _all.value) set(id, ms) }
     }

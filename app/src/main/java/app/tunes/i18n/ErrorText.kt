@@ -1,3 +1,4 @@
+// #Aplikasi
 package app.tunes.i18n
 
 import app.tunes.innertube.InnerTubeException
@@ -8,27 +9,19 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 
-/**
- * Pesan error yang aman ditampilkan ke pengguna, dalam bahasa aplikasi saat ini.
- * Kegagalan jaringan umum dipetakan ke kalimat yang jelas; pesan buatan aplikasi sendiri (yang ada di kamus)
- * diterjemahkan; selain itu dipakai [fallback] (teks Indonesia, diterjemahkan lewat [t]).
- * Pesan mentah dari library (selalu English / teknis) sengaja tidak ditampilkan.
- */
+/** Pesan error yang aman ditampilkan ke pengguna, dalam bahasa aplikasi saat ini */
 fun Throwable.userMessage(fallback: String): String = userMessageOrNull() ?: t(fallback)
 
-/**
- * Kalimat gagal untuk toast: "[title]. [alasan]" kalau alasannya dikenali (mis. tidak ada internet),
- * selain itu hanya [fallback] (kalimat utuh). Tidak pernah menampilkan "kesalahan tidak dikenal".
- */
+/** Kalimat gagal untuk toast: "[title] */
 fun Throwable.failMessage(title: String, fallback: String): String {
     val reason = userMessageOrNull() ?: return t(fallback)
     return t(title) + ". " + reason.withPeriod()
 }
 
-/** Tambah titik di akhir kalimat toast/banner, kecuali sudah berakhir titik, …, ? atau !. */
+/** Tambah titik di akhir kalimat toast/banner, kecuali sudah berakhir titik, …, ? atau ! */
 fun String.withPeriod(): String = if (isEmpty() || last() in ".…?!") this else "$this."
 
-/** Pesan aman untuk pengguna, atau null kalau penyebabnya tidak dikenali. */
+/** Pesan aman untuk pengguna, atau null kalau penyebabnya tidak dikenali */
 fun Throwable.userMessageOrNull(): String? {
     var c: Throwable? = this
     while (c != null) {
@@ -55,10 +48,10 @@ fun Throwable.userMessageOrNull(): String? {
         return t("Koneksi terlalu lama, coba lagi")
     }
     if (msg.isNotEmpty() && msg in KnownMessages) return t(msg)
-    // Server lirik membalas kode HTTP tertentu (mis. 429 / 5xx): tampilkan kodenya supaya penyebabnya kelihatan.
+    // Server lirik membalas kode HTTP tertentu
     if (this is java.io.IOException && (msg.startsWith("Server lirik membalas HTTP") || msg.startsWith("Lyrics server replied HTTP"))) return msg
     return null
 }
 
-/** Semua kalimat buatan aplikasi (kunci Indonesia dan terjemahan English), untuk mengenali pesan sendiri. */
+/** Semua kalimat buatan aplikasi, untuk mengenali pesan sendiri */
 private val KnownMessages: Set<String> by lazy { EnglishStrings.keys + EnglishStrings.values }

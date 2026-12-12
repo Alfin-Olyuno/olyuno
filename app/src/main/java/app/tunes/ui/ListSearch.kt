@@ -1,3 +1,4 @@
+// #Pencarian
 package app.tunes.ui
 
 import androidx.compose.foundation.background
@@ -38,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import app.tunes.i18n.t
 import app.tunes.innertube.SongItem
 
-/** Keadaan pencarian di satu halaman daftar (Koleksi): terbuka atau tidak, dan kata yang diketik. */
+/** Keadaan pencarian di satu halaman daftar */
 class ListSearchState {
     var active by mutableStateOf(false)
     var query by mutableStateOf("")
@@ -56,20 +57,20 @@ class ListSearchState {
 @Composable
 fun rememberListSearch(): ListSearchState = remember { ListSearchState() }
 
-/** "Kembali" menutup pencarian dulu. Panggil setelah PageBackHandler halamannya supaya yang ini diutamakan. */
+/** "Kembali" menutup pencarian dulu */
 @Composable
 fun ListSearchBackHandler(search: ListSearchState) {
     PageBackHandler(enabled = search.active) { search.close() }
 }
 
-/** Saring lagu menurut judul atau artis (tanpa peduli huruf besar); kata kosong = semua. */
+/** Saring lagu menurut judul atau artis; kata kosong = semua */
 fun List<SongItem>.filterBySearch(query: String): List<SongItem> {
     val q = query.trim()
     if (q.isEmpty()) return this
     return filter { it.title.contains(q, ignoreCase = true) || it.artist.contains(q, ignoreCase = true) }
 }
 
-/** Tombol bulat semi-transparan: sama dengan tombol Cari di halaman Playlist / Album. */
+/** Tombol bulat semi-transparan */
 @Composable
 fun SearchCircleButton(onClick: () -> Unit) {
     Box(
@@ -84,10 +85,7 @@ fun SearchCircleButton(onClick: () -> Unit) {
     }
 }
 
-/**
- * Bar atas halaman daftar dengan tombol Cari di kanan (posisi dan bentuk sama seperti halaman Playlist). Saat
- * pencarian dibuka, bar berubah jadi kolom cari bulat dengan panah kembali dan tombol hapus kata; tinggi bar tetap.
- */
+/** Bar atas halaman daftar dengan tombol Cari di kanan */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchableTopBar(
@@ -95,9 +93,9 @@ fun SearchableTopBar(
     onBack: () -> Unit,
     search: ListSearchState,
     canSearch: Boolean = true,
-    /** Bila diberi, tombol Urutkan muncul di kiri tombol Cari (hanya saat pencarian tertutup). */
+    /** Bila diberi, tombol Urutkan muncul di kiri tombol Cari */
     sort: SortState? = null,
-    /** Kata contoh di placeholder kolom cari (pasangan "Cari"); bawaannya "judul" lalu "artis". */
+    /** Kata contoh di placeholder kolom cari; bawaannya "judul" lalu "artis" */
     hintWords: List<String>? = null,
 ) {
     val focus = remember { FocusRequester() }
@@ -109,7 +107,7 @@ fun SearchableTopBar(
                 OlyunoSearchField(
                     value = search.query,
                     onValueChange = { search.query = it },
-                    // Jarak kanan 16dp (4dp dari tombol Batal + 12dp ini) supaya "Batal" tidak mepet tepi layar, sama seperti di Cari dan Koleksi.
+                    // Jarak kanan 16dp supaya "Batal" tidak mepet tepi layar
                     modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
                     fieldModifier = Modifier.focusRequester(focus),
                     placeholder = { SearchPlaceholder(lead = t("Cari"), words = hintWords ?: songSearchWords(0)) },

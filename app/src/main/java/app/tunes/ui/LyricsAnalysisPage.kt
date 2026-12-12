@@ -1,3 +1,4 @@
+// #Olyuno AI
 package app.tunes.ui
 
 import androidx.compose.animation.EnterTransition
@@ -28,6 +29,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import kotlinx.coroutines.Job
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
@@ -126,6 +128,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -139,6 +142,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -162,13 +166,7 @@ import app.tunes.data.ShimmerLevel
 import app.tunes.i18n.t
 import app.tunes.player.PlayerState
 
-/**
- * Halaman "Olyuno AI": obrolan bebas soal musik dengan AI (Olyuno 1.0 buatan Olyuno atau Gemini 3.5 Flash).
- *
- * Saat dibuka halaman ini kosong: hanya panah + judul, tombol riwayat (hamburger) di kiri atas, dan kolom
- * "Tanya Olyuno" di bawah. Jawaban tampil seperti asisten AI pada umumnya (teks polos, bukan kartu).
- * Riwayat ada di panel samping, pilihan model di kanan atas.
- */
+/** Halaman "Olyuno AI": obrolan bebas soal musik dengan AI */
 @Composable
 fun LyricsAnalysisPage(
     vm: MainViewModel,
@@ -189,11 +187,10 @@ fun LyricsAnalysisPage(
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val imeUp = rememberImeVisible()
-    // Back menutup panel riwayat dulu sebelum keluar halaman.
+    // Back menutup panel riwayat dulu sebelum keluar halaman
     androidx.activity.compose.BackHandler(enabled = drawerOpen) { drawerOpen = false }
 
-    // Pesan baru, titik menunggu muncul, atau galat: gulir ke bawah.
-    // Selama jawaban mengalir dan setelah selesai, tidak ada lompatan ke atas pesan: yang mengikuti ujung teks ada di bawah.
+    // Pesan baru, titik menunggu muncul, atau galat: gulir ke bawah
     var prevBusy by remember { mutableStateOf(false) }
     var follow by remember { mutableStateOf(true) }
     LaunchedEffect(chat.size, chatBusy, chatError) {
@@ -205,8 +202,7 @@ fun LyricsAnalysisPage(
         val last = listState.layoutInfo.totalItemsCount - 1
         if (last >= 0) { if (smoothAutoScroll) listState.animateScrollToItem(last) else listState.scrollToItem(last) }
     }
-    // Jawaban mengalir: layar mengikuti ujung teks. Begitu pengguna menggulir sendiri ke atas, berhenti mengikuti
-    // (tidak ditarik balik ke bawah); kembali mengikuti kalau mereka menggulir sampai dasar lagi atau mengirim pertanyaan baru.
+    // Jawaban mengalir: layar mengikuti ujung teks
     LaunchedEffect(listState) {
         launch {
             listState.interactionSource.interactions.collect { i ->
@@ -227,7 +223,7 @@ fun LyricsAnalysisPage(
             input = ""
         }
     }
-    // Dikte suara: hasilnya masuk ke kolom input, atau langsung dikirim kalau pengguna menekan tombol kirim.
+    // Dikte suara: hasilnya masuk ke kolom input, atau langsung dikirim kalau pengguna menekan tombol kirim
     val dictation = rememberDictation { text, sendNow ->
         val merged = (input.trimEnd() + " " + text).trim()
         if (sendNow && !chatBusy) {
@@ -249,7 +245,7 @@ fun LyricsAnalysisPage(
     ) {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().padding(top = LocalTopInset.current).imePadding()) {
-                // Baris tetap di bawah panah kembali: hamburger (riwayat) di kiri, tombol model di kanan.
+                // Baris tetap di bawah panah kembali
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     SmoothIconButton(onClick = { drawerOpen = true }) {
                         Icon(Icons.Rounded.Menu, contentDescription = t("Riwayat chat"))
@@ -260,30 +256,40 @@ fun LyricsAnalysisPage(
                         onSelect = { vm.aiPrefs.setModel(it) },
                     )
                 }
-                // Daftar chat menjangkau sampai bawah; chip dan kolom input melayang di atasnya tanpa latar,
-                // jadi isi chat terlihat tembus di belakang placeholder dan chip.
+                // Daftar chat menjangkau sampai bawah
                 var dockHeight by remember { mutableStateOf(0.dp) }
                 val dockDensity = LocalDensity.current
-                // Jam perangkat (ikut berubah kalau jam / zona waktu diganti); seed sapaan tetap selama satu obrolan.
+                // Jam perangkat; seed sapaan tetap selama satu obrolan
                 val deviceNow by rememberDeviceNow()
                 val greetingSeed = remember(convoId) { kotlin.random.Random.nextInt() }
                 Box(Modifier.fillMaxWidth().weight(1f)) {
-                // Obrolan kosong: sapaan di tengah layar (di atas area chip / kolom input), memudar saat obrolan dimulai.
-                // Dipanggil dengan nama lengkap: di dalam Column, "AnimatedVisibility" biasa terbaca sebagai versi ColumnScope.
+                // Obrolan kosong: sapaan di tengah layar, memudar saat obrolan dimulai
                 androidx.compose.animation.AnimatedVisibility(
                     visible = chat.isEmpty() && !chatBusy,
                     enter = smoothEnter(fadeIn()),
                     exit = smoothExit(fadeOut()),
                     modifier = Modifier.align(Alignment.Center).padding(bottom = dockHeight / 2),
                 ) {
-                    Text(
-                        emptyChatGreeting(dayPartOf(deviceNow), greetingSeed),
-                        modifier = Modifier.padding(horizontal = 36.dp),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        OlyunoOrb(72.dp, breathing = true)
+                        Spacer(Modifier.height(22.dp))
+                        Text(
+                            emptyChatGreeting(dayPartOf(deviceNow), greetingSeed),
+                            modifier = Modifier.padding(horizontal = 36.dp),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            t("Tanya soal lagu, artis, album, atau lirik"),
+                            modifier = Modifier.padding(horizontal = 36.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 LazyColumn(
                     Modifier.fillMaxSize(),
@@ -305,12 +311,12 @@ fun LyricsAnalysisPage(
                                 isPlaying = player.isPlaying,
                                 question = chat.getOrNull(index - 1)?.takeIf { it.fromUser }?.text,
                                 onPlay = { song ->
-                                    // Ketuk badan kartu: lagu yang sudah diputar tidak dimulai ulang; langsung buka pemutar.
+                                    // Ketuk badan kartu: lagu yang sudah diputar tidak dimulai ulang
                                     if (player.current?.videoId != song.videoId) vm.playSong(song)
                                     onOpenPlayer()
                                 },
                                 onPlayOnly = { song ->
-                                    // Ketuk tombol putar di kartu: hanya putar / jeda, TIDAK membuka halaman pemutar.
+                                    // Ketuk tombol putar di kartu
                                     if (player.current?.videoId == song.videoId) vm.togglePlay() else vm.playSong(song)
                                 },
                                 onOpenEntity = { ref -> vm.openCollection(ref) },
@@ -332,8 +338,7 @@ fun LyricsAnalysisPage(
                         .align(Alignment.BottomCenter)
                         .onSizeChanged { dockHeight = with(dockDensity) { it.height.toDp() } },
                 ) {
-                // Obrolan masih kosong: tiga chip pertanyaan dari kiri ke kanan (bisa digeser). Satu mengikuti jam perangkat,
-                // dua umum; berganti tiap obrolan baru. Ketuk = langsung dikirim.
+                // Obrolan masih kosong: tiga chip pertanyaan dari kiri ke kanan
                 if (chat.isEmpty() && !chatBusy) {
                     val part = dayPartOf(deviceNow)
                     val chips = remember(convoId, part, app.tunes.i18n.I18n.effective) { emptyChatChips(part, greetingSeed) }
@@ -349,11 +354,15 @@ fun LyricsAnalysisPage(
                                 modifier = Modifier
                                     .softClickable(pressedScale = 0.95f, shape = RoundedCornerShape(16.dp)) { vm.sendMessage(question) }
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(question, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(OlyunoAiIcon, null, tint = invertedInk(), modifier = Modifier.size(16.dp))
+                                    Text(question, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                }
                             }
                         }
                     }
@@ -365,7 +374,7 @@ fun LyricsAnalysisPage(
                     onSend = send,
                     onStop = { vm.stopAnswer() },
                     dictation = dictation,
-                    // Keyboard terbuka: rapat ke keyboard. Tertutup: di atas bar navigasi / pemutar mini.
+                    // Keyboard terbuka: rapat ke keyboard
                     modifier = Modifier.padding(top = 8.dp, bottom = if (imeUp) 8.dp else LocalBottomInset.current + 8.dp),
                 )
                 }
@@ -401,7 +410,7 @@ fun LyricsAnalysisPage(
 
 }
 
-/** Satu kalimat tetap per jenis galat: singkat, jelas, tanpa detail teknis. */
+/** Satu kalimat tetap per jenis galat */
 private fun aiErrorVariants(kind: AiErrorKind): List<String> = when (kind) {
     AiErrorKind.NoKey, AiErrorKind.BadKey -> listOf(t("Olyuno AI belum tersedia. Coba lagi nanti."))
     AiErrorKind.ModelNotFound -> listOf(t("Model ini tidak tersedia. Pilih model lain."))
@@ -414,7 +423,7 @@ private fun aiErrorVariants(kind: AiErrorKind): List<String> = when (kind) {
 
 private var lastErrorPick = -1
 
-/** Pilih satu kalimat acak, bukan yang sama dengan pilihan sebelumnya. */
+/** Pilih satu kalimat acak, bukan yang sama dengan pilihan sebelumnya */
 private fun pickErrorIndex(size: Int): Int {
     var i = kotlin.random.Random.nextInt(size)
     if (size > 1 && i == lastErrorPick) i = (i + 1) % size
@@ -430,10 +439,7 @@ private fun aiErrorIcon(kind: AiErrorKind) = when (kind) {
     else -> Icons.Rounded.ErrorOutline
 }
 
-/**
- * Galat jawaban AI: satu baris tenang selebar teks jawaban, ikon kecil + kalimat + "Coba lagi"
- * untuk galat yang memang bisa dicoba ulang. Warna netral (bukan merah), supaya tidak terasa seperti alarm.
- */
+/** Galat jawaban AI: satu baris tenang selebar teks jawaban, ikon kecil + kalimat + "Coba lagi" untuk galat yang memang bisa dicoba ulang */
 @Composable
 private fun ErrorRow(
     kind: AiErrorKind,
@@ -468,13 +474,48 @@ private fun ErrorRow(
     }
 }
 
-/** true selama keyboard layar terbuka. */
+/** true selama keyboard layar terbuka */
 @Composable
 private fun rememberImeVisible(): Boolean = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
-// ------------------------------------------------------------------ pesan
+// #pesan
 
-/** Pesan pengguna: gelembung di kanan. */
+/** Warna kebalikan tampilan: hitam bila latar tema terang, putih bila latar tema gelap */
+@Composable
+private fun invertedInk(): Color =
+    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color.Black else Color.White
+
+/** Bulatan Olyuno AI: satu warna penuh dengan ikon Olyuno AI */
+@Composable
+private fun OlyunoOrb(diameter: Dp, breathing: Boolean = false, modifier: Modifier = Modifier) {
+    // Bulatan satu warna penuh, hitam bila tampilan terang dan putih bila tampilan gelap
+    val c1 = invertedInk()
+    val iconTint = MaterialTheme.colorScheme.background
+    val scale = if (breathing && LocalSmoothAnim.current) {
+        val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "orb")
+        tr.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.07f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.tween(2200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+            label = "orbScale",
+        ).value
+    } else 1f
+    Box(
+        modifier
+            .size(diameter)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(CircleShape)
+            .background(c1),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(OlyunoAiIcon, contentDescription = null, tint = iconTint, modifier = Modifier.size(diameter * 0.56f))
+    }
+}
+
+/** Pesan pengguna: gelembung di kanan */
 @Composable
 private fun UserMessage(text: String) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
@@ -483,22 +524,24 @@ private fun UserMessage(text: String) {
                 .fillMaxWidth(0.85f)
                 .wrapContentWidth(Alignment.End)
                 .clip(RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            MaterialTheme.colorScheme.surfaceContainerHighest,
+                        ),
+                    ),
+                )
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             SelectionContainer {
-                Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             }
         }
     }
 }
 
-/**
- * Jawaban AI: teks polos selebar halaman (tanpa gelembung / kartu), format markdown ringan.
- * Kalau AI membahas sesuatu (blok [[LAGU]] / [[ARTIS]] / [[ALBUM]] / [[PLAYLIST]] di akhir jawaban), di atas teks muncul
- * "Ringkasan >" yang tertutup; dibuka baru kartunya tampil. Yang ditampilkan hanya jenis yang disebut pengguna di pertanyaannya
- * (mis. "makna lagu ..." = kartu lagu saja); kalau pertanyaannya tidak menyebut jenis, jenis yang paling dulu dibahas AI.
- */
+/** Jawaban AI: teks polos selebar halaman, format markdown ringan */
 @Composable
 private fun AiMessage(
     text: String,
@@ -513,9 +556,7 @@ private fun AiMessage(
     onPlayOnly: (SongItem) -> Unit,
     onOpenEntity: (CollectionRef) -> Unit,
 ) {
-    // Teks dari server datang bergumpal (beberapa kalimat sekaligus). Supaya terbaca seperti diketik, yang ditampilkan
-    // dilepas bertahap: pelan kalau tidak ada antrean, makin cepat kalau antreannya menumpuk (selalu mengejar), dan
-    // setelah aliran selesai sisanya dituntaskan cepat. Jawaban lama dari riwayat langsung tampil utuh.
+    // Teks dari server datang bergumpal
     val smooth = LocalSmoothAnim.current
     var paced by rememberSaveable { mutableStateOf(streaming && smooth) }
     var revealed by rememberSaveable { mutableIntStateOf(if (paced) 0 else text.length) }
@@ -565,7 +606,7 @@ private fun AiMessage(
     }
     val songStates by vm.aiSongs.collectAsStateWithLifecycle()
     val entityStates by vm.aiEntities.collectAsStateWithLifecycle()
-    // Cari lagu / artis / album / playlist-nya begitu daftarnya utuh (blok sudah ditutup atau jawaban selesai).
+    // Cari lagu / artis / album / playlist-nya begitu daftarnya utuh
     LaunchedEffect(shown) {
         shown.forEach { r ->
             when (r) {
@@ -575,12 +616,18 @@ private fun AiMessage(
         }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        // Penanda jawaban Olyuno di atas tiap jawaban
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
+            OlyunoOrb(22.dp)
+            Spacer(Modifier.width(8.dp))
+            Text("Olyuno", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (shown.isNotEmpty()) {
             SongSummary(shown, songStates, entityStates, currentId, isPlaying, onPlay, onPlayOnly, onOpenEntity)
             Spacer(Modifier.height(12.dp))
         }
         if (parsed.text.isNotBlank()) AiMarkdown(parsed.text, live)
-        // Peringatan hanya di bawah jawaban Olyuno yang paling baru, dan baru muncul setelah jawabannya selesai ditulis.
+        // Peringatan hanya di bawah jawaban Olyuno yang paling baru
         if (showDisclaimer && !live && parsed.text.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
             Text(
@@ -594,13 +641,13 @@ private fun AiMessage(
 
 private val CARD_HEIGHT = 64.dp
 
-/** Kecepatan ketik minimum (huruf/detik) saat tidak ada antrean; antrean yang menumpuk membuatnya lebih cepat. */
+/** Kecepatan ketik minimum saat tidak ada antrean */
 private const val STREAM_BASE_CPS = 60f
 
-/** Jumlah huruf terakhir yang masih memudar masuk. */
+/** Jumlah huruf terakhir yang masih memudar masuk */
 private const val FADE_CHARS = 14
 
-/** Huruf-huruf paling ujung dibuat makin transparan, jadi teks baru tampak muncul pelan, bukan tiba-tiba. */
+/** Huruf-huruf paling ujung dibuat makin transparan */
 private fun fadeTail(src: AnnotatedString, base: Color): AnnotatedString {
     val n = minOf(FADE_CHARS, src.length)
     if (n == 0) return src
@@ -613,11 +660,7 @@ private fun fadeTail(src: AnnotatedString, base: Color): AnnotatedString {
     }
 }
 
-/**
- * Teks satu blok jawaban. Saat [live] (masih mengalir): ujung teks memudar masuk dan ada titik kecil berdenyut
- * tepat di akhir teks, seperti di Gemini / ChatGPT / Claude. Titik digambar langsung di kanvas, jadi tidak
- * menambah huruf ke teks (aman untuk salin/blok) dan denyutnya tidak memicu penyusunan ulang.
- */
+/** Teks satu blok jawaban */
 @Composable
 private fun StreamText(
     text: AnnotatedString,
@@ -672,10 +715,7 @@ private fun kindLabel(kind: CollectionKind): String = when (kind) {
     else -> t("Playlist")
 }
 
-/**
- * "Ringkasan >" (tertutup = hanya judul ini, tanpa kartu). Diketuk membentang jadi kartu lagu / artis / album / playlist
- * yang dibahas AI (urut seperti ditulis AI). Ketuk kartu lagu = putar dan buka pemutar; ketuk kartu artis / album / playlist = buka halamannya.
- */
+/** "Ringkasan >" (tertutup = hanya judul ini, tanpa kartu) */
 @Composable
 private fun SongSummary(
     refs: List<AiRef>,
@@ -730,7 +770,7 @@ private fun SongSummary(
     }
 }
 
-/** Memilih kartu yang pas untuk satu rujukan. */
+/** Memilih kartu yang pas untuk satu rujukan */
 @Composable
 private fun RefCard(
     r: AiRef,
@@ -761,10 +801,7 @@ private fun RefCard(
     }
 }
 
-/**
- * Satu kartu lagu: sampul, judul, artis, tombol putar. [onClick] (badan kartu) = putar + buka halaman pemutar;
- * [onPlayClick] (tombol putar saja) = putar / jeda tanpa membuka pemutar. null = belum / tidak ketemu.
- */
+/** Satu kartu lagu: sampul, judul, artis, tombol putar */
 @Composable
 private fun SongCard(
     ref: SongRef,
@@ -811,9 +848,9 @@ private fun SongCard(
             )
         }
         if (song != null) {
-            // Lagu ini sedang diputar: ikonnya jadi jeda; dijeda atau lagu lain yang diputar: kembali ke putar.
+            // Lagu ini sedang diputar: ikonnya jadi jeda
             val nowPlaying = isPlaying && song.videoId == currentId
-            // Tombol putar punya area ketuk sendiri (44dp), jadi tidak ikut memicu klik badan kartu.
+            // Tombol putar punya area ketuk sendiri
             Box(
                 Modifier
                     .size(44.dp)
@@ -832,10 +869,7 @@ private fun SongCard(
     }
 }
 
-/**
- * Kartu artis (sampul bulat), album, atau playlist. Setelah ketemu di YouTube Music, yang tampil adalah judul aslinya;
- * ketuk = buka halaman aslinya. [onClick] null = belum / tidak ketemu.
- */
+/** Kartu artis (sampul bulat), album, atau playlist */
 @Composable
 private fun EntityCard(
     ref: EntityRef,
@@ -892,13 +926,13 @@ private fun EntityCard(
     }
 }
 
-/** Satu siklus penuh tiap gaya = 2400 ms; semua periode gaya membagi 2400, jadi putarannya tersambung mulus. */
+/** Satu siklus penuh tiap gaya = 2400 ms */
 private const val DOT_SEGMENT_MS = 2400f
 private const val DOT_PATTERNS = 5
-/** Lama peralihan halus antar gaya (di ujung tiap gaya). */
+/** Lama peralihan halus antar gaya (di ujung tiap gaya) */
 private const val DOT_BLEND_MS = 450f
 
-/** Tampilan satu titik: [alpha], [scale], dan [lift] (dp, positif = naik). */
+/** Tampilan satu titik: [alpha], [scale], dan [lift] */
 private class DotLook(val alpha: Float, val scale: Float, val lift: Float)
 
 private fun smooth01(x: Float): Float {
@@ -906,43 +940,43 @@ private fun smooth01(x: Float): Float {
     return c * c * (3f - 2f * c)
 }
 
-/** Denyut halus 0..1..0 per siklus (x = fase, boleh negatif / lebih dari 1). */
+/** Denyut halus 0..1..0 per siklus */
 private fun wave01(x: Float): Float = 0.5f - 0.5f * cos(2f * PI.toFloat() * x)
 
 private fun mix(a: Float, b: Float, w: Float): Float = a + (b - a) * w
 
-/** Gerak titik ke-[i] (0..2) untuk gaya ke-[pattern] pada waktu [ms]. */
+/** Gerak titik ke-[i] untuk gaya ke-[pattern] pada waktu [ms] */
 private fun dotLook(pattern: Int, ms: Float, i: Int): DotLook = when (pattern) {
-    // 0 Gelombang: titik naik-turun bergantian dari kiri ke kanan.
+    // 0 Gelombang: titik naik-turun bergantian dari kiri ke kanan
     0 -> {
         val p = wave01(ms / 800f - i * 0.17f)
         DotLook(0.35f + 0.65f * p, 0.65f + 0.35f * p, 3.5f * p)
     }
-    // 1 Mengetik: titik muncul satu per satu, lalu semuanya meredup bersama.
+    // 1 Mengetik: titik muncul satu per satu, lalu semuanya meredup bersama
     1 -> {
         val x = (ms % 1200f) / 1200f
         val a = smooth01((x - i * 0.2f) / 0.14f) * (1f - smooth01((x - 0.84f) / 0.14f))
         DotLook(0.18f + 0.82f * a, 0.6f + 0.4f * a, 0f)
     }
-    // 2 Sorot: terang berpindah dari satu titik ke titik berikutnya.
+    // 2 Sorot: terang berpindah dari satu titik ke titik berikutnya
     2 -> {
         val w = wave01(ms / 1200f - i / 3f)
         val p = w * w * w
         DotLook(0.25f + 0.75f * p, 0.55f + 0.6f * p, 0f)
     }
-    // 3 Napas: ketiganya membesar dan terang hampir serempak.
+    // 3 Napas: ketiganya membesar dan terang hampir serempak
     3 -> {
         val p = wave01(ms / 1200f - i * 0.04f)
         DotLook(0.3f + 0.7f * p, 0.7f + 0.5f * p, 0f)
     }
-    // 4 Ayun: naik-turun mengalir seperti gelombang sinus, kecerahan tetap.
+    // 4 Ayun: naik-turun mengalir seperti gelombang sinus, kecerahan tetap
     else -> {
         val sn = sin(2f * PI.toFloat() * (ms / 1200f - i * 0.22f))
         DotLook(0.85f, 1f, 2.5f * sn)
     }
 }
 
-/** Gaya aktif, dicampur halus ke gaya berikutnya di ujung segmennya supaya tidak ada lompatan. */
+/** Gaya aktif, dicampur halus ke gaya berikutnya di ujung segmennya supaya tidak ada lompatan */
 private fun blendedLook(ms: Float, i: Int): DotLook {
     val seg = (ms / DOT_SEGMENT_MS).toInt().coerceIn(0, DOT_PATTERNS - 1)
     val toEnd = (seg + 1) * DOT_SEGMENT_MS - ms
@@ -953,10 +987,7 @@ private fun blendedLook(ms: Float, i: Int): DotLook {
     return DotLook(mix(cur.alpha, nxt.alpha, w), mix(cur.scale, nxt.scale, w), mix(cur.lift, nxt.lift, w))
 }
 
-/**
- * Titik menunggu jawaban: tiga titik kecil berwarna aksen yang berganti-ganti gaya geraknya (gelombang, mengetik, sorot,
- * napas, ayun), berpindah antar gaya dengan mulus. Tampil sampai potongan pertama jawaban tiba.
- */
+/** Titik menunggu jawaban: tiga titik kecil berwarna aksen yang berganti-ganti gaya geraknya, berpindah antar gaya dengan mulus */
 @Composable
 private fun TypingIndicator(status: String? = null) {
     val transition = rememberInfiniteTransition(label = "typingDots")
@@ -967,7 +998,7 @@ private fun TypingIndicator(status: String? = null) {
         animationSpec = infiniteRepeatable(tween(total.toInt(), easing = LinearEasing)),
         label = "dotClock",
     )
-    // Warna aksen tema yang sedang dipakai (ikut mode terang / gelap dan warna sistem), jadi selalu serasi dengan aplikasi.
+    // Warna aksen tema yang sedang dipakai
     val color = MaterialTheme.colorScheme.primary
     Row(
         Modifier
@@ -980,7 +1011,7 @@ private fun TypingIndicator(status: String? = null) {
             Box(
                 Modifier
                     .size(6.dp)
-                    // Waktu dibaca di dalam blok gambar: hanya menggambar ulang, tanpa menyusun ulang tiap frame.
+                    // Waktu dibaca di dalam blok gambar
                     .graphicsLayer {
                         val look = blendedLook(clock.value, i)
                         scaleX = look.scale
@@ -992,69 +1023,22 @@ private fun TypingIndicator(status: String? = null) {
             )
         }
         if (status != null) {
-            // Olyuno AI sedang menjalankan alat (cari lagu, periksa lirik, ...): tampilkan kegiatan sebenarnya.
+            // Olyuno AI sedang menjalankan alat: tampilkan kegiatan sebenarnya
             Spacer(Modifier.width(2.dp))
             ToolStatusLabel(status)
         }
     }
 }
 
-/** Teks kegiatan alat dengan kilau yang menyapu kiri ke kanan. */
+/** Teks kegiatan alat dengan kilau yang menyapu kiri ke kanan */
 @Composable
 private fun ToolStatusLabel(status: String, style: TextStyle = MaterialTheme.typography.bodyMedium) {
-    val clock = rememberInfiniteTransition(label = "toolStatus").animateFloat(
-        initialValue = 0f,
-        targetValue = SWEEP_MS.toFloat(),
-        animationSpec = infiniteRepeatable(tween(SWEEP_MS, easing = LinearEasing)),
-        label = "toolStatusClock",
-    )
-    ShimmerText(t(status), progress = { clock.value / SWEEP_MS }, style = style)
+    Text(t(status), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
 }
 
-/** Satu sapuan kilau (kiri ke kanan) = 1600 ms. */
-private const val SWEEP_MS = 1600
+/** Satu sapuan kilau (kiri ke kanan) = 1600 ms */
 
-/**
- * Teks yang kilaunya menyapu dari kiri teks sampai kanan, lalu mengulang. Huruf digambar dulu, lalu gradien
- * (redup, terang, redup) menimpanya hanya di bagian huruf (BlendMode.SrcIn), jadi yang bergerak cuma warnanya.
- * [progress] dibaca saat menggambar, bukan saat menyusun, jadi tidak ada recompose tiap frame.
- */
-@Composable
-private fun ShimmerText(
-    text: String,
-    progress: () -> Float,
-    style: TextStyle = MaterialTheme.typography.bodyMedium,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val level = LocalShimmerLevel.current
-    if (level == ShimmerLevel.Off) {
-        Text(text, style = style, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-        return
-    }
-    val base = scheme.onSurfaceVariant.copy(alpha = if (level == ShimmerLevel.Strong) 0.5f else 0.62f)
-    val highlight = scheme.onSurface
-    Text(
-        text,
-        style = style,
-        // Hanya bentuk hurufnya yang dipakai; warna akhirnya berasal dari gradien di bawah.
-        color = Color.Black,
-        maxLines = 1,
-        softWrap = false,
-        modifier = Modifier
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                val band = (size.width * 0.6f).coerceAtLeast(40f)
-                val x = -band + progress() * (size.width + band)
-                drawRect(
-                    brush = Brush.horizontalGradient(colors = listOf(base, highlight, base), startX = x, endX = x + band),
-                    blendMode = BlendMode.SrcIn,
-                )
-            },
-    )
-}
-
-// ---------------------------------------------------------------- markdown
+// #markdown
 
 private val HEADING = Regex("^#{1,6}\\s+(.*)")
 private val BULLET = Regex("^(\\s*)[-*•]\\s+(.*)")
@@ -1063,7 +1047,7 @@ private val RULE = Regex("^(-{3,}|\\*{3,}|_{3,})$")
 private val TABLE_SEP = Regex("^:?-{2,}:?$")
 private val BULLET_GLYPHS = listOf("•", "◦", "▪")
 
-/** Blok hasil penguraian jawaban AI. */
+/** Blok hasil penguraian jawaban AI */
 private sealed interface MdBlock {
     data class Heading(val level: Int, val text: String) : MdBlock
     data class Para(val text: String) : MdBlock
@@ -1077,10 +1061,7 @@ private sealed interface MdBlock {
 
 private fun indentLevel(ws: String): Int = if (ws.isEmpty()) 0 else if (ws.length < 6) 1 else 2
 
-/**
- * Uraikan markdown ringan jadi blok: judul (#), paragraf, daftar berpoin / bernomor (dengan tingkat), kutipan (>),
- * blok kode (```), garis (---), dan tabel (|). Aman untuk teks yang masih mengalir (blok kode / tabel yang belum selesai).
- */
+/** Uraikan markdown ringan jadi blok */
 private fun parseBlocks(src: String): List<MdBlock> {
     val out = ArrayList<MdBlock>()
     val lines = src.trim().lines()
@@ -1111,7 +1092,7 @@ private fun parseBlocks(src: String): List<MdBlock> {
                     code += lines[i].trimEnd()
                     i++
                 }
-                i++ // lewati pagar penutup (atau lewat ujung teks kalau masih mengalir)
+                i++ // lewati pagar penutup
                 out += MdBlock.Code(code.joinToString("\n"))
             }
             RULE.matches(t) -> {
@@ -1165,11 +1146,7 @@ private fun parseBlocks(src: String): List<MdBlock> {
     return out
 }
 
-/**
- * Teks inline: ***tebal miring***, **tebal**, *miring*, `kode`, dan [label](url) (hanya label yang ditampilkan).
- * [streaming] = teks masih mengalir: penanda yang belum ditutup (** atau `) dianggap membuka gaya sampai ujung teks,
- * jadi tanda bintangnya tidak sempat tampil mentah lalu tiba-tiba berubah.
- */
+/** Teks inline: ***tebal miring***, **tebal**, *miring*, `kode` */
 private fun buildInline(s: String, codeBg: Color, streaming: Boolean): AnnotatedString = buildAnnotatedString {
     var i = 0
     while (i < s.length) {
@@ -1235,10 +1212,7 @@ private fun rememberInline(text: String, streaming: Boolean): AnnotatedString {
     return remember(text, streaming, codeBg) { buildInline(text, codeBg, streaming) }
 }
 
-/**
- * Jawaban AI yang tertata: judul, paragraf pendek, daftar dengan indentasi menggantung, kutipan, kode, dan tabel,
- * dengan jarak antarblok yang konsisten. Satu SelectionContainer untuk semuanya, jadi teks bisa diblok lintas blok.
- */
+/** Jawaban AI yang tertata: judul, paragraf pendek, daftar dengan indentasi menggantung, kutipan, kode */
 @Composable
 private fun AiMarkdown(text: String, streaming: Boolean) {
     val blocks = remember(text) { parseBlocks(text) }
@@ -1247,7 +1221,7 @@ private fun AiMarkdown(text: String, streaming: Boolean) {
     SelectionContainer {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             blocks.forEachIndexed { idx, b ->
-                // Hanya blok terakhir yang mungkin masih "setengah jadi" saat teks mengalir.
+                // Hanya blok terakhir yang mungkin masih "setengah jadi" saat teks mengalir
                 val live = streaming && idx == blocks.lastIndex
                 when (b) {
                     is MdBlock.Heading -> StreamText(
@@ -1344,9 +1318,9 @@ private fun AiMarkdown(text: String, streaming: Boolean) {
     }
 }
 
-// ------------------------------------------------------------ kolom input
+// #kolom input
 
-/** Kolom input tetap di bawah halaman, placeholder "Tanya Olyuno". Mikrofon (dikte suara) di kiri tombol kirim / stop. */
+/** Kolom input tetap di bawah halaman, placeholder "Tanya Olyuno" */
 @Composable
 private fun AskBar(
     value: String,
@@ -1358,15 +1332,17 @@ private fun AskBar(
     modifier: Modifier = Modifier,
 ) {
     val canSend = !busy && value.isNotBlank()
-    // Saat AI memproses / mengalirkan jawaban, tombol berubah jadi stop (selalu aktif).
+    // Saat AI memproses / mengalirkan jawaban, tombol berubah jadi stop
     val active = busy || canSend
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     Row(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            // Garis melengkung tipis yang menandai area isi pesan: placeholder, mikrofon, dan kirim/stop ada di dalamnya.
+            // Bayangan lembut dan garis tipis supaya kolom terlihat melayang dan area isi pesan jelas
+            .shadow(8.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.12f))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(28.dp)) // isi kolom padat (tidak tembus), sekelilingnya transparan
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(28.dp))
             .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1377,7 +1353,7 @@ private fun AskBar(
             modifier = Modifier.weight(1f),
         ) { voice ->
             if (voice) {
-                // Mode dikte: batal, gelombang suara, selesai, kirim (kirim disembunyikan selama AI masih menjawab).
+                // Mode dikte: batal, gelombang suara, selesai, kirim
                 VoiceRow(dictation, canSend = !busy)
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1423,18 +1399,18 @@ private fun AskBar(
     }
 }
 
-// ------------------------------------------------------------ panel samping
+// #panel samping
 
 private const val DAY_MS = 24L * 60 * 60 * 1000
 private val DRAWER_WIDTH = 320.dp
 
-/** Penyimpan job animasi lepas-jari panel (bukan state, tidak memicu recompose). */
+/** Penyimpan job animasi lepas-jari panel */
 private class DrawerSettle {
     var job: Job? = null
     var target: Boolean? = null
 }
 
-/** Panel dari kiri: obrolan baru dan riwayat per hari. */
+/** Panel dari kiri: obrolan baru dan riwayat per hari */
 @Composable
 private fun HistoryDrawer(
     vm: MainViewModel,
@@ -1453,9 +1429,7 @@ private fun HistoryDrawer(
     var confirmClear by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<BedahEntry?>(null) }
 
-    // Satu sumber kebenaran: offsetPx = posisi panel (-lebar = tertutup, 0 = terbuka).
-    // Jari, tombol back, dan animasi lepas-jari semuanya menulis ke nilai yang sama,
-    // jadi tidak ada dua animasi yang saling tarik dan panel tidak bisa nyangkut di tengah.
+    // Satu sumber kebenaran: offsetPx = posisi panel
     val scope = rememberCoroutineScope()
     val widthPx = with(LocalDensity.current) { DRAWER_WIDTH.toPx() }
     var offsetPx by remember(widthPx) { mutableFloatStateOf(if (open) 0f else -widthPx) }
@@ -1481,7 +1455,7 @@ private fun HistoryDrawer(
         }
     }
 
-    // Perubahan dari luar (tombol menu, back, pilih riwayat, obrolan baru).
+    // Perubahan dari luar
     LaunchedEffect(open, widthPx) { if (holder.target != open) settle(open, 0f) }
 
     val finish: (Float) -> Unit = { velocity ->
@@ -1495,10 +1469,7 @@ private fun HistoryDrawer(
     }
     val finishNow by rememberUpdatedState(finish)
 
-    // Gestur geser horizontal dibaca di pass Initial: induk melihat sentuhan lebih dulu daripada
-    // isi panel (daftar riwayat, tombol, baris). Begitu geseran horizontal melewati slop, sentuhan
-    // diambil alih dan anak-anaknya dibatalkan, jadi panel bisa digeser dari bagian mana pun.
-    // Geseran vertikal dibiarkan lewat supaya daftar tetap bisa di-scroll.
+    // Gestur geser horizontal dibaca di pass Initial
     fun Modifier.drawerDrag(): Modifier = pointerInput(widthPx) {
         val slop = viewConfiguration.touchSlop
         awaitEachGesture {
@@ -1542,9 +1513,7 @@ private fun HistoryDrawer(
     val visible by remember(widthPx) { derivedStateOf { offsetPx > -widthPx + 0.5f } }
 
     Box(Modifier.fillMaxSize()) {
-        // Jalur tepi kiri: geser dari tepi layar untuk membuka. Tetap ada selama gestur
-        // supaya jari tidak "lepas" saat panel mulai muncul; dibatasi agar tidak menutupi
-        // tombol menu di atas dan bar input di bawah.
+        // Jalur tepi kiri: geser dari tepi layar untuk membuka
         Box(
             Modifier
                 .align(Alignment.CenterStart)
@@ -1554,8 +1523,7 @@ private fun HistoryDrawer(
                 .drawerDrag(),
         )
         if (open || visible) {
-            // Penampung statis (tidak ikut bergeser) supaya posisi jari terbaca stabil;
-            // gestur di node yang ikut bergeser membuat gerakan patah-patah.
+            // Penampung statis supaya posisi jari terbaca stabil
             Box(
                 Modifier
                     .fillMaxSize()
@@ -1717,7 +1685,7 @@ private fun HistoryDrawer(
     }
 }
 
-/** Satu tombol "[nama model] >" di kanan atas; diketuk memunculkan dropdown pilihan model. */
+/** Satu tombol "[nama model] >" di kanan atas */
 @Composable
 private fun ModelDropdown(selected: AiModel, onSelect: (AiModel) -> Unit) {
     var open by remember { mutableStateOf(false) }

@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.ui
 
 import kotlin.math.roundToInt
@@ -54,7 +55,7 @@ import app.tunes.data.WifiQuality
 import app.tunes.i18n.t
 import app.tunes.player.PlayerState
 
-/** Halaman Pemutaran: pengaturan pemutaran dan audio (termasuk kualitas audio). */
+/** Halaman Pemutaran: pengaturan pemutaran dan audio */
 @Composable
 fun PlaybackSettingsPage(
     vm: MainViewModel,
@@ -113,7 +114,7 @@ fun PlaybackSettingsPage(
                     onChange = vm::setResumeLast,
                 )
                 MenuDivider()
-                // Timer tidur: diketuk membuka sheet pengatur timer.
+                // Timer tidur: diketuk membuka sheet pengatur timer
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.Bedtime) },
                     label = t("Timer tidur"),
@@ -140,7 +141,7 @@ fun PlaybackSettingsPage(
                     onChange = vm::setSleepFade,
                 )
             }
-            // Crossfade: saklar di atas. Mati = tidak ada yang lain; nyala = durasi dan "Crossfade saat skip" muncul.
+            // Crossfade: saklar di atas
             SectionTitle(t("Crossfade"))
             MenuGroup {
                 SwitchMenuRow(
@@ -216,7 +217,7 @@ fun PlaybackSettingsPage(
                     onChange = vm::setRecordSearchHistory,
                 )
             }
-            // Audio: kartu terpisah (beda jenis dengan Putar otomatis dan Timer tidur).
+            // Audio: kartu terpisah
             SectionTitle(t("Audio"))
             MenuGroup {
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
@@ -232,7 +233,7 @@ fun PlaybackSettingsPage(
                     )
                 }
                 MenuDivider()
-                // Hemat data: menyalakan menampilkan modal berisi apa saja yang dimatikan; mematikan langsung.
+                // Hemat data: menyalakan menampilkan modal berisi apa saja yang dimatikan
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.DataSaverOn) },
                     label = t("Hemat data"),
@@ -241,7 +242,7 @@ fun PlaybackSettingsPage(
                     onChange = { on -> if (on) showDataSaver = true else vm.setDataSaver(false) },
                 )
                 MenuDivider()
-                // Unduh hanya Wi-Fi: terkunci nyala selama Hemat data aktif (Hemat data sudah mewajibkannya).
+                // Unduh hanya Wi-Fi: terkunci nyala selama Hemat data aktif
                 SwitchMenuRow(
                     leading = { MenuBadge(Icons.Rounded.Wifi) },
                     label = t("Unduh hanya lewat Wi-Fi"),
@@ -274,8 +275,7 @@ fun PlaybackSettingsPage(
                     }
                 }
                 MenuDivider()
-                // Kualitas audio di Wi-Fi dan di Data berdiri sendiri: yang dipakai tergantung jaringan aktif.
-                // Saat Hemat data nyala, keduanya dikunci Rendah.
+                // Kualitas audio di Wi-Fi dan di Data berdiri sendiri
                 MenuRow(
                     leading = { MenuBadge(Icons.Rounded.Wifi) },
                     label = t("Kualitas audio di Wi-Fi"),
@@ -418,8 +418,8 @@ fun PlaybackSettingsPage(
     }
 }
 
-/** Nama pilihan kualitas audio (dipakai di baris halaman dan di modal). */
-/** Penjelasan singkat tiap pilihan kualitas audio. */
+/** Nama pilihan kualitas audio */
+/** Penjelasan singkat tiap pilihan kualitas audio */
 private fun wifiQualityLabel(q: WifiQuality): String = when (q) {
     WifiQuality.High -> t("Tinggi (hingga 256 kbps)")
     WifiQuality.Standard -> t("Standar (128 kbps)")
@@ -432,7 +432,7 @@ private fun wifiQualityDescription(q: WifiQuality): String = when (q) {
     WifiQuality.Saver -> t("Kualitas terendah. Hemat data.")
 }
 
-/** Sheet pilihan kualitas audio (Wi-Fi atau Data): Tinggi, Standar, Hemat, tiap pilihan dengan penjelasan singkat. */
+/** Sheet pilihan kualitas audio */
 @Composable
 private fun QualityDialog(
     title: String,
@@ -449,8 +449,8 @@ private fun QualityDialog(
     )
 }
 
-/** Modal pilihan kualitas audio: Otomatis, lalu Tinggi, lalu Rendah. */
-/** Modal konfirmasi Hemat data: menjelaskan apa saja yang dimatikan atau dibatasi. */
+/** Modal pilihan kualitas audio: Otomatis, lalu Tinggi, lalu Rendah */
+/** Modal konfirmasi Hemat data */
 @Composable
 private fun DataSaverDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -475,13 +475,13 @@ private fun DataSaverDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 
 private val SPEED_OPTIONS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
-/** "1x", "1.25x", "0.5x". */
+/** "1x", "1.25x", "0.5x" */
 private fun speedLabel(v: Float): String {
     val r = Math.round(v * 100) / 100f
     return (if (r % 1f == 0f) r.toInt().toString() else r.toString().trimEnd('0')) + "x"
 }
 
-/** Modal kecepatan pemutaran: pilihan 0.5x-2x + toggle Jaga nada. Berlaku langsung. */
+/** Modal kecepatan pemutaran: pilihan 0.5x-2x + toggle Jaga nada */
 @Composable
 private fun SpeedDialog(
     speed: Float,

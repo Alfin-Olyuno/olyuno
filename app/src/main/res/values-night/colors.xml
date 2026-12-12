@@ -1,4 +1,4 @@
 <resources>
-    <!-- Splash sistem hitam kalau tema sistem gelap, supaya tidak ada kilatan putih. -->
+    <!-- Splash sistem hitam kalau tema sistem gelap -->
     <color name="splash_background">#000000</color>
 </resources>

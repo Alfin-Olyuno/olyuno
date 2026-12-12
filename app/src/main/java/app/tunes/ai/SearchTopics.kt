@@ -1,17 +1,14 @@
+// #Olyuno AI
 package app.tunes.ai
 
-/** Hal yang sedang "dicari" Olyuno AI; dipakai untuk teks indikator di samping titik menunggu jawaban. */
+/** Hal yang sedang "dicari" Olyuno AI */
 enum class SearchTopic { Song, Playlist, Artist, Album }
 
-/**
- * Menebak dari kata-kata pertanyaan pengguna apakah pertanyaannya soal lagu, playlist, artis, atau album.
- * Hasilnya berurutan sesuai kemunculan pertama di kalimat, tanpa duplikat. Kosong = bukan soal ketiganya
- * (indikatornya tidak ditampilkan, hanya titik menunggu).
- */
+/** Menebak dari kata-kata pertanyaan pengguna apakah pertanyaannya soal lagu, playlist, artis, atau album */
 object SearchTopics {
     private val OPT = RegexOption.IGNORE_CASE
 
-    // "playlist lagu" dan "daftar lagu" dihitung sebagai playlist saja, bukan juga sebagai lagu.
+    // "playlist lagu" dan "daftar lagu" dihitung sebagai playlist saja
     private val PLAYLIST = Regex("\\b(playlist lagu|playlist|daftar putar|daftar lagu|kumpulan lagu)\\w*", OPT)
     private val ARTIST = Regex(
         "\\b(artis|artist|penyanyi|musisi|vokalis|rapper|singer|solois|band|grup musik|girl ?group|boy ?group)(s|nya)?\\b",
@@ -26,7 +23,7 @@ object SearchTopics {
         if (text.isNullOrBlank()) return emptyList()
         val found = ArrayList<Pair<Int, SearchTopic>>(3)
         PLAYLIST.find(text)?.let { found += it.range.first to SearchTopic.Playlist }
-        // Frasa playlist diganti spasi (panjang sama) supaya "playlist lagu galau" tidak ikut dihitung sebagai lagu.
+        // Frasa playlist diganti spasi supaya "playlist lagu galau" tidak ikut dihitung sebagai lagu
         val rest = PLAYLIST.replace(text) { " ".repeat(it.value.length) }
         ARTIST.find(rest)?.let { found += it.range.first to SearchTopic.Artist }
         ALBUM.find(rest)?.let { found += it.range.first to SearchTopic.Album }

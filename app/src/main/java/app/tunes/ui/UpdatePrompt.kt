@@ -1,3 +1,4 @@
+// #Notifikasi
 package app.tunes.ui
 
 import android.content.Intent
@@ -22,10 +23,7 @@ import app.tunes.data.UpdateInfo
 import app.tunes.data.UpdateResult
 import app.tunes.i18n.t
 
-/**
- * Modal versi baru khas Olyuno: judul versi, tanggal, daftar "Yang baru", tombol Nanti dan Unduh.
- * Dipakai di semua jalur: aplikasi dibuka, ketukan notifikasi pembaruan, dan Periksa pembaruan di Tentang Olyuno.
- */
+/** Modal versi baru khas Olyuno */
 @Composable
 fun UpdateDialog(info: UpdateInfo, currentVersion: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -64,14 +62,7 @@ fun UpdateDialog(info: UpdateInfo, currentVersion: String, onDismiss: () -> Unit
     )
 }
 
-/**
- * Pemeriksa pembaruan di tingkat root aplikasi (tanpa pindah halaman):
- *  - Begitu aplikasi dibuka dan layar pembuka selesai ([ready]), cek rilis terbaru sekali; kalau ada versi baru,
- *    modalnya langsung tampil. Gagal cek atau sudah terbaru: diam saja.
- *  - Ketukan notifikasi pembaruan ([forceCheck]): cek lagi dan tampilkan modal di halaman mana pun yang sedang
- *    terbuka. Hasil terbaru atau gagal diberi tahu lewat banner.
- * "Nanti" menutup modal; modal tidak muncul lagi sampai aplikasi dibuka kembali.
- */
+/** Pemeriksa pembaruan di tingkat root aplikasi */
 @Composable
 fun AppUpdatePrompt(ready: Boolean, forceCheck: Boolean, onForceConsumed: () -> Unit) {
     val context = LocalContext.current

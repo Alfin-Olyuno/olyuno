@@ -1,3 +1,4 @@
+// #Pengaturan
 package app.tunes.data
 
 import android.content.Context
@@ -13,25 +14,25 @@ import okhttp3.Request
 import org.json.JSONArray
 import java.util.concurrent.TimeUnit
 
-/** Satu bagian isi pesan informasi. */
+/** Satu bagian isi pesan informasi */
 sealed interface InfoBlock {
     data class Heading(val text: String) : InfoBlock
     data class Paragraph(val text: String) : InfoBlock
-    /** Butir daftar; [label] ditebalkan, [text] menjelaskan. */
+    /** Butir daftar; [label] ditebalkan, [text] menjelaskan */
     data class Bullet(val label: String, val text: String) : InfoBlock
 }
 
 data class InfoMessage(
     val id: String,
     val title: String,
-    /** Cuplikan satu baris di daftar. */
+    /** Cuplikan satu baris di daftar */
     val preview: String,
     val blocks: List<InfoBlock>,
-    /** Terjemahan English (pengumuman dari server). Null = tidak ada, pakai teks Indonesia. */
+    /** Terjemahan English (pengumuman dari server) */
     val titleEn: String? = null,
     val previewEn: String? = null,
     val blocksEn: List<InfoBlock>? = null,
-    /** Waktu pengumuman dibuat di server (ms epoch). 0 = tidak diketahui (pesan bawaan / tanggal tak terbaca). */
+    /** Waktu pengumuman dibuat di server. 0 = tidak diketahui */
     val createdAtMs: Long = 0L,
 ) {
     private val en get() = I18n.effective == AppLanguage.English
@@ -40,10 +41,7 @@ data class InfoMessage(
     fun shownBlocks(): List<InfoBlock> = if (en && !blocksEn.isNullOrEmpty()) blocksEn else blocks
 }
 
-/**
- * Daftar pesan informasi (terbaru paling atas). Untuk menambah pengumuman baru cukup tambahkan satu
- * [InfoMessage] dengan id baru di paling atas; pengguna akan melihat tanda angka sampai membukanya.
- */
+/** Daftar pesan informasi (terbaru paling atas) */
 val INFO_MESSAGES: List<InfoMessage> = listOf(
     InfoMessage(
         id = "welcome",
@@ -51,15 +49,13 @@ val INFO_MESSAGES: List<InfoMessage> = listOf(
         preview = "Terima kasih sudah memakai Olyuno.",
         blocks = listOf(
             InfoBlock.Paragraph("Halo, Olyuners."),
-            InfoBlock.Paragraph("Pemutar musik yang simpel dan nyaman."),
-            InfoBlock.Heading("Fitur Olyuno"),
-            InfoBlock.Bullet("Temukan", "Jelajahi musik baru."),
-            InfoBlock.Bullet("Pencarian", "Cari lagu dan artis favoritmu."),
-            InfoBlock.Bullet("Koleksi", "Atur lagu dan playlistmu."),
-            InfoBlock.Bullet("Disukai", "Simpan lagu favorit."),
-            InfoBlock.Bullet("Riwayat", "Lagu yang pernah kamu putar."),
-            InfoBlock.Heading("Terus Berkembang"),
-            InfoBlock.Paragraph("Ada kendala atau saran? Kabari saya ya."),
+            InfoBlock.Paragraph("Olyuno adalah pemutar musik untuk Android."),
+            InfoBlock.Heading("Yang bisa kamu lakukan"),
+            InfoBlock.Bullet("Pencarian", "Cari lagu dan artis."),
+            InfoBlock.Bullet("Koleksi", "Atur lagu dan playlist."),
+            InfoBlock.Bullet("Disukai", "Simpan lagu yang kamu suka."),
+            InfoBlock.Bullet("Riwayat", "Lihat lagu yang pernah diputar."),
+            InfoBlock.Paragraph("Ada kendala atau saran? Kabari saya."),
         ),
     ),
 )
@@ -81,7 +77,7 @@ private fun parseBlocks(arr: JSONArray?): List<InfoBlock>? {
     return out
 }
 
-/** Waktu ISO-8601 dari Supabase (mis. 2026-11-20T10:15:30.123456+00:00) ke ms epoch; 0 kalau tidak terbaca. */
+/** Waktu ISO-8601 dari Supabase ke ms epoch; 0 kalau tidak terbaca */
 private fun parseCreatedAt(raw: String): Long =
     runCatching { java.time.OffsetDateTime.parse(raw).toInstant().toEpochMilli() }.getOrDefault(0L)
 
@@ -105,12 +101,11 @@ private fun parseAnnouncements(json: String): List<InfoMessage> {
     return out
 }
 
-/** Menyimpan id pesan informasi yang sudah dibuka (SharedPreferences). Pesan baru otomatis berstatus belum dibaca. */
+/** Menyimpan id pesan informasi yang sudah dibuka */
 class InfoStore(context: Context) {
     private val prefs = context.getSharedPreferences("info", Context.MODE_PRIVATE)
 
-    // Waktu aplikasi ini pertama kali dipasang di HP ini (pasang ulang = waktu baru). Pengumuman dari admin panel yang
-    // dibuat SEBELUM itu tidak ditampilkan: pengguna baru hanya melihat pengumuman sejak mereka memasang aplikasi.
+    // Waktu aplikasi ini pertama kali dipasang di HP ini
     private val installedAtMs: Long = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime
     }.getOrDefault(0L)
@@ -126,29 +121,21 @@ class InfoStore(context: Context) {
     private fun withRemote(remote: List<InfoMessage>): List<InfoMessage> =
         remote.filter { it.createdAtMs == 0L || it.createdAtMs >= installedAtMs } + INFO_MESSAGES
 
-    // Pengumuman dari server (terbaru di atas) lalu pesan bawaan; cache terakhir dipakai saat offline.
+    // Pengumuman dari server lalu pesan bawaan
     private val _messages = MutableStateFlow(
         withRemote(runCatching { parseAnnouncements(prefs.getString(CACHE_KEY, null) ?: "[]") }.getOrDefault(emptyList())),
     )
     val messages: StateFlow<List<InfoMessage>> = _messages.asStateFlow()
 
-    // Id pengumuman server yang sudah diberi notifikasi (atau sudah terlihat di aplikasi). Belum ada = belum pernah diinisialisasi.
+    // Id pengumuman server yang sudah diberi notifikasi
     private val notified: MutableSet<String> = prefs.getStringSet(NOTIFIED_KEY, null)?.toMutableSet() ?: mutableSetOf()
     private var notifiedReady = prefs.contains(NOTIFIED_KEY)
 
-    /**
-     * Pengumuman server yang belum pernah diberi notifikasi dan belum dibuka, lalu menandai semua pengumuman yang ada
-     * sebagai sudah ditangani. Panggilan pertama sepanjang masa hanya menandai (tanpa notifikasi) supaya pengumuman
-     * lama tidak membanjiri pengguna yang baru memperbarui aplikasi.
-     */
+    /** Pengumuman server yang belum pernah diberi notifikasi dan belum dibuka */
     @Synchronized
     fun takeUnnotified(): List<InfoMessage> = takeUnnotified(markFresh = true)
 
-    /**
-     * Seperti [takeUnnotified], tetapi kalau [markFresh] false, pengumuman yang baru dikembalikan TIDAK ditandai dulu
-     * (yang lama tetap ditandai). Pemanggil menandainya lewat [markNotified] setelah notifikasinya benar-benar tampil,
-     * jadi pengumuman tidak hilang kalau notifikasi gagal tampil atau terpotong batas jumlah.
-     */
+    /** Seperti [takeUnnotified], tetapi kalau [markFresh] false, pengumuman yang baru dikembalikan TIDAK ditandai dulu */
     @Synchronized
     fun takeUnnotified(markFresh: Boolean): List<InfoMessage> {
         val builtIn = INFO_MESSAGES.map { it.id }.toSet()
@@ -161,7 +148,7 @@ class InfoStore(context: Context) {
         return fresh
     }
 
-    /** Tandai pengumuman [ids] sudah diberi notifikasi. */
+    /** Tandai pengumuman [ids] sudah diberi notifikasi */
     @Synchronized
     fun markNotified(ids: Collection<String>) {
         if (ids.isEmpty()) return
@@ -169,7 +156,7 @@ class InfoStore(context: Context) {
         prefs.edit().putStringSet(NOTIFIED_KEY, HashSet(notified)).apply()
     }
 
-    /** Ambil pengumuman terbaru dari server. Gagal / offline = tetap pakai yang tersimpan. Mengembalikan true kalau berhasil. */
+    /** Ambil pengumuman terbaru dari server */
     suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
         var ok = false
         try {

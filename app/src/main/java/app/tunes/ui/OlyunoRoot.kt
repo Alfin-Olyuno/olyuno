@@ -1,3 +1,4 @@
+// #Aplikasi
 package app.tunes.ui
 
 import coil.imageLoader
@@ -95,13 +96,13 @@ fun OlyunoRoot(
     val account by vm.shownAccount.collectAsStateWithLifecycle()
     val hasCustomName = vm.customAccountName.collectAsStateWithLifecycle().value != null
     val hasCustomPhoto = vm.customAccountPhoto.collectAsStateWithLifecycle().value != null
-    // Akun apa adanya (nama asli Google), untuk baris "Akun Google" di Profil Anda.
+    // Akun apa adanya, untuk baris "Akun Google" di Profil Anda
     val rawAccount by vm.account.collectAsStateWithLifecycle()
     val olyunoUser by vm.shownOlyunoUser.collectAsStateWithLifecycle()
     val autoSync by vm.autoSync.collectAsStateWithLifecycle()
     val historyEntries by vm.historyEntries.collectAsStateWithLifecycle()
     val eqState by vm.equalizer.collectAsStateWithLifecycle()
-    // "Jaga layar tetap hidup" (menu lirik): layar tidak mati selama aplikasi terbuka.
+    // "Jaga layar tetap hidup": layar tidak mati selama aplikasi terbuka
     val keepAwake by vm.keepScreenAwake.collectAsStateWithLifecycle()
     val rootView = androidx.compose.ui.platform.LocalView.current
     androidx.compose.runtime.DisposableEffect(keepAwake, rootView) {
@@ -112,8 +113,7 @@ fun OlyunoRoot(
     val infoRead by vm.infoReadIds.collectAsStateWithLifecycle()
     val infoMessages by vm.infoMessages.collectAsStateWithLifecycle()
     val infoUnread = infoMessages.count { it.id !in infoRead }
-    // Ambil pengumuman terbaru dari server begitu aplikasi dibuka, lalu periksa lagi tiap menit selama aplikasi tampil.
-    // Pengumuman baru langsung diberi notifikasi (pekerja latar belakang baru berjalan ~15 menit sekali).
+    // Ambil pengumuman terbaru dari server begitu aplikasi dibuka
     val infoLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.LaunchedEffect(infoLifecycle) {
         infoLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
@@ -124,7 +124,7 @@ fun OlyunoRoot(
         }
     }
 
-    // Pengumuman baru atau yang dihapus admin masuk seketika lewat Realtime; cek tiap menit di atas jadi cadangan.
+    // Pengumuman baru atau yang dihapus admin masuk seketika lewat Realtime
     androidx.compose.runtime.LaunchedEffect(infoLifecycle) {
         infoLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             while (true) {
@@ -135,54 +135,52 @@ fun OlyunoRoot(
     }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    // Halaman penuh dari tab Koleksi: -1 tidak ada, 0 Terakhir dilihat, 1 Disukai.
+    // Halaman penuh dari tab Koleksi
     var libraryPage by rememberSaveable { mutableIntStateOf(-1) }
-    // libraryPage 4 = daftar Playlist saya, 5 = isi satu playlist (id-nya di sini).
+    // libraryPage 4 = daftar Playlist saya, 5 = isi satu playlist
     var localPlaylistId by rememberSaveable { mutableLongStateOf(-1L) }
-    // libraryPage 7 = daftar Playlist pintar, 8 = isi satu playlist pintar (id-nya di sini).
+    // libraryPage 7 = daftar Playlist pintar, 8 = isi satu playlist pintar
     var smartListId by rememberSaveable { mutableStateOf(SmartList.Top.id) }
     val localPlaylists by vm.localPlaylists.collectAsStateWithLifecycle()
-    // Halaman penuh dari tab Anda: -1 tidak ada, 0 Ekualiser, 1 Riwayat lagu, 2 Informasi, 3 Pengaturan, 4 Tampilan, 11 Statistik (tombol Recap di dalamnya membuka Recap layar penuh), 14 Streak, 15 Cari lagu (suara), 16 Olyuno AI, 19 Profil Anda, 20 Ikon aplikasi, 21 Lencana.
+    // Halaman penuh dari tab Anda
     var andaPage by rememberSaveable { mutableIntStateOf(-1) }
-    // Recap layar penuh, dibuka dari tombol Recap di halaman Statistik.
+    // Recap layar penuh, dibuka dari tombol Recap di halaman Statistik
     var showRecap by rememberSaveable { mutableStateOf(false) }
-    // Halaman Tentang Olyuno (andaPage == 12) bisa dibuka dari tab Anda atau Pengaturan; ini halaman tujuan saat kembali (-1 atau 3).
+    // Halaman Tentang Olyuno bisa dibuka dari tab Anda atau Pengaturan
     var aboutBackTo by rememberSaveable { mutableIntStateOf(-1) }
-    // Halaman Profil Anda (andaPage == 19) bisa dibuka dari tab Anda atau Pengaturan; ini halaman tujuan saat kembali (-1 atau 3).
+    // Halaman Profil Anda bisa dibuka dari tab Anda atau Pengaturan
     var profileBackTo by rememberSaveable { mutableIntStateOf(-1) }
     var showLogin by rememberSaveable { mutableStateOf(false) }
-    // Halaman "Akun" (perpustakaan akun YouTube Music), dibuka dari panah di "Mix untukmu" di Beranda.
+    // Halaman "Akun", dibuka dari panah di "Mix untukmu" di Beranda
     var accountPage by rememberSaveable { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var showPlayer by rememberSaveable { mutableStateOf(false) }
-    // Layar pemutar: progres 0..1 yang bisa ditarik dari pemutar mini mana pun (lihat PlayerSheet.kt).
+    // Layar pemutar: progres 0..1 yang bisa ditarik dari pemutar mini mana pun
     val sheetScope = rememberCoroutineScope()
     val playerSheet = remember { PlayerSheetState(sheetScope) }
     playerSheet.onSetOpen = { showPlayer = it }
     run {
         val density = androidx.compose.ui.platform.LocalDensity.current
         val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-        // 1:1 dengan jari: layar pemutar naik / turun sejauh jari bergeser (jarak penuh = tinggi layar).
+        // 1:1 dengan jari: layar pemutar naik / turun sejauh jari bergeser
         playerSheet.rangePx = with(density) { screenH.dp.toPx() }
     }
-    // Dibuka dari luar app (kartu Dynamic Island, widget, notifikasi): pemutar dipasang langsung terbuka tanpa animasi,
-    // supaya tidak ada animasi yang habis selagi jendela belum tergambar (layar tertinggal gelap tanpa pemutar).
+    // Dibuka dari luar app: pemutar dipasang langsung terbuka tanpa animasi
     var openInstantly by remember { mutableStateOf(false) }
     LaunchedEffect(showPlayer) {
         if (showPlayer && openInstantly) playerSheet.jumpTo(true) else playerSheet.animateTo(showPlayer)
         openInstantly = false
     }
-    // Siapkan warna dan latar sampul lagu yang sedang diputar sejak lagu berganti, supaya saat layar pemutar
-    // dibuka warnanya sudah benar dari frame pertama (tidak berubah dari abu bawaan di tengah animasi).
+    // Siapkan warna dan latar sampul lagu yang sedang diputar sejak lagu berganti
     val warmThumb = player.current?.thumbnail
     LaunchedEffect(warmThumb) {
         if (warmThumb != null) {
             runCatching { PaletteExtractor.load(context, warmThumb) }
-            // Permintaan sama dengan latar di NowPlayingScreen (ukuran 40), mengisi cache memori Coil.
+            // Permintaan sama dengan latar di NowPlayingScreen, mengisi cache memori Coil
             context.imageLoader.enqueue(ImageRequest.Builder(context).data(warmThumb).size(40).build())
         }
     }
-    // Permintaan "Olyuno AI" dari menu lirik di layar pemutar: tutup pemutar, buka halamannya, mulai analisis.
+    // Permintaan "Olyuno AI" dari menu lirik di layar pemutar
     val analysisRequest by vm.lyricsAnalysisRequest.collectAsStateWithLifecycle()
     LaunchedEffect(analysisRequest) {
         analysisRequest?.let { song ->
@@ -193,8 +191,7 @@ fun OlyunoRoot(
         }
     }
     val topMessage = remember { TopMessageState() }
-    // Masuk akun Olyuno dengan Google.
-    // 0 = diam, 1 = pemilih akun terbuka, 2 = menghubungkan ke Olyuno (dipakai baris login di tab Anda).
+    // Masuk akun Olyuno dengan Google. 0 = diam, 1 = pemilih akun terbuka, 2 = menghubungkan ke Olyuno
     var olyunoPhase by remember { mutableStateOf(0) }
     fun signInOlyunoWith() {
         if (olyunoPhase != 0) return
@@ -216,10 +213,7 @@ fun OlyunoRoot(
     }
     val currentId = player.current?.videoId
 
-    // Dari ketukan notifikasi: buka layar pemutar begitu lagu sudah terhubung.
-    // Dari kartu Dynamic Island / widget, aplikasi baru kembali dari latar: animasi buka harus dimulai setelah
-    // aplikasi benar-benar tampil (RESUMED) dan satu frame tergambar. Kalau dimulai lebih awal, animasinya habis
-    // selagi jendela belum tergambar dan layar tertinggal gelap tanpa pemutar sampai disentuh.
+    // Dari ketukan notifikasi: buka layar pemutar begitu lagu sudah terhubung
     val openView = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(openPlayerRequest, currentId) {
         if (openPlayerRequest && currentId != null) {
@@ -228,7 +222,7 @@ fun OlyunoRoot(
             delay(80)
             openInstantly = true
             showPlayer = true
-            // Dorong gambar ulang berkali-kali (~0,8 detik) sampai jendela benar-benar tergambar, tanpa menunggu sentuhan.
+            // Dorong gambar ulang berkali-kali sampai jendela benar-benar tergambar
             repeat(16) {
                 openView.invalidate()
                 openView.postInvalidateOnAnimation()
@@ -237,8 +231,7 @@ fun OlyunoRoot(
             onOpenPlayerConsumed()
         }
     }
-    // Pintasan ikon "Cari": tutup halaman yang terbuka, lalu ke tab Cari.
-    // Tombol di keadaan kosong (Cari lagu, Mulai memutar, Jelajahi lagu): tutup halaman yang terbuka, lalu ke tab tujuan.
+    // Pintasan ikon "Cari": tutup halaman yang terbuka, lalu ke tab Cari
     val goTab: (Int) -> Unit = { target ->
         showPlayer = false
         libraryPage = -1
@@ -254,10 +247,9 @@ fun OlyunoRoot(
             onOpenSearchConsumed()
         }
     }
-    // Pembaruan: modal versi baru langsung tampil saat aplikasi dibuka dan saat notifikasi pembaruan diketuk,
-    // di atas halaman apa pun yang sedang terbuka (tidak pindah ke Tentang Olyuno).
+    // Pembaruan: modal versi baru langsung tampil saat aplikasi dibuka dan saat notifikasi pembaruan diketuk, di atas halaman apa pun yang sedang terbuka
     AppUpdatePrompt(ready = welcomeReady, forceCheck = openUpdateRequest, onForceConsumed = onOpenUpdateConsumed)
-    // Ketukan notifikasi pengumuman: tutup halaman yang terbuka, lalu buka halaman Informasi.
+    // Ketukan notifikasi pengumuman
     LaunchedEffect(openInfoRequest) {
         if (openInfoRequest) {
             showPlayer = false
@@ -269,7 +261,7 @@ fun OlyunoRoot(
             onOpenInfoConsumed()
         }
     }
-    // Permintaan basi (tidak ada lagu) dibuang supaya tidak membuka pemutar belakangan.
+    // Permintaan basi dibuang supaya tidak membuka pemutar belakangan
     LaunchedEffect(openPlayerRequest) {
         if (openPlayerRequest) {
             delay(3_000)
@@ -277,7 +269,7 @@ fun OlyunoRoot(
         }
     }
 
-    // Cadangan: pemilih file bawaan Android (tanpa izin penyimpanan).
+    // Cadangan: pemilih file bawaan Android
     var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
     var showOlyunoSignOutConfirm by rememberSaveable { mutableStateOf(false) }
     var logoutAfterExport by rememberSaveable { mutableStateOf(false) }
@@ -287,7 +279,7 @@ fun OlyunoRoot(
         val thenLogout = logoutAfterExport
         logoutAfterExport = false
         if (uri != null) {
-            // Keluar hanya setelah cadangan benar-benar tersimpan; kalau gagal, tetap masuk.
+            // Keluar hanya setelah cadangan benar-benar tersimpan
             vm.exportTo(uri) { ok -> if (ok && thenLogout) { vm.logout(); andaPage = -1 } }
         }
     }
@@ -295,35 +287,35 @@ fun OlyunoRoot(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) vm.importFrom(uri) }
 
-    // Pesan dari sinkron akun (mis. sesi habis).
+    // Pesan dari sinkron akun (mis. sesi habis)
     LaunchedEffect(Unit) {
         vm.messages.collect { topMessage.show(it) }
     }
-    // Pesan dari halaman dan dialog (dulu Toast sistem).
+    // Pesan dari halaman dan dialog (dulu Toast sistem)
     LaunchedEffect(Unit) {
         TopMessages.flow.collect { topMessage.show(it) }
     }
 
-    // Buka "Terakhir dilihat": muat ulang riwayat dari akun (kalau sudah masuk).
+    // Buka "Terakhir dilihat": muat ulang riwayat dari akun
     LaunchedEffect(libraryPage) {
         if (libraryPage == 0) vm.refreshRecent()
     }
 
-    // Keluar akun: halaman Akun ditutup.
+    // Keluar akun: halaman Akun ditutup
     LaunchedEffect(account) {
         if (account == null) {
             accountPage = false
-            // Profil Anda hanya ada saat masuk (mis. sesi habis): tutup.
+            // Profil Anda hanya ada saat masuk (mis. sesi habis): tutup
             if (andaPage == 19) andaPage = profileBackTo
         }
     }
 
-    // Tutup layar pemutar kalau tidak ada lagu lagi.
+    // Tutup layar pemutar kalau tidak ada lagu lagi
     LaunchedEffect(currentId) {
         if (currentId == null) showPlayer = false
     }
 
-    // Error sesaat (saat auto-retry di service) diabaikan; baru tampil kalau bertahan 1,5 detik.
+    // Error sesaat diabaikan; baru tampil kalau bertahan 1,5 detik
     LaunchedEffect(player.error) {
         val message = player.error
         if (message != null) {
@@ -332,26 +324,26 @@ fun OlyunoRoot(
         }
     }
 
-    // Gaya Kaca: isi halaman direkam supaya bilah di bawahnya bisa menampilkannya dengan blur.
+    // Gaya Kaca: isi halaman direkam supaya bilah di bawahnya bisa menampilkannya dengan blur
     val backdrop = rememberGlassBackdrop()
     val barsCollapse = rememberBarsCollapse()
-    // Pindah tab: bilah kembali membesar.
+    // Pindah tab: bilah kembali membesar
     LaunchedEffect(tab) { barsCollapse.expand() }
     val glass = LocalGlass.current.let { remember(it.enabled, backdrop) { GlassConfig(it.enabled, backdrop) } }
 
-    // Tab dasar tertutup kalau ada halaman penuh di atasnya: bergeser tipis + meredup, dan tidak menerima sentuhan.
+    // Tab dasar tertutup kalau ada halaman penuh di atasnya
     val baseCovered = openCollection != null || libraryPage >= 0 || andaPage >= 0 || showLogin || accountPage
-    // Halaman penuh pertama baru dibuka dari tab dasar: pemutar mini di halaman itu meluncur turun dari posisi di atas bilah tab.
+    // Halaman penuh pertama baru dibuka dari tab dasar
     val prevCovered = remember { booleanArrayOf(baseCovered) }
     val miniFromTabs = baseCovered && !prevCovered[0] && !barsCollapse.collapsed
     androidx.compose.runtime.SideEffect { prevCovered[0] = baseCovered }
 
-    // Latar akar berwarna sama dengan latar halaman: celah di tepi saat halaman bergeser tidak menampakkan jendela.
+    // Latar akar berwarna sama dengan latar halaman
     val highRefresh by vm.highRefresh.collectAsStateWithLifecycle()
     val highRefreshBoost = rememberHighRefreshBoost()
-    // Hanya State-nya yang dibagikan (tidak dibaca di sini), jadi tick posisi tidak merekomposisi akar.
+    // Hanya State-nya yang dibagikan
     val positionState = vm.position.collectAsStateWithLifecycle()
-    // Halaman layar penuh dari layar pemutar (Poster, Bagikan video), digambar di bawah.
+    // Halaman layar penuh dari layar pemutar, digambar di bawah
     val pageOverlay = remember { androidx.compose.runtime.mutableStateOf<(@androidx.compose.runtime.Composable () -> Unit)?>(null) }
     androidx.compose.runtime.CompositionLocalProvider(
         LocalPageOverlay provides pageOverlay,
@@ -360,7 +352,7 @@ fun OlyunoRoot(
         LocalPlayerPosition provides positionState,
     ) {
     Box(Modifier.fillMaxSize().pageBackdrop().highRefreshTouch(highRefreshBoost, highRefresh)) {
-        // Landscape: sisi kiri/kanan menjauhi lekuk kamera & bilah navigasi sisi; di portrait tidak ada efeknya.
+        // Landscape: sisi kiri/kanan menjauhi lekuk kamera & bilah navigasi sisi
         Box(Modifier.fillMaxSize().safeHorizontalPadding()) {
         HighRefreshKeeper(enabled = highRefresh, boost = highRefreshBoost)
         androidx.compose.runtime.CompositionLocalProvider(LocalGlass provides glass) {
@@ -369,7 +361,7 @@ fun OlyunoRoot(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
             bottomBar = {
-                // Bilah bawah melayang; mengecil jadi bulatan di kanan bawah saat isi di-scroll ke bawah.
+                // Bilah bawah melayang; mengecil jadi bulatan di kanan bawah saat isi di-scroll ke bawah
                 FloatingBars(
                     modifier = Modifier.navigationBarsPadding(),
                     pageOpen = baseCovered,
@@ -393,15 +385,12 @@ fun OlyunoRoot(
                 )
             },
         ) { padding ->
-            // Isi menjangkau sampai ke belakang mini player & bilah navigasi (latar di situ transparan);
-            // ruang bawahnya diberikan lewat LocalBottomInset supaya ujung daftar tetap bisa terbaca.
-            // Isi tab memanjang sampai ke belakang status bar (tanpa padding atas) supaya blur atas-layar
-            // menampakkan isi yang digulir; ruang atasnya diberikan lewat LocalTabTopInset.
+            // Isi menjangkau sampai ke belakang mini player & bilah navigasi
             Box(Modifier.fillMaxSize()) {
             Box(
                 Modifier
                     .nestedScroll(barsCollapse)
-                    // Blur atas-layar digambar di dalam container isi ini (satu pass), jadi tidak bisa tidak sinkron.
+                    // Blur atas-layar digambar di dalam container isi ini
                     .topBlurSource(solid = (statusBarHeight() - 2.dp).coerceAtLeast(0.dp)),
             ) {
               androidx.compose.runtime.CompositionLocalProvider(
@@ -411,8 +400,7 @@ fun OlyunoRoot(
                 TabEnter(tab) {
                 when (tab) {
                     0 -> HomeScreen(vm, mostPlayed, currentId, onOpenLiked = { libraryPage = 1 }, onOpenAccount = { accountPage = true }, onOpenStreak = { andaPage = 14 }, onOpenAi = { prompt ->
-                        // Saran dari Beranda: obrolan baru yang langsung mengirim pertanyaannya; null = halaman kosong.
-                        // Ketukan ganda cepat tidak membuat obrolan kedua.
+                        // Saran dari Beranda: obrolan baru yang langsung mengirim pertanyaannya
                         if (andaPage != 16) {
                             if (prompt != null) {
                                 vm.newChat()
@@ -469,14 +457,14 @@ fun OlyunoRoot(
               }
             }
             TopScreenBlur(modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter))
-            // Tombol muat ulang di atas kanan pemutar mini (hanya Beranda & Cari): turun hilang saat scroll ke bawah, naik lagi saat scroll ke atas.
+            // Tombol muat ulang di atas kanan pemutar mini
             RefreshFab(
                 visible = (tab == 0 || tab == 1) && !barsCollapse.collapsed && !baseCovered,
                 bottomInset = padding.calculateBottomPadding(),
                 onClick = { if (tab == 0) vm.refreshHome() else vm.refreshSearch() },
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd),
             )
-            // Tombol mikrofon tepat di atas tombol muat ulang: membuka halaman Cari lagu (sama dengan menu di tab Anda).
+            // Tombol mikrofon tepat di atas tombol muat ulang
             RefreshFab(
                 visible = (tab == 0 || tab == 1) && !barsCollapse.collapsed && !baseCovered,
                 bottomInset = padding.calculateBottomPadding(),
@@ -488,7 +476,7 @@ fun OlyunoRoot(
             )
             }
         }
-        // Penghalang sentuhan: selama halaman penuh terbuka, tab di belakangnya tidak bisa terketuk.
+        // Penghalang sentuhan: selama halaman penuh terbuka, tab di belakangnya tidak bisa terketuk
         if (baseCovered) {
             Box(
                 Modifier
@@ -508,7 +496,7 @@ fun OlyunoRoot(
         val heldLibraryPage = remember { mutableIntStateOf(0) }
         if (libraryPage >= 0) heldLibraryPage.intValue = libraryPage
 
-        // Akun: tertutup saat halaman artis / album / playlist dibuka dari daftarnya, atau halaman Disukai dibuka dari baris Disukai.
+        // Akun: tertutup saat halaman artis / album / playlist dibuka dari daftarnya, atau halaman Disukai dibuka dari baris Disukai
         PageTransition(visible = accountPage, covered = openCollection != null || libraryPage >= 0) {
             AccountPage(
                 vm = vm,
@@ -551,7 +539,7 @@ fun OlyunoRoot(
         }
 
         PageTransition(visible = libraryPage == 4 || libraryPage == 5, covered = libraryPage == 5 || openCollection != null) {
-            // Daftar tetap ada di belakang isi playlist, jadi "kembali" dari isi memperlihatkannya tanpa memuat ulang.
+            // Daftar tetap ada di belakang isi playlist
             LocalPlaylistsPage(
                 vm = vm,
                 playlists = localPlaylists,
@@ -577,7 +565,7 @@ fun OlyunoRoot(
         }
 
         PageTransition(visible = libraryPage == 7 || libraryPage == 8, covered = libraryPage == 8 || openCollection != null) {
-            // Daftar tetap ada di belakang isi, jadi "kembali" dari isi memperlihatkannya tanpa memuat ulang.
+            // Daftar tetap ada di belakang isi
             SmartListsPage(
                 vm = vm,
                 player = player,
@@ -666,7 +654,7 @@ fun OlyunoRoot(
             )
         }
 
-        // Statistik: tertutup saat halaman album / playlist / artis dibuka dari daftarnya.
+        // Statistik: tertutup saat halaman album / playlist / artis dibuka dari daftarnya
         PageTransition(visible = andaPage == 11, covered = openCollection != null) {
             StatisticsPage(
                 vm = vm,
@@ -678,7 +666,7 @@ fun OlyunoRoot(
             )
         }
 
-        // Streak: dibuka dari kartu di Beranda atau menu di tab Anda.
+        // Streak: dibuka dari kartu di Beranda atau menu di tab Anda
         PageTransition(visible = andaPage == 14) {
             StreakPage(
                 vm = vm,
@@ -688,7 +676,7 @@ fun OlyunoRoot(
             )
         }
 
-        // Lencana: dibuka dari menu di tab Anda.
+        // Lencana: dibuka dari menu di tab Anda
         PageTransition(visible = andaPage == 21) {
             BadgesPage(
                 vm = vm,
@@ -737,8 +725,7 @@ fun OlyunoRoot(
             )
         }
 
-        // Profil Anda: foto, nama, angka ringkas, ganti nama, sinkronisasi, dan Keluar. Isi terakhir ditahan supaya
-        // halaman tetap utuh selama animasi keluar (mis. setelah Keluar).
+        // Profil Anda: foto, nama, angka ringkas, ganti nama, sinkronisasi
         val heldProfileAccount = remember { mutableStateOf(account) }
         if (account != null) heldProfileAccount.value = account
         PageTransition(visible = andaPage == 19) {
@@ -762,7 +749,7 @@ fun OlyunoRoot(
             }
         }
 
-        // Profil akun Olyuno (login Google): sama dengan Profil Anda, tanpa status YouTube Music dan Sinkronisasi.
+        // Profil akun Olyuno: sama dengan Profil Anda
         val heldOlyunoUser = remember { mutableStateOf(olyunoUser) }
         if (olyunoUser != null) heldOlyunoUser.value = olyunoUser
         val hasOlyunoCustomName = vm.olyunoCustomName.collectAsStateWithLifecycle().value != null
@@ -893,8 +880,7 @@ fun OlyunoRoot(
             )
         }
 
-        // Halaman penuh genre / artis / album / playlist; di atas halaman lain (termasuk Diunduh, tempat paket playlist dibuka) tetapi di bawah layar pemutar.
-        // Isi terakhir ditahan supaya halaman tetap utuh selama animasi keluar.
+        // Halaman penuh genre / artis / album / playlist
         val heldCollection = remember { mutableStateOf(openCollection) }
         val heldCollectionState = remember { mutableStateOf(collectionState) }
         if (openCollection != null) {
@@ -925,10 +911,10 @@ fun OlyunoRoot(
             }
         }
 
-        // Pemilih "Tambah ke playlist" (dibuka dari menu lagu mana pun).
+        // Pemilih "Tambah ke playlist"
         PlaylistPickerHost(vm)
 
-        // Pemberitahuan sekali saat pertama kali dibuka: Olyuno gratis dan hanya dibagikan lewat situs resmi.
+        // Pemberitahuan sekali saat pertama kali dibuka
         val welcomePrefs = remember { context.getSharedPreferences("welcome", android.content.Context.MODE_PRIVATE) }
         var showWelcome by rememberSaveable { mutableStateOf(!welcomePrefs.getBoolean("free_notice_seen", false)) }
         if (showWelcome && welcomeReady) {
@@ -1023,10 +1009,7 @@ fun OlyunoRoot(
 
         }
 
-        // Layar pemutar: sheet buatan sendiri yang progresnya (0..1) mengikuti jari. Ditarik naik dari pemutar mini
-        // (dalam bentuk apa pun) atau diketuk: tampil utuh tapi transparan lalu makin jelas sampai biasa.
-        // Ditarik turun dari mana saja / tombol Kembali menutupnya dengan efek berbalik; setelah tertutup
-        // komposisinya dibuang, sehingga dibuka lagi selalu mulus.
+        // Layar pemutar: sheet buatan sendiri yang progresnya mengikuti jari
         val sheetVisible by remember { androidx.compose.runtime.derivedStateOf { playerSheet.progress.value > 0.001f } }
         if (sheetVisible && player.current != null) {
             PlayerSheetHost(
@@ -1043,13 +1026,13 @@ fun OlyunoRoot(
             }
         }
 
-        // Poster / Bagikan video: di atas layar pemutar, di bawah Recap dan pesan singkat.
+        // Poster / Bagikan video: di atas layar pemutar, di bawah Recap dan pesan singkat
         pageOverlay.value?.let { content -> PageOverlayHost(content) }
 
-        // Recap layar penuh: di atas semua halaman, mini player, dan layar pemutar; di bawah pesan singkat.
+        // Recap layar penuh: di atas semua halaman, mini player
         if (showRecap) RecapDialog(vm = vm, onDismiss = { showRecap = false })
 
-        // Pesan singkat di atas layar; paling akhir supaya berada di atas halaman dan layar pemutar.
+        // Pesan singkat di atas layar
         TopMessageHost(topMessage, Modifier.align(androidx.compose.ui.Alignment.TopCenter))
     }
     }

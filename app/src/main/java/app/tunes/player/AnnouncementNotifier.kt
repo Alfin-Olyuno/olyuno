@@ -1,3 +1,4 @@
+// #Notifikasi
 package app.tunes.player
 
 import android.app.NotificationChannel
@@ -22,20 +23,16 @@ import app.tunes.data.InfoMessage
 import app.tunes.i18n.t
 import java.util.concurrent.TimeUnit
 
-/**
- * Notifikasi pengumuman baru. Jalur utama (instan): push FCM dari server saat pengumuman diterbitkan, lihat
- * [AnnouncementPushService]. Jalur cadangan: pekerja latar belakang (WorkManager) memeriksa server tiap ~15 menit
- * (batas terkecil Android), dipakai kalau push belum disiapkan, token belum terdaftar, atau push tidak sampai.
- */
+/** Notifikasi pengumuman baru */
 object AnnouncementNotifier {
     private const val WORK_NAME = "announcement_check"
     private const val CHANNEL = "announcements_v2"
     private const val OLD_CHANNEL = "announcements"
     private const val MAX_SHOWN = 3
 
-    /** Jadwalkan pemeriksaan berkala (aman dipanggil berulang: yang sudah terjadwal dipertahankan). */
+    /** Jadwalkan pemeriksaan berkala */
     fun schedule(context: Context) {
-        // Kanal dibuat sejak awal supaya "Pengumuman" langsung terlihat di pengaturan notifikasi sistem.
+        // Kanal dibuat sejak awal supaya "Pengumuman" langsung terlihat di pengaturan notifikasi sistem
         ensureChannel(context)
         val req = PeriodicWorkRequestBuilder<AnnouncementWorker>(15, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -47,16 +44,12 @@ object AnnouncementNotifier {
     private fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        // Kanal lama (kepentingan sedang, tanpa pop-up) diganti kanal baru yang muncul sebagai pop-up; kepentingan kanal tidak bisa diubah setelah dibuat.
+        // Kanal lama diganti kanal baru yang muncul sebagai pop-up
         mgr.deleteNotificationChannel(OLD_CHANNEL)
         mgr.createNotificationChannel(NotificationChannel(CHANNEL, t("Pengumuman"), NotificationManager.IMPORTANCE_HIGH))
     }
 
-    /**
-     * Satu notifikasi per pengumuman (maksimal 3 sekaligus); ketuk membuka halaman Informasi. Mengembalikan id pengumuman
-     * yang benar-benar berhasil ditampilkan; sisanya (terpotong batas 3 atau gagal) dibiarkan belum ditandai supaya
-     * dicoba lagi pada pemeriksaan berikutnya.
-     */
+    /** Satu notifikasi per pengumuman; ketuk membuka halaman Informasi */
     fun post(context: Context, messages: List<InfoMessage>): List<String> {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return emptyList()
         ensureChannel(context)
@@ -87,16 +80,12 @@ object AnnouncementNotifier {
     }
 }
 
-/**
- * Ambil pengumuman terbaru lalu tampilkan notifikasi untuk yang baru. Dipakai pekerja berkala dan push FCM.
- * Mengembalikan false kalau pengambilan dari server gagal.
- */
+/** Ambil pengumuman terbaru lalu tampilkan notifikasi untuk yang baru */
 internal suspend fun checkAnnouncementsNow(app: OlyunoApp): Boolean {
     val container = app.container
     val refreshed = container.info.refresh()
     val on = container.notificationPrefs.announcements.value
-    // Saklar mati: semua ditandai sudah ditangani, supaya menyalakannya nanti tidak memunculkan pengumuman lama.
-    // Saklar nyala: yang baru ditandai hanya setelah notifikasinya benar-benar tampil.
+    // Saklar mati: semua ditandai sudah ditangani
     val fresh = container.info.takeUnnotified(markFresh = !on)
     if (on && fresh.isNotEmpty()) {
         container.info.markNotified(AnnouncementNotifier.post(app, fresh))
@@ -108,7 +97,7 @@ class AnnouncementWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result {
         val app = applicationContext as? OlyunoApp ?: return Result.success()
         val refreshed = checkAnnouncementsNow(app)
-        // Jaringan gagal sesaat: coba lagi sebentar lagi, jangan menunggu 15 menit berikutnya.
+        // Jaringan gagal sesaat: coba lagi sebentar lagi, jangan menunggu 15 menit berikutnya
         return if (!refreshed && runAttemptCount < 3) Result.retry() else Result.success()
     }
 }

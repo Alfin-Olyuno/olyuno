@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -44,11 +45,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-/**
- * Pemilih jam gaya roda (jam 00-23 dan menit 00-59, berputar tanpa ujung) dalam [IosSheet] khas Olyuno.
- * Pengganti dialog jam bawaan Android. [minuteOfDay] = nilai awal (jam * 60 + menit);
- * [onConfirm] dipanggil saat "Simpan" diketuk. "Batal" / ketuk di luar menutup tanpa menyimpan.
- */
+/** Pemilih jam gaya roda dalam [IosSheet] khas Olyuno */
 @Composable
 fun TimeWheelSheet(
     title: String,
@@ -68,7 +65,7 @@ fun TimeWheelSheet(
                 Modifier.fillMaxWidth().height(WheelHeight).padding(horizontal = 24.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                // Pita sorot baris terpilih.
+                // Pita sorot baris terpilih
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -108,19 +105,19 @@ fun TimeWheelSheet(
 private val WheelItemHeight = 44.dp
 private val WheelHeight = WheelItemHeight * 5
 
-/** Satu roda: daftar angka 00..[count]-1 yang diulang ribuan kali supaya terasa berputar tanpa ujung. */
+/** Satu roda: daftar angka 00..[count]-1 yang diulang ribuan kali supaya terasa berputar tanpa ujung */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TimeWheel(count: Int, initial: Int, onValue: (Int) -> Unit, modifier: Modifier = Modifier) {
     val repeat = 1000
     val base = count * repeat
-    // 5 baris terlihat; item terpilih di tengah, jadi item pertama yang terlihat = terpilih - 2.
+    // 5 baris terlihat; item terpilih di tengah
     val state = rememberLazyListState(initialFirstVisibleItemIndex = base + initial - 2)
     val fling = rememberSnapFlingBehavior(state)
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
-    // Posisi tengah roda dalam satuan indeks item (pecahan saat sedang bergeser).
+    // Posisi tengah roda dalam satuan indeks item
     val centerPos by remember(state) {
         derivedStateOf {
             val info = state.layoutInfo

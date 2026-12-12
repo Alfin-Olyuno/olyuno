@@ -1,3 +1,4 @@
+// #Koleksi
 package app.tunes.data
 
 import android.content.Context
@@ -5,13 +6,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Urutan yang bisa dipilih di halaman daftar lagu. [DEFAULT] = urutan asli halaman itu (mis. terakhir disukai). */
+/** Urutan yang bisa dipilih di halaman daftar lagu */
 enum class SongSort { DEFAULT, TITLE, ARTIST, MOST_PLAYED, DURATION_ASC, DURATION_DESC }
 
-/**
- * Pilihan urutan per halaman daftar (kunci = nama halaman, mis. "liked"), diingat antar sesi.
- * Nilai tak dikenal (mis. dari versi lain) dianggap [SongSort.DEFAULT].
- */
+/** Pilihan urutan per halaman daftar, diingat antar sesi */
 class ListSortStore(context: Context) {
     private val prefs = context.getSharedPreferences("list_sort", Context.MODE_PRIVATE)
     private val flows = HashMap<String, MutableStateFlow<SongSort>>()

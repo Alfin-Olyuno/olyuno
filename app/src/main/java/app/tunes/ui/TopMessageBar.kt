@@ -1,5 +1,11 @@
+// #Komponen UI
 package app.tunes.ui
 
+import app.tunes.i18n.t
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.view.WindowManager
@@ -42,22 +48,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-/**
- * Pesan singkat di atas layar. Satu pesan tampil pada satu waktu; pesan baru menggantikan yang lama
- * dan menghitung ulang waktu tampilnya.
- */
+/** Pesan singkat di atas layar */
 @Stable
 class TopMessageState {
     var message by mutableStateOf<String?>(null)
         private set
     private var serial by mutableStateOf(0)
 
-    /** Berubah setiap pesan baru masuk, juga untuk teks yang sama, supaya waktu tampil dihitung ulang. */
+    /** Berubah setiap pesan baru masuk, juga untuk teks yang sama */
     val token: Int get() = serial
 
     fun show(text: String) {
@@ -70,11 +72,7 @@ class TopMessageState {
     }
 }
 
-/**
- * Pintu pesan untuk kode di luar ViewModel (halaman, dialog, efek): pengganti Toast sistem Android.
- * [show] aman dipanggil dari thread mana pun; [OlyunoRoot] meneruskannya ke banner di atas layar.
- * Kalau tidak ada layar yang tampil (aplikasi di latar belakang), pesan dibuang.
- */
+/** Pintu pesan untuk kode di luar ViewModel */
 object TopMessages {
     private val _flow = kotlinx.coroutines.flow.MutableSharedFlow<String>(
         extraBufferCapacity = 8,
@@ -87,34 +85,34 @@ object TopMessages {
     }
 }
 
-private const val SHOW_MS = 3_200L
+// Pesan pendek 3 detik, pesan panjang 5 detik
+private const val SHOW_SHORT_MS = 3_000L
+private const val SHOW_LONG_MS = 5_000L
+private const val SHORT_TEXT_MAX = 40
 
-/**
- * Banner pesan. Digambar di jendela tersendiri (seperti dialog) yang dibuat tepat saat pesan muncul,
- * jadi berada di atas halaman, sheet, menu, dan dialog apa pun yang sedang terbuka. Jendela hanya
- * setinggi banner dan tidak mengambil fokus, jadi sentuhan di luar banner tetap sampai ke layar di bawahnya.
- */
+/** Banner pesan */
 @Composable
 fun TopMessageHost(state: TopMessageState, modifier: Modifier = Modifier) {
     val current = state.message
-    // Teks terakhir ditahan supaya tidak kosong selama animasi keluar.
+    // Teks terakhir ditahan supaya tidak kosong selama animasi keluar
     var held by remember { mutableStateOf("") }
     if (current != null) held = current
 
     LaunchedEffect(state.token) {
-        if (state.message != null) {
-            delay(SHOW_MS)
+        val text = state.message
+        if (text != null) {
+            delay(if (text.length <= SHORT_TEXT_MAX) SHOW_SHORT_MS else SHOW_LONG_MS)
             state.dismiss()
         }
     }
 
-    // Jendela tetap hidup selama animasi keluar; baru dilepas setelah banner benar-benar hilang.
+    // Jendela tetap hidup selama animasi keluar
     val visibleState = remember { MutableTransitionState(false) }
     visibleState.targetState = current != null
     val windowAlive = current != null || visibleState.currentState || !visibleState.isIdle
     if (!windowAlive) return
 
-    // Tinggi status bar diambil di luar jendela baru, karena jendela itu digambar mulai dari tepi atas layar.
+    // Tinggi status bar diambil di luar jendela baru
     val statusTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
 
     Dialog(
@@ -150,10 +148,10 @@ fun TopMessageHost(state: TopMessageState, modifier: Modifier = Modifier) {
                 exit = slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { -it - 48 } +
                     fadeOut(tween(200)),
             ) {
-                // Banner kaca ala notifikasi iOS: latar tembus mengikuti tema, sudut 14dp (kotak, tidak terlalu bulat), bayangan halus.
+                // Banner kaca ala notifikasi iOS
                 val shape = RoundedCornerShape(16.dp)
                 val scheme = MaterialTheme.colorScheme
-                Box(
+                Row(
                     Modifier
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                         .fillMaxWidth()
@@ -162,7 +160,7 @@ fun TopMessageHost(state: TopMessageState, modifier: Modifier = Modifier) {
                         .background((pureColor() ?: glassBase(scheme.surfaceContainerHigh)).copy(alpha = if (pureColor() != null) 1f else 0.98f))
                         .pureEdge(shape)
                         .pointerInput(Unit) {
-                            // Geser ke atas untuk menutup lebih cepat.
+                            // Geser ke atas untuk menutup lebih cepat
                             var dragged = 0f
                             detectVerticalDragGestures(
                                 onDragStart = { dragged = 0f },
@@ -175,17 +173,34 @@ fun TopMessageHost(state: TopMessageState, modifier: Modifier = Modifier) {
                                 },
                             )
                         }
-                        .padding(horizontal = 18.dp, vertical = 13.dp),
+                        .padding(start = 18.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         held,
                         color = scheme.onSurface,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center,
                         maxLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                     )
+                    // Tombol tutup, sama seperti di status terjemahan
+                    Box(
+                        Modifier
+                            .padding(start = 10.dp)
+                            .size(26.dp)
+                            .softClickable(pressedScale = 0.95f, shape = CircleShape, onClick = { state.dismiss() })
+                            .clip(CircleShape)
+                            .background(scheme.onSurface.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            IosIcons.Close,
+                            contentDescription = t("Tutup"),
+                            tint = scheme.onSurface.copy(alpha = 0.85f),
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
                 }
             }
         }

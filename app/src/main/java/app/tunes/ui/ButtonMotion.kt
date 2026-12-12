@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.animation.AnimatedVisibility
@@ -25,13 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 
-/**
- * Gerak tombol yang halus: saat ditekan tombol mengecil sedikit, lalu kembali dengan pegas lembut
- * (sedikit memantul, tidak berlebihan). Hanya aktif kalau "Animasi smooth" nyala; mati = tidak ada gerak.
- *
- * Pasang SEBELUM clip / background supaya latar dan ripple ikut mengecil bersama isinya.
- * [source] harus sama dengan interactionSource tombolnya.
- */
+/** Gerak tombol yang halus: saat ditekan tombol mengecil sedikit */
 @Composable
 fun Modifier.pressScale(source: InteractionSource, pressedScale: Float = 0.9f): Modifier {
     val smooth = LocalSmoothAnim.current
@@ -49,7 +44,7 @@ fun Modifier.pressScale(source: InteractionSource, pressedScale: Float = 0.9f): 
     }
 }
 
-/** IconButton biasa + gerak tekan [pressScale]. */
+/** IconButton biasa + gerak tekan [pressScale] */
 @Composable
 fun SmoothIconButton(
     onClick: () -> Unit,
@@ -68,7 +63,7 @@ fun SmoothIconButton(
     )
 }
 
-/** Warna ikon yang berpindah halus (mis. acak / ulangi menyala-mati). Animasi smooth mati: langsung berganti. */
+/** Warna ikon yang berpindah halus */
 @Composable
 fun smoothTint(target: Color): Color {
     val smooth = LocalSmoothAnim.current
@@ -80,7 +75,7 @@ fun smoothTint(target: Color): Color {
     return color
 }
 
-/** clickable yang memakai [source] bersama [pressScale] (ripple bawaan tetap ada). */
+/** clickable yang memakai [source] bersama [pressScale] */
 @Composable
 fun Modifier.pressClickable(
     source: MutableInteractionSource,
@@ -93,17 +88,12 @@ fun Modifier.pressClickable(
     onClick = onClick,
 )
 
-/**
- * Perubahan ukuran yang beranimasi hanya kalau "Animasi smooth" nyala; mati = ukuran langsung berubah.
- * Dipakai di modal / sheet yang isinya memanjang-memendek (mis. saat toggle Otomatis diubah).
- */
+/** Perubahan ukuran yang beranimasi hanya kalau "Animasi smooth" nyala */
 @Composable
 fun Modifier.smoothContentSize(): Modifier =
     if (LocalSmoothAnim.current) this.animateContentSize() else this
 
-/**
- * Muncul / hilang dengan animasi hanya kalau "Animasi smooth" nyala; mati = langsung tampil atau hilang.
- */
+/** Muncul / hilang dengan animasi hanya kalau "Animasi smooth" nyala */
 @Composable
 fun SmoothVisibility(visible: Boolean, content: @Composable () -> Unit) {
     if (LocalSmoothAnim.current) {
@@ -113,16 +103,12 @@ fun SmoothVisibility(visible: Boolean, content: @Composable () -> Unit) {
     }
 }
 
-/**
- * Animasi dekoratif: memakai [spec] kalau "Animasi smooth" nyala, mati = langsung berganti (snap).
- * Dipakai untuk transisi yang hanya hiasan (pergantian warna, fade halaman, sorotan lirik). Animasi yang
- * fungsional (bilah progres, geser sheet pemutar, gulir otomatis lirik) tidak memakainya. Kilau shimmer loading mengikuti "Animasi smooth" sendiri (lihat Shimmer.kt).
- */
+/** Animasi dekoratif: memakai [spec] kalau "Animasi smooth" nyala, mati = langsung berganti */
 @Composable
 fun <T> smoothSpec(spec: FiniteAnimationSpec<T>): FiniteAnimationSpec<T> =
     if (LocalSmoothAnim.current) spec else snap()
 
-/** Seperti [smoothSpec] untuk AnimatedVisibility: mati = muncul / hilang seketika. */
+/** Seperti [smoothSpec] untuk AnimatedVisibility */
 @Composable
 fun smoothEnter(enter: EnterTransition): EnterTransition =
     if (LocalSmoothAnim.current) enter else EnterTransition.None

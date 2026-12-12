@@ -1,3 +1,4 @@
+// #Streak & Lencana
 package app.tunes.ui
 
 import android.content.Intent
@@ -75,11 +76,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 
-/**
- * Halaman Lencana (tab Anda). Daftar per kelompok (Streak, Mendengar, Jelajah) dalam kartu putih seperti halaman Streak;
- * tiap baris = medali + nama + deskripsi + status, dipisah garis penuh. Lencana yang diraih berupa segel bergerigi hitam.
- * Ketuk baris = sheet detail dengan progres dan tombol Bagikan.
- */
+/** Halaman Lencana (tab Anda) */
 @Composable
 fun BadgesPage(
     vm: MainViewModel,
@@ -209,10 +206,7 @@ private fun BadgeRow(b: BadgeProgress, locale: Locale, onClick: () -> Unit) {
     }
 }
 
-/**
- * Medali: cincin progres (biru langit) kalau belum diraih; segel bergerigi berisian penuh kalau sudah.
- * [fill]/[glyph] dipakai di kartu putih (selalu hitam/putih); kosong = warna kebalikan tema.
- */
+/** Medali: cincin progres kalau belum diraih */
 @Composable
 private fun Medal(b: BadgeProgress, dim: Dp, iconDim: Dp, fill: Color? = null, glyph: Color? = null) {
     val solid = solidColors()
@@ -283,10 +277,7 @@ private fun statusText(b: BadgeProgress, locale: Locale): String {
     }
 }
 
-/**
- * Sheet detail lencana, bergaya sheet khas Olyuno (sama dengan [ChoiceActionSheet]): latar transparan, dua kartu
- * melayang; kartu atas berisi medali, nama, deskripsi, progres, dan baris "Bagikan lencana"; kartu bawah "Tutup".
- */
+/** Sheet detail lencana, bergaya sheet khas Olyuno */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BadgeSheet(b: BadgeProgress, locale: Locale, onDismiss: () -> Unit) {

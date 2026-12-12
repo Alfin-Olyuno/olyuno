@@ -1,3 +1,4 @@
+// #YouTube Music
 package app.tunes.data
 
 import android.content.Context
@@ -6,15 +7,9 @@ import android.telephony.TelephonyManager
 import app.tunes.innertube.SongItem
 import java.util.Locale
 
-/**
- * Wilayah musik untuk Beranda (Sedang trending, Pilihan cepat, dll): tidak lagi selalu Indonesia.
- * - Pengguna baru (belum ada riwayat putar): negara perangkat (SIM, lalu bahasa sistem), ditambah tangga lagu global.
- * - Sudah punya riwayat: negara/bahasa dari lagu yang paling sering diputar (judul + artis), bisa dua wilayah
- *   sekaligus (mis. Indonesia dan Amerika), ditambah tangga lagu global.
- * Penentuan bahasa lagu memakai aksara dan kata umum di judul / nama artis, jadi hanya perkiraan.
- */
+/** Wilayah musik untuk Beranda: tidak lagi selalu Indonesia */
 object MusicRegion {
-    /** Kode tangga lagu global YouTube Music. */
+    /** Kode tangga lagu global YouTube Music */
     const val GLOBAL = "ZZ"
 
     fun device(ctx: Context): String {
@@ -28,11 +23,11 @@ object MusicRegion {
         return "US"
     }
 
-    /** Nama negara (English) untuk kata kunci pencarian cadangan. */
+    /** Nama negara (English) untuk kata kunci pencarian cadangan */
     fun name(code: String): String =
         if (code == GLOBAL) "global" else Locale("", code).getDisplayCountry(Locale.ENGLISH).ifBlank { code }
 
-    /** Wilayah dari selera putar, urut dari yang paling dominan (maks. 2). Kosong = belum cukup data. */
+    /** Wilayah dari selera putar, urut dari yang paling dominan */
     fun fromTaste(songs: List<SongItem>): List<String> {
         val tally = HashMap<String, Int>()
         for (s in songs) {
@@ -47,16 +42,13 @@ object MusicRegion {
             .map { it.key }
     }
 
-    /** Nama bahasa (English) untuk kata kunci pencarian per wilayah; null = pakai nama negara. */
+    /** Nama bahasa untuk kata kunci pencarian per wilayah */
     fun language(code: String): String? = LANGUAGE[code]
 
-    /** Perkiraan wilayah/bahasa satu lagu dari judul + artis; null = tidak yakin. */
+    /** Perkiraan wilayah/bahasa satu lagu dari judul + artis */
     fun regionOf(song: SongItem): String? = regionOf("${song.title} ${song.artist}")
 
-    /**
-     * Lagu atau teks yang jelas berbahasa lain: wilayahnya terdeteksi, bukan salah satu [allowed], dan bukan
-     * Inggris (Inggris dianggap bahasa umum yang selalu boleh).
-     */
+    /** Lagu atau teks yang jelas berbahasa lain */
     fun isForeign(text: String, allowed: Collection<String>): Boolean {
         val r = regionOf(text)
         if (r != null && r != "US" && r !in allowed) return true

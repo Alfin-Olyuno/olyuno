@@ -1,3 +1,4 @@
+// #Koleksi
 package app.tunes.ui
 
 import androidx.activity.compose.BackHandler
@@ -76,11 +77,7 @@ import app.tunes.innertube.SongItem
 import app.tunes.player.PlayerState
 import app.tunes.i18n.t
 
-/**
- * Halaman penuh untuk satu koleksi (genre, artis, album, playlist). Bagian atas berupa "hero":
- * gambar besar yang memudar ke latar, lalu nama, pemilik, jumlah lagu • durasi, deskripsi, dan tombol
- * Putar. Panah kembali dan pencarian melayang di atas gambar. Mini player tetap tampil di bawah.
- */
+/** Halaman penuh untuk satu koleksi */
 @Composable
 fun CollectionScreen(
     vm: MainViewModel,
@@ -93,12 +90,12 @@ fun CollectionScreen(
     PageBackHandler(onBack = vm::closeCollection)
     var searching by remember(ref.key) { mutableStateOf(false) }
     var query by remember(ref.key) { mutableStateOf("") }
-    // Didaftarkan setelah yang di atas, jadi saat mencari "kembali" menutup pencarian dulu.
+    // Didaftarkan setelah yang di atas
     PageBackHandler(enabled = searching) {
         searching = false
         query = ""
     }
-    // Mode pilih manual untuk unduhan (selain lagu solo).
+    // Mode pilih manual untuk unduhan (selain lagu solo)
     var selecting by remember(ref.key) { mutableStateOf(false) }
     var selected by remember(ref.key) { mutableStateOf(emptySet<String>()) }
     PageBackHandler(enabled = selecting) {
@@ -106,22 +103,22 @@ fun CollectionScreen(
         selected = emptySet()
     }
     val bars = rememberBarsCollapse(countUnconsumed = true)
-    // Playlist / album yang sudah diunduh sebagai paket: menu berubah jadi "Hapus unduhan".
+    // Playlist / album yang sudah diunduh sebagai paket
     val packs by vm.downloadedCollections.collectAsStateWithLifecycle()
     val followed by vm.followedArtists.collectAsStateWithLifecycle()
     LaunchedEffect(ref.key) { if (ref.kind == app.tunes.innertube.CollectionKind.ARTIST) vm.refreshFollowed() }
     val packDownloaded = packs.any { it.ref.key == ref.key }
 
-    // Surface menahan sentuhan supaya tidak tembus ke layar di belakangnya.
+    // Surface menahan sentuhan supaya tidak tembus ke layar di belakangnya
     PageSurface {
-        // topBar kosong: gambar hero naik sampai ke bawah status bar.
+        // topBar kosong: gambar hero naik sampai ke bawah status bar
         MiniPlayerScaffold(
             topBar = null,
             bars = bars,
             vm = vm,
             player = player,
             onOpenPlayer = onOpenPlayer,
-            // Foto hero naik sampai tepi atas layar; tombol melayang dan judul tanpa foto sudah memakai statusBarsPadding sendiri.
+            // Foto hero naik sampai tepi atas layar
             topEdgeToEdge = true,
         ) {
             Box(Modifier.fillMaxSize()) {
@@ -198,7 +195,7 @@ fun CollectionScreen(
                     }
                 }
 
-                // Tombol melayang di atas gambar (tetap di tempat saat daftar di-scroll).
+                // Tombol melayang di atas gambar
                 val focus = remember { FocusRequester() }
                 LaunchedEffect(searching) { if (searching) focus.requestFocus() }
                 Row(
@@ -219,7 +216,7 @@ fun CollectionScreen(
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f),
                         )
-                        // Pilih semua: ikon saja, tanpa teks. Menyala saat semua terpilih.
+                        // Pilih semua: ikon saja, tanpa teks
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
@@ -282,7 +279,7 @@ fun CollectionScreen(
     }
 }
 
-/** Tombol bulat semi-transparan supaya ikon tetap terbaca di atas gambar apa pun. */
+/** Tombol bulat semi-transparan supaya ikon tetap terbaca di atas gambar apa pun */
 @Composable
 private fun HeroIconButton(icon: ImageVector, description: String, plate: Boolean = true, onClick: () -> Unit) {
     Box(
@@ -297,10 +294,7 @@ private fun HeroIconButton(icon: ImageVector, description: String, plate: Boolea
     }
 }
 
-/**
- * Gambar hero tanpa shimmer dan tanpa memuat ulang: gambar kecil dari [ref] (yang sudah tampil di daftar)
- * tetap terlihat di bawah, jadi saat versi besar dari [url] datang tidak ada kotak kosong atau kedipan.
- */
+/** Gambar hero tanpa shimmer dan tanpa memuat ulang */
 @Composable
 private fun HeroArtwork(url: String, earlyUrl: String?, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -314,10 +308,7 @@ private fun HeroArtwork(url: String, earlyUrl: String?, modifier: Modifier = Mod
     }
 }
 
-/**
- * Kepala halaman: gambar besar (memudar ke latar di bagian bawah), lalu teks dan tombol yang
- * ditarik naik sedikit supaya judul menimpa bagian bawah gambar. [info] / [songs] null = masih memuat.
- */
+/** Kepala halaman: gambar besar */
 @Composable
 private fun CollectionHeader(
     ref: CollectionRef,
@@ -336,20 +327,19 @@ private fun CollectionHeader(
 ) {
     val bg = MaterialTheme.colorScheme.background
     val thumb = info?.thumbnail ?: ref.thumbnail
-    // Genre / suasana / hasil kata kunci tidak punya gambar sendiri: tanpa hero (blok warna kosong yang besar),
-    // judul langsung di bawah tombol Kembali / Cari. Hero tetap untuk Artis, Album, Playlist, dan Mix.
+    // Genre / suasana / hasil kata kunci tidak punya gambar sendiri
     val compact = ref.kind == app.tunes.innertube.CollectionKind.GENRE ||
         ref.kind == app.tunes.innertube.CollectionKind.MOOD ||
         ref.kind == app.tunes.innertube.CollectionKind.QUERY
     Column(Modifier.fillMaxWidth()) {
         if (compact) {
-            // Ruang untuk tombol Kembali / Cari yang melayang di atas (44dp + jarak atas dan bawah 8dp) + sedikit napas.
+            // Ruang untuk tombol Kembali / Cari yang melayang di atas + sedikit napas
             Spacer(Modifier.fillMaxWidth().statusBarsPadding().height(68.dp))
         } else Box(Modifier.fillMaxWidth().aspectRatio(if (thumb != null) 1f else 1.7f)) {
             if (thumb != null) {
                 HeroArtwork(thumb, ref.thumbnail, Modifier.fillMaxSize())
             } else {
-                // Genre / kata kunci tidak punya gambar: pakai warna aksen dari YouTube Music kalau ada.
+                // Genre / kata kunci tidak punya gambar
                 val tint = ref.accent?.let { Color(it.toInt()).copy(alpha = 1f) } ?: MaterialTheme.colorScheme.primaryContainer
                 Box(Modifier.fillMaxSize().background(tint))
             }
@@ -366,7 +356,7 @@ private fun CollectionHeader(
                     Modifier
                 } else {
                     Modifier.layout { measurable, constraints ->
-                        // Tarik ke atas 64dp: tinggi berkurang, posisi naik, sehingga menimpa gambar.
+                        // Tarik ke atas 64dp: tinggi berkurang, posisi naik
                         val placeable = measurable.measure(constraints)
                         val pull = 64.dp.roundToPx()
                         layout(placeable.width, (placeable.height - pull).coerceAtLeast(0)) {
@@ -388,7 +378,7 @@ private fun CollectionHeader(
                 ),
             )
 
-            // Nama yang sama dengan judul (mis. halaman artis) tidak diulang.
+            // Nama yang sama dengan judul tidak diulang
             info?.owner?.takeIf { !it.trim().equals(ref.title.trim(), ignoreCase = true) }?.let {
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -430,14 +420,14 @@ private fun CollectionHeader(
             val scheme = MaterialTheme.colorScheme
             val enabled = songs != null
             val lineColor = scheme.onBackground.copy(alpha = 0.28f)
-            // Kiri: Ikuti (khusus artis) dan menu. Kanan: Acak dan tombol Putar bulat besar.
+            // Kiri: Ikuti (khusus artis) dan menu
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (ref.kind == app.tunes.innertube.CollectionKind.ARTIST && onToggleFollow != null) {
                     val followSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    // Ikuti = berbingkai tipis; Mengikuti = abu-abu tenang tanpa bingkai. Warna berpindah halus.
+                    // Ikuti = berbingkai tipis; Mengikuti = abu-abu tenang tanpa bingkai
                     val followBg = smoothTint(scheme.surfaceContainerHigh.copy(alpha = if (following) 1f else 0f))
                     val followInk = smoothTint(if (following) scheme.onSurface else scheme.onBackground)
                     val followLine = smoothTint(scheme.onBackground.copy(alpha = if (following) 0f else 0.28f))
@@ -500,7 +490,7 @@ private fun CollectionHeader(
                     Icon(Icons.Rounded.Shuffle, contentDescription = t("Putar acak"))
                 }
 
-                // Putar / Jeda / Lanjutkan: ikon saja (Putar dan Lanjutkan sama-sama panah), bergantian memudar.
+                // Putar / Jeda / Lanjutkan: ikon saja, bergantian memudar
                 val playSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 val fill = scheme.onBackground
                 val ink = lightFillInk(fill).let { if (it == Color.Unspecified) bg else it }
@@ -527,7 +517,7 @@ private fun CollectionHeader(
     }
 }
 
-/** Total durasi untuk ringkasan koleksi: "5 j 49 m", "49 m"; kurang dari semenit tetap m:dd. */
+/** Total durasi untuk ringkasan koleksi */
 private fun totalDurationText(totalSec: Long): String {
     val h = totalSec / 3600
     val m = (totalSec % 3600) / 60
@@ -538,7 +528,7 @@ private fun totalDurationText(totalSec: Long): String {
     }
 }
 
-/** Baris artis / album / playlist di hasil pencarian. Artis berbentuk lingkaran. */
+/** Baris artis / album / playlist di hasil pencarian */
 @Composable
 fun EntityRow(ref: CollectionRef, trailing: (@Composable () -> Unit)? = null, enterIndex: Int = -1, enterStepMs: Long = 40L, onClick: () -> Unit) {
     Row(

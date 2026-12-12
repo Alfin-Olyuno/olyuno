@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import android.os.Build
@@ -30,28 +31,14 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
-/**
- * Gaya tampilan "Kaca": bilah & kontrol (bilah navigasi, pemutar mini) putih tembus pandang pekat, tanpa blur.
- *
- * [enabled] = gaya Kaca dipilih. [backdrop] = latar yang bisa di-blur (isi halaman yang digambar di
- * belakang bilah); null kalau di tempat itu tidak ada isi di belakangnya, jadi hanya tembus pandang
- * tanpa blur. Gaya Biasa = enabled false, semua komponen tampil solid seperti semula.
- */
+/** Gaya tampilan "Kaca": bilah & kontrol putih tembus pandang pekat */
 @Stable
 class GlassConfig(val enabled: Boolean, val backdrop: GlassBackdrop?)
 
-/**
- * Rekaman isi halaman (graphics layer) + koordinatnya, dipakai bilah untuk menggambar blur-nya.
- *
- * PENTING: posisi bilah terhadap isi halaman TIDAK disimpan sebagai angka. `onGloballyPositioned` tidak dipanggil
- * lagi kalau bilah bergerak lewat `graphicsLayer` (tarik layar pemutar, pemutar mini naik/turun, tombol muat
- * ulang), jadi angka yang disimpan jadi basi dan salinan blur tertinggal / bergeser (tampak seperti duplikat
- * isi halaman yang menyangkut). Karena itu yang disimpan adalah [LayoutCoordinates] (selalu hidup) dan selisih
- * posisinya dihitung ulang tiap kali menggambar lewat [offsetOf].
- */
+/** Rekaman isi halaman + koordinatnya, dipakai bilah untuk menggambar blur-nya */
 @Stable
 class GlassBackdrop(val layer: GraphicsLayer) {
-    /** Koordinat isi halaman. Sengaja bukan state: dibaca saat menggambar supaya selalu yang terbaru. */
+    /** Koordinat isi halaman */
     var coordinates: LayoutCoordinates? = null
 
     private var version by mutableIntStateOf(0)
@@ -61,10 +48,10 @@ class GlassBackdrop(val layer: GraphicsLayer) {
         version++
     }
 
-    /** Dibaca di fase gambar supaya kaca menggambar ulang saat tata letak isi halaman berubah. */
+    /** Dibaca di fase gambar supaya kaca menggambar ulang saat tata letak isi halaman berubah */
     internal fun observeLayout(): Int = version
 
-    /** Posisi pojok kiri-atas [target] di ruang isi halaman, dihitung saat ini; null kalau belum bisa dihitung. */
+    /** Posisi pojok kiri-atas [target] di ruang isi halaman, dihitung saat ini */
     internal fun offsetOf(target: LayoutCoordinates?): Offset? {
         val src = coordinates ?: return null
         if (target == null || !src.isAttached || !target.isAttached) return null
@@ -72,7 +59,7 @@ class GlassBackdrop(val layer: GraphicsLayer) {
     }
 }
 
-/** Koordinat sebuah komponen kaca (hidup) + penanda supaya digambar ulang saat tata letaknya berubah. */
+/** Koordinat sebuah komponen kaca + penanda supaya digambar ulang saat tata letaknya berubah */
 @Stable
 class GlassAnchor {
     var coordinates: LayoutCoordinates? = null
@@ -88,12 +75,12 @@ class GlassAnchor {
     internal fun observeLayout(): Int = version
 }
 
-/** Kejenuhan warna isi yang diblur di dalam kaca (1 = asli, 0 = abu-abu). Kecil = warna tidak menempel di kaca. */
+/** Kejenuhan warna isi yang diblur di dalam kaca */
 const val GLASS_BACKDROP_SATURATION = 0.25f
 
 val LocalGlass = compositionLocalOf { GlassConfig(enabled = false, backdrop = null) }
 
-/** Pengaturan "Animasi smooth": false = bilah navigasi & pemutar mini berubah seketika, tanpa animasi. */
+/** Pengaturan "Animasi smooth" */
 val LocalSmoothAnim = compositionLocalOf { true }
 
 @Composable
@@ -102,7 +89,7 @@ fun rememberGlassBackdrop(): GlassBackdrop {
     return remember(layer) { GlassBackdrop(layer) }
 }
 
-/** Tandai isi halaman sebagai latar yang boleh di-blur oleh bilah di atasnya. */
+/** Tandai isi halaman sebagai latar yang boleh di-blur oleh bilah di atasnya */
 fun Modifier.glassSource(backdrop: GlassBackdrop): Modifier = this
     .onGloballyPositioned { backdrop.update(it) }
     .drawWithContent {
@@ -110,12 +97,7 @@ fun Modifier.glassSource(backdrop: GlassBackdrop): Modifier = this
         drawLayer(backdrop.layer)
     }
 
-/**
- * Latar kaca TANPA blur: putih (tema terang) / permukaan gelap (tema gelap) yang tembus pandang pekat.
- * Isi di belakang tidak diburamkan dan hampir tidak terlihat (kepekatan [minAlpha], bawaan [GLASS_ALPHA] = 86%).
- * Parameter [config] dan [motion] dipertahankan demi kompatibilitas pemanggil.
- * Dipakai hanya kalau [GlassConfig.enabled]; selain itu pemanggil memakai warna solid biasa.
- */
+/** Latar kaca TANPA blur: putih / permukaan gelap yang tembus pandang pekat */
 @Composable
 fun Modifier.glass(
     shape: Shape,

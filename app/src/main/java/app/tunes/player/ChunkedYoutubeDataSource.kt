@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.player
 
 import android.net.Uri
@@ -19,22 +20,12 @@ import java.io.InterruptedIOException
 import java.io.InputStream
 import app.tunes.i18n.t
 
-/**
- * DataSource untuk "tunes://<videoId>" yang tahan putus:
- *
- * 1. Mengunduh per potongan ~1 MB lewat parameter `range=` (seperti klien YouTube asli), bukan satu
- *    koneksi panjang yang sering dipotong server (HTTP 416 / koneksi reset).
- * 2. Potongan yang gagal diulang otomatis dengan jeda bertahap; pemutar tidak melihat error.
- * 3. Kalau URL kedaluwarsa/ditolak (403/410/416), URL baru diminta ke YouTube lalu unduhan
- *    dilanjutkan dari byte terakhir.
- *
- * URL asli (googlevideo) di-resolve di sini, jadi tidak perlu ResolvingDataSource lagi.
- */
+/** DataSource untuk "tunes://<videoId>" yang tahan putus */
 @OptIn(UnstableApi::class)
 class ChunkedYoutubeDataSource(
     private val client: OkHttpClient,
     private val resolver: StreamResolver,
-    /** true = ambil stream video progresif (mode Video), bukan audio. */
+    /** true = ambil stream video progresif, bukan audio */
     private val video: Boolean = false,
 ) : BaseDataSource(/* isNetwork = */ true) {
 
@@ -50,7 +41,7 @@ class ChunkedYoutubeDataSource(
     private var opened = false
     private var readFailures = 0
 
-    // ------------------------------------------------------------------ open
+    // #open
 
     override fun open(dataSpec: DataSpec): Long {
         spec = dataSpec
@@ -71,7 +62,7 @@ class ChunkedYoutubeDataSource(
         if (clen != null && end > clen) end = clen
 
         if (end >= 0 && position >= end) {
-            // ExoPlayer kadang membuka tepat di ujung file; jangan kirim request (server menjawab 416).
+            // ExoPlayer kadang membuka tepat di ujung file; jangan kirim request
             chunkEnd = -1L
             opened = true
             transferStarted(dataSpec)
@@ -83,7 +74,7 @@ class ChunkedYoutubeDataSource(
         return if (end >= 0) (end - position).coerceAtLeast(0) else C.LENGTH_UNSET.toLong()
     }
 
-    // ------------------------------------------------------------------ read
+    // #read
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         if (length == 0) return 0
@@ -112,7 +103,7 @@ class ChunkedYoutubeDataSource(
         }
     }
 
-    /** Koneksi putus di tengah potongan: tunggu sebentar, (kalau berulang) minta URL baru, buka lagi. */
+    /** Koneksi putus di tengah potongan */
     private fun recover(cause: IOException) {
         if (++readFailures > MAX_READ_FAILURES) {
             throw HttpDataSource.HttpDataSourceException.createForIOException(
@@ -124,9 +115,9 @@ class ChunkedYoutubeDataSource(
         connect()
     }
 
-    // --------------------------------------------------------------- connect
+    // #connect
 
-    /** Buka potongan yang mulai dari [position], dengan retry + refresh URL bila perlu. */
+    /** Buka potongan yang mulai dari [position] */
     private fun connect() {
         var attempt = 0
         while (true) {
@@ -151,9 +142,7 @@ class ChunkedYoutubeDataSource(
         val url = s.url.substringBefore('#')
         val last = if (end >= 0) minOf(position + CHUNK, end) else -1L
         chunkEnd = last
-        // Penting: pakai SATU penanda rentang saja. Kalau `range=` di URL dan header `Range` dikirim
-        // bersamaan, server menghitung header relatif terhadap potongan itu sehingga setiap request
-        // dari posisi > 0 dijawab 416 (inilah penyebab seek "loading terus").
+        // Penting: pakai SATU penanda rentang saja
         val useQueryRange = last > position && !url.contains("range=")
         val finalUrl = if (useQueryRange) "$url&range=$position-${last - 1}" else url
 
@@ -187,7 +176,7 @@ class ChunkedYoutubeDataSource(
         input = resp.body?.byteStream()
     }
 
-    // ----------------------------------------------------------- URL & retry
+    // #URL & retry
 
     private fun resolve(refresh: Boolean): AudioStream {
         if (refresh) { if (video) resolver.invalidateVideo(videoId) else resolver.invalidate(videoId) }
@@ -199,12 +188,12 @@ class ChunkedYoutubeDataSource(
             Thread.currentThread().interrupt()
             throw InterruptedIOException(t("dibatalkan"))
         } catch (e: Exception) {
-            // Error tak terduga (mis. saat offline) dijadikan IOException supaya ditangani pemutar, bukan menutup app.
+            // Error tak terduga dijadikan IOException supaya ditangani pemutar
             throw InnerTubeException(t("Gagal mengambil stream"), e)
         }
     }
 
-    /** Minta URL baru. Kegagalan resolve diabaikan (URL lama dicoba lagi); format berubah = menyerah. */
+    /** Minta URL baru */
     private fun refreshStream() {
         val fresh = try {
             resolve(refresh = true)
@@ -218,7 +207,7 @@ class ChunkedYoutubeDataSource(
         val newLen = clenOf(fresh.url)
         val old = knownLength
         if (old != null && newLen != null && newLen != old) {
-            // Format/ukuran berbeda: byte yang sudah ada di cache tidak cocok lagi.
+            // Format/ukuran berbeda: byte yang sudah ada di cache tidak cocok lagi
             throw InnerTubeException(t("format stream berubah saat retry (%d -> %d)", old, newLen))
         }
         stream = fresh
@@ -241,7 +230,7 @@ class ChunkedYoutubeDataSource(
         }
     }
 
-    // ----------------------------------------------------------------- misc
+    // #misc
 
     override fun getUri(): Uri? = spec?.uri
 

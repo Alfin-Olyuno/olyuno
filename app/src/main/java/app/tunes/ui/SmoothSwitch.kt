@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.material3.SwitchColors
@@ -42,12 +43,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * Status toggle yang langsung bergerak saat disentuh. Pekerjaan berat (simpan pengaturan, recompose halaman,
- * pasang/lepas island, dll.) ditunda sebentar sampai animasi geser berjalan, supaya animasi tidak patah.
- * Setelah itu tampilan disamakan lagi dengan nilai sebenarnya, jadi toggle yang ditolak (mis. izin belum
- * diberikan) kembali ke posisi semula dan tidak pernah "nyangkut" di posisi salah.
- */
+/** Status toggle yang langsung bergerak saat disentuh */
 @Stable
 class SmoothToggle internal constructor(
     initial: Boolean,
@@ -55,7 +51,7 @@ class SmoothToggle internal constructor(
     private val truth: State<Boolean>,
     private val onChange: State<(Boolean) -> Unit>,
 ) {
-    /** Posisi yang ditampilkan (bisa mendahului nilai sebenarnya selama beberapa milidetik). */
+    /** Posisi yang ditampilkan */
     var shown by mutableStateOf(initial)
         private set
 
@@ -77,12 +73,12 @@ class SmoothToggle internal constructor(
 
     fun flip() = set(!shown)
 
-    /** Nilai sebenarnya berubah dari luar (mis. diubah halaman lain): ikuti, kecuali sedang menunggu. */
+    /** Nilai sebenarnya berubah dari luar: ikuti, kecuali sedang menunggu */
     internal fun follow(v: Boolean) {
         if (job?.isActive != true) shown = v
     }
 
-    /** Kirim perubahan yang tertunda (juga dipanggil saat halaman ditutup supaya tidak ada yang hilang). */
+    /** Kirim perubahan yang tertunda */
     internal fun deliver() {
         val p = pending ?: return
         pending = null
@@ -106,12 +102,7 @@ fun rememberSmoothToggle(checked: Boolean, onChange: (Boolean) -> Unit): SmoothT
     return toggle
 }
 
-/**
- * Toggle Olyuno: trek 52x32dp, jempol 28dp. Menyala = warna aksen tema (hitam di terang, putih di gelap), jempol
- * berlawanan dengan trek. Mati = trek abu netral tanpa garis tepi; terang: jempol putih berbayang, gelap: jempol abu.
- * Saat ditekan jempol melebar (28 jadi 34dp) lalu kembali, dan geser memakai pegas tanpa memantul, jadi terasa
- * lembut dan tidak patah. Parameter warna lama (SwitchColors, offColor) tidak dipakai; semua toggle seragam.
- */
+/** Toggle Olyuno: trek 52x32dp, jempol 28dp */
 @Composable
 fun IosSwitch(
     checked: Boolean,
@@ -150,7 +141,7 @@ fun IosSwitch(
         animationSpec = if (smooth) spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow) else snap(),
         label = "iosSwitchThumbX",
     )
-    // Saat menyala, jempol yang melebar tumbuh ke kiri supaya tepi kanannya tetap menempel di trek.
+    // Saat menyala, jempol yang melebar tumbuh ke kiri supaya tepi kanannya tetap menempel di trek
     val x = if (checked) base - (thumbW - 28.dp) else base
     Box(
         modifier
@@ -196,10 +187,7 @@ fun SmoothSwitch(
     colors: SwitchColors = SwitchDefaults.colors(),
 ) = SmoothSwitch(rememberSmoothToggle(checked, onCheckedChange), modifier, colors)
 
-/**
- * Baris menu dengan toggle (checked + onChange): ketuk baris atau toggle, keduanya lewat jalur halus yang sama.
- * Tanpa checked/onChange, baris berperilaku seperti MenuRow biasa dengan [onClick] dan [trailing].
- */
+/** Baris menu dengan toggle: ketuk baris atau toggle, keduanya lewat jalur halus yang sama */
 @Composable
 internal fun SwitchMenuRow(
     leading: @Composable () -> Unit,

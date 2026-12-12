@@ -1,3 +1,4 @@
+// #Akun & Sinkron
 package app.tunes.data
 
 import android.content.Context
@@ -14,10 +15,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * Enkripsi cookie dengan kunci AES-GCM yang disimpan di Android Keystore (kunci tidak bisa diekspor dari
- * perangkat). Hasil: Base64(IV 12 byte + ciphertext). Mengembalikan null kalau gagal, jangan melempar.
- */
+/** Enkripsi cookie dengan kunci AES-GCM yang disimpan di Android Keystore */
 private object CookieCipher {
     private const val ALIAS = "olyuno_cookie_key"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
@@ -61,37 +59,31 @@ private object CookieCipher {
     }
 }
 
-/** Menyimpan akun yang sedang masuk (nama, foto, cookie) di SharedPreferences; cookie dienkripsi lewat Keystore. */
+/** Menyimpan akun yang sedang masuk di SharedPreferences */
 class AccountStore(context: Context) {
     private val prefs = context.getSharedPreferences("account", Context.MODE_PRIVATE)
 
-    // Penanda per akun disimpan di file terpisah supaya tidak ikut terhapus oleh clear() saat keluar.
+    // Penanda per akun disimpan di file terpisah supaya tidak ikut terhapus oleh clear() saat keluar
     private val flagPrefs = context.getSharedPreferences("account_flags", Context.MODE_PRIVATE)
 
     private val _account = MutableStateFlow(load())
 
-    /** null = belum masuk. */
+    /** null = belum masuk */
     val account: StateFlow<AccountInfo?> = _account.asStateFlow()
 
     private val _customName = MutableStateFlow(prefs.getString(KEY_CUSTOM_NAME, null)?.takeIf { it.isNotBlank() })
 
-    /**
-     * Nama tampilan buatan pengguna (hanya di Olyuno; akun Google tidak berubah). null = pakai nama asli akun.
-     * Ikut terhapus saat keluar karena disimpan di file yang sama dengan data akun.
-     */
+    /** Nama tampilan buatan pengguna. null = pakai nama asli akun */
     val customName: StateFlow<String?> = _customName.asStateFlow()
 
     private val _customPhoto = MutableStateFlow(
         prefs.getString(KEY_CUSTOM_PHOTO, null)?.takeIf { java.io.File(it).exists() },
     )
 
-    /**
-     * Path file foto profil buatan pengguna (hanya di Olyuno; foto akun Google tidak berubah). null = pakai foto
-     * asli akun. Filenya dihapus saat keluar.
-     */
+    /** Path file foto profil buatan pengguna. null = pakai foto asli akun */
     val customPhoto: StateFlow<String?> = _customPhoto.asStateFlow()
 
-    /** Atur foto tampilan; null = kembali ke foto asli akun. File foto lama dihapus. */
+    /** Atur foto tampilan; null = kembali ke foto asli akun */
     @Synchronized
     fun setCustomPhoto(path: String?) {
         val old = _customPhoto.value
@@ -100,7 +92,7 @@ class AccountStore(context: Context) {
         if (old != null && old != path) runCatching { java.io.File(old).delete() }
     }
 
-    /** Atur nama tampilan; kosong / spasi saja = kembali ke nama asli akun. */
+    /** Atur nama tampilan; kosong / spasi saja = kembali ke nama asli akun */
     @Synchronized
     fun setCustomName(name: String) {
         val clean = name.trim().replace(Regex("\\s+"), " ").take(MAX_NAME).ifBlank { null }
@@ -117,7 +109,7 @@ class AccountStore(context: Context) {
     fun save(cookie: String, info: AccountInfo) {
         val enc = CookieCipher.encrypt(cookie)
         val e = prefs.edit()
-        // Kalau Keystore gagal (jarang), tetap simpan agar login tidak rusak; akan dienkripsi saat dibaca berikutnya.
+        // Kalau Keystore gagal, tetap simpan agar login tidak rusak
         if (enc != null) e.putString(KEY_COOKIE_ENC, enc).remove(KEY_COOKIE) else e.putString(KEY_COOKIE, cookie).remove(KEY_COOKIE_ENC)
         e.putString("name", info.name)
             .putString("photo", info.photoUrl)
@@ -126,7 +118,7 @@ class AccountStore(context: Context) {
         _account.value = info
     }
 
-    /** Simpan email yang baru terbaca (akun lama yang masuk sebelum email dibaca). */
+    /** Simpan email yang baru terbaca */
     @Synchronized
     fun updateEmail(email: String) {
         val cur = _account.value ?: return
@@ -135,10 +127,7 @@ class AccountStore(context: Context) {
         _account.value = cur.copy(email = email)
     }
 
-    /**
-     * Cookie login. Cookie lama yang tersimpan polos (versi sebelumnya) dimigrasikan ke bentuk terenkripsi.
-     * Kalau cookie terenkripsi tidak bisa dibuka (kunci Keystore hilang), sesi dianggap berakhir: akun dikeluarkan.
-     */
+    /** Cookie login */
     @Synchronized
     fun cookie(): String? {
         prefs.getString(KEY_COOKIE_ENC, null)?.let { enc ->
@@ -155,7 +144,7 @@ class AccountStore(context: Context) {
 
     private val _autoSync = MutableStateFlow(prefs.getBoolean("autoSync", true))
 
-    /** Otomatis sinkronisasi dengan akun (suka, riwayat putar). Mati = hanya lewat "Sinkronkan sekarang". */
+    /** Otomatis sinkronisasi dengan akun (suka, riwayat putar) */
     val autoSync: StateFlow<Boolean> = _autoSync.asStateFlow()
 
     fun setAutoSync(on: Boolean) {
@@ -163,14 +152,14 @@ class AccountStore(context: Context) {
         _autoSync.value = on
     }
 
-    /** Sudah pernah sinkron "Disukai" dengan akun ini? Sinkron pertama = gabung dua arah, setelahnya cermin akun. */
+    /** Sudah pernah sinkron "Disukai" dengan akun ini? Sinkron pertama = gabung dua arah, setelahnya cermin akun */
     var likesSynced: Boolean
         get() = prefs.getBoolean("likesSynced", false)
         set(v) {
             prefs.edit().putBoolean("likesSynced", v).apply()
         }
 
-    /** Artis yang diikuti secara lokal sudah dikirim ke akun [accountName] (sekali per akun, bukan per login). */
+    /** Artis yang diikuti secara lokal sudah dikirim ke akun [accountName] */
     @Synchronized
     fun followMigrated(accountName: String): Boolean =
         flagPrefs.getStringSet("followMigrated", null)?.contains(accountName.trim().lowercase()) == true
@@ -182,7 +171,7 @@ class AccountStore(context: Context) {
         flagPrefs.edit().putStringSet("followMigrated", set).apply()
     }
 
-    // Perubahan suka yang belum sampai ke akun (offline / gagal), format "videoId:1" (suka) / "videoId:0" (batal).
+    // Perubahan suka yang belum sampai ke akun, format "videoId:1" / "videoId:0"
     private fun pendingSet(): HashSet<String> = HashSet<String>(prefs.getStringSet("pending", null) ?: emptySet())
 
     @Synchronized
@@ -200,7 +189,7 @@ class AccountStore(context: Context) {
         prefs.edit().putStringSet("pending", set).apply()
     }
 
-    /** Hapus hanya kalau isinya masih sama (pengguna bisa saja sudah menekan suka lagi). */
+    /** Hapus hanya kalau isinya masih sama */
     @Synchronized
     fun clearPending(videoId: String, liked: Boolean) {
         val set = pendingSet()
@@ -211,7 +200,7 @@ class AccountStore(context: Context) {
 
     @Synchronized
     fun clear() {
-        // Pilihan sinkronisasi otomatis adalah pengaturan aplikasi, jadi tidak ikut terhapus saat keluar.
+        // Pilihan sinkronisasi otomatis adalah pengaturan aplikasi
         _customPhoto.value?.let { runCatching { java.io.File(it).delete() } }
         prefs.edit().clear().putBoolean("autoSync", _autoSync.value).apply()
         _customName.value = null

@@ -1,3 +1,4 @@
+// #Koleksi
 package app.tunes.ui
 
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,7 +29,7 @@ private enum class Bucket(val label: String) {
     Year("Tahun lalu"),
 }
 
-/** Hari ini, kemarin, 2-7 hari lalu, 8-30 hari lalu, lebih lama dari itu. */
+/** Hari ini, kemarin, 2-7 hari lalu, 8-30 hari lalu, lebih lama dari itu */
 private fun bucketFor(playedAt: Long, startOfToday: Long): Bucket = when {
     playedAt >= startOfToday -> Bucket.Today
     playedAt >= startOfToday - DAY_MS -> Bucket.Yesterday
@@ -55,10 +56,7 @@ private fun SectionLabel(text: String) {
     )
 }
 
-/**
- * Riwayat lagu: lagu yang sedang diputar di bagian "Sekarang", sisanya dikelompokkan per waktu.
- * Daftarnya hidup: setiap lagu baru diputar, riwayat ikut berubah.
- */
+/** Riwayat lagu: lagu yang sedang diputar di bagian "Sekarang", sisanya dikelompokkan per waktu */
 @Composable
 fun SongHistoryPage(
     vm: MainViewModel,
@@ -79,7 +77,7 @@ fun SongHistoryPage(
             .toList()
             .sortedBy { it.first.ordinal }
     }
-    // Urutan putar: lagu sekarang dulu, lalu seluruh riwayat sesuai urutan tampil.
+    // Urutan putar: lagu sekarang dulu
     val flat: List<SongItem> = remember(groups, currentId) {
         listOfNotNull(now) + groups.flatMap { it.second }
     }

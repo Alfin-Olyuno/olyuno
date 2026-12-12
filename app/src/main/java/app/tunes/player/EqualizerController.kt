@@ -1,3 +1,4 @@
+// #Ekualiser
 package app.tunes.player
 
 import android.content.Context
@@ -10,32 +11,29 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/** Level band dalam milibel (1 dB = 100 mB). */
+/** Level band dalam milibel (1 dB = 100 mB) */
 data class EqState(
-    /** true kalau sudah tersambung ke pemutar (ada lagu yang pernah diputar). */
+    /** true kalau sudah tersambung ke pemutar */
     val attached: Boolean = false,
     val enabled: Boolean = false,
     val minLevel: Int = -1500,
     val maxLevel: Int = 1500,
     val freqsHz: List<Int> = DEFAULT_FREQS,
     val levels: List<Int> = List(DEFAULT_FREQS.size) { 0 },
-    /** Penguat bass 0..1000 (0 = mati). */
+    /** Penguat bass 0..1000 (0 = mati) */
     val bass: Int = 0,
-    /** false kalau perangkat tidak mendukung penguat bass. */
+    /** false kalau perangkat tidak mendukung penguat bass */
     val bassSupported: Boolean = false,
-    /** Id preset yang sedang dipakai ([EqPreset.id]); kosong = pengaturan manual. */
+    /** Id preset yang sedang dipakai; kosong = pengaturan manual */
     val preset: String = "",
-    /** Preset buatan pengguna ("Simpan sebagai preset"), urut dari yang paling lama. */
+    /** Preset buatan pengguna, urut dari yang paling lama */
     val customPresets: List<CustomEqPreset> = emptyList(),
 )
 
-/** Preset buatan pengguna: level tiap band (milibel) + kekuatan penguat bass. [id] unik dan tidak bentrok dengan [EqPreset.id]. */
+/** Preset buatan pengguna: level tiap band + kekuatan penguat bass */
 data class CustomEqPreset(val id: String, val name: String, val levels: List<Int>, val bass: Int)
 
-/**
- * Preset ekualiser. [curve] = penguatan dalam dB di titik-titik rata dari bass ke treble; dipetakan ke jumlah
- * band perangkat dengan interpolasi, jadi bekerja di perangkat dengan 5 band maupun lebih.
- */
+/** Preset ekualiser */
 enum class EqPreset(val id: String, val label: String, val curve: List<Float>) {
     Flat("flat", "Datar", listOf(0f, 0f, 0f, 0f, 0f)),
     Bass("bass", "Bass", listOf(5f, 3.5f, 0f, 0f, 0f)),
@@ -59,10 +57,7 @@ private fun interpolate(curve: List<Float>, bands: Int): List<Float> {
 
 val DEFAULT_FREQS = listOf(60, 230, 910, 3600, 14000)
 
-/**
- * Ekualiser sistem Android ([Equalizer]) yang dipasang ke audio session ExoPlayer.
- * Pengaturan disimpan; begitu service pemutar menyambungkan session, semuanya diterapkan.
- */
+/** Ekualiser sistem Android yang dipasang ke audio session ExoPlayer */
 class EqualizerController(context: Context) {
     private val prefs = context.getSharedPreferences("equalizer", Context.MODE_PRIVATE)
     private var eq: Equalizer? = null
@@ -112,7 +107,7 @@ class EqualizerController(context: Context) {
         prefs.edit().putString("custom_presets", arr.toString()).apply()
     }
 
-    /** Dipanggil service pemutar setelah ExoPlayer dibuat. */
+    /** Dipanggil service pemutar setelah ExoPlayer dibuat */
     @Synchronized
     fun attach(sessionId: Int) {
         release()
@@ -195,7 +190,7 @@ class EqualizerController(context: Context) {
         _state.value = s.copy(levels = levels, preset = "")
     }
 
-    /** Terapkan preset: tiap band diatur dari kurva preset, dibatasi rentang band perangkat. */
+    /** Terapkan preset: tiap band diatur dari kurva preset, dibatasi rentang band perangkat */
     @Synchronized
     fun applyPreset(preset: EqPreset) {
         val s = _state.value
@@ -212,10 +207,7 @@ class EqualizerController(context: Context) {
         _state.value = s.copy(levels = levels, preset = preset.id)
     }
 
-    /**
-     * Simpan pengaturan sekarang (semua band + penguat bass) sebagai preset baru bernama [name], lalu pilih preset itu.
-     * Nama yang sama (tanpa membedakan huruf besar/kecil) menimpa preset lama.
-     */
+    /** Simpan pengaturan sekarang sebagai preset baru bernama [name] */
     @Synchronized
     fun saveCustomPreset(name: String) {
         val clean = name.trim().take(24)
@@ -234,7 +226,7 @@ class EqualizerController(context: Context) {
         _state.value = s.copy(customPresets = list, preset = item.id)
     }
 
-    /** Terapkan preset buatan pengguna; kalau jumlah band perangkat beda, kurvanya diinterpolasi. */
+    /** Terapkan preset buatan pengguna */
     @Synchronized
     fun applyCustomPreset(id: String) {
         val p = _state.value.customPresets.firstOrNull { it.id == id } ?: return
@@ -267,7 +259,7 @@ class EqualizerController(context: Context) {
         _state.value = s.copy(customPresets = list, preset = keep)
     }
 
-    /** Kekuatan penguat bass 0..1000. */
+    /** Kekuatan penguat bass 0..1000 */
     @Synchronized
     fun setBass(strength: Int) {
         val v = strength.coerceIn(0, 1000)

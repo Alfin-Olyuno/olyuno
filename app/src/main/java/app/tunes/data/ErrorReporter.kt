@@ -1,3 +1,4 @@
+// #Aplikasi
 package app.tunes.data
 
 import android.content.Context
@@ -11,13 +12,13 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-/** Laporan error anonim untuk Monitor admin: jenis, nama error, lokasi kode, versi. Tanpa pesan error atau data pengguna. */
+/** Laporan error anonim untuk Monitor admin */
 object ErrorReporter {
     private const val PREFS = "error_report"
     private val http = OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build()
     private val recent = ConcurrentHashMap<String, Long>()
 
-    /** [kind]: crash, playback, atau load. Laporan yang sama dikirim paling banyak sekali per menit. */
+    /** [kind]: crash, playback, atau load */
     fun report(context: Context, kind: String, name: String, location: String = "") {
         val app = context.applicationContext
         val key = "$kind|$name|$location"
@@ -42,7 +43,7 @@ object ErrorReporter {
         }
     }
 
-    /** Nama exception paling dalam dan baris kode Olyuno tempat terjadinya. */
+    /** Nama exception paling dalam dan baris kode Olyuno tempat terjadinya */
     fun describe(error: Throwable): Pair<String, String> {
         var root = error
         var depth = 0
@@ -51,7 +52,7 @@ object ErrorReporter {
         return root.javaClass.simpleName to (frame?.let { "${it.fileName}:${it.lineNumber}" } ?: "")
     }
 
-    /** Dipakai saat proses sedang mati: disimpan dulu, dikirim saat aplikasi dibuka lagi. */
+    /** Dipakai saat proses sedang mati */
     fun saveCrash(context: Context, error: Throwable) {
         val (name, location) = describe(error)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

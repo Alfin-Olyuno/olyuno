@@ -1,3 +1,4 @@
+// #Pencarian
 package app.tunes.recognize
 
 import java.io.ByteArrayOutputStream
@@ -8,11 +9,7 @@ import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.sin
 
-/**
- * Pembuat "sidik jari" audio berformat Shazam (PCM 16 kHz mono 16-bit): FFT 2048 titik tiap 128 sampel,
- * lalu hanya puncak frekuensi 250-5500 Hz yang disimpan. Mengikuti protokol yang didokumentasikan proyek
- * SongRec. Kotlin murni (tanpa Android), satu objek untuk satu rekaman, tidak aman dipakai dua thread.
- */
+/** Pembuat "sidik jari" audio berformat Shazam */
 class ShazamSignature {
     private class Peak(val pass: Int, val magnitude: Int, val bin: Int)
 
@@ -107,7 +104,7 @@ class ShazamSignature {
 
     private fun magnitude(v: Float): Float = ln(max(v, MIN_VALUE)) * 1477.3f + 6144f
 
-    /** Bentuk biner signature (header 48 byte + puncak per pita), little-endian, dengan CRC32. */
+    /** Bentuk biner signature, little-endian, dengan CRC32 */
     fun encode(): ByteArray {
         val body = ByteArrayOutputStream()
         body.le32(0x40000000)
@@ -182,7 +179,7 @@ class ShazamSignature {
         private val COS = DoubleArray(FFT / 2) { cos(-2 * PI * it / FFT) }
         private val SIN = DoubleArray(FFT / 2) { sin(-2 * PI * it / FFT) }
 
-        /** FFT radix-2 di tempat untuk panjang [FFT]. */
+        /** FFT radix-2 di tempat untuk panjang [FFT] */
         private fun fft(re: DoubleArray, im: DoubleArray) {
             var j = 0
             for (i in 1 until FFT) {

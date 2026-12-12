@@ -1,3 +1,4 @@
+// #Komponen UI
 package app.tunes.ui
 
 import androidx.compose.foundation.background
@@ -15,13 +16,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 
-/*
- * Tampilan gaya Kaca untuk kartu, chip, kolom cari, dan teks judul. Semua fungsi di sini
- * HANYA berbeda dari gaya Biasa kalau LocalGlass.enabled; di gaya Biasa hasilnya sama seperti semula.
- * Kaca di sini tanpa blur: gradasi tembus, tepi terang tipis, dan bayangan lembut.
- */
+/* Tampilan gaya Kaca untuk kartu, chip, kolom cari, dan teks judul */
 
-/** Wadah kaca: gradasi atas-bawah, tepi terang tipis, bayangan lembut. Gaya Biasa: [solid] (+ garis tipis kalau [plainBorder]). */
+/** Wadah kaca: gradasi atas-bawah, tepi terang tipis, bayangan lembut */
 @Composable
 fun Modifier.glassCard(
     shape: Shape,
@@ -45,10 +42,10 @@ fun Modifier.glassCard(
             spotColor = Color.Black.copy(alpha = if (light) 0.10f else 0.5f),
         )
         .clip(shape)
-        .background(Brush.verticalGradient(listOf(top, bottom)))
+        .background(androidx.compose.ui.graphics.lerp(top, bottom, 0.5f))
 }
 
-/** Chip / tombol: terpilih = warna utama dengan kilau tipis di atas (Kaca) atau warna utama datar (Biasa); tidak terpilih = [glassCard]. */
+/** Chip / tombol: terpilih = warna utama datar */
 @Composable
 fun Modifier.glassChip(shape: Shape, selected: Boolean, plainBorder: Boolean = false): Modifier {
     val scheme = MaterialTheme.colorScheme
@@ -57,23 +54,20 @@ fun Modifier.glassChip(shape: Shape, selected: Boolean, plainBorder: Boolean = f
         if (pure != null) return this.clip(shape).background(pure).pureEdge(shape)
         return this.glassCard(shape, scheme.surfaceContainerHigh, plainBorder)
     }
-    if (!LocalGlass.current.enabled) return this.clip(shape).background(scheme.primary)
-    return this
-        .clip(shape)
-        .background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(scheme.primary, Color.White, 0.18f), scheme.primary)))
+    return this.clip(shape).background(scheme.primary)
 }
 
-/** Judul bagian: Kaca = 20sp tebal rapat; Biasa = [base] apa adanya. */
+/** Judul bagian: Kaca = 20sp tebal rapat; Biasa = [base] apa adanya */
 @Composable
 fun glassSectionStyle(base: TextStyle = MaterialTheme.typography.titleMedium): TextStyle =
     if (LocalGlass.current.enabled) base.copy(fontSize = androidx.compose.ui.unit.TextUnit(20f, androidx.compose.ui.unit.TextUnitType.Sp), fontWeight = FontWeight.Bold, letterSpacing = (-0.02f).em) else base
 
-/** Judul halaman besar (Beranda, Koleksi): Kaca = tebal dan rapat. */
+/** Judul halaman besar: Kaca = tebal dan rapat */
 @Composable
 fun glassPageTitleStyle(base: TextStyle): TextStyle =
     if (LocalGlass.current.enabled) base.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.03f).em) else base
 
-/** Warna link kecil ("Lihat semua", "Hapus semua"): Kaca = teks utama agak pudar; Biasa = abu-abu seperti semula. */
+/** Warna link kecil: Kaca = teks utama agak pudar */
 @Composable
 fun glassLinkColor(): Color =
     if (LocalGlass.current.enabled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f) else MaterialTheme.colorScheme.onSurfaceVariant

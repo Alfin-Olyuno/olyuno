@@ -1,3 +1,4 @@
+// #Pemutar
 package app.tunes.ui
 
 import android.content.Context
@@ -37,10 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.tunes.i18n.t
 
-/**
- * Volume perangkat (aliran musik) sebagai pecahan 0..1. Ikut berubah kalau pengguna menekan tombol
- * volume fisik, dan menulis balik ke [AudioManager] kalau digeser lewat [set].
- */
+/** Volume perangkat (aliran musik) sebagai pecahan 0..1 */
 internal class DeviceVolume(private val audio: AudioManager, private val state: androidx.compose.runtime.MutableFloatState) {
     val fraction: State<Float> get() = state
 
@@ -52,7 +50,7 @@ internal class DeviceVolume(private val audio: AudioManager, private val state: 
     fun set(fraction: Float) {
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         val level = Math.round(fraction.coerceIn(0f, 1f) * max)
-        // Tanpa FLAG_SHOW_UI: panel volume sistem tidak perlu muncul, slider kita sendiri sudah menunjukkannya.
+        // Tanpa FLAG_SHOW_UI: panel volume sistem tidak perlu muncul, slider kita sendiri sudah menunjukkannya
         runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, level, 0) }
         state.floatValue = level.toFloat() / max
     }
@@ -67,7 +65,7 @@ internal fun rememberDeviceVolume(): DeviceVolume {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) = volume.refresh()
         }
-        // Perubahan volume (tombol fisik, panel sistem) tercatat di Settings.System.
+        // Perubahan volume tercatat di Settings.System
         context.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, observer)
         volume.refresh()
         onDispose { context.contentResolver.unregisterContentObserver(observer) }
@@ -75,17 +73,14 @@ internal fun rememberDeviceVolume(): DeviceVolume {
     return volume
 }
 
-/**
- * Slider volume perangkat: ikon speaker kecil di kiri (berubah sesuai level) dan besar di kanan,
- * garis tipis dengan penanda bulat kecil, gayanya sama dengan slider durasi lagu.
- */
+/** Slider volume perangkat: ikon speaker kecil di kiri dan besar di kanan, garis tipis dengan penanda bulat kecil, gayanya sama dengan slider durasi lagu */
 @Composable
 internal fun DeviceVolumeSlider(
     modifier: Modifier = Modifier,
     tint: Color = sheetInk,
     accent: Color = MaterialTheme.colorScheme.primary,
     iconSize: Dp = 20.dp,
-    /** true = ikon penuh (tanpa pudar) dan garis lebih pekat, dipakai saat warna ikon dibalik (Putih/Hitam/Kustom). */
+    /** true = ikon penuh dan garis lebih pekat, dipakai saat warna ikon dibalik */
     solid: Boolean = false,
 ) {
     val volume = rememberDeviceVolume()

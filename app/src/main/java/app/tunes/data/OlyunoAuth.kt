@@ -1,3 +1,4 @@
+// #Akun & Sinkron
 package app.tunes.data
 
 import android.content.Context
@@ -33,20 +34,17 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Akun Olyuno (login Google lewat Supabase Auth). Terpisah dari akun YouTube Music ([AccountStore]). */
+/** Akun Olyuno (login Google lewat Supabase Auth) */
 data class OlyunoUser(val id: String, val name: String, val email: String?, val photoUrl: String?)
 
-/** Hasil satu kali coba masuk. */
+/** Hasil satu kali coba masuk */
 enum class SignInOutcome { Success, Cancelled, NoAccount, Offline, Failed }
 
-/**
- * Client ID OAuth tipe Web dari Google Cloud (proyek olyuno-music). Dipakai sebagai serverClientId supaya Google
- * menerbitkan ID token yang bisa diverifikasi Supabase. Bukan rahasia (Client secret tidak ada di aplikasi).
- */
+/** Client ID OAuth tipe Web dari Google Cloud */
 private const val GOOGLE_WEB_CLIENT_ID =
     "429064010269-17s5tth1mfk9l809g3369t2q9omdommi.apps.googleusercontent.com"
 
-/** Enkripsi token sesi dengan kunci AES-GCM di Android Keystore. Mengembalikan null kalau gagal, tidak melempar. */
+/** Enkripsi token sesi dengan kunci AES-GCM di Android Keystore */
 private object AuthCipher {
     private const val ALIAS = "olyuno_auth_key"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
@@ -89,11 +87,7 @@ private object AuthCipher {
     }
 }
 
-/**
- * Login akun Olyuno: Google (Credential Manager) -> ID token -> ditukar ke sesi Supabase lewat REST (tanpa SDK
- * tambahan). Sesi (access + refresh token) disimpan terenkripsi; profil (nama, email, foto) di SharedPreferences.
- * [accessToken] menyegarkan token otomatis; dipakai tahap berikutnya (sinkron data per akun).
- */
+/** Login akun Olyuno: Google -> ID token -> ditukar ke sesi Supabase lewat REST */
 class OlyunoAuth(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("olyuno_auth", Context.MODE_PRIVATE)
 
@@ -105,14 +99,14 @@ class OlyunoAuth(context: Context) {
 
     private val _customName = MutableStateFlow(prefs.getString(KEY_CUSTOM_NAME, null)?.takeIf { it.isNotBlank() })
 
-    /** Nama tampilan buatan pengguna (hanya di Olyuno; akun Google tidak berubah). null = nama asli. */
+    /** Nama tampilan buatan pengguna. null = nama asli */
     val customName: StateFlow<String?> = _customName.asStateFlow()
 
     private val _customPhoto = MutableStateFlow(
         prefs.getString(KEY_CUSTOM_PHOTO, null)?.takeIf { java.io.File(it).exists() },
     )
 
-    /** Path foto profil buatan pengguna (hanya di Olyuno). null = foto asli Google. Filenya dihapus saat keluar. */
+    /** Path foto profil buatan pengguna. null = foto asli Google */
     val customPhoto: StateFlow<String?> = _customPhoto.asStateFlow()
 
     @Synchronized
@@ -122,7 +116,7 @@ class OlyunoAuth(context: Context) {
         _customName.value = clean
     }
 
-    /** Atur foto tampilan; null = kembali ke foto asli. File foto lama dihapus. */
+    /** Atur foto tampilan; null = kembali ke foto asli */
     @Synchronized
     fun setCustomPhoto(path: String?) {
         val old = _customPhoto.value
@@ -133,14 +127,14 @@ class OlyunoAuth(context: Context) {
 
     private val _user = MutableStateFlow(loadUser())
 
-    /** null = belum masuk ke akun Olyuno. */
+    /** null = belum masuk ke akun Olyuno */
     val user: StateFlow<OlyunoUser?> = _user.asStateFlow()
 
     private class Session(val access: String, val refresh: String, val expiresAtMs: Long)
 
     private fun loadUser(): OlyunoUser? {
         val id = prefs.getString(KEY_ID, null) ?: return null
-        // Tanpa token yang bisa dibaca (kunci Keystore hilang), sesi dianggap berakhir.
+        // Tanpa token yang bisa dibaca, sesi dianggap berakhir
         if (loadSession() == null) {
             clearLocal()
             return null
@@ -179,10 +173,7 @@ class OlyunoAuth(context: Context) {
         _user.value = null
     }
 
-    /**
-     * Tampilkan pemilih akun Google, lalu masuk ke Olyuno. [activityContext] harus Context Activity (jendela
-     * pemilih akun butuh itu). Aman dipanggil dari thread utama.
-     */
+    /** Tampilkan pemilih akun Google, lalu masuk ke Olyuno */
     suspend fun signIn(activityContext: Context, onPicked: () -> Unit = {}): SignInOutcome {
         val idToken = try {
             val request = GetCredentialRequest.Builder()
@@ -220,10 +211,7 @@ class OlyunoAuth(context: Context) {
         }
     }
 
-    /**
-     * Access token yang masih berlaku (disegarkan lebih dulu bila hampir habis). null = belum masuk, atau tidak bisa
-     * disegarkan sekarang (offline). Kalau server menolak refresh token, sesi dihapus dan pengguna dianggap keluar.
-     */
+    /** Access token yang masih berlaku. null = belum masuk, atau tidak bisa disegarkan sekarang */
     suspend fun accessToken(): String? = withContext(Dispatchers.IO) {
         val s = loadSession() ?: return@withContext null
         if (s.expiresAtMs - System.currentTimeMillis() > REFRESH_MARGIN_MS) return@withContext s.access
@@ -231,7 +219,7 @@ class OlyunoAuth(context: Context) {
             val body = JSONObject().put("refresh_token", s.refresh).toString()
             val text = post("/auth/v1/token?grant_type=refresh_token", body, bearer = null)
             if (text == null) {
-                // Ditolak server (refresh token dicabut / kedaluwarsa): sesi tidak berlaku lagi.
+                // Ditolak server: sesi tidak berlaku lagi
                 clearLocal()
                 null
             } else {
@@ -245,7 +233,7 @@ class OlyunoAuth(context: Context) {
         }
     }
 
-    /** Keluar dari akun Olyuno: cabut sesi di server (kalau bisa), hapus sesi lokal, lupakan pilihan akun Google. */
+    /** Keluar dari akun Olyuno: cabut sesi di server, hapus sesi lokal, lupakan pilihan akun Google */
     suspend fun signOut(activityContext: Context) {
         val token = loadSession()?.access
         clearLocal()
@@ -257,10 +245,7 @@ class OlyunoAuth(context: Context) {
         }
     }
 
-    /**
-     * POST JSON ke Supabase Auth. Mengembalikan isi respons kalau sukses; null kalau server menolak (4xx).
-     * Melempar [IOException] kalau jaringan bermasalah atau server error (5xx), supaya tidak dianggap sesi berakhir.
-     */
+    /** POST JSON ke Supabase Auth */
     private fun post(path: String, json: String, bearer: String?): String? {
         val req = Request.Builder()
             .url(SUPABASE_URL + path)
@@ -276,7 +261,7 @@ class OlyunoAuth(context: Context) {
         }
     }
 
-    /** Simpan sesi + profil dari respons token Supabase. false kalau isinya tidak lengkap. */
+    /** Simpan sesi + profil dari respons token Supabase. false kalau isinya tidak lengkap */
     private fun applyTokenResponse(text: String): Boolean {
         val o = JSONObject(text)
         val access = o.optString("access_token").takeIf { it.isNotBlank() } ?: return false

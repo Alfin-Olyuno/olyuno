@@ -1,3 +1,4 @@
+// #Playlist
 package app.tunes.ui
 
 import android.content.Intent
@@ -24,12 +25,7 @@ import app.tunes.MainViewModel
 import app.tunes.data.LocalPlaylist
 import app.tunes.i18n.t
 
-/**
- * Menu titik tiga satu playlist di "Playlist saya", tampil sebagai bottom sheet (sama gayanya dengan menu lagu).
- * Isi: Putar, Acak, Tambah ke antrean, Ganti nama, bagian YouTube Music (kirim / perbarui / buka / bagikan tautan /
- * lepas tautan), lalu Hapus playlist. [ytId] != null = playlist ini sudah dikirim ke akun YouTube Music.
- * Mengirim ke YouTube Music butuh login: kalau belum masuk, yang muncul hanya pesan untuk masuk dulu.
- */
+/** Menu titik tiga satu playlist di "Playlist saya", tampil sebagai bottom sheet */
 @Composable
 fun PlaylistMenuSheet(
     vm: MainViewModel,

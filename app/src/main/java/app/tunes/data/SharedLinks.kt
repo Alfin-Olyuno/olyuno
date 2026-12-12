@@ -1,8 +1,9 @@
+// #Bagikan
 package app.tunes.data
 
 import android.net.Uri
 
-/** Membaca tautan YouTube / YouTube Music (youtu.be, music.youtube.com, shorts, playlist) menjadi id lagu atau playlist. */
+/** Membaca tautan YouTube / YouTube Music menjadi id lagu atau playlist */
 object SharedLinks {
     private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
     private val LIST_ID = Regex("^[A-Za-z0-9_-]{10,64}$")
@@ -11,7 +12,7 @@ object SharedLinks {
     private fun isYouTubeHost(host: String) =
         host == "youtu.be" || host == "youtube.com" || host.endsWith(".youtube.com")
 
-    /** Id video 11 karakter dari tautan, atau null kalau bukan tautan lagu YouTube. */
+    /** Id video 11 karakter dari tautan, atau null kalau bukan tautan lagu YouTube */
     fun videoId(uri: Uri): String? {
         val host = uri.host?.lowercase() ?: return null
         if (!isYouTubeHost(host)) return null
@@ -26,7 +27,7 @@ object SharedLinks {
         return id?.takeIf { VIDEO_ID.matches(it) }
     }
 
-    /** Id playlist dari tautan /playlist?list=... atau watch?list=... (awalan "VL" dibuang). */
+    /** Id playlist dari tautan /playlist?list=... atau watch?list= */
     fun playlistId(uri: Uri): String? {
         val host = uri.host?.lowercase() ?: return null
         if (!isYouTubeHost(host)) return null
@@ -35,7 +36,7 @@ object SharedLinks {
         return uri.getQueryParameter("list")?.removePrefix("VL")?.takeIf { LIST_ID.matches(it) }
     }
 
-    /** Tautan pertama dalam teks yang dibagikan (mis. "Dengar lagu ini https://youtu.be/xxxx"). */
+    /** Tautan pertama dalam teks yang dibagikan */
     fun firstUrl(text: String?): Uri? =
         text?.let { URL_IN_TEXT.find(it)?.value }?.trimEnd('.', ',', ')')?.let(Uri::parse)
 }

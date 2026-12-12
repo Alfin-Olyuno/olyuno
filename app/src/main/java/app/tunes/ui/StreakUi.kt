@@ -1,3 +1,4 @@
+// #Streak & Lencana
 package app.tunes.ui
 
 import androidx.compose.animation.core.Animatable
@@ -74,23 +75,20 @@ import java.util.Locale
 private val FlameOrange = Color(0xFFFF8A1F)
 private val IceBlue = Color(0xFF6CC4F2)
 
-/** Kartu pembungkus: gaya sama dengan kartu menu (solid, atau agak tembus di gaya Kaca). */
+/** Kartu pembungkus: gaya sama dengan kartu menu */
 @Composable
 private fun Modifier.streakCard(corner: Int = 24): Modifier {
     val shape = RoundedCornerShape(corner.dp)
     return this.glassCard(shape)
 }
 
-/** Api streak: lihat [FlameLogo]. Animasinya ikut pengaturan animasi smooth. */
+/** Api streak: lihat [FlameLogo] */
 @Composable
 private fun Flame(on: Boolean, size: Int) {
     FlameLogo(on = on, size = size.dp, animated = LocalSmoothAnim.current)
 }
 
-/**
- * Kartu streak di Beranda (di bawah sapaan): api + angka streak, dan 7 titik untuk 7 hari terakhir.
- * Ketuk untuk membuka halaman detail.
- */
+/** Kartu streak di Beranda: api + angka streak */
 @Composable
 fun StreakHomeCard(state: StreakState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
@@ -146,11 +144,7 @@ private fun formatMs(ms: Long): String {
     return String.format(Locale.ROOT, "%d:%02d", total / 60, total % 60)
 }
 
-/**
- * Halaman detail streak: polos, tanpa kartu. Urutan: angka + api, Hari ini (progres nyata, berubah tiap detik saat
- * lagu diputar), Minggu ini, Statistik, lalu kalender bulanan. Tiap bagian punya judul kiri yang sama dan dipisah
- * garis tipis; tidak ada teks aturan statis, semua keterangan mengikuti keadaan sekarang.
- */
+/** Halaman detail streak: polos, tanpa kartu */
 @Composable
 fun StreakPage(
     vm: MainViewModel,
@@ -160,7 +154,7 @@ fun StreakPage(
 ) {
     val s by vm.streak.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refreshStreak() }
-    // Selama halaman terbuka, progres diterbitkan tiap detik (waktu nyata).
+    // Selama halaman terbuka, progres diterbitkan tiap detik
     androidx.compose.runtime.DisposableEffect(Unit) {
         vm.setStreakLive(true)
         onDispose { vm.setStreakLive(false) }
@@ -213,7 +207,7 @@ fun StreakPage(
     }
 }
 
-/** Kartu di halaman Streak dan Lencana: putih asli di tampilan terang; di tampilan gelap memakai abu arang seperti kartu lain. */
+/** Kartu di halaman Streak dan Lencana */
 @Composable
 internal fun WhiteCard(content: @Composable () -> Unit) {
     if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
@@ -242,7 +236,7 @@ internal fun WhiteCard(content: @Composable () -> Unit) {
     }
 }
 
-/** Judul bagian: rata kiri, sama di semua bagian; [trailing] = keterangan kecil di kanan. */
+/** Judul bagian: rata kiri, sama di semua bagian */
 @Composable
 private fun StreakTitle(text: String, trailing: String? = null) {
     Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -253,11 +247,7 @@ private fun StreakTitle(text: String, trailing: String? = null) {
     }
 }
 
-/**
- * Bagian "Hari ini": progres nyata. Garis = yang paling dekat selesai antara jalur lagu (80% atau 2 menit) dan
- * jalur total 5 menit. Keterangan di bawahnya berubah menurut keadaan: belum diputar, sedang menghitung (sisa waktu
- * berkurang tiap detik), dijeda, sudah terhitung, atau jam perangkat mencurigakan.
- */
+/** Bagian "Hari ini": progres nyata */
 @Composable
 private fun TodaySection(s: StreakState) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
@@ -321,7 +311,7 @@ private fun TimeStat(label: String, value: String, modifier: Modifier = Modifier
     }
 }
 
-/** Bagian "Statistik": rekor, freeze, total hari, dan kapan freeze berikutnya didapat (bukan teks aturan statis). */
+/** Bagian "Statistik": rekor, freeze, total hari */
 @Composable
 private fun StatsSection(s: StreakState) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
@@ -350,7 +340,7 @@ private fun VerticalHairline() {
     Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)))
 }
 
-/** Satu angka ringkas: nilai di atas, keterangan kecil di bawah, rata tengah. */
+/** Satu angka ringkas: nilai di atas, keterangan kecil di bawah, rata tengah */
 @Composable
 private fun StatColumn(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -366,7 +356,7 @@ private fun StatColumn(label: String, value: String, modifier: Modifier = Modifi
     }
 }
 
-/** Strip 7 hari minggu ini (Senin sampai Minggu): terhitung = lingkaran oranye, diselamatkan freeze = biru muda, hari ini = cincin. */
+/** Strip 7 hari minggu ini: terhitung = lingkaran oranye, diselamatkan freeze = biru muda, hari ini = cincin */
 @Composable
 private fun WeekStrip(s: StreakState) {
     val locale = if (I18n.effective == AppLanguage.English) Locale.ENGLISH else Locale("id", "ID")

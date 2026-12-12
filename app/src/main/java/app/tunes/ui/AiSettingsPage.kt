@@ -1,3 +1,4 @@
+// #Olyuno AI
 package app.tunes.ui
 
 import androidx.compose.foundation.layout.Column
@@ -26,10 +27,7 @@ import app.tunes.data.AiModel
 import app.tunes.i18n.t
 import app.tunes.player.PlayerState
 
-/**
- * Pengaturan > Olyuno AI: pilihan model, simpan/hapus riwayat chat, dan penjelasan privasi.
- * Memakai gaya MenuGroup/MenuRow yang sama dengan halaman Pengaturan lain.
- */
+/** Pengaturan > Olyuno AI: pilihan model, simpan/hapus riwayat chat */
 @Composable
 fun AiSettingsPage(
     vm: MainViewModel,
