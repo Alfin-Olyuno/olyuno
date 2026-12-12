@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +57,8 @@ internal fun PosterSaveSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Pilihan digulir di area terbatas (sekitar 40% tinggi layar); judul, ukuran, dan tombol Simpan tetap terlihat.
+    val listMaxH = (LocalConfiguration.current.screenHeightDp * 0.4f).dp
     val scope = rememberCoroutineScope()
     val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) onDismiss() } }
     var res by remember { mutableIntStateOf(1) }
@@ -95,7 +99,7 @@ internal fun PosterSaveSheet(
             val card = sheetContainerColor()
             val cardShape = RoundedCornerShape(28.dp)
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column(Modifier.fillMaxWidth().clip(cardShape).background(card).pureEdge(cardShape).padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 16.dp)) {
@@ -107,6 +111,7 @@ internal fun PosterSaveSheet(
                         color = sheetInk.copy(alpha = 0.8f),
                         textAlign = TextAlign.Center,
                     )
+                    Column(Modifier.fillMaxWidth().heightIn(max = listMaxH).verticalScroll(rememberScrollState())) {
                     SheetLabel(t("Resolusi"))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         widths.forEachIndexed { i, v -> PosterChip(if (live) "${v}p" else "$v px", res == i) { res = i } }
@@ -155,8 +160,9 @@ internal fun PosterSaveSheet(
                                     PosterChip(if (s.title.length > 24) s.title.take(23) + "…" else s.title, songI == i) { songI = i }
                                 }
                             }
-                            if (maxStart > 0) PhotoSliderRow(t("Mulai dari (detik)"), startSec.toFloat(), 0f..maxStart.toFloat()) { start = Math.round(it) }
+                            if (maxStart > 0) PhotoSliderRow(t("Mulai dari"), startSec.toFloat(), 0f..maxStart.toFloat(), format = { clock(Math.round(it)) }) { start = Math.round(it) }
                         }
+                    }
                     }
                     Text(
                         info,
@@ -194,6 +200,9 @@ private fun SheetLabel(text: String) {
         color = sheetInk.copy(alpha = 0.6f),
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
     )
 }
+
+/** Detik jadi menit:detik, mis. 106 jadi 1:46. */
+private fun clock(sec: Int): String = (sec / 60).toString() + ":" + (sec % 60).toString().padStart(2, '0')

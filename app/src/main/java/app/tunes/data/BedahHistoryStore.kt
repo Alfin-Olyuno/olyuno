@@ -66,6 +66,28 @@ class BedahHistoryStore(context: Context) {
         }
     }
 
+    /** Semua percakapan (terbaru di atas) untuk disimpan ke akun Olyuno. */
+    fun exportAll(): List<BedahEntry> = _entries.value
+
+    /** Gabungkan dari akun: per lagu, yang lebih baru dipakai. Judul buatan model tidak diganti judul sementara. */
+    fun mergeImported(incoming: List<BedahEntry>) {
+        if (incoming.isEmpty()) return
+        synchronized(lock) {
+            val byId = LinkedHashMap<String, BedahEntry>()
+            _entries.value.forEach { byId[it.videoId] = it }
+            incoming.forEach { e ->
+                val old = byId[e.videoId]
+                if (old == null || e.updatedAt > old.updatedAt) {
+                    byId[e.videoId] = if (old?.titled == true && !e.titled) e.copy(title = old.title, titled = true) else e
+                }
+            }
+            val list = byId.values.sortedByDescending { it.updatedAt }.take(MAX)
+            if (list == _entries.value) return
+            _entries.value = list
+            save(list)
+        }
+    }
+
     fun clear() {
         synchronized(lock) {
             _entries.value = emptyList()

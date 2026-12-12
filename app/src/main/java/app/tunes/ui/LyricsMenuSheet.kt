@@ -508,15 +508,19 @@ internal fun OffsetResetLink(offsetMs: Int, onReset: () -> Unit) {
 private fun OffsetStepButton(icon: ImageVector, description: String, ink: Color, enabled: Boolean, onStep: () -> Unit) {
     val stepNow by androidx.compose.runtime.rememberUpdatedState(onStep)
     val enabledNow by androidx.compose.runtime.rememberUpdatedState(enabled)
+    val pressSrc = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
         Modifier
             .size(44.dp)
+            .pressScale(pressSrc, 0.88f)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(ink.copy(alpha = if (enabled) 0.12f else 0.05f))
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onPress = {
+                    onPress = { offset ->
                         if (enabledNow) {
+                            val press = androidx.compose.foundation.interaction.PressInteraction.Press(offset)
+                            pressSrc.emit(press)
                             stepNow()
                             coroutineScope {
                                 val repeat = launch {
@@ -526,8 +530,12 @@ private fun OffsetStepButton(icon: ImageVector, description: String, ink: Color,
                                         delay(60)
                                     }
                                 }
-                                tryAwaitRelease()
+                                val released = tryAwaitRelease()
                                 repeat.cancel()
+                                pressSrc.emit(
+                                    if (released) androidx.compose.foundation.interaction.PressInteraction.Release(press)
+                                    else androidx.compose.foundation.interaction.PressInteraction.Cancel(press),
+                                )
                             }
                         }
                     },

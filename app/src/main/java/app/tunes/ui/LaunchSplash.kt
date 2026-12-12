@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import app.tunes.R
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -124,6 +125,8 @@ fun LaunchSplash(onFinished: () -> Unit) {
             }
         }
         delay(250)
+        // Tunggu cek status layanan pertama (maks 2,5 dtk) supaya halaman gangguan/perbaikan sudah siap di bawah splash.
+        kotlinx.coroutines.withTimeoutOrNull(2_500) { app.tunes.data.AppStatus.firstCheckDone.first { it } }
         exit.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
         onFinished()
     }

@@ -79,9 +79,14 @@ internal suspend fun savePosterPng(
     textStyle: TextStyle,
     name: String,
     opts: PosterImageOpts,
+    run: PosterRun? = null,
 ): PosterSave {
+    run?.progress = 0.1f
     val bmp = renderPosterBitmap(context, state, scheme, typo, textStyle, opts.width) ?: return PosterSave.Failed
+    run?.progress = 0.6f
+    run?.waitIfPaused()
     val r = withContext(Dispatchers.IO) { writePosterImage(context.applicationContext, bmp, opts) }
+    run?.progress = 1f
     if (r != PosterSave.Failed) PosterGallery.add(context.applicationContext, name, bmp)
     return r
 }
@@ -172,7 +177,7 @@ private suspend fun <T> withPosterLayer(
 // ---------- Foto live (r89): Motion Photo = JPEG + video MP4 pendek di belakangnya ----------
 
 /** Satu putaran cahaya = 4 detik, sama dengan tampilan editor, jadi video bisa diulang mulus (durasi 8/12 detik = 2/3 putaran). */
-private const val LIVE_LOOP_SEC = 4f
+private const val LIVE_LOOP_SEC = 12f
 
 /**
  * Render Foto live: gambar diam (tanpa cahaya) + video cahaya berdurasi [PosterLiveOpts.seconds], digabung jadi satu file JPEG Motion Photo
@@ -186,7 +191,9 @@ internal suspend fun savePosterLive(
     textStyle: TextStyle,
     name: String,
     opts: PosterLiveOpts,
+    run: PosterRun? = null,
 ): PosterSave {
+    run?.progress = 0.05f
     var thumb: Bitmap? = null
     val phase = androidx.compose.runtime.mutableFloatStateOf(0.9f)
     val app = context.applicationContext
@@ -197,18 +204,29 @@ internal suspend fun savePosterLive(
         withContext(Dispatchers.IO) { runCatching { readAudioClip(app, song, opts.startSec * 1_000_000L, opts.seconds * 1_000_000L) }.getOrNull() }
     }
     if (opts.song != null && audio == null) SystemToast.show(t("Lagu tidak bisa diambil, disimpan tanpa suara."))
-    val jpg: ByteArray? = withPosterLayer(context, state, scheme, typo, textStyle, phase, opts.width) { layer ->
+    val jpg: ByteArray? = try { withPosterLayer(context, state, scheme, typo, textStyle, phase, opts.width) { layer ->
         val still = captureLayer(layer) ?: return@withPosterLayer null
+        run?.progress = 0.1f
         thumb = still
-        val vw = opts.width
-        val vh = Math.round(vw / state.format.ratio / 2f) * 2
-        val enc = withContext(Dispatchers.IO) { runCatching { LiveEncoder(file, vw, vh, fps, liveBitrate(vw, vh, fps, opts.quality), audio) }.getOrNull() }
-            ?: return@withPosterLayer null
+        // Encoder HP tertentu menolak 1440p: coba turun ke 1080 lalu 720 (bingkai diperkecil saat ditulis).
+        var enc0: LiveEncoder? = null
+        var vw0 = opts.width
+        var vh0 = Math.round(vw0 / state.format.ratio / 2f) * 2
+        for (cand in listOf(opts.width, 1080, 720).distinct().filter { it <= opts.width }) {
+            val ch = Math.round(cand / state.format.ratio / 2f) * 2
+            enc0 = withContext(Dispatchers.IO) { runCatching { LiveEncoder(file, cand, ch, fps, liveBitrate(cand, ch, fps, opts.quality), audio) }.getOrNull() }
+            if (enc0 != null) { vw0 = cand; vh0 = ch; break }
+        }
+        val enc = enc0 ?: return@withPosterLayer null
+        val vw = vw0
+        val vh = vh0
         try {
             for (i in 0 until total) {
+                run?.waitIfPaused()
+                run?.progress = 0.1f + 0.8f * i / total
                 phase.floatValue = ((i / fps.toFloat()) % LIVE_LOOP_SEC) / LIVE_LOOP_SEC
                 delay(45)
-                val full = runCatching { layer.toImageBitmap().asAndroidBitmap() }.getOrNull() ?: return@withPosterLayer null
+                val full = runCatching { layer.toImageBitmap().asAndroidBitmap() }.getOrNull() ?: throw java.io.IOException("capture")
                 withContext(Dispatchers.IO) {
                     val small = if (full.width == vw && full.height == vh) full else Bitmap.createScaledBitmap(full, vw, vh, true)
                     enc.add(small)
@@ -216,10 +234,12 @@ internal suspend fun savePosterLive(
                     small.recycle()
                 }
             }
+            run?.progress = 0.92f
             val done = withContext(Dispatchers.IO) { enc.finish() }
             if (!done) return@withPosterLayer null
         } catch (e: Exception) {
-            withContext(Dispatchers.IO) { enc.abort() }
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { enc.abort() }
+            if (e is kotlinx.coroutines.CancellationException) throw e
             return@withPosterLayer null
         }
         withContext(Dispatchers.IO) {
@@ -227,6 +247,9 @@ internal suspend fun savePosterLive(
             still.compress(Bitmap.CompressFormat.JPEG, 95, bos)
             motionPhotoBytes(bos.toByteArray(), file.readBytes())
         }
+    } } catch (e: kotlinx.coroutines.CancellationException) {
+        file.delete()
+        throw e
     }
     val r = withContext(Dispatchers.IO) {
         try {
@@ -236,6 +259,7 @@ internal suspend fun savePosterLive(
             throw e
         }
     }
+    run?.progress = 1f
     val t = thumb
     try {
         if (r != PosterSave.Failed && t != null) PosterGallery.add(app, name, t, file.takeIf { it.exists() })
@@ -285,8 +309,8 @@ private fun transcodeAudio(ex: android.media.MediaExtractor, startUs: Long, durU
         val ei = android.media.MediaCodec.BufferInfo()
         val out = ArrayList<AudioSample>()
         var outFmt: android.media.MediaFormat? = null
-        var rate = 44100
-        var ch = 2
+        var rate = if (inFmt.containsKey(android.media.MediaFormat.KEY_SAMPLE_RATE)) inFmt.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE) else 44100
+        var ch = if (inFmt.containsKey(android.media.MediaFormat.KEY_CHANNEL_COUNT)) inFmt.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT).coerceIn(1, 2) else 2
         var pcmBytes = 0L
         var inDone = false
         var decDone = false
@@ -410,14 +434,7 @@ private fun motionPhotoBytes(jpeg: ByteArray, mp4: ByteArray): ByteArray {
  */
 private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: Int, bitrate: Int, private val audio: AudioClip?) {
     private val codec = android.media.MediaCodec.createEncoderByType("video/avc")
-    private val surface: android.view.Surface
-    private val muxer = android.media.MediaMuxer(file.absolutePath, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-    private val info = android.media.MediaCodec.BufferInfo()
-    private var track = -1
-    private var audioTrack = -1
-    private var frames = 0
-
-    init {
+    private val surface: android.view.Surface = try {
         val fmt = android.media.MediaFormat.createVideoFormat("video/avc", w, h).apply {
             setInteger(android.media.MediaFormat.KEY_COLOR_FORMAT, android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(android.media.MediaFormat.KEY_BIT_RATE, bitrate)
@@ -425,9 +442,18 @@ private class LiveEncoder(file: java.io.File, w: Int, h: Int, private val fps: I
             setInteger(android.media.MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
         codec.configure(fmt, null, null, android.media.MediaCodec.CONFIGURE_FLAG_ENCODE)
-        surface = codec.createInputSurface()
+        val s = codec.createInputSurface()
         codec.start()
+        s
+    } catch (e: Throwable) {
+        runCatching { codec.release() }
+        throw e
     }
+    private val muxer = android.media.MediaMuxer(file.absolutePath, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    private val info = android.media.MediaCodec.BufferInfo()
+    private var track = -1
+    private var audioTrack = -1
+    private var frames = 0
 
     fun add(bmp: Bitmap) {
         val c = surface.lockHardwareCanvas()

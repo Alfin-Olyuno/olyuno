@@ -21,6 +21,23 @@ data class BackupData(
     val followedArtists: List<BackupArtist> = emptyList(),
     /** Catatan playlist yang sudah dihapus (opsional; cadangan lama tidak punya). */
     val deletedPlaylists: List<BackupDeletedPlaylist> = emptyList(),
+    /** Kemajuan lencana (opsional; hanya untuk akun Olyuno). */
+    val badges: BadgeBackup? = null,
+    /** Riwayat Olyuno AI (opsional; hanya untuk akun Olyuno). */
+    val bedah: List<BedahEntry> = emptyList(),
+    /** Nama tampilan buatan pengguna (opsional; hanya untuk akun Olyuno). */
+    val displayName: String? = null,
+)
+
+/** Kemajuan lencana yang ikut tersimpan di akun. */
+class BadgeBackup(
+    val earned: Map<String, Long>,
+    val lyricSongs: List<String>,
+    val genres: List<String>,
+    val mornings: List<Long>,
+    val songsDone: Int,
+    val nightMs: Long,
+    val aiAsked: Int,
 )
 
 /** Artis yang diikuti: nama, id browse YouTube Music (boleh kosong), dan foto. */
@@ -41,6 +58,10 @@ object Backup {
     private const val MAX_PLAYLIST_SONGS = 10_000
     private const val MAX_SEARCHES = 1_000
     private const val MAX_ARTISTS = 2_000
+    private const val MAX_BEDAH = 50
+    private const val MAX_BEDAH_CHAT = 200
+    private const val MAX_BEDAH_TEXT = 30_000
+    private const val MAX_BADGE_ITEMS = 400
 
     /** Ukuran maksimum file cadangan yang dibaca (byte). */
     const val MAX_FILE_BYTES = 32L * 1024 * 1024
@@ -148,6 +169,40 @@ object Backup {
                     put("lyricsOffsets", JSONObject().also { o -> data.lyricsOffsets.forEach { (id, ms) -> o.put(id, ms) } })
                 }
             }
+            .apply {
+                data.badges?.let { b ->
+                    put(
+                        "badges",
+                        JSONObject()
+                            .put("earned", JSONObject().also { o -> b.earned.forEach { (id, day) -> o.put(id, day) } })
+                            .put("lyricSongs", JSONArray(b.lyricSongs))
+                            .put("genres", JSONArray(b.genres))
+                            .put("mornings", JSONArray(b.mornings))
+                            .put("songsDone", b.songsDone)
+                            .put("nightMs", b.nightMs)
+                            .put("aiAsked", b.aiAsked),
+                    )
+                }
+            }
+            .apply {
+                if (data.bedah.isNotEmpty()) {
+                    put(
+                        "bedahHistory",
+                        JSONArray().also { arr ->
+                            data.bedah.forEach { e ->
+                                arr.put(
+                                    JSONObject()
+                                        .put("videoId", e.videoId).put("title", e.title).put("artist", e.artist)
+                                        .put("durationSec", e.durationSec).put("thumbnail", e.thumbnail ?: JSONObject.NULL)
+                                        .put("model", e.model).put("updatedAt", e.updatedAt).put("titled", e.titled)
+                                        .put("chat", JSONArray(e.chat.map { JSONObject().put("user", it.first).put("text", it.second) })),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+            .apply { data.displayName?.let { put("displayName", it) } }
             .toString()
     }
 
@@ -293,6 +348,81 @@ object Backup {
                 deleted += BackupDeletedPlaylist(key, at)
             }
         }
-        return BackupData(songs, searches, plays, playlists, streak, rejected, offsets, artists, deleted)
+        // Lencana juga opsional. Id yang tidak dikenal dan nilai tidak wajar dibuang.
+        var badges: BadgeBackup? = null
+        root.optJSONObject("badges")?.let { bo ->
+            val known = BadgeStore.DEFS.map { it.id }.toSet()
+            val earned = LinkedHashMap<String, Long>()
+            bo.optJSONObject("earned")?.let { eo ->
+                val keys = eo.keys()
+                while (keys.hasNext()) {
+                    val id = keys.next()
+                    val day = eo.optLong(id, 0)
+                    if (id in known && day > 0) earned[id] = day
+                }
+            }
+            fun strings(key: String, safeId: Boolean): List<String> {
+                val a = bo.optJSONArray(key) ?: return emptyList()
+                val out = ArrayList<String>()
+                for (i in 0 until a.length()) {
+                    if (out.size >= MAX_BADGE_ITEMS) break
+                    val v = a.optString(i).trim()
+                    if (v.isEmpty() || v.length > 200) continue
+                    if (safeId && !SAFE_ID.matches(v)) continue
+                    out += v
+                }
+                return out
+            }
+            val ma = bo.optJSONArray("mornings")
+            val mornings = ArrayList<Long>()
+            if (ma != null) {
+                for (i in 0 until ma.length()) {
+                    if (mornings.size >= MAX_BADGE_ITEMS) break
+                    val d = ma.optLong(i, 0)
+                    if (d > 0) mornings += d
+                }
+            }
+            badges = BadgeBackup(
+                earned = earned,
+                lyricSongs = strings("lyricSongs", safeId = true),
+                genres = strings("genres", safeId = false),
+                mornings = mornings,
+                songsDone = bo.optInt("songsDone", 0).coerceAtLeast(0),
+                nightMs = bo.optLong("nightMs", 0).coerceAtLeast(0),
+                aiAsked = bo.optInt("aiAsked", 0).coerceAtLeast(0),
+            )
+        }
+        // Riwayat Olyuno AI juga opsional.
+        val bedah = ArrayList<BedahEntry>()
+        root.optJSONArray("bedahHistory")?.let { ba ->
+            for (i in 0 until ba.length()) {
+                if (bedah.size >= MAX_BEDAH) break
+                val o = ba.optJSONObject(i) ?: continue
+                val id = o.optString("videoId").trim()
+                if (!SAFE_ID.matches(id)) continue
+                val chat = ArrayList<Pair<Boolean, String>>()
+                o.optJSONArray("chat")?.let { ca ->
+                    for (k in 0 until ca.length()) {
+                        if (chat.size >= MAX_BEDAH_CHAT) break
+                        val m = ca.optJSONObject(k) ?: continue
+                        val text = m.optString("text").take(MAX_BEDAH_TEXT)
+                        if (text.isNotEmpty()) chat += m.optBoolean("user") to text
+                    }
+                }
+                bedah += BedahEntry(
+                    videoId = id,
+                    title = o.optString("title"),
+                    artist = o.optString("artist"),
+                    durationSec = o.optInt("durationSec", 0).coerceAtLeast(0),
+                    thumbnail = o.thumb("thumbnail"),
+                    model = o.optString("model"),
+                    updatedAt = o.optLong("updatedAt", 0).coerceAtLeast(0),
+                    chat = chat,
+                    titled = o.optBoolean("titled", false),
+                )
+            }
+        }
+        val displayName = root.optString("displayName").trim().replace(Regex("\\s+"), " ").take(30).ifBlank { null }
+        return BackupData(songs, searches, plays, playlists, streak, rejected, offsets, artists, deleted, badges, bedah, displayName)
     }
 }

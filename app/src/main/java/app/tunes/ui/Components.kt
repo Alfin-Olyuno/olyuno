@@ -274,8 +274,10 @@ fun MiniPlayer(
     val song = state.current ?: return
     val glass = LocalGlass.current
     // Kartu melayang: ada jarak ke tepi dan ke bilah navigasi di bawahnya.
+    val miniSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Surface(
         onClick = onClick,
+        interactionSource = miniSource,
         shape = RoundedCornerShape(28.dp),
         // Kaca: latar transparan; blur + lapisan tipis digambar oleh Modifier.glass.
         color = if (glass.enabled) androidx.compose.ui.graphics.Color.Transparent
@@ -283,6 +285,7 @@ fun MiniPlayer(
         border = null,
         modifier = Modifier
             .fillMaxWidth()
+            .pressScale(miniSource, 0.98f)
             .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)
             .glass(
                 RoundedCornerShape(28.dp),

@@ -53,6 +53,21 @@ data class AppStatus(val mode: String, val message: String) {
             awaitClose { ws.cancel() }
         }
 
+        /** Status terakhir yang diterima, disimpan supaya halaman gangguan/perbaikan langsung tampil saat aplikasi dibuka. Null = normal. */
+        fun cached(context: android.content.Context): AppStatus? {
+            val p = context.getSharedPreferences("service_status", android.content.Context.MODE_PRIVATE)
+            val mode = p.getString("mode", null) ?: return null
+            return if (mode == "gangguan" || mode == "perbaikan") AppStatus(mode, p.getString("message", "").orEmpty()) else null
+        }
+
+        fun saveCache(context: android.content.Context, s: AppStatus) {
+            context.getSharedPreferences("service_status", android.content.Context.MODE_PRIVATE).edit()
+                .putString("mode", s.mode).putString("message", s.message).apply()
+        }
+
+        /** True setelah cek status pertama selesai (berhasil atau gagal); dipakai splash supaya aplikasi tidak terlihat sekejap. */
+        val firstCheckDone = kotlinx.coroutines.flow.MutableStateFlow(false)
+
         /** null = status tidak bisa diambil. */
         suspend fun fetch(): AppStatus? = withContext(Dispatchers.IO) {
             runCatching {

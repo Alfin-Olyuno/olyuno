@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -30,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
-internal fun PhotoSliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+internal fun PhotoSliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, format: ((Float) -> String)? = null, onChange: (Float) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -42,7 +43,7 @@ internal fun PhotoSliderRow(label: String, value: Float, range: ClosedFloatingPo
     ) {
         Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(104.dp))
         GuardedSlider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, modifier = Modifier.weight(1f))
-        Text("${value.roundToInt()}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.width(34.dp))
+        Text(format?.invoke(value) ?: "${value.roundToInt()}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 34.dp))
     }
 }
 
@@ -68,6 +69,7 @@ internal fun PosterTabPhoto(state: PosterState) {
                     return@launch
                 }
                 val p = PosterPhoto(src)
+                p.cutJob = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]
                 state.photo = p
                 val fg = try {
                     cutPosterPhoto(app, src) { p.progress = it }
@@ -77,9 +79,11 @@ internal fun PosterTabPhoto(state: PosterState) {
                     null
                 }
                 p.progress = 1f
+                // Latar diisi dulu (objek dihapus dari latar) baru objek potongan dipasang, supaya objek tidak sempat tampil dua kali.
+                if (fg != null) p.bgFill = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { inpaintBackground(src, fg) }.getOrNull() }
                 p.cut = fg
                 p.cutting = false
-                if (fg == null) SystemToast.show(noCut, long = true)
+                if (fg == null && state.photo === p) SystemToast.show(noCut, long = true)
             }
         }
     }
@@ -88,41 +92,14 @@ internal fun PosterTabPhoto(state: PosterState) {
         Row(Modifier.padding(top = 2.dp)) { PosterChip(t("Pilih foto"), false) { picker.launch("image/*") } }
         return
     }
-    if (p.cutting) {
-        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OlyunoSpinner(size = 22.dp, color = MaterialTheme.colorScheme.primary)
-            Text(t("Memotong latar…"), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Text("${(p.progress * 100f).roundToInt().coerceIn(0, 100)}%", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
-        }
-        androidx.compose.material3.LinearProgressIndicator(
-            progress = { p.progress.coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        )
-        return
-    }
+    // Progres potong tidak ditampilkan di sini; ada di atas poster.
+    if (p.cutting) return
     Spacer(Modifier.height(6.dp))
     PhotoSliderRow(t("Ukuran"), p.s, 100f..200f) { p.s = it.roundToInt().toFloat() }
     PhotoSliderRow(t("Gelapkan latar"), p.dim, 0f..70f) { p.dim = it.roundToInt().toFloat() }
     if (p.cut != null) PhotoSliderRow(t("Blur latar"), p.blur, 0f..100f) { p.blur = it.roundToInt().toFloat() }
-    if (p.cut != null) {
-        Text(
-            t("Geser editor").uppercase(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            PosterChip(t("Semua"), p.pan == PhotoPan.All) { p.pan = PhotoPan.All }
-            PosterChip(t("Latar foto"), p.pan == PhotoPan.Bg) { p.pan = PhotoPan.Bg }
-            PosterChip(t("Objek potongan"), p.pan == PhotoPan.Fg) { p.pan = PhotoPan.Fg }
-        }
-    }
-    Text(
-        if (p.cut != null) when (p.pan) {
-            PhotoPan.All -> t("Seret area kosong di poster: latar foto dan objek potongan bergeser bersama, kartu tetap di tempat.")
-            PhotoPan.Bg -> t("Seret area kosong di poster: hanya latar foto yang bergeser.")
-            PhotoPan.Fg -> t("Seret area kosong di poster: hanya objek potongan yang bergeser.")
-        } else t("Seret area kosong di poster untuk menggeser foto."),
+    if (p.cut == null) Text(
+        t("Seret area kosong di poster untuk menggeser foto."),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.padding(top = 8.dp),

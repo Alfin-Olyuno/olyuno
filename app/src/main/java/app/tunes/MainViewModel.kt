@@ -1622,6 +1622,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                         // Hanya kalau data lokal memang milik akun ini dan sudah lengkap diambil dari server.
                         if (uid != null && container.olyunoSync.lastUid() == uid && !container.olyunoSync.needPull()) {
                             uploadOlyunoIfChanged()
+                            syncPostersQuietly()
                         }
                     }
                 }
@@ -1633,6 +1634,17 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     }
 
     private val olyunoSyncLock = kotlinx.coroutines.sync.Mutex()
+    private val posterCloud = app.tunes.ui.PosterCloud(container.olyunoAuth)
+
+    /** Samakan poster dengan akun Olyuno. Gagal = diam (dicoba lagi pada sinkron berikutnya). */
+    private suspend fun syncPostersQuietly() {
+        try {
+            posterCloud.sync(getApplication())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+        }
+    }
     private val _olyunoSyncStatus = MutableStateFlow(OlyunoSyncStatus(false, container.olyunoSync.lastOk()))
 
     /** Status sinkron akun Olyuno: sedang jalan atau tidak, dan kapan terakhir berhasil (tidak lagi ditampilkan di tab Anda). */
@@ -1681,6 +1693,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
                         sync.pending(uid)?.let { applyOlyunoBackup(Backup.parse(it)) }
                     }
                     uploadOlyunoIfChanged()
+                    syncPostersQuietly()
                     sync.clearPending(uid)
                     sync.setNeedPull(false)
                     val now = System.currentTimeMillis()
@@ -1731,6 +1744,8 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         container.lyricsOffsets.clear()
         container.streak.clearData()
         container.badges.clearData()
+        container.bedahHistory.clear()
+        app.tunes.ui.PosterGallery.clearLocal(getApplication())
     }
 
     /** Data yang disimpan ke akun Olyuno: format cadangan yang sama dengan Ekspor, log putaran dibatasi 20 ribu terbaru. */
@@ -1744,6 +1759,10 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             lyricsOffsets = container.lyricsOffsets.all.value,
             followedArtists = container.followedArtists.artists.value.map { BackupArtist(it.title, it.browseId, it.thumbnail) },
             deletedPlaylists = container.playlists.exportDeleted(),
+            badges = container.badges.toBackup(),
+            // Riwayat Olyuno AI hanya ikut kalau "Simpan riwayat" menyala.
+            bedah = if (container.aiPrefs.saveHistory.value) container.bedahHistory.exportAll() else emptyList(),
+            displayName = container.olyunoAuth.customName.value,
         )
         Backup.toJson(data)
     }
@@ -1761,6 +1780,12 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             )
         }
         if (!data.streakRejected) data.streak?.let { container.streak.importBackup(it) }
+        data.badges?.let { container.badges.mergeBackup(it) }
+        if (data.bedah.isNotEmpty() && container.aiPrefs.saveHistory.value) {
+            withContext(Dispatchers.IO) { container.bedahHistory.mergeImported(data.bedah) }
+        }
+        // Nama buatan pengguna di perangkat ini tidak ditimpa.
+        if (container.olyunoAuth.customName.value == null) data.displayName?.let { container.olyunoAuth.setCustomName(it) }
     }
 
     /** Dipanggil setelah login di WebView selesai; [done] menerima true kalau akun berhasil dibaca. */

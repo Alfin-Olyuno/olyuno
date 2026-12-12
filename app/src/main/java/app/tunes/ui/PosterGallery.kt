@@ -130,9 +130,69 @@ internal object PosterGallery {
     }
 
     suspend fun remove(app: Context, id: String) {
+        markDeleted(app, id)
+        removeLocalOnly(app, id)
+    }
+
+    /** Hapus di perangkat ini saja, tanpa catatan penghapusan (poster sudah dihapus di perangkat lain). */
+    suspend fun removeLocalOnly(app: Context, id: String) {
         items.removeAll { it.id == id }
         withContext(Dispatchers.IO) { runCatching { File(dir(app), "$id.jpg").delete(); File(dir(app), "$id.mp4").delete() } }
         persist(app)
+    }
+
+    // ---- sinkron ke akun Olyuno (lihat PosterCloud)
+    private fun syncPrefs(app: Context) = app.getSharedPreferences("poster_sync", Context.MODE_PRIVATE)
+
+    /** Id poster yang dihapus pengguna (urut dari yang terlama); dikirim ke akun supaya perangkat lain ikut menghapus. */
+    fun deletedIds(app: Context): Set<String> =
+        syncPrefs(app).getString("deleted", null)?.split(',')?.filter { it.isNotBlank() }?.toCollection(LinkedHashSet()) ?: LinkedHashSet()
+
+    fun saveDeleted(app: Context, ids: Collection<String>) {
+        syncPrefs(app).edit().putString("deleted", ids.joinToString(",")).apply()
+    }
+
+    private fun markDeleted(app: Context, id: String) {
+        val s = LinkedHashSet(deletedIds(app))
+        s.add(id)
+        while (s.size > 300) s.remove(s.first())
+        saveDeleted(app, s)
+    }
+
+    fun jpgFile(app: Context, id: String): File = File(dir(app), "$id.jpg")
+
+    /** Pasang poster dari akun. false = gambarnya rusak atau tidak wajar. Dipanggil dari thread utama. */
+    suspend fun importRemote(app: Context, id: String, name: String, time: Long, bytes: ByteArray): Boolean {
+        load(app)
+        if (items.any { it.id == id }) return true
+        val ok = withContext(Dispatchers.IO) {
+            runCatching {
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+                if (o.outWidth <= 0 || o.outHeight <= 0 || o.outWidth > 4096 || o.outHeight > 8192) return@runCatching false
+                File(dir(app), "$id.jpg").writeBytes(bytes)
+                true
+            }.getOrDefault(false)
+        }
+        if (!ok) return false
+        items.add(SavedPoster(id, name, time, false))
+        val sorted = items.sortedByDescending { it.time }
+        items.clear()
+        items.addAll(sorted)
+        persist(app)
+        return true
+    }
+
+    /** Kosongkan semua poster di perangkat (pindah ke akun Olyuno lain). */
+    suspend fun clearLocal(app: Context) {
+        load(app)
+        items.clear()
+        withContext(Dispatchers.IO) {
+            runCatching {
+                dir(app).listFiles()?.forEach { it.delete() }
+                syncPrefs(app).edit().clear().apply()
+            }
+        }
     }
 
     /** [sample] 1 = ukuran penuh (Buka poster), 2 = setengah (kotak kecil di daftar). */

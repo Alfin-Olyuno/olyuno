@@ -35,14 +35,19 @@ import app.tunes.player.PlaybackFailure
 fun ServiceStatusScreen() {
     val owner = LocalLifecycleOwner.current
     val context = LocalContext.current
-    var status by remember { mutableStateOf<AppStatus?>(null) }
+    // Mulai dari status tersimpan (hanya bila ada jaringan) supaya halaman langsung tampil, tanpa menunggu cek jaringan.
+    var status by remember {
+        val online = context.getSystemService(ConnectivityManager::class.java)?.activeNetwork != null
+        mutableStateOf(if (online) AppStatus.cached(context) else null)
+    }
     var checks by remember { mutableIntStateOf(0) }
     LaunchedEffect(owner, checks) {
         owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 val fresh = AppStatus.fetch()
                 val net = context.getSystemService(ConnectivityManager::class.java)
-                if (fresh != null) status = fresh else if (net?.activeNetwork == null) status = null
+                if (fresh != null) { status = fresh; AppStatus.saveCache(context, fresh) } else if (net?.activeNetwork == null) status = null
+                AppStatus.firstCheckDone.value = true
                 app.tunes.data.ServiceBlock.update(fresh, net?.activeNetwork == null)
                 delay(15_000)
             }
@@ -70,7 +75,7 @@ fun ServiceStatusScreen() {
             .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
-        EmptyState(kind, hint = current.message.ifBlank { null }, onAction = { checks++ })
+        EmptyState(kind, hint = current.message.ifBlank { null }, onAction = { checks++ }, instant = true)
     }
 }
 

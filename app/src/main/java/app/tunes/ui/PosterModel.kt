@@ -96,7 +96,11 @@ private fun gridPlaces(layout: PosterLayout, n: Int, ratio: Float): List<CardPla
                 CardPlace(
                     x = (left + j * (cw + gx)) / ratio * 100f,
                     y = (gy + row * (ch + gy) + if (scatter && n > 1) d * 0.012f else 0f) * 100f,
-                    rz = if (scatter) d * 4f else 0f,
+                    rz = if (!scatter) 0f else when {
+                        k > 1 && j < (k - 1) / 2f -> 4f
+                        k > 1 && j > (k - 1) / 2f -> -4f
+                        else -> d * 4f
+                    },
                     rx = if (scatter) 6f else 3f,
                     // Kartu kiri menghadap ke kanan (ke tengah), kartu kanan ke kiri; yang di tengah lurus.
                     ry = if (k > 1) when {
@@ -117,10 +121,10 @@ private fun storyPlaces(layout: PosterLayout, n: Int): List<CardPlace> = when (l
     // Tengah lurus; empat sudut miring ringan dan menghadap ke tengah (putar Z, miring Y dan X).
     PosterLayout.Sebar -> when (n) {
         1 -> listOf(f(32, 28))
-        2 -> listOf(f(5, 12, -4, -12), f(59, 46, 5, 12))
-        3 -> listOf(f(4, 9, -4, -12), f(61, 7, 5, 12), f(32, 50))
-        4 -> listOf(f(4, 9, -4, -12), f(61, 7, 5, 12), f(3, 58, 6, -12), f(63, 53, -5, 12))
-        else -> listOf(f(4, 9, -4, -12), f(61, 7, 5, 12), f(3, 58, 6, -12), f(63, 53, -5, 12), f(32, 28))
+        2 -> listOf(f(5, 12, 4, -12), f(59, 46, -5, 12))
+        3 -> listOf(f(4, 9, 4, -12), f(61, 7, -5, 12), f(32, 50))
+        4 -> listOf(f(4, 9, 4, -12), f(61, 7, -5, 12), f(3, 58, 6, -12), f(63, 53, -5, 12))
+        else -> listOf(f(4, 9, 4, -12), f(61, 7, -5, 12), f(3, 58, 6, -12), f(63, 53, -5, 12), f(32, 28))
     }.map { it.copy(rx = if (it.ry == 0f) 3f else 6f) }
     PosterLayout.Rapi -> when (n) {
         1 -> listOf(f(32, 34))

@@ -148,6 +148,38 @@ class BadgeStore(context: Context, private val streakLongest: () -> Int) {
         commit(silent = first)
     }
 
+    /** Kemajuan lencana untuk disimpan ke akun Olyuno. */
+    fun toBackup(): BadgeBackup = synchronized(this) {
+        BadgeBackup(
+            earned = LinkedHashMap(earned),
+            lyricSongs = lyricSongs.toList(),
+            genres = genres.toList(),
+            mornings = mornings.toList().takeLast(400),
+            songsDone = songsDone,
+            nightMs = nightMs,
+            aiAsked = aiAsked,
+        )
+    }
+
+    /** Gabungkan kemajuan dari akun: lencana yang diraih dan hitungan terbesar dipakai. Tanpa toast. */
+    fun mergeBackup(b: BadgeBackup) = synchronized(this) {
+        val known = DEFS.map { it.id }.toSet()
+        b.earned.forEach { (id, day) ->
+            val old = earned[id]
+            if (id in known && (old == null || day < old)) earned[id] = day
+        }
+        b.lyricSongs.forEach { if (lyricSongs.size < LYRICS_CAP) lyricSongs.add(it) }
+        b.genres.forEach { if (genres.size < GENRES_CAP) genres.add(it) }
+        val sortedMornings = (mornings + b.mornings).sorted().takeLast(400)
+        mornings.clear()
+        mornings.addAll(sortedMornings)
+        songsDone = maxOf(songsDone, b.songsDone)
+        nightMs = maxOf(nightMs, b.nightMs)
+        aiAsked = maxOf(aiAsked, b.aiAsked.coerceAtMost(AI_CAP))
+        prefs.edit().putString(K_EARNED, earned.entries.joinToString(",") { "${it.key}:${it.value}" }).apply()
+        commit(silent = true)
+    }
+
     fun clearData() = synchronized(this) {
         earned.clear(); lyricSongs.clear(); genres.clear(); mornings.clear()
         songsDone = 0; nightMs = 0L; aiAsked = 0

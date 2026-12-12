@@ -49,6 +49,125 @@ internal fun blurBitmap(src: Bitmap, amount: Float): Bitmap {
     return cur
 }
 
+/** Pelebaran area [a] sejauh 1 piksel ke segala arah (kotak 3x3). */
+private fun dilate(a: BooleanArray, w: Int, h: Int): BooleanArray {
+    val t = BooleanArray(a.size)
+    val o = BooleanArray(a.size)
+    for (y in 0 until h) for (x in 0 until w) { val i = y * w + x; t[i] = a[i] || (x > 0 && a[i - 1]) || (x < w - 1 && a[i + 1]) }
+    for (y in 0 until h) for (x in 0 until w) { val i = y * w + x; o[i] = t[i] || (y > 0 && t[i - w]) || (y < h - 1 && t[i + w]) }
+    return o
+}
+
+/**
+ * Latar tanpa objek: area objek ([cut], dilebarkan sedikit) diisi warna sekitarnya dengan metode pull-push di ukuran kecil,
+ * lalu dicampur lembut ke foto asli. Null = tidak ada yang perlu diisi atau gagal (latar memakai foto utuh).
+ */
+internal fun inpaintBackground(src: Bitmap, cut: Bitmap): Bitmap? {
+    val sc = 160f / maxOf(src.width, src.height)
+    val w = maxOf(4, Math.round(src.width * sc))
+    val h = maxOf(4, Math.round(src.height * sc))
+    val n = w * h
+    val sPx = IntArray(n)
+    Bitmap.createScaledBitmap(src, w, h, true).getPixels(sPx, 0, w, 0, 0, w, h)
+    val cPx = IntArray(n)
+    Bitmap.createScaledBitmap(cut, w, h, true).getPixels(cPx, 0, w, 0, 0, w, h)
+    var hole = BooleanArray(n) { (cPx[it] ushr 24) > 16 }
+    repeat(3) { hole = dilate(hole, w, h) }
+    val holes = hole.count { it }
+    if (holes == 0 || holes == n) return null
+    // Piramida: warna berbobot (bobot 1 = piksel foto yang dikenal, 0 = lubang), tiap tingkat rata-rata 2x2.
+    val lc = ArrayList<FloatArray>()
+    val lw = ArrayList<FloatArray>()
+    val dw = ArrayList<Int>()
+    val dh = ArrayList<Int>()
+    val c0 = FloatArray(n * 3)
+    val w0 = FloatArray(n)
+    for (i in 0 until n) if (!hole[i]) {
+        w0[i] = 1f
+        c0[i * 3] = ((sPx[i] shr 16) and 255) / 255f
+        c0[i * 3 + 1] = ((sPx[i] shr 8) and 255) / 255f
+        c0[i * 3 + 2] = (sPx[i] and 255) / 255f
+    }
+    lc.add(c0); lw.add(w0); dw.add(w); dh.add(h)
+    var cw = w
+    var ch = h
+    while (cw > 1 || ch > 1) {
+        val nw = (cw + 1) / 2
+        val nh = (ch + 1) / 2
+        val pc = lc.last()
+        val pw = lw.last()
+        val nc = FloatArray(nw * nh * 3)
+        val nwt = FloatArray(nw * nh)
+        for (y in 0 until ch) for (x in 0 until cw) {
+            val si = y * cw + x
+            val di = (y / 2) * nw + x / 2
+            nwt[di] += pw[si] * 0.25f
+            nc[di * 3] += pc[si * 3] * 0.25f
+            nc[di * 3 + 1] += pc[si * 3 + 1] * 0.25f
+            nc[di * 3 + 2] += pc[si * 3 + 2] * 0.25f
+        }
+        lc.add(nc); lw.add(nwt); dw.add(nw); dh.add(nh)
+        cw = nw; ch = nh
+    }
+    val top = lc.size - 1
+    val tw = lw[top][0].coerceAtLeast(1e-4f)
+    var f = floatArrayOf(lc[top][0] / tw, lc[top][1] / tw, lc[top][2] / tw)
+    var fw = 1
+    var fh = 1
+    for (l in top - 1 downTo 0) {
+        val lwid = dw[l]
+        val lhei = dh[l]
+        val c = lc[l]
+        val wt = lw[l]
+        val nf = FloatArray(lwid * lhei * 3)
+        for (y in 0 until lhei) for (x in 0 until lwid) {
+            val u = (x + 0.5f) / 2f - 0.5f
+            val v = (y + 0.5f) / 2f - 0.5f
+            val x0 = Math.floor(u.toDouble()).toInt()
+            val y0 = Math.floor(v.toDouble()).toInt()
+            val fx = u - x0
+            val fy = v - y0
+            val xa = x0.coerceIn(0, fw - 1); val xb = (x0 + 1).coerceIn(0, fw - 1)
+            val ya = y0.coerceIn(0, fh - 1); val yb = (y0 + 1).coerceIn(0, fh - 1)
+            val i = y * lwid + x
+            val k = wt[i].coerceAtMost(1f)
+            for (ci in 0 until 3) {
+                val up = (f[(ya * fw + xa) * 3 + ci] * (1 - fx) + f[(ya * fw + xb) * 3 + ci] * fx) * (1 - fy) +
+                    (f[(yb * fw + xa) * 3 + ci] * (1 - fx) + f[(yb * fw + xb) * 3 + ci] * fx) * fy
+                nf[i * 3 + ci] = c[i * 3 + ci] + (1f - k) * up
+            }
+        }
+        f = nf; fw = lwid; fh = lhei
+    }
+    val fillPx = IntArray(n)
+    val maskPx = IntArray(n)
+    for (i in 0 until n) {
+        val r = (f[i * 3] * 255f + 0.5f).toInt().coerceIn(0, 255)
+        val g = (f[i * 3 + 1] * 255f + 0.5f).toInt().coerceIn(0, 255)
+        val b = (f[i * 3 + 2] * 255f + 0.5f).toInt().coerceIn(0, 255)
+        fillPx[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        maskPx[i] = if (hole[i]) 0xFFFFFFFF.toInt() else 0
+    }
+    val bw = src.width
+    val bh = src.height
+    val fillBig = Bitmap.createScaledBitmap(Bitmap.createBitmap(fillPx, w, h, Bitmap.Config.ARGB_8888), bw, bh, true)
+    val maskBig = Bitmap.createScaledBitmap(Bitmap.createBitmap(maskPx, w, h, Bitmap.Config.ARGB_8888), bw, bh, true)
+    val sp = IntArray(bw * bh); src.getPixels(sp, 0, bw, 0, 0, bw, bh)
+    val fp = IntArray(bw * bh); fillBig.getPixels(fp, 0, bw, 0, 0, bw, bh)
+    val mp = IntArray(bw * bh); maskBig.getPixels(mp, 0, bw, 0, 0, bw, bh)
+    for (i in sp.indices) {
+        val m = mp[i] ushr 24
+        if (m == 0) continue
+        val s0 = sp[i]
+        val f0 = fp[i]
+        val r = (((s0 shr 16) and 255) * (255 - m) + ((f0 shr 16) and 255) * m) / 255
+        val g = (((s0 shr 8) and 255) * (255 - m) + ((f0 shr 8) and 255) * m) / 255
+        val b = ((s0 and 255) * (255 - m) + (f0 and 255) * m) / 255
+        sp[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+    return Bitmap.createBitmap(sp, bw, bh, Bitmap.Config.ARGB_8888)
+}
+
 /** Bagian foto yang ikut bergeser saat editor digeser: keduanya, hanya latar foto, atau hanya objek potongan. */
 internal enum class PhotoPan { All, Bg, Fg }
 
@@ -59,9 +178,13 @@ internal enum class PhotoPan { All, Bg, Fg }
  */
 internal class PosterPhoto(val bitmap: Bitmap) {
     var cut by mutableStateOf<Bitmap?>(null)
+    /** Foto tanpa objek potongan (areanya diisi warna sekitar) untuk lapisan latar, supaya objek tidak muncul dua kali. Null = pakai [bitmap]. */
+    var bgFill by mutableStateOf<Bitmap?>(null)
     var cutting by mutableStateOf(true)
     var progress by mutableFloatStateOf(0f)
-    var s by mutableFloatStateOf(130f)
+    /** Pekerjaan potong yang sedang jalan (untuk tombol Batal di modal). */
+    var cutJob: kotlinx.coroutines.Job? = null
+    var s by mutableFloatStateOf(100f)
     /** Keburaman latar foto 0..100 (objek potongan tetap tajam). */
     var blur by mutableFloatStateOf(18f)
     /** Gelapkan latar foto 0..70 persen (objek potongan tidak ikut). */
@@ -215,11 +338,11 @@ private fun cutWithModel(env: OrtEnvironment, session: OrtSession, src: Bitmap, 
     }
     val mask = Bitmap.createBitmap(maskPx, n, n, Bitmap.Config.ARGB_8888)
     val big = Bitmap.createScaledBitmap(mask, src.width, src.height, true)
-    mask.recycle()
     val w = src.width; val h = src.height
     val sp = IntArray(w * h); src.getPixels(sp, 0, w, 0, 0, w, h)
     val mp = IntArray(w * h); big.getPixels(mp, 0, w, 0, 0, w, h)
-    if (big !== mask) big.recycle()
+    big.recycle()
+    if (big !== mask) mask.recycle()
     for (i in sp.indices) {
         // Kurva halus: buang bercak redup di latar, pertegas bagian dalam, tepi tetap lembut.
         val t = (((mp[i] ushr 24) / 255f - 0.12f) / 0.76f).coerceIn(0f, 1f)
@@ -273,9 +396,9 @@ internal suspend fun cutPosterPhoto(context: Context, src: Bitmap, onProgress: (
                 val segmenter = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundBitmap().build())
                 try {
                     val result = segmenter.process(InputImage.fromBitmap(src, 0)).awaitTask()
-                    val fg = result.foregroundBitmap
+                    val raw = result.foregroundBitmap
                     report(1f)
-                    fg
+                    if (raw != null && (raw.width != src.width || raw.height != src.height)) Bitmap.createScaledBitmap(raw, src.width, src.height, true) else raw
                 } finally {
                     segmenter.close()
                 }

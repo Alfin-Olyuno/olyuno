@@ -91,23 +91,17 @@ fun EmptyState(
     onAction: (() -> Unit)? = null,
     secondary: String? = null,
     onSecondary: (() -> Unit)? = null,
+    instant: Boolean = false,
 ) {
     if (kind == EmptyKind.Error) {
         val context = LocalContext.current
         LaunchedEffect(Unit) { app.tunes.data.ErrorReporter.report(context, "load", "Gagal memuat") }
     }
-    // Gagal karena server (bukan koneksi pengguna): tampilkan halaman gangguan layanan.
-    if (kind == EmptyKind.Error && (hint == t("Server sedang bermasalah, coba lagi nanti") ||
-            hint == t("YouTube Music menolak permintaan, coba lagi nanti"))
-    ) {
-        EmptyState(EmptyKind.Server, modifier, onAction = onAction)
-        return
-    }
     val scheme = MaterialTheme.colorScheme
     val smooth = LocalSmoothAnim.current
-    val progress = remember { Animatable(if (smooth) 0f else 1f) }
+    val progress = remember { Animatable(if (smooth && !instant) 0f else 1f) }
     LaunchedEffect(smooth) {
-        if (smooth) progress.animateTo(1f, tween(400, easing = RiseEasing)) else progress.snapTo(1f)
+        if (smooth && !instant) progress.animateTo(1f, tween(400, easing = RiseEasing)) else progress.snapTo(1f)
     }
     Box(
         modifier.fillMaxSize().padding(top = LocalTopInset.current).padding(24.dp),
