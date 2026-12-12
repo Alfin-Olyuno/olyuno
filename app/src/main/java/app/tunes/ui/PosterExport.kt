@@ -318,7 +318,7 @@ private fun downloadSongFile(app: Context, videoId: String, dest: java.io.File) 
         .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
         .build()
-    val ds = app.tunes.player.ChunkedYoutubeDataSource(client, (app as OlyunoApp).container.streamResolver)
+    val ds = ChunkedYoutubeDataSource(client, (app as OlyunoApp).container.streamResolver)
     try {
         ds.open(androidx.media3.datasource.DataSpec(android.net.Uri.parse("tunes://$videoId")))
         dest.outputStream().use { out ->
