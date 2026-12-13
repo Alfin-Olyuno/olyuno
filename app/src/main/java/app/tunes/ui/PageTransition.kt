@@ -92,22 +92,38 @@ fun TabEnter(tab: Int, hover: State<Int?>, pull: State<Float>, count: Int, conte
             if (kotlin.math.abs(diff) > 1f) pos.snapTo(target - kotlin.math.sign(diff))
             pos.animateTo(
                 target.toFloat(),
-                androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f),
+                androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 1000f),
             )
         }
     }
-    val lo by remember { androidx.compose.runtime.derivedStateOf { kotlin.math.floor(pos.value + pull.value).toInt().coerceAtLeast(0) } }
-    val hi by remember { androidx.compose.runtime.derivedStateOf { kotlin.math.ceil(pos.value + pull.value).toInt().coerceAtMost(count - 1) } }
+    // Halaman yang sudah pernah dibuka tetap tersusun (tidak dibuat ulang tiap lewat), jadi geser tidak patah-patah
+    val kept = remember { androidx.compose.runtime.mutableStateListOf(tab) }
+    LaunchedEffect(tab) { if (tab !in kept) kept.add(tab) }
+    // Setelah layar tenang, siapkan tab lain satu per satu supaya geser pertama kali sudah mulus
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(900)
+        for (i in (0 until count).sortedBy { kotlin.math.abs(it - tabNow) }) {
+            if (i !in kept) {
+                androidx.compose.runtime.withFrameNanos { }
+                kept.add(i)
+                kotlinx.coroutines.delay(350)
+            }
+        }
+    }
     Box(Modifier.fillMaxSize()) {
-        for (i in lo..hi) {
+        for (i in kept.toList().sorted()) {
             androidx.compose.runtime.key(i) {
                 Box(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
                             val d = i - (pos.value + pull.value)
+                            val ad = kotlin.math.abs(d)
+                            // Halaman yang jauh tidak digambar sama sekali
+                            alpha = if (ad >= 1f) 0f else 1f - ad * 0.9f
                             translationX = d * size.width
-                            alpha = 1f - kotlin.math.min(1f, kotlin.math.abs(d)) * 0.9f
+                            // Tanpa buffer terpisah: jauh lebih ringan saat dua halaman bertumpuk
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                         },
                 ) { content(i) }
             }

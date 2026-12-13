@@ -226,7 +226,7 @@ fun CollectionScreen(
                                 .clip(CircleShape)
                                 .background(
                                     if (allSelected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -287,7 +287,7 @@ private fun HeroIconButton(icon: ImageVector, description: String, plate: Boolea
             .size(44.dp)
             .softClickable(pressedScale = 0.97f, shape = CircleShape, onClick = onClick)
             .clip(CircleShape)
-            .then(if (plate) Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)) else Modifier),
+            .then(if (plate) Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = description)

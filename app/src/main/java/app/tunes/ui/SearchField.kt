@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
@@ -138,7 +139,7 @@ private fun SearchFieldFrame(
                 .weight(1f)
                 .height(SEARCH_FIELD_HEIGHT)
                 .clip(CircleShape)
-                .background(pureColor() ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f))
+                .background(pureColor() ?: searchFillColor())
                 .pureEdge(CircleShape),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -154,14 +155,25 @@ private fun SearchFieldFrame(
             if (trailing != null) trailing() else Spacer(Modifier.width(18.dp))
         }
         if (onCancel != null) {
+            Spacer(Modifier.width(8.dp))
+            // Kapsul pekat supaya "Batal" tetap terbaca di atas foto/hero
             androidx.compose.material3.Text(
                 t("Batal"),
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier
+                    .clip(CircleShape)
+                    .background(pureColor() ?: searchFillColor())
                     .softClickable(pressedScale = 0.95f, onClick = onCancel)
-                    .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
     }
+}
+
+/** Isi kapsul cari: hampir pekat (bukan 9% transparan) supaya teks terbaca di atas foto, tetap abu-abu lembut di halaman polos */
+@Composable
+private fun searchFillColor(): androidx.compose.ui.graphics.Color {
+    val cs = MaterialTheme.colorScheme
+    return cs.onSurface.copy(alpha = 0.09f).compositeOver(cs.surface).copy(alpha = 0.94f)
 }

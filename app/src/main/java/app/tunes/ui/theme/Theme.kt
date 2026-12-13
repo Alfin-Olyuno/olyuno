@@ -375,8 +375,48 @@ fun OlyunoTheme(content: @Composable () -> Unit) {
         LocalSmoothAnim provides smoothAnim,
         LocalShimmerLevel provides shimmer,
     ) {
-        MaterialTheme(colorScheme = scheme, typography = typography, shapes = OlyunoShapes, content = content)
+        AdaptiveScreen {
+            MaterialTheme(colorScheme = scheme, typography = typography, shapes = OlyunoShapes, content = content)
+        }
     }
+}
+
+/**
+ * Supaya semua tampilan normal di HP kecil/lama, HP besar, lipat, dan tablet:
+ * - layar sempit (lebar terkecil < 360dp) diperkecil sedikit sampai 80%, supaya isi tidak terpotong;
+ * - layar lebar (lebar terkecil > 460dp, mis. tablet) diperbesar sampai 135%, supaya tidak kekecilan;
+ * - skala font sistem dibatasi 85%-120% supaya tinggi tombol dan baris tetap pas.
+ * Rentang 360-460dp (HP umum) tidak diubah. Konfigurasi ikut disesuaikan agar hitungan lebar/tinggi layar tetap cocok.
+ */
+@Composable
+private fun AdaptiveScreen(content: @Composable () -> Unit) {
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    val sw = cfg.smallestScreenWidthDp
+    val s = when {
+        sw <= 0 -> 1f
+        sw < 360 -> (sw / 360f).coerceAtLeast(0.8f)
+        sw > 460 -> (sw / 460f).coerceAtMost(1.35f)
+        else -> 1f
+    }
+    val fontScale = d.fontScale.coerceIn(0.85f, 1.2f)
+    if (s == 1f && fontScale == d.fontScale) {
+        content()
+        return
+    }
+    val density = androidx.compose.ui.unit.Density(d.density * s, fontScale)
+    val config = remember(cfg, s) {
+        android.content.res.Configuration(cfg).apply {
+            screenWidthDp = (cfg.screenWidthDp / s).toInt()
+            screenHeightDp = (cfg.screenHeightDp / s).toInt()
+            smallestScreenWidthDp = (cfg.smallestScreenWidthDp / s).toInt()
+        }
+    }
+    CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides density,
+        androidx.compose.ui.platform.LocalConfiguration provides config,
+        content = content,
+    )
 }
 
 /** Halaman Olyuno AI: putih asli di mode terang; mode lain tidak berubah */

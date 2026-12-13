@@ -3,7 +3,7 @@ package app.tunes.ai
 
 import app.tunes.innertube.CollectionKind
 
-/** Lagu yang disebut AI di akhir jawaban */
+/** Lagu yang disebut AI di awal jawaban */
 data class SongRef(val title: String, val artist: String) {
     val key: String get() = title.trim().lowercase() + "|" + artist.trim().lowercase()
 }
@@ -48,26 +48,32 @@ object SongRefs {
         return lines.joinToString("\n").trimEnd()
     }
 
-    /** [complete] = jawaban sudah selesai */
-    fun parse(raw: String, complete: Boolean): ParsedReply {
-        val idx = OPENERS.map { raw.indexOf(it) }.filter { it >= 0 }.minOrNull()
-        if (idx == null) {
-            var drop = 0
-            for (o in OPENERS) {
-                for (k in minOf(o.length - 1, raw.length) downTo 1) {
-                    if (raw.endsWith(o.take(k))) {
-                        if (k > drop) drop = k
-                        break
-                    }
+    /** Penanda yang baru separuh tertulis di ujung teks disembunyikan */
+    private fun hidePartialOpener(seg: String): String {
+        var drop = 0
+        for (o in OPENERS) {
+            for (k in minOf(o.length - 1, seg.length) downTo 1) {
+                if (seg.endsWith(o.take(k))) {
+                    if (k > drop) drop = k
+                    break
                 }
             }
-            return ParsedReply(stripTrailingLabels(raw.dropLast(drop)), emptyList())
         }
-        val text = stripTrailingLabels(raw.substring(0, idx))
+        return seg.dropLast(drop)
+    }
+
+    /** [complete] = jawaban sudah selesai. Blok boleh di awal (disarankan), tengah, atau akhir jawaban */
+    fun parse(raw: String, complete: Boolean): ParsedReply {
+        val segs = ArrayList<String>()
         val items = ArrayList<AiRef>()
-        var pos: Int = idx
+        var pos = 0
         while (pos < raw.length) {
-            val m = OPEN_RE.find(raw, pos) ?: break
+            val m = OPEN_RE.find(raw, pos)
+            if (m == null) {
+                segs += stripTrailingLabels(hidePartialOpener(raw.substring(pos)))
+                break
+            }
+            segs += stripTrailingLabels(raw.substring(pos, m.range.first))
             val tag = m.groupValues[1]
             val bodyStart = m.range.last + 1
             val closeTok = "[[/$tag]]"
@@ -87,6 +93,7 @@ object SongRefs {
             if (!closed) break
             pos = if (end == closeAt) closeAt + closeTok.length else end
         }
+        val text = segs.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n\n")
         return ParsedReply(text, items.distinctBy { it.key }.take(MAX_ITEMS))
     }
 

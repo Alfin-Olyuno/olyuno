@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -68,12 +69,13 @@ private fun IosDialogBody(
         DialogDim()
         // Dialog tampil di jendela sendiri
         CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
             Column(
                 Modifier
                     .widthIn(max = 320.dp)
                     .fillMaxWidth()
-                    .heightIn(max = 640.dp)
+                    // Layar pendek (HP kecil, landscape): tinggi dialog ikut layar, isinya tetap bisa digulir
+                    .heightIn(max = minOf(640f, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.9f).dp)
                     .smoothContentSize()
                     .clip(RoundedCornerShape(28.dp))
                     .background(modalSurface(scheme.surfaceContainerHigh))
@@ -106,7 +108,7 @@ private fun IosDialogBody(
                 }
                 IosHairline()
                 if (actions.size <= 2) {
-                    Row(Modifier.fillMaxWidth().height(50.dp)) {
+                    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).heightIn(min = 50.dp)) {
                         actions.forEachIndexed { i, action ->
                             if (i > 0) Box(Modifier.fillMaxHeight().width(1.dp).background(iosHairlineColor()))
                             IosButton(action, Modifier.weight(1f).fillMaxHeight())
@@ -116,7 +118,7 @@ private fun IosDialogBody(
                     Column(Modifier.fillMaxWidth()) {
                         actions.forEachIndexed { i, action ->
                             if (i > 0) IosHairline()
-                            IosButton(action, Modifier.fillMaxWidth().height(50.dp))
+                            IosButton(action, Modifier.fillMaxWidth().heightIn(min = 50.dp))
                         }
                     }
                 }
@@ -145,7 +147,8 @@ internal fun IosButton(action: IosAction, modifier: Modifier) {
         IosTone.Destructive -> scheme.error
     }
     Box(
-        modifier.then(if (action.enabled) Modifier.softClickable(onClick = action.onClick) else Modifier),
+        modifier.then(if (action.enabled) Modifier.softClickable(onClick = action.onClick) else Modifier)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -153,7 +156,9 @@ internal fun IosButton(action: IosAction, modifier: Modifier) {
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = if (action.bold) FontWeight.Bold else FontWeight.Medium,
             color = if (action.enabled) base else base.copy(alpha = 0.38f),
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

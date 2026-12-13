@@ -128,7 +128,7 @@ private const val BOTTOM = 8
 private const val GAP = 8
 
 // Lama menahan tab sebelum gelembung nama tab muncul (ms)
-private const val TIP_HOLD_MS = 160L
+private const val TIP_HOLD_MS = 100L
 
 /** Seberapa jauh jari menarik halaman dari tab yang menempel (0,20 = 20% dari selisih jari ke pusat tab) */
 private const val TAB_PULL = 0.20f

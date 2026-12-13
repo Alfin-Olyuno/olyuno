@@ -200,8 +200,18 @@ internal object PosterGallery {
     /** [sample] 1 = ukuran penuh, 2 = setengah */
     fun videoFile(app: Context, id: String): File = File(dir(app), "$id.mp4")
 
-    fun loadImage(app: Context, id: String, sample: Int): ImageBitmap? =
-        BitmapFactory.decodeFile(File(dir(app), "$id.jpg").path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+    fun loadImage(app: Context, id: String, sample: Int): ImageBitmap? {
+        // Gagal (mis. memori penuh): coba lagi dengan ukuran lebih kecil, jangan sampai kosong
+        var s = sample
+        repeat(3) {
+            val b = runCatching {
+                BitmapFactory.decodeFile(File(dir(app), "$id.jpg").path, BitmapFactory.Options().apply { inSampleSize = s })
+            }.getOrNull()
+            if (b != null) return b.asImageBitmap()
+            s *= 2
+        }
+        return null
+    }
 }
 
 /** Halaman "Poster": tombol Buat poster di atas, di bawahnya poster yang pernah disimpan atau dibagikan */
@@ -419,12 +429,61 @@ private fun PosterViewer(p: SavedPoster, onBack: () -> Unit) {
                     runCatching { audioManager.abandonAudioFocusRequest(focusReq) }
                 }
             }
+            // Dekoder diambil sistem / video macet: gambar poster tampil dulu, video disambung ulang, tidak pernah hitam
+            androidx.compose.runtime.DisposableEffect(player) {
+                var tries = 0
+                val l = object : androidx.media3.common.Player.Listener {
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        videoReady = false
+                        if (tries++ < 3) {
+                            player.prepare()
+                            player.playWhenReady = true
+                        }
+                    }
+                }
+                player.addListener(l)
+                onDispose { player.removeListener(l) }
+            }
+            LaunchedEffect(player) {
+                var lastPos = -1L
+                var still = 0
+                while (true) {
+                    kotlinx.coroutines.delay(1500)
+                    if (player.playWhenReady && player.playbackState == androidx.media3.common.Player.STATE_READY) {
+                        val pos = player.currentPosition
+                        still = if (pos == lastPos) still + 1 else 0
+                        lastPos = pos
+                        if (still >= 2) {
+                            still = 0
+                            videoReady = false
+                            player.clearVideoTextureView(view)
+                            player.setVideoTextureView(view)
+                            player.seekTo(0)
+                        }
+                    } else {
+                        still = 0
+                    }
+                }
+            }
             // Jeda saat aplikasi ke latar supaya suara poster tidak terus berbunyi
             val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
             androidx.compose.runtime.DisposableEffect(owner, player) {
+                var stopped = false
                 val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
-                    if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) player.playWhenReady = false
-                    if (e == androidx.lifecycle.Lifecycle.Event.ON_START) player.playWhenReady = true
+                    if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                        stopped = true
+                        player.playWhenReady = false
+                    }
+                    if (e == androidx.lifecycle.Lifecycle.Event.ON_START) {
+                        // Balik dari latar / layar mati: permukaan video bisa hitam, sambungkan ulang dan tampilkan gambar dulu
+                        if (stopped) {
+                            stopped = false
+                            videoReady = false
+                            player.clearVideoTextureView(view)
+                            player.setVideoTextureView(view)
+                        }
+                        player.playWhenReady = true
+                    }
                 }
                 owner.lifecycle.addObserver(obs)
                 onDispose { owner.lifecycle.removeObserver(obs) }

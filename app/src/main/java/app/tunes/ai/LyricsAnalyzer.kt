@@ -544,7 +544,7 @@ class LyricsAnalyzer(cacheDir: File) {
                 "Jangan mengarang fakta (rilis, cerita pembuatan, penghargaan); kalau tidak yakin, katakan. " +
                 "Jangan menyalin lirik utuh, kutipan paling banyak di bawah 15 kata. " +
                 "Kalau pertanyaan di luar musik, jawab singkat lalu arahkan kembali ke musik. " +
-                "Kalau jawabanmu membahas hal tertentu (bukan sekadar menyebut sekilas), tutup jawaban dengan blok-blok persis ini di baris paling akhir, tanpa teks apa pun setelahnya. " +
+                "Kalau jawabanmu membahas hal tertentu (bukan sekadar menyebut sekilas), tulis blok-blok persis ini di baris PALING AWAL jawaban, sebelum teks apa pun, lalu tulis jawabanmu setelah blok (jangan menaruh blok di akhir). " +
                 "Blok lagu: [[LAGU]] lalu satu lagu per baris berformat Judul | Artis, lalu [[/LAGU]]. " +
                 "Blok artis: [[ARTIS]] lalu satu nama artis per baris, lalu [[/ARTIS]]. " +
                 "Blok album: [[ALBUM]] lalu satu album per baris berformat Judul | Artis, lalu [[/ALBUM]]. " +
@@ -566,7 +566,7 @@ class LyricsAnalyzer(cacheDir: File) {
             "match \"exact\" = potongan lirik ditemukan utuh di lirik lagu itu, \"partial\" = sebagian cocok, \"no_lyrics\" = liriknya tidak tersedia sehingga tidak bisa dipastikan. " +
             "Kalau lirik tidak tersedia untuk menjelaskan makna, katakan jujur lalu jelaskan seperlunya dengan menyebut bahwa itu bukan dari liriknya. " +
             "Kalau tidak ada hasil yang yakin, katakan jujur dan tawarkan cara lain. Jangan menyebut nama alat atau istilah teknis kepada pengguna. " +
-            "Blok [[LAGU]], [[ARTIS]], [[ALBUM]], [[PLAYLIST]] di akhir jawaban diisi dari hasil alat dengan judul dan artis persis seperti di hasil."
+            "Blok [[LAGU]], [[ARTIS]], [[ALBUM]], [[PLAYLIST]] di awal jawaban diisi dari hasil alat dengan judul dan artis persis seperti di hasil."
 
         val RETRYABLE = setOf(AiErrorKind.Server, AiErrorKind.Parse)
 

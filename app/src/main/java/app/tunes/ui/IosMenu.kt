@@ -189,7 +189,7 @@ fun IosDropdownMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = Modifier.width(230.dp).then(modifier),
+        modifier = Modifier.width(minOf(230f, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.8f).dp).then(modifier),
         shape = IosMenuShape,
         containerColor = glassMenuColor(),
         tonalElevation = 0.dp,

@@ -558,9 +558,12 @@ private fun AiMessage(
 ) {
     // Teks dari server datang bergumpal
     val smooth = LocalSmoothAnim.current
+    // Ringkasan (blok lagu/artis/album/playlist) dibaca dari seluruh teks, jadi langsung muncul
+    // begitu daftarnya utuh, sebelum teks jawaban selesai diketik
+    val full = remember(text, streaming) { SongRefs.parse(text, complete = !streaming) }
     var paced by rememberSaveable { mutableStateOf(streaming && smooth) }
-    var revealed by rememberSaveable { mutableIntStateOf(if (paced) 0 else text.length) }
-    val latestText by rememberUpdatedState(text)
+    var revealed by rememberSaveable { mutableIntStateOf(if (paced) 0 else full.text.length) }
+    val latestText by rememberUpdatedState(full.text)
     val latestStreaming by rememberUpdatedState(streaming)
     LaunchedEffect(paced) {
         if (!paced) return@LaunchedEffect
@@ -591,17 +594,16 @@ private fun AiMessage(
             }
         }
     }
-    val visible = if (paced) text.take(revealed.coerceIn(0, text.length)) else text
+    val body = if (paced) full.text.take(revealed.coerceIn(0, full.text.length)) else full.text
     val live = streaming || paced
-    LaunchedEffect(visible.length) { if (live) onGrow() }
+    LaunchedEffect(body.length, full.items.size) { if (live) onGrow() }
 
-    val parsed = remember(visible, live) { SongRefs.parse(visible, complete = !live) }
-    val shown = remember(parsed, question) {
+    val shown = remember(full, question) {
         val asked = SearchTopics.detect(question)
-        val byAsked = parsed.items.filter { topicOfRef(it) in asked }
+        val byAsked = full.items.filter { topicOfRef(it) in asked }
         when {
             byAsked.isNotEmpty() -> byAsked
-            else -> parsed.items.firstOrNull()?.let { first -> parsed.items.filter { topicOfRef(it) == topicOfRef(first) } }.orEmpty()
+            else -> full.items.firstOrNull()?.let { first -> full.items.filter { topicOfRef(it) == topicOfRef(first) } }.orEmpty()
         }
     }
     val songStates by vm.aiSongs.collectAsStateWithLifecycle()
@@ -626,9 +628,9 @@ private fun AiMessage(
             SongSummary(shown, songStates, entityStates, currentId, isPlaying, onPlay, onPlayOnly, onOpenEntity)
             Spacer(Modifier.height(12.dp))
         }
-        if (parsed.text.isNotBlank()) AiMarkdown(parsed.text, live)
+        if (body.isNotBlank()) AiMarkdown(body, live)
         // Peringatan hanya di bawah jawaban Olyuno yang paling baru
-        if (showDisclaimer && !live && parsed.text.isNotBlank()) {
+        if (showDisclaimer && !live && body.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
             Text(
                 t("Olyuno AI bisa keliru. Cek ulang info penting."),
@@ -673,28 +675,8 @@ private fun StreamText(
         Text(text, style = style, color = color, modifier = modifier)
         return
     }
-    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
-    val pulse = rememberInfiniteTransition(label = "streamDot").animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(650, easing = LinearEasing), RepeatMode.Reverse),
-        label = "streamDotAlpha",
-    )
     val faded = remember(text, color) { fadeTail(text, color) }
-    Text(
-        faded,
-        style = style,
-        color = color,
-        onTextLayout = { layout[0] = it },
-        modifier = modifier.drawWithContent {
-            drawContent()
-            val l = layout[0] ?: return@drawWithContent
-            val r = l.getCursorRect(text.length.coerceAtMost(l.layoutInput.text.length))
-            val radius = 3.dp.toPx()
-            val x = minOf(r.right + 8.dp.toPx(), size.width - radius)
-            drawCircle(color.copy(alpha = pulse.value), radius = radius, center = Offset(x, r.center.y))
-        },
-    )
+    Text(faded, style = style, color = color, modifier = modifier)
 }
 
 private fun topicOf(kind: CollectionKind): SearchTopic = when (kind) {

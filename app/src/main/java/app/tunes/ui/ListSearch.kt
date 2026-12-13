@@ -78,7 +78,7 @@ fun SearchCircleButton(onClick: () -> Unit) {
             .size(44.dp)
             .softClickable(pressedScale = 0.97f, shape = CircleShape, onClick = onClick)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)),
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(IosIcons.Search, contentDescription = t("Cari"))
