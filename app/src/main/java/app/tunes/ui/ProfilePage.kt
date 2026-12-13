@@ -66,7 +66,7 @@ fun ProfilePage(
     googleLabel: String,
     onRenameAccount: (String) -> Unit,
     hasCustomPhoto: Boolean,
-    onPickPhoto: (Uri) -> Unit,
+    onPickPhoto: (android.graphics.Bitmap) -> Unit,
     onResetPhoto: () -> Unit,
     autoSync: Boolean,
     onAutoSyncChange: (Boolean) -> Unit,
@@ -84,8 +84,10 @@ fun ProfilePage(
     // Sheet foto profil: dibuka dari tombol Edit profil atau ketukan di foto
     var photoSheet by rememberSaveable { mutableStateOf(false) }
     // Pemilih gambar bawaan Android (tanpa izin penyimpanan)
+    // Foto yang baru dipilih, menunggu diatur (geser/zoom) di layar atur foto
+    var cropUri by remember { mutableStateOf<Uri?>(null) }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) onPickPhoto(uri)
+        if (uri != null) cropUri = uri
     }
     val streak by vm.streak.collectAsStateWithLifecycle()
     // Semua waktu: jumlah putaran dan perkiraan total waktu dengar
@@ -254,6 +256,14 @@ fun ProfilePage(
             onChoose = { pickPhoto.launch("image/*") },
             onReset = onResetPhoto,
             onDismiss = { photoSheet = false },
+        )
+    }
+
+    cropUri?.let { u ->
+        ProfilePhotoCropper(
+            uri = u,
+            onDone = { onPickPhoto(it); cropUri = null },
+            onDismiss = { cropUri = null },
         )
     }
 

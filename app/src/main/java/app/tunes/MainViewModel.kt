@@ -1476,45 +1476,19 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     /** Foto profil buatan pengguna; null = pakai foto asli akun */
     val customAccountPhoto: StateFlow<String?> = container.account.customPhoto
 
-    /** Pakai gambar [uri] sebagai foto profil */
-    fun setAccountPhoto(uri: android.net.Uri) = saveProfilePhoto(uri) { container.account.setCustomPhoto(it) }
+    /** Pakai gambar [bitmap] (sudah dipotong persegi di layar atur foto) sebagai foto profil */
+    fun setAccountPhoto(bitmap: android.graphics.Bitmap) = saveProfilePhoto(bitmap) { container.account.setCustomPhoto(it) }
 
     /** Sama seperti [setAccountPhoto], untuk akun Olyuno */
-    fun setOlyunoPhoto(uri: android.net.Uri) = saveProfilePhoto(uri) { container.olyunoAuth.setCustomPhoto(it) }
+    fun setOlyunoPhoto(bitmap: android.graphics.Bitmap) = saveProfilePhoto(bitmap) { container.olyunoAuth.setCustomPhoto(it) }
 
-    private fun saveProfilePhoto(uri: android.net.Uri, store: (String) -> Unit) {
+    private fun saveProfilePhoto(bitmap: android.graphics.Bitmap, store: (String) -> Unit) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val ctx = getApplication<Application>()
             val saved = try {
-                val resolver = ctx.contentResolver
-                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
-                var sample = 1
-                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1024) sample *= 2
-                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
-                val decoded = resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
-                    ?: error("decode")
-                val degrees = runCatching {
-                    resolver.openInputStream(uri)?.use {
-                        when (android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
-                            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                            else -> 0f
-                        }
-                    } ?: 0f
-                }.getOrDefault(0f)
-                val side = minOf(decoded.width, decoded.height)
-                val matrix = android.graphics.Matrix().apply {
-                    postRotate(degrees)
-                    if (side > 512) postScale(512f / side, 512f / side)
-                }
-                val out = android.graphics.Bitmap.createBitmap(
-                    decoded, (decoded.width - side) / 2, (decoded.height - side) / 2, side, side, matrix, true,
-                )
                 // Nama unik per ganti foto supaya gambar lama di cache Coil tidak ikut tampil
                 val file = java.io.File(ctx.filesDir, "profile_photo_${System.currentTimeMillis()}.jpg")
-                file.outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+                file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
                 file.absolutePath
             } catch (e: CancellationException) {
                 throw e

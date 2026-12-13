@@ -1,6 +1,8 @@
 // #Poster
 package app.tunes.ui
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -378,7 +380,8 @@ internal fun PosterNameDialog(
 private fun PosterViewer(p: SavedPoster, onBack: () -> Unit) {
     val app = LocalContext.current.applicationContext
     val bmp by produceState<ImageBitmap?>(null, p.id) { value = withContext(Dispatchers.IO) { PosterGallery.loadImage(app, p.id, 1) } }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    // Sentuhan di penampil tidak boleh tembus ke kartu poster di bawahnya (itu yang memunculkan menu)
+    Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) {
         val area = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 56.dp, bottom = 8.dp)
         // Gambar poster selalu ada di bawah, jadi tidak pernah ada layar kosong/hitam
         bmp?.let {
