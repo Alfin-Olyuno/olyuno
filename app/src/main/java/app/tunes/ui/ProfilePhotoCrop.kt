@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -94,6 +93,21 @@ fun ProfilePhotoCropper(uri: Uri, onDone: (Bitmap) -> Unit, onDismiss: () -> Uni
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        // Jendela dialog dibuat layar penuh sampai ke bawah bar sistem, tanpa dim dan bar abu-abu
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
+                w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                w.setDimAmount(0f)
+                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
+                w.statusBarColor = android.graphics.Color.TRANSPARENT
+                w.navigationBarColor = android.graphics.Color.TRANSPARENT
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    w.isNavigationBarContrastEnforced = false
+                    w.isStatusBarContrastEnforced = false
+                }
+            }
+        }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             val b = bmp
             if (b != null) CropBody(b, onDone, onDismiss)
@@ -104,84 +118,73 @@ fun ProfilePhotoCropper(uri: Uri, onDone: (Bitmap) -> Unit, onDismiss: () -> Uni
 @Composable
 private fun CropBody(bmp: Bitmap, onDone: (Bitmap) -> Unit, onDismiss: () -> Unit) {
     val density = LocalDensity.current
-    // zoom relatif terhadap skala "pas lingkaran"; offset = geseran pusat foto (px layar)
+    // zoom relatif terhadap skala "pas lingkaran"; pan = geseran pusat foto (px layar)
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     val img = remember(bmp) { bmp.asImageBitmap() }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wPx = with(density) { maxWidth.toPx() }
+        val hPx = with(density) { maxHeight.toPx() }
+        val d = minOf(wPx, hPx) - with(density) { 48.dp.toPx() }
+        val r = d / 2f
+        val cx = wPx / 2f
+        val cy = hPx / 2f
+        val fit = d / minOf(bmp.width, bmp.height) // skala pas lingkaran
+        fun clampPan(p: Offset, z: Float): Offset {
+            val halfW = bmp.width * fit * z / 2f
+            val halfH = bmp.height * fit * z / 2f
+            return Offset(p.x.coerceIn(-(halfW - r), halfW - r), p.y.coerceIn(-(halfH - r), halfH - r))
+        }
+        // Foto digambar di seluruh layar; judul dan tombol di bawah ini menimpanya
+        Canvas(
+            Modifier.fillMaxSize().pointerInput(bmp) {
+                detectTransformGestures { _, gPan, gZoom, _ ->
+                    val nz = (zoom * gZoom).coerceIn(1f, 6f)
+                    zoom = nz
+                    pan = clampPan(pan + gPan, nz)
+                }
+            },
+        ) {
+            val s = fit * zoom
+            val dw = (bmp.width * s).toInt()
+            val dh = (bmp.height * s).toInt()
+            drawImage(
+                img,
+                dstOffset = IntOffset((cx + pan.x - dw / 2f).toInt(), (cy + pan.y - dh / 2f).toInt()),
+                dstSize = IntSize(dw, dh),
+            )
+            val hole = Path().apply {
+                fillType = PathFillType.EvenOdd
+                addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+                addOval(androidx.compose.ui.geometry.Rect(cx - r, cy - r, cx + r, cy + r))
+            }
+            drawPath(hole, Color.Black.copy(alpha = 0.62f))
+            drawCircle(Color.White.copy(alpha = 0.9f), radius = r, center = Offset(cx, cy), style = Stroke(width = 2f))
+        }
+        // Judul tetap tampil di atas foto walau di-zoom atau digeser
         Text(
             t("Atur foto profil"),
             color = Color.White,
             fontSize = 17.sp,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(top = 16.dp),
         )
-        Text(
-            t("Geser dan cubit untuk memilih bagian yang tampil."),
-            color = Color.White.copy(alpha = 0.6f),
-            fontSize = 13.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, start = 24.dp, end = 24.dp),
-        )
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val wPx = with(density) { maxWidth.toPx() }
-            val hPx = with(density) { maxHeight.toPx() }
-            val d = minOf(wPx, hPx) - with(density) { 48.dp.toPx() } // garis tengah lingkaran
-            val r = d / 2f
-            val cx = wPx / 2f
-            val cy = hPx / 2f
-            val fit = d / minOf(bmp.width, bmp.height) // skala pas lingkaran
-            fun clampPan(p: Offset, z: Float): Offset {
-                val halfW = bmp.width * fit * z / 2f
-                val halfH = bmp.height * fit * z / 2f
-                return Offset(p.x.coerceIn(-(halfW - r), halfW - r), p.y.coerceIn(-(halfH - r), halfH - r))
-            }
-            Canvas(
-                Modifier.fillMaxSize().pointerInput(bmp) {
-                    detectTransformGestures { _, gPan, gZoom, _ ->
-                        val nz = (zoom * gZoom).coerceIn(1f, 6f)
-                        zoom = nz
-                        pan = clampPan(pan + gPan, nz)
-                    }
-                },
-            ) {
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+        ) {
+            CropButton(t("Batal"), primary = false, modifier = Modifier.weight(1f), onClick = onDismiss)
+            CropButton(t("Pakai"), primary = true, modifier = Modifier.weight(1f)) {
+                // bagian foto di dalam lingkaran, dalam piksel bitmap
                 val s = fit * zoom
-                val dw = (bmp.width * s).toInt()
-                val dh = (bmp.height * s).toInt()
-                drawImage(
-                    img,
-                    dstOffset = IntOffset((cx + pan.x - dw / 2f).toInt(), (cy + pan.y - dh / 2f).toInt()),
-                    dstSize = IntSize(dw, dh),
-                )
-                // gelapkan di luar lingkaran
-                val hole = Path().apply {
-                    fillType = PathFillType.EvenOdd
-                    addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
-                    addOval(androidx.compose.ui.geometry.Rect(cx - r, cy - r, cx + r, cy + r))
-                }
-                drawPath(hole, Color.Black.copy(alpha = 0.62f))
-                drawCircle(Color.White.copy(alpha = 0.9f), radius = r, center = Offset(cx, cy), style = Stroke(width = 2f))
-            }
-            // hasil dihitung dari state saat tombol ditekan
-            Box(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
-                ) {
-                    CropButton(t("Batal"), primary = false, modifier = Modifier.weight(1f), onClick = onDismiss)
-                    CropButton(t("Pakai"), primary = true, modifier = Modifier.weight(1f)) {
-                        // bagian foto di dalam lingkaran, dalam piksel bitmap
-                        val s = fit * zoom
-                        val side = (d / s).coerceAtMost(minOf(bmp.width, bmp.height).toFloat())
-                        val left = (bmp.width / 2f - pan.x / s - side / 2f).coerceIn(0f, bmp.width - side)
-                        val top = (bmp.height / 2f - pan.y / s - side / 2f).coerceIn(0f, bmp.height - side)
-                        val crop = Bitmap.createBitmap(bmp, left.toInt(), top.toInt(), side.toInt().coerceAtLeast(1), side.toInt().coerceAtLeast(1))
-                        val out = if (crop.width > 512) Bitmap.createScaledBitmap(crop, 512, 512, true) else crop
-                        onDone(out)
-                    }
-                }
+                val side = (d / s).coerceAtMost(minOf(bmp.width, bmp.height).toFloat())
+                val left = (bmp.width / 2f - pan.x / s - side / 2f).coerceIn(0f, bmp.width - side)
+                val top = (bmp.height / 2f - pan.y / s - side / 2f).coerceIn(0f, bmp.height - side)
+                val crop = Bitmap.createBitmap(bmp, left.toInt(), top.toInt(), side.toInt().coerceAtLeast(1), side.toInt().coerceAtLeast(1))
+                val out = if (crop.width > 512) Bitmap.createScaledBitmap(crop, 512, 512, true) else crop
+                onDone(out)
             }
         }
     }
@@ -190,11 +193,12 @@ private fun CropBody(bmp: Bitmap, onDone: (Bitmap) -> Unit, onDismiss: () -> Uni
 @Composable
 private fun CropButton(label: String, primary: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(
+        // softClickable di depan supaya skala tekan dan glow berlaku ke seluruh tombol (latar ikut mengecil)
         modifier
             .height(50.dp)
+            .softClickable(shape = RoundedCornerShape(14.dp), onClick = onClick)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (primary) Color.White else Color.White.copy(alpha = 0.14f))
-            .softClickable(pressedScale = 0.97f, shape = RoundedCornerShape(14.dp), onClick = onClick),
+            .background(if (primary) Color.White else Color.White.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (primary) Color.Black else Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)

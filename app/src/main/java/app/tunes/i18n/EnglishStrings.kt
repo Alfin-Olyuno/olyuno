@@ -1105,7 +1105,6 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "Ubah foto" to "Change photo",
     "Pakai foto asli" to "Use original photo",
     "Atur foto profil" to "Adjust profile photo",
-    "Geser dan cubit untuk memilih bagian yang tampil." to "Drag and pinch to choose which part shows.",
     "Pakai" to "Use",
     "Foto tidak bisa dipakai." to "Couldn't use this photo.",
     "Ikon aplikasi" to "App icon",

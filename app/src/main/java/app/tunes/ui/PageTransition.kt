@@ -86,7 +86,21 @@ fun TabEnter(tab: Int, hover: State<Int?>, pull: State<Float>, count: Int, conte
     val pos = remember { Animatable(tab.toFloat()) }
     val tabNow by androidx.compose.runtime.rememberUpdatedState(tab)
     LaunchedEffect(Unit) {
-        androidx.compose.runtime.snapshotFlow { hover.value ?: tabNow }.collectLatest { target ->
+        // Tab terakhir yang ditunjuk jari. Saat jari dilepas, hover jadi null lebih dulu daripada tabNow
+        // (tabNow baru ikut setelah komposisi ulang), jadi tanpa penahan ini halaman sempat balik ke tab lama lalu meluncur lagi ke tab tujuan
+        var lastHover: Int? = null
+        androidx.compose.runtime.snapshotFlow { hover.value to tabNow }.collectLatest { (h, t) ->
+            if (h != null) lastHover = h
+            else {
+                val held = lastHover
+                if (held != null && t != held) {
+                    // Tunggu tabNow menyusul; kalau emisi baru datang, blok ini dibatalkan dan diulang dengan nilai baru
+                    androidx.compose.runtime.withFrameNanos { }
+                    androidx.compose.runtime.withFrameNanos { }
+                }
+                lastHover = null
+            }
+            val target = h ?: t
             // Lompat jauh: mulai dari tab di sebelah tujuan, tab di tengah tidak ikut tersusun
             val diff = target - pos.value
             if (kotlin.math.abs(diff) > 1f) pos.snapTo(target - kotlin.math.sign(diff))

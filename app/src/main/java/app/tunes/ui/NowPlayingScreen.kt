@@ -308,6 +308,14 @@ fun NowPlayingScreen(
                 val paneWidth = maxWidth * LEFT_PANE
 
                 // Sampul pemutar dan sampul kecil di header lirik berbagi satu elemen
+                // Animasi smooth nyala: sampul mengecil sedikit saat dijeda dan kembali penuh saat diputar.
+                // Dihitung di sini agar sampul pemutar dan header lirik memakai skala yang sama
+                val smoothAnim = LocalSmoothAnim.current
+                val coverScale = animateFloatAsState(
+                    targetValue = if (!smoothAnim || state.isPlaying) 1f else 0.92f,
+                    animationSpec = if (smoothAnim) androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 200f) else androidx.compose.animation.core.snap(),
+                    label = "coverScale",
+                )
                 androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize()) {
                 val sharedScope = this
                 AnimatedVisibility(
@@ -318,6 +326,7 @@ fun NowPlayingScreen(
                     PlayerPage(
                         sharedScope = sharedScope,
                         visScope = this@AnimatedVisibility,
+                        coverScale = coverScale,
                         vm = vm,
                         onPoster = { showPoster = true },
                         state = state,
@@ -346,6 +355,7 @@ fun NowPlayingScreen(
                     LyricsPage(
                         sharedScope = sharedScope,
                         visScope = this@AnimatedVisibility,
+                        coverScale = coverScale,
                         vm = vm,
                         state = state,
                         song = song,
@@ -543,6 +553,8 @@ private fun leadArtist(artist: String): String =
 private fun PlayerPage(
     sharedScope: androidx.compose.animation.SharedTransitionScope,
     visScope: androidx.compose.animation.AnimatedVisibilityScope,
+    /** Skala sampul (mengecil saat dijeda); dipakai juga oleh header lirik supaya gerak sampul bersama mulai dari ukuran yang terlihat */
+    coverScale: androidx.compose.runtime.State<Float>,
     vm: MainViewModel,
     state: PlayerState,
     song: SongItem,
@@ -561,13 +573,6 @@ private fun PlayerPage(
     onVideoRetry: () -> Unit,
     onPoster: () -> Unit,
 ) {
-    // Animasi smooth nyala: cover mengecil sedikit saat dijeda dan kembali penuh saat diputar
-    val smoothAnim = LocalSmoothAnim.current
-    val coverScale = animateFloatAsState(
-        targetValue = if (!smoothAnim || state.isPlaying) 1f else 0.92f,
-        animationSpec = if (smoothAnim) androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 200f) else androidx.compose.animation.core.snap(),
-        label = "coverScale",
-    )
     // Menu halaman player: Timer tidur
     val sleepState by vm.sleepTimer.collectAsStateWithLifecycle()
     val normalizeVolume by vm.normalizeVolume.collectAsStateWithLifecycle()
@@ -915,6 +920,7 @@ private fun PlayerPage(
 private fun LyricsPage(
     sharedScope: androidx.compose.animation.SharedTransitionScope,
     visScope: androidx.compose.animation.AnimatedVisibilityScope,
+    coverScale: androidx.compose.runtime.State<Float>,
     vm: MainViewModel,
     state: PlayerState,
     song: SongItem,
@@ -1219,7 +1225,7 @@ private fun LyricsPage(
                 SmoothIconButton(onClick = onClose, modifier = Modifier.playerStage(0.55f, 0.2f).sharedEl("close", sharedScope, visScope)) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = t("Tutup"))
                 }
-                Artwork(song.thumbnail, Modifier.coverShared(sharedScope, visScope).size(44.dp).morphFromMini(MorphSlot.COVER_L).alpha(chrome), RoundedCornerShape(12.dp))
+                Artwork(song.thumbnail, Modifier.coverShared(sharedScope, visScope) { coverScale.value }.size(44.dp).morphFromMini(MorphSlot.COVER_L).alpha(chrome), RoundedCornerShape(12.dp))
                 Column(
                     Modifier
                         .weight(1f)

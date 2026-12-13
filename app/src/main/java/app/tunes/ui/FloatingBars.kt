@@ -711,14 +711,15 @@ fun RefreshFab(
                 alpha = shown
             }
             .followPlayerSheet(-1f)
-            .barSurface(CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh, 0.55f, glass, motion = { shown })
-            .softClickable(pressedScale = 0.98f, shape = CircleShape) {
+            // softClickable di depan barSurface supaya latar bulat ikut mengecil dan menyala saat ditekan, bukan ikonnya saja
+            .softClickable(shape = CircleShape) {
                 onClick()
                 scope.launch {
                     spin.snapTo(0f)
                     if (smooth) spin.animateTo(360f, tween(520, easing = FastOutSlowInEasing))
                 }
             }
+            .barSurface(CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh, 0.55f, glass, motion = { shown })
             .clip(CircleShape),
         contentAlignment = Alignment.Center,
     ) {
