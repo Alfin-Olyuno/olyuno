@@ -99,6 +99,9 @@ internal fun rememberDictation(onText: (text: String, sendNow: Boolean) -> Unit)
     val recognizer = remember { if (available) SpeechRecognizer.createSpeechRecognizer(context) else null }
 
     fun toast(msg: String) = SystemToast.show(msg)
+    // Gagal yang bisa diulang: toast atas dengan tombol coba lagi
+    var restart: () -> Unit = {}
+    fun retryToast(msg: String) = TopMessages.show(msg) { restart() }
 
     DisposableEffect(recognizer) {
         recognizer?.setRecognitionListener(
@@ -127,7 +130,7 @@ internal fun rememberDictation(onText: (text: String, sendNow: Boolean) -> Unit)
                     val text = heard.ifEmpty { state.partial.trim() }
                     state.clear()
                     if (end == DictationEnd.Cancel) return
-                    if (text.isEmpty()) toast(t("Tidak terdengar jelas, coba lagi.")) else onTextNow(text, end == DictationEnd.Send)
+                    if (text.isEmpty()) retryToast(t("Tidak terdengar jelas, coba lagi.")) else onTextNow(text, end == DictationEnd.Send)
                 }
 
                 override fun onError(error: Int) {
@@ -138,10 +141,10 @@ internal fun rememberDictation(onText: (text: String, sendNow: Boolean) -> Unit)
                     when (error) {
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
                             // Sudah ada teks sementara: pakai itu daripada dibuang
-                            if (text.isNotEmpty()) onTextNow(text, end == DictationEnd.Send) else toast(t("Tidak terdengar jelas, coba lagi."))
+                            if (text.isNotEmpty()) onTextNow(text, end == DictationEnd.Send) else retryToast(t("Tidak terdengar jelas, coba lagi."))
                         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> toast(t("Tidak ada koneksi internet."))
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> toast(t("Izin mikrofon diperlukan."))
-                        else -> toast(t("Pengenalan suara gagal, coba lagi."))
+                        else -> retryToast(t("Pengenalan suara gagal, coba lagi."))
                     }
                 }
             },
@@ -167,7 +170,7 @@ internal fun rememberDictation(onText: (text: String, sendNow: Boolean) -> Unit)
         state.listening = true
         runCatching { r.startListening(intent) }.onFailure {
             state.clear()
-            toast(t("Pengenalan suara gagal, coba lagi."))
+            retryToast(t("Pengenalan suara gagal, coba lagi."))
         }
     }
 
@@ -184,6 +187,7 @@ internal fun rememberDictation(onText: (text: String, sendNow: Boolean) -> Unit)
             }
         }
     }
+    restart = { state.onStart() }
     state.onFinish = { sendNow ->
         if (state.listening) {
             state.end = if (sendNow) DictationEnd.Send else DictationEnd.Keep

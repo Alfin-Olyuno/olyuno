@@ -2,6 +2,7 @@
 package app.tunes.ui
 
 import app.tunes.i18n.t
+import app.tunes.i18n.withPeriod
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
@@ -59,29 +60,47 @@ class TopMessageState {
         private set
     private var serial by mutableStateOf(0)
 
+    /** Aksi coba lagi untuk pesan yang sedang tampil, null kalau pesan tidak punya tombol retry */
+    var retry by mutableStateOf<(() -> Unit)?>(null)
+        private set
+
     /** Berubah setiap pesan baru masuk, juga untuk teks yang sama */
     val token: Int get() = serial
 
-    fun show(text: String) {
-        message = text
+    fun show(text: String, onRetry: (() -> Unit)? = null) {
+        // Ada tombol retry: kalimat "coba lagi" di ujung pesan dibuang
+        message = if (onRetry != null) text.withoutRetryHint() else text
+        retry = onRetry
         serial++
     }
 
     fun dismiss() {
         message = null
+        retry = null
     }
 }
 
+private val RetryHint = Regex("""[,.]?\s*(lalu\s+|then\s+|and\s+)?(coba lagi|try again)\.?$""", RegexOption.IGNORE_CASE)
+
+/** Buang "coba lagi" di ujung kalimat, karena tombol retry sudah menggantikannya */
+fun String.withoutRetryHint(): String {
+    val cut = replace(RetryHint, "").trimEnd()
+    return if (cut.isEmpty()) this else cut.withPeriod()
+}
+
+/** Satu pesan beserta aksi coba lagi (kalau ada) */
+class TopMsg(val text: String, val onRetry: (() -> Unit)? = null)
+
 /** Pintu pesan untuk kode di luar ViewModel */
 object TopMessages {
-    private val _flow = kotlinx.coroutines.flow.MutableSharedFlow<String>(
+    private val _flow = kotlinx.coroutines.flow.MutableSharedFlow<TopMsg>(
         extraBufferCapacity = 8,
         onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
     )
-    val flow: kotlinx.coroutines.flow.SharedFlow<String> = _flow
+    val flow: kotlinx.coroutines.flow.SharedFlow<TopMsg> = _flow
 
-    fun show(text: String) {
-        _flow.tryEmit(text)
+    fun show(text: String, onRetry: (() -> Unit)? = null) {
+        _flow.tryEmit(TopMsg(text, onRetry))
     }
 }
 
@@ -97,11 +116,13 @@ fun TopMessageHost(state: TopMessageState, modifier: Modifier = Modifier) {
     // Teks terakhir ditahan supaya tidak kosong selama animasi keluar
     var held by remember { mutableStateOf("") }
     if (current != null) held = current
+    var heldRetry by remember { mutableStateOf<(() -> Unit)?>(null) }
+    if (current != null) heldRetry = state.retry
 
     LaunchedEffect(state.token) {
         val text = state.message
         if (text != null) {
-            delay(if (text.length <= SHORT_TEXT_MAX) SHOW_SHORT_MS else SHOW_LONG_MS)
+            delay(if (text.length <= SHORT_TEXT_MAX && state.retry == null) SHOW_SHORT_MS else SHOW_LONG_MS)
             state.dismiss()
         }
     }
@@ -184,6 +205,28 @@ fun TopMessageHost(state: TopMessageState, modifier: Modifier = Modifier) {
                         maxLines = 3,
                         modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                     )
+                    // Tombol coba lagi: panah melingkar, hanya untuk pesan gagal yang bisa diulang
+                    heldRetry?.let { retry ->
+                        Box(
+                            Modifier
+                                .padding(start = 10.dp)
+                                .size(26.dp)
+                                .softClickable(pressedScale = 0.95f, shape = CircleShape, onClick = {
+                                    state.dismiss()
+                                    retry()
+                                })
+                                .clip(CircleShape)
+                                .background(scheme.onSurface.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                IosIcons.Refresh,
+                                contentDescription = t("Coba lagi"),
+                                tint = scheme.onSurface,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
                     // Tombol tutup, sama seperti di status terjemahan
                     Box(
                         Modifier

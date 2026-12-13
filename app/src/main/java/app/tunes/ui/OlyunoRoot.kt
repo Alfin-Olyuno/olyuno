@@ -206,8 +206,8 @@ fun OlyunoRoot(
                 }
                 app.tunes.data.SignInOutcome.Cancelled -> Unit
                 app.tunes.data.SignInOutcome.NoAccount -> topMessage.show(t("Tidak ada akun Google di perangkat ini."))
-                app.tunes.data.SignInOutcome.Offline -> topMessage.show(t("Tidak ada koneksi, coba lagi."))
-                app.tunes.data.SignInOutcome.Failed -> topMessage.show(t("Gagal masuk, coba lagi."))
+                app.tunes.data.SignInOutcome.Offline -> topMessage.show(t("Tidak ada koneksi, coba lagi."), ::signInOlyunoWith)
+                app.tunes.data.SignInOutcome.Failed -> topMessage.show(t("Gagal masuk, coba lagi."), ::signInOlyunoWith)
             }
         }
     }
@@ -291,9 +291,13 @@ fun OlyunoRoot(
     LaunchedEffect(Unit) {
         vm.messages.collect { topMessage.show(it) }
     }
+    // Pesan gagal dari ViewModel yang punya tombol coba lagi
+    LaunchedEffect(Unit) {
+        vm.retryMessages.collect { topMessage.show(it.text, it.onRetry) }
+    }
     // Pesan dari halaman dan dialog (dulu Toast sistem)
     LaunchedEffect(Unit) {
-        TopMessages.flow.collect { topMessage.show(it) }
+        TopMessages.flow.collect { topMessage.show(it.text, it.onRetry) }
     }
 
     // Buka "Terakhir dilihat": muat ulang riwayat dari akun
@@ -1000,7 +1004,7 @@ fun OlyunoRoot(
                 onCookie = { cookie ->
                     vm.completeLogin(cookie) { ok ->
                         showLogin = false
-                        topMessage.show(if (ok) t("Berhasil masuk.") else t("Gagal masuk, coba lagi."))
+                        if (ok) topMessage.show(t("Berhasil masuk.")) else topMessage.show(t("Gagal masuk, coba lagi.")) { showLogin = true }
                     }
                 },
                 onBack = { showLogin = false },

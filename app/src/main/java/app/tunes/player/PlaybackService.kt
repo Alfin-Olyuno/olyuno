@@ -52,6 +52,7 @@ class PlaybackService : MediaSessionService() {
     // Retry otomatis kalau URL ternyata kedaluwarsa / ditolak
     private var retryId: String? = null
     private var retryCount = 0
+    private var failSkips = 0
 
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private lateinit var stallCheck: Runnable
@@ -415,7 +416,6 @@ class PlaybackService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                PlaybackFailure.current.value = null
                 // Pindah lagu oleh service sendiri diabaikan
                 if (!selfSeek) {
                     if (cross == Cross.Fade && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
@@ -447,7 +447,7 @@ class PlaybackService : MediaSessionService() {
                 // Lagu sudah berjalan normal
                 if (playbackState == Player.STATE_READY) {
                     retryCount = 0
-                    PlaybackFailure.current.value = null
+                    failSkips = 0
                     // Kekerasan lagu baru diketahui setelah stream-nya diambil
                     applyNormalization()
                 }
@@ -507,31 +507,19 @@ class PlaybackService : MediaSessionService() {
                     return
                 }
                 app.tunes.data.ErrorReporter.report(this@PlaybackService, "playback", error.errorCodeName)
-                if ((application as app.tunes.OlyunoApp).appVisible.value) {
-                    // Aplikasi sedang dilihat: jeda dan biarkan pengguna memilih
-                    player.pause()
-                    PlaybackFailure.current.value = PlaybackFailure(
-                        retry = {
-                            PlaybackFailure.current.value = null
-                            retryCount = 0
-                            container.streamResolver.invalidate(id)
-                            player.prepare()
-                            player.play()
-                        },
-                        skip = if (!player.hasNextMediaItem()) null else ({
-                            PlaybackFailure.current.value = null
-                            retryCount = 0
-                            player.seekToNextMediaItem()
-                            player.prepare()
-                            player.play()
-                        }),
-                    )
-                } else if (player.hasNextMediaItem()) {
-                    // Lagu ini benar-benar tidak bisa diputar
+                // Lagu ini benar-benar tidak bisa diputar: lompat ke berikutnya, tapi berhenti kalau
+                // beruntun gagal terus (mis. semua stream ditolak) supaya antrean tidak berputar tanpa henti
+                if (player.hasNextMediaItem() && ++failSkips <= MAX_FAIL_SKIPS) {
                     retryCount = 0
                     player.seekToNextMediaItem()
                     player.prepare()
                     player.play()
+                } else {
+                    failSkips = 0
+                    player.pause()
+                    if ((application as app.tunes.OlyunoApp).appVisible.value) {
+                        app.tunes.ui.SystemToast.show(app.tunes.i18n.t("Lagu tidak bisa diputar"))
+                    }
                 }
             }
         })
@@ -932,6 +920,7 @@ class PlaybackService : MediaSessionService() {
     private companion object {
         /** Lama menunggu lagu streaming yang macet sebelum dianggap berhenti dan diganti ke unduhan */
         const val STALL_GRACE_MS = 10_000L
+        const val MAX_FAIL_SKIPS = 5
         const val STALL_RECHECK_MS = 5_000L
         const val RESUME_SAVE_MS = 5_000L
 

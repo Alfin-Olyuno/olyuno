@@ -24,8 +24,6 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.MusicOff
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.PersonAddAlt
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.SearchOff
@@ -66,8 +64,6 @@ enum class EmptyKind(
     SearchHistory(Icons.Rounded.History, "Belum ada riwayat pencarian", "", null, -1),
     Error(Icons.Rounded.CloudOff, "Gagal memuat", "Terjadi masalah saat memuat.", "Coba lagi", -1),
     Server(Icons.Rounded.CloudOff, "Layanan sedang gangguan", "Coba beberapa saat lagi.", "Coba lagi", -1),
-    PlaybackFail(Icons.Rounded.MusicOff, "Lagu tidak bisa diputar", "Mungkin sudah dihapus atau dibatasi.", "Coba lagi", -1),
-    Crash(Icons.Rounded.Warning, "Olyuno berhenti tiba-tiba", "Data kamu tetap aman.", "Buka ulang", -1),
     Maintenance(Icons.Rounded.Build, "Sedang dalam perbaikan", "Olyuno akan segera bisa digunakan lagi.", "Periksa lagi", -1),
 }
 

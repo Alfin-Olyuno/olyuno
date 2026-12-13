@@ -26,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import app.tunes.i18n.t
-import app.tunes.player.PlaybackFailure
 
 /** Halaman penuh saat admin menyalakan mode gangguan / perbaikan */
 @Composable
@@ -74,26 +73,5 @@ fun ServiceStatusScreen() {
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         EmptyState(kind, hint = current.message.ifBlank { null }, onAction = { checks++ }, instant = true)
-    }
-}
-
-/** Halaman penuh saat lagu gagal diputar */
-@Composable
-fun PlaybackFailureScreen() {
-    val state by PlaybackFailure.current.collectAsState()
-    val failure = state ?: return
-    BackHandler { PlaybackFailure.current.value = null }
-    Box(
-        Modifier.fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            // Sentuhan tidak boleh tembus ke layar di belakangnya
-            .pointerInput(Unit) { detectTapGestures { } },
-    ) {
-        EmptyState(
-            EmptyKind.PlaybackFail,
-            onAction = failure.retry,
-            secondary = t("Lewati lagu"),
-            onSecondary = failure.skip,
-        )
     }
 }

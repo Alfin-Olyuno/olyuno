@@ -404,7 +404,7 @@ private fun UpdateSection(versionName: String) {
             if (res is UpdateResult.Available) showDialog = true
             when (res) {
                 UpdateResult.Latest -> TopMessages.show(t("Olyuno kamu sudah versi terbaru."))
-                UpdateResult.Failed -> TopMessages.show(t("Gagal memeriksa pembaruan. Periksa koneksi lalu coba lagi."))
+                UpdateResult.Failed -> TopMessages.show(t("Gagal memeriksa pembaruan. Periksa koneksi lalu coba lagi.")) { check() }
                 else -> {}
             }
         }

@@ -61,7 +61,7 @@ internal fun PosterSaveSheet(
     val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) onDismiss() } }
     val saveScroll = rememberScrollState()
     val tapGuard = remember { TapGuard() }
-    var res by remember { mutableIntStateOf(if (live) 2 else 1) }
+    var res by remember { mutableIntStateOf(1) }
     var jpg by remember { mutableStateOf(false) }
     var jq by remember { mutableIntStateOf(90) }
     var fpsI by remember { mutableIntStateOf(1) }
@@ -164,8 +164,9 @@ internal fun PosterSaveSheet(
                             SheetLabel(t("Lagu"))
                             val cur = songs.getOrNull(songI) ?: songs.first()
                             Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(solidFill())
+                                Modifier.fillMaxWidth()
                                     .softClickable(pressedScale = 0.98f, shape = RoundedCornerShape(16.dp)) { pickSong = true }
+                                    .clip(RoundedCornerShape(16.dp)).background(solidFill())
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -191,12 +192,12 @@ internal fun PosterSaveSheet(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(MaterialTheme.colorScheme.primary)
-                            .softClickable(pressedScale = 0.98f) {
+                            .softClickable(pressedScale = 0.96f, shape = RoundedCornerShape(24.dp)) {
                                 if (live) onLive(PosterLiveOpts(w, fpsList[fpsI], secs, qualI, song, startSec, full))
                                 else onImage(PosterImageOpts(w, jpg, jq))
                             }
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(MaterialTheme.colorScheme.primary)
                             .padding(vertical = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text(if (share) t("Bagikan") else t("Simpan"), color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold) }

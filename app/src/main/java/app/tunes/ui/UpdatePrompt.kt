@@ -78,14 +78,15 @@ fun AppUpdatePrompt(ready: Boolean, forceCheck: Boolean, onForceConsumed: () -> 
             (UpdateChecker.check(version) as? UpdateResult.Available)?.let { available = it.info }
         }
     }
-    LaunchedEffect(forceCheck) {
-        if (forceCheck) {
-            onForceConsumed()
+    var retryTick by remember { mutableStateOf(0) }
+    LaunchedEffect(forceCheck, retryTick) {
+        if (forceCheck || retryTick > 0) {
+            if (forceCheck) onForceConsumed()
             if (version.isEmpty()) return@LaunchedEffect
             when (val r = UpdateChecker.check(version)) {
                 is UpdateResult.Available -> available = r.info
                 UpdateResult.Latest -> TopMessages.show(t("Olyuno kamu sudah versi terbaru."))
-                UpdateResult.Failed -> TopMessages.show(t("Gagal memeriksa pembaruan. Periksa koneksi lalu coba lagi."))
+                UpdateResult.Failed -> TopMessages.show(t("Gagal memeriksa pembaruan. Periksa koneksi lalu coba lagi.")) { retryTick++ }
             }
         }
     }

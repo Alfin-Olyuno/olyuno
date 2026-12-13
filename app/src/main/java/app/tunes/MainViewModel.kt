@@ -1353,7 +1353,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.tryEmit(t("Gagal memuat lagu artis."))
+                _retryMessages.tryEmit(app.tunes.ui.TopMsg(t("Gagal memuat lagu artis.")) { withArtistSongs(ref, block) })
             }
         }
     }
@@ -1772,6 +1772,10 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
+    /** Pesan gagal dengan tombol coba lagi (panah melingkar di toast) */
+    private val _retryMessages = MutableSharedFlow<app.tunes.ui.TopMsg>(extraBufferCapacity = 4)
+    val retryMessages: SharedFlow<app.tunes.ui.TopMsg> = _retryMessages.asSharedFlow()
+
     /** Playlist akun untuk "Mix untukmu" di Beranda */
     private val _mixPlaylists = MutableStateFlow<List<MixPlaylist>>(emptyList())
     val mixPlaylists: StateFlow<List<MixPlaylist>> = _mixPlaylists.asStateFlow()
@@ -2040,10 +2044,8 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.tryEmit(
-                    if (e.isAuthError()) t("Sesi YouTube Music habis, masuk lagi lewat tab Anda.")
-                    else t("Gagal mengirim ke YouTube Music, coba lagi."),
-                )
+                if (e.isAuthError()) _messages.tryEmit(t("Sesi YouTube Music habis, masuk lagi lewat tab Anda."))
+                else _retryMessages.tryEmit(app.tunes.ui.TopMsg(t("Gagal mengirim ke YouTube Music, coba lagi.")) { pushPlaylistToYt(playlist) })
             }
         }
     }
@@ -2641,7 +2643,7 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.tryEmit(e.failMessage("Radio gagal dimulai", "Radio gagal dimulai. Coba lagi."))
+                _retryMessages.tryEmit(app.tunes.ui.TopMsg(e.failMessage("Radio gagal dimulai", "Radio gagal dimulai. Coba lagi.")) { startRadio(song) })
                 return@launch
             }
             if (radio.isEmpty()) {

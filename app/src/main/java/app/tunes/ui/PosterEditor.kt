@@ -147,18 +147,18 @@ internal fun PosterEditor(state: PosterState, onBack: () -> Unit, onSaved: () ->
             Box(
                 Modifier
                     .weight(1f)
+                    .softClickable(pressedScale = 0.96f, shape = RoundedCornerShape(28.dp)) { if (busy == 0 && state.photo?.cutting != true) naming = 1 }
                     .clip(RoundedCornerShape(28.dp))
                     .background(solidFill())
-                    .softClickable(pressedScale = 0.98f) { if (busy == 0 && state.photo?.cutting != true) naming = 1 }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { PosterButtonLabel(busy == 1, t("Bagikan"), t("Menyiapkan…"), MaterialTheme.colorScheme.onSurface, run.progress) }
             Box(
                 Modifier
                     .weight(1.4f)
+                    .softClickable(pressedScale = 0.96f, shape = RoundedCornerShape(28.dp)) { if (busy == 0 && state.photo?.cutting != true) naming = 2 }
                     .clip(RoundedCornerShape(28.dp))
                     .background(MaterialTheme.colorScheme.primary)
-                    .softClickable(pressedScale = 0.98f) { if (busy == 0 && state.photo?.cutting != true) naming = 2 }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { PosterButtonLabel(busy == 2, t("Simpan"), t("Menyimpan…"), MaterialTheme.colorScheme.onPrimary, run.progress) }
@@ -272,11 +272,11 @@ private fun PosterTabs(state: PosterState) {
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (on) MaterialTheme.colorScheme.primary else solidFill())
-                    .softClickable(pressedScale = 0.97f) {
+                    .softClickable(pressedScale = 0.96f, shape = RoundedCornerShape(20.dp)) {
                         state.tab = i
                     }
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (on) MaterialTheme.colorScheme.primary else solidFill())
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -306,10 +306,10 @@ private fun SectionLabel(text: String) {
 internal fun PosterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
+            .softClickable(pressedScale = 0.96f, shape = RoundedCornerShape(16.dp), onClick = onClick)
             .clip(RoundedCornerShape(16.dp))
             .background(if (selected) MaterialTheme.colorScheme.primary else (pureColor() ?: solidFill()))
             .let { if (selected) it else it.pureEdge(RoundedCornerShape(16.dp)) }
-            .softClickable(pressedScale = 0.96f, onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 9.dp),
     ) {
         Text(
@@ -371,8 +371,10 @@ private fun DrawScope.drawPosterBg(state: PosterState) {
         PosterBg.Dark -> drawRect(Color(0xFF17181C))
         PosterBg.White -> drawRect(Color.White)
         PosterBg.Cover -> {
+            // Gradasi dari warna cover kartu pertama dan kedua; dulu 82% hitam sehingga nyaris sama dengan Hitam
             val first = state.cards.firstOrNull()?.tint ?: Color(0xFF222222)
-            drawRect(lerp(first, Color.Black, 0.82f))
+            val second = state.cards.getOrNull(1)?.tint ?: first
+            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(lerp(first, Color.Black, 0.35f), lerp(second, Color.Black, 0.6f))))
         }
     }
 }

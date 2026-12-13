@@ -82,6 +82,7 @@ internal fun Modifier.sliderGuard(
                         if (armed) {
                             emit(change.position.x)
                             currentFinished.value?.invoke()
+                            change.consume()
                         } else if (tapOk && !aborted && !change.isConsumed &&
                             (change.position - down.position).getDistance() <= slop &&
                             change.uptimeMillis - down.uptimeMillis <= tapTimeout
@@ -98,7 +99,10 @@ internal fun Modifier.sliderGuard(
                         tapOk = false
                     }
                     if (total.getDistance() > slop) tapOk = false
-                    if (aborted) continue
+                    if (aborted) {
+                        currentActive.value(false) // scroll: bubble dan garis tidak ikut membesar
+                        continue
+                    }
                     if (!armed) {
                         val ax = abs(total.x)
                         val ay = abs(total.y)
@@ -112,6 +116,8 @@ internal fun Modifier.sliderGuard(
                     } else {
                         emit(change.position.x)
                     }
+                    // Geser mendatar berjalan: induk (scroll, pager, sheet) tidak boleh ikut bergerak
+                    if (armed) event.changes.forEach { it.consume() }
                 }
             } finally {
                 currentActive.value(false)

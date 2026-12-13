@@ -21,7 +21,6 @@ import androidx.core.content.ContextCompat
 import androidx.compose.ui.graphics.toArgb
 import app.tunes.ui.LaunchSplash
 import app.tunes.ui.OlyunoRoot
-import app.tunes.ui.PlaybackFailureScreen
 import app.tunes.ui.ServiceStatusScreen
 import app.tunes.ui.theme.OlyunoTheme
 
@@ -111,7 +110,6 @@ class MainActivity : ComponentActivity() {
                         onOpenUpdateConsumed = { openUpdateRequest = false },
                         welcomeReady = !showSplash,
                     )
-                    PlaybackFailureScreen()
                     ServiceStatusScreen()
                     if (showSplash) LaunchSplash(onFinished = { showSplash = false })
                 }

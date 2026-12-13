@@ -3,7 +3,6 @@ package app.tunes.ui
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.border
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -37,8 +36,8 @@ internal fun PhotoSliderRow(label: String, value: Float, range: ClosedFloatingPo
         Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(solidFill())
+            // background berbentuk, bukan clip: gelembung angka slider menjorok ke atas baris
+            .background(solidFill(), RoundedCornerShape(16.dp))
             .padding(start = 14.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

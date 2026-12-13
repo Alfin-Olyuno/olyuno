@@ -47,8 +47,8 @@ private fun PosterSliderRow(label: String, value: Float, range: ClosedFloatingPo
         Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(solidFill())
+            // background berbentuk, bukan clip: gelembung angka slider menjorok ke atas baris
+            .background(solidFill(), RoundedCornerShape(16.dp))
             .padding(start = 14.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -121,10 +121,10 @@ internal fun PosterTabCard(state: PosterState) {
             Spacer(
                 Modifier
                     .size(30.dp)
+                    .softClickable(pressedScale = 0.92f, shape = CircleShape) { c.color = sw }
                     .clip(CircleShape)
                     .background(sw)
-                    .border(2.dp, if (c.color == sw) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                    .softClickable(pressedScale = 0.92f, shape = CircleShape) { c.color = sw },
+                    .border(2.dp, if (c.color == sw) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant, CircleShape),
             )
         }
     }

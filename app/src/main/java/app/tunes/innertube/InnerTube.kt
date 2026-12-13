@@ -265,7 +265,7 @@ class InnerTube(
             }
         }
         // Tidak punya video hanya kalau tak satu pun client menyebut format video
-        if (video) android.util.Log.w("InnerTube", "video $videoId gagal: " + report.joinToString("; "))
+        android.util.Log.w("InnerTube", (if (video) "video " else "audio ") + "$videoId gagal: " + report.joinToString("; "))
         if (video && noVideo && !sawVideo && !hard) throw NoVideoException(t("Lagu ini tidak punya video"))
         throw InnerTubeException(t("Semua client ditolak -> %s", report.joinToString("; ")), lastError)
     }
