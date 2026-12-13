@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -67,30 +68,49 @@ fun PageTransition(visible: Boolean, covered: Boolean = false, content: @Composa
     }
 }
 
-/** Pergantian tab bawah: hanya satu tab yang tersusun, tab baru memudar masuk dengan geseran tipis */
+/**
+ * Pergantian tab bawah: halaman tab tersusun berjajar seperti pager. Saat jari menekan-tahan / menggeser di
+ * bilah tab, halaman menempel (pegas tanpa memantul) ke tab di bawah jari dan hanya ditarik sedikit oleh jari
+ * (pull); halaman yang pergi memutih. Ketuk biasa memakai geseran yang sama.
+ */
 @Composable
-fun TabEnter(tab: Int, content: @Composable () -> Unit) {
-    // Animasi smooth mati: tab langsung berganti, tanpa memudar / geser
+fun TabEnter(tab: Int, hover: State<Int?>, pull: State<Float>, count: Int, content: @Composable (Int) -> Unit) {
+    // Animasi smooth mati: tab langsung berganti, tanpa geser
     val smooth = LocalSmoothAnim.current
     if (!smooth) {
         androidx.compose.runtime.key(tab) {
-            Box(Modifier.fillMaxSize()) { content() }
+            Box(Modifier.fillMaxSize()) { content(tab) }
         }
         return
     }
-    androidx.compose.runtime.key(tab) {
-        val progress = remember { Animatable(0f) }
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            progress.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
+    val pos = remember { Animatable(tab.toFloat()) }
+    val tabNow by androidx.compose.runtime.rememberUpdatedState(tab)
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { hover.value ?: tabNow }.collectLatest { target ->
+            // Lompat jauh: mulai dari tab di sebelah tujuan, tab di tengah tidak ikut tersusun
+            val diff = target - pos.value
+            if (kotlin.math.abs(diff) > 1f) pos.snapTo(target - kotlin.math.sign(diff))
+            pos.animateTo(
+                target.toFloat(),
+                androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f),
+            )
         }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    alpha = progress.value
-                    translationY = (1f - progress.value) * 10f * density
-                },
-        ) { content() }
+    }
+    val lo by remember { androidx.compose.runtime.derivedStateOf { kotlin.math.floor(pos.value + pull.value).toInt().coerceAtLeast(0) } }
+    val hi by remember { androidx.compose.runtime.derivedStateOf { kotlin.math.ceil(pos.value + pull.value).toInt().coerceAtMost(count - 1) } }
+    Box(Modifier.fillMaxSize()) {
+        for (i in lo..hi) {
+            androidx.compose.runtime.key(i) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val d = i - (pos.value + pull.value)
+                            translationX = d * size.width
+                            alpha = 1f - kotlin.math.min(1f, kotlin.math.abs(d)) * 0.9f
+                        },
+                ) { content(i) }
+            }
+        }
     }
 }

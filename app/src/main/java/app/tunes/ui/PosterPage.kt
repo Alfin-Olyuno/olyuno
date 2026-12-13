@@ -56,7 +56,7 @@ internal const val POSTER_MAX_SONGS = 5
 
 /** Halaman penuh alur poster */
 @Composable
-internal fun PosterPage(vm: MainViewModel, current: SongItem, state: PosterState, onClose: () -> Unit) {
+internal fun PosterPage(vm: MainViewModel, current: SongItem?, state: PosterState, onClose: () -> Unit) {
     // Surface menetapkan warna teks/ikon bawaan supaya terbaca di tema putih, hitam, maupun kustom
     androidx.compose.material3.Surface(
         Modifier.fillMaxSize(),
@@ -99,7 +99,7 @@ internal fun PosterBar(title: String, onBack: () -> Unit, trailing: String? = nu
 @Composable
 private fun PosterPickPage(
     vm: MainViewModel,
-    current: SongItem,
+    current: SongItem?,
     picked: MutableList<SongItem>,
     onBack: () -> Unit,
     onNext: () -> Unit,
@@ -113,7 +113,7 @@ private fun PosterPickPage(
 
     // Tanpa kata kunci: lagu yang sedang diputar, Disukai, lalu Riwayat
     val base = remember(liked, history, current) {
-        (listOf(current) + liked + history).distinctBy { it.videoId }.take(80)
+        (listOfNotNull(current) + liked + history).distinctBy { it.videoId }.take(80)
     }
     LaunchedEffect(query) {
         val q = query.trim()

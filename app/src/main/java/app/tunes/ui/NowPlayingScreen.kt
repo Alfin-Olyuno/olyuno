@@ -626,7 +626,7 @@ private fun PlayerPage(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = sidePad, vertical = 16.dp)
-                    .coverShared(sharedScope, visScope)
+                    .coverShared(sharedScope, visScope) { coverScale.value }
                     .aspectRatio(aspect)
                     .morphFromMini(MorphSlot.COVER)
                     .graphicsLayer {
@@ -1618,7 +1618,8 @@ private fun PillButton(
 private fun Modifier.coverShared(
     sharedScope: androidx.compose.animation.SharedTransitionScope,
     visScope: androidx.compose.animation.AnimatedVisibilityScope,
-): Modifier = sharedEl("player-cover", sharedScope, visScope)
+    boundsScale: (() -> Float)? = null,
+): Modifier = sharedEl("player-cover", sharedScope, visScope, boundsScale)
 
 private val sharedBoundsSpec = tween<androidx.compose.ui.geometry.Rect>(480, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 0f, 0.1f, 1f))
 
@@ -1628,13 +1629,28 @@ private fun Modifier.sharedEl(
     key: String,
     sharedScope: androidx.compose.animation.SharedTransitionScope,
     visScope: androidx.compose.animation.AnimatedVisibilityScope,
+    boundsScale: (() -> Float)? = null,
 ): Modifier {
     val smooth = LocalSmoothAnim.current
     return with(sharedScope) {
         this@sharedEl.sharedElement(
             rememberSharedContentState(key = key),
             visScope,
-            boundsTransform = { _, _ -> if (smooth) sharedBoundsSpec else androidx.compose.animation.core.snap() },
+            boundsTransform = { initial, target ->
+                val sc = boundsScale?.invoke() ?: 1f
+                // Sampul yang sedang mengecil (dijeda) mulai bergerak dari ukuran yang terlihat, bukan ukuran penuh
+                if (smooth && sc < 0.999f && initial.width > target.width) {
+                    val c = initial.center
+                    val hw = initial.width * sc / 2f
+                    val hh = initial.height * sc / 2f
+                    val from = androidx.compose.ui.geometry.Rect(c.x - hw, c.y - hh, c.x + hw, c.y + hh)
+                    androidx.compose.animation.core.keyframes<androidx.compose.ui.geometry.Rect> {
+                        durationMillis = 480
+                        from at 0
+                        target at 480 using androidx.compose.animation.core.CubicBezierEasing(0.22f, 0f, 0.1f, 1f)
+                    }
+                } else if (smooth) sharedBoundsSpec else androidx.compose.animation.core.snap()
+            },
         )
     }
 }

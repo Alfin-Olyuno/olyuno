@@ -130,6 +130,9 @@ private const val GAP = 8
 // Lama menahan tab sebelum gelembung nama tab muncul (ms)
 private const val TIP_HOLD_MS = 160L
 
+/** Seberapa jauh jari menarik halaman dari tab yang menempel (0,20 = 20% dari selisih jari ke pusat tab) */
+private const val TAB_PULL = 0.20f
+
 private fun lerpI(a: Int, b: Int, t: Float): Int = (a + (b - a) * t).toInt()
 
 /** Latar bilah: kaca kalau gaya Kaca, selain itu warna solid */
@@ -412,6 +415,8 @@ fun FloatingBars(
     tabs: List<Pair<ImageVector, String>>,
     infoUnread: Int,
     onTab: (Int) -> Unit,
+    /** Selama menekan-tahan / menggeser di bilah: tab di bawah jari dan tarikan jari (satuan tab); null kalau jari tidak di bilah */
+    onTabDrag: (Int?, Float) -> Unit = { _, _ -> },
     onExpand: () -> Unit,
     onOpenPlayer: () -> Unit,
     onToggle: () -> Unit,
@@ -475,6 +480,7 @@ fun FloatingBars(
     }
     val haptic = LocalHapticFeedback.current
     val onTabNow by rememberUpdatedState(onTab)
+    val onDragNow by rememberUpdatedState(onTabDrag)
 
     Box(modifier.fillMaxWidth().height(barHeight)) {
         if (song != null) {
@@ -543,6 +549,8 @@ fun FloatingBars(
                                     val tabW = (size.width - 2 * padPx) / tabCount
                                     fun at(x: Float) = ((x - padPx) / tabW).toInt().coerceIn(0, tabCount - 1)
                                     var idx = at(down.position.x)
+                                    var lastX = down.position.x
+                                    fun pullOf(x: Float) = (((x - padPx) / tabW - 0.5f) - idx).coerceIn(-0.5f, 0.5f) * TAB_PULL
                                     // 0 = ditahan, 1 = dilepas sebelum ditahan, 2 = jari pindah ke tab lain
                                     var phase = 0
                                     withTimeoutOrNull(TIP_HOLD_MS) {
@@ -554,6 +562,7 @@ fun FloatingBars(
                                                 phase = 1
                                                 go = false
                                             } else {
+                                                lastX = c.position.x
                                                 val i = at(c.position.x)
                                                 if (i != idx) {
                                                     idx = i
@@ -568,6 +577,7 @@ fun FloatingBars(
                                     try {
                                         tipIndex = idx
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onDragNow(idx, pullOf(lastX))
                                         var go = true
                                         while (go) {
                                             val ev = awaitPointerEvent(PointerEventPass.Initial)
@@ -578,6 +588,8 @@ fun FloatingBars(
                                                 c.consume()
                                                 if (!c.pressed) {
                                                     onTabNow(idx)
+                                                    // Getar lebih kuat saat halaman menempel di tab pilihan
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                     go = false
                                                 } else {
                                                     val i = at(c.position.x)
@@ -586,11 +598,13 @@ fun FloatingBars(
                                                         tipIndex = i
                                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     }
+                                                    onDragNow(idx, pullOf(c.position.x))
                                                 }
                                             }
                                         }
                                     } finally {
                                         tipIndex = -1
+                                        onDragNow(null, 0f)
                                     }
                                 }
                             }

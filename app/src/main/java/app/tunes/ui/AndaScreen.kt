@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.History
@@ -84,6 +85,7 @@ fun AndaScreen(
     onOpenStats: () -> Unit,
     onOpenStreak: () -> Unit,
     onOpenBadges: () -> Unit,
+    onOpenPoster: () -> Unit,
     onOpenInfo: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -143,6 +145,8 @@ fun AndaScreen(
             MenuItem(FlameIcon, t("Streak"), onOpenStreak)
             MenuDivider()
             MenuItem(MedalIcon, t("Lencana"), onOpenBadges)
+            MenuDivider()
+            MenuItem(Icons.Rounded.Image, t("Poster"), onOpenPoster)
             MenuDivider()
             MenuItem(Icons.Rounded.Equalizer, t("Ekualiser"), onOpenEqualizer)
         }

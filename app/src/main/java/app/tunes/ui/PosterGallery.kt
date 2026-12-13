@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -369,27 +370,71 @@ private fun PosterViewer(p: SavedPoster, onBack: () -> Unit) {
     val bmp by produceState<ImageBitmap?>(null, p.id) { value = withContext(Dispatchers.IO) { PosterGallery.loadImage(app, p.id, 1) } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val area = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 56.dp, bottom = 8.dp)
-        // Foto live: videonya diputar berulang
-        var videoReady by remember(p.id) { mutableStateOf(false) }
-        if (p.live) {
-            androidx.compose.ui.viewinterop.AndroidView(
-                factory = { ctx ->
-                    android.widget.VideoView(ctx).apply {
-                        setVideoPath(PosterGallery.videoFile(app, p.id).path)
-                        setOnPreparedListener { mp ->
-                            mp.isLooping = true
-                            mp.setVolume(0f, 0f)
-                            videoReady = true
-                            start()
-                        }
-                    }
-                },
-                modifier = area,
-            )
+        // Gambar poster selalu ada di bawah, jadi tidak pernah ada layar kosong/hitam
+        bmp?.let {
+            Image(it, contentDescription = p.name, modifier = area, contentScale = ContentScale.Fit)
         }
-        if (!p.live || !videoReady) {
-            bmp?.let {
-                Image(it, contentDescription = p.name, modifier = area, contentScale = ContentScale.Fit)
+        // Foto live: videonya diputar berulang di atas gambar lewat TextureView.
+        // Tampil hanya setelah frame pertama siap, dan frame terakhir tetap tertahan saat mengulang.
+        if (p.live) {
+            var videoReady by remember(p.id) { mutableStateOf(false) }
+            var ratio by remember(p.id) { mutableStateOf(0f) }
+            val ctx = LocalContext.current
+            val view = remember(p.id) { android.view.TextureView(ctx) }
+            // Kalau videonya punya lagu, suaranya ikut diputar. Fokus audio diminta sementara
+            // supaya lagu yang sedang diputar Olyuno berhenti sebentar lalu lanjut sendiri saat poster ditutup.
+            val audioAttrs = remember {
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            }
+            val focusReq = remember {
+                android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(audioAttrs)
+                    .build()
+            }
+            val audioManager = remember { ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager }
+            val player = remember(p.id) {
+                androidx.media3.exoplayer.ExoPlayer.Builder(ctx).build().apply {
+                    val granted = runCatching { audioManager.requestAudioFocus(focusReq) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED }.getOrDefault(false)
+                    volume = if (granted) 1f else 0f
+                    repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
+                    addListener(object : androidx.media3.common.Player.Listener {
+                        override fun onRenderedFirstFrame() { videoReady = true }
+                        override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
+                            if (size.width > 0 && size.height > 0) ratio = size.width * size.pixelWidthHeightRatio / size.height
+                        }
+                    })
+                    setVideoTextureView(view)
+                    setMediaItem(androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(PosterGallery.videoFile(app, p.id))))
+                    playWhenReady = true
+                    prepare()
+                }
+            }
+            androidx.compose.runtime.DisposableEffect(player) {
+                onDispose {
+                    player.clearVideoTextureView(view)
+                    player.release()
+                    runCatching { audioManager.abandonAudioFocusRequest(focusReq) }
+                }
+            }
+            // Jeda saat aplikasi ke latar supaya suara poster tidak terus berbunyi
+            val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+            androidx.compose.runtime.DisposableEffect(owner, player) {
+                val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                    if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) player.playWhenReady = false
+                    if (e == androidx.lifecycle.Lifecycle.Event.ON_START) player.playWhenReady = true
+                }
+                owner.lifecycle.addObserver(obs)
+                onDispose { owner.lifecycle.removeObserver(obs) }
+            }
+            Box(area, contentAlignment = Alignment.Center) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { view },
+                    modifier = (if (ratio > 0f) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize())
+                        .alpha(if (videoReady && ratio > 0f) 1f else 0f),
+                )
             }
         }
         Row(

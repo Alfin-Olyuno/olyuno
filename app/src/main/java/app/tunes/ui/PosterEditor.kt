@@ -486,6 +486,14 @@ private fun cardRy(c: PosterCard, sp: androidx.compose.runtime.State<Float>?, sw
     return c.ry + (SWAY_RY * sway * (Math.sin(tau2 * (sp.value * 1.0 + d2)) - Math.sin(tau2 * d2))).toFloat()
 }
 
+/** Sudut putar atas-bawah kartu saat ini */
+private fun cardRx(c: PosterCard, sp: androidx.compose.runtime.State<Float>?, sway: Float, bobIndex: Int): Float {
+    if (sp == null || sway <= 0f) return c.rx
+    val tau2 = 2.0 * Math.PI
+    val d2 = bobIndex * 0.1375 + 0.3
+    return c.rx + (SWAY_RX * sway * (Math.cos(tau2 * (sp.value * 1.0 + d2)) - Math.cos(tau2 * d2))).toFloat()
+}
+
 /** Kartu pemutar tanpa header dan ikon hati */
 @Composable
 internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modifier, selected: Boolean = false, artBitmap: Bitmap? = null, glow: Boolean = false, lightPhase: androidx.compose.runtime.State<Float>? = null, bobIndex: Int = 0, sway: Float = 0f) {
@@ -566,7 +574,7 @@ internal fun PosterCardView(c: PosterCard, width: Dp, modifier: Modifier = Modif
             .shadow(em * 3.6f * (c.shadowAmt / 50f), shape, ambientColor = Color.Black, spotColor = lerp(tint, Color.Black, 0.35f))
             .clip(shape)
             .then(base)
-            .then(if (c.shine) Modifier.cardShine(em, em * (c.corner / 10f), light) else Modifier)
+            .then(if (c.shine) Modifier.cardShine(em, em * (c.corner / 10f), light) { androidx.compose.ui.geometry.Offset(cardRy(c, phaseT, sway, bobIndex), cardRx(c, phaseT, sway, bobIndex)) } else Modifier)
             .then(if (glowT != null) Modifier.cardLight { ((glowT.value * 3f - c.x / 100f * 0.225f) % 1f + 1f) % 1f } else Modifier)
             .padding(em * 1.35f),
     ) {

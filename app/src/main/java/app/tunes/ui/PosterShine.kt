@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 
 /** Kilap diam di kartu: gradasi, tepi terang, dan titik terang */
-internal fun Modifier.cardShine(em: Dp, radius: Dp, light: Boolean): Modifier = drawWithCache {
+internal fun Modifier.cardShine(em: Dp, radius: Dp, light: Boolean, tilt: () -> Offset = { Offset.Zero }): Modifier = drawWithCache {
     val w = size.width
     val h = size.height
     val e = em.toPx()
@@ -42,8 +42,8 @@ internal fun Modifier.cardShine(em: Dp, radius: Dp, light: Boolean): Modifier = 
         start = Offset.Zero,
         end = Offset(w, h),
     )
-    // Garis minimal 1,5 piksel supaya tidak hilang-timbul saat kartu bergoyang 3D
-    val sw = (e * 0.12f).coerceAtLeast(1.5f * density)
+    // Garis minimal 2,5 piksel supaya tidak hilang-timbul saat kartu miring 3D (garis lebih tipis jadi berkedip)
+    val sw = (e * 0.14f).coerceAtLeast(2.5f * density)
     val dot = Offset(w - e * 1.2f, e * 1.2f)
     val halo = Brush.radialGradient(
         0f to white.copy(alpha = 0.45f),
@@ -60,7 +60,7 @@ internal fun Modifier.cardShine(em: Dp, radius: Dp, light: Boolean): Modifier = 
         radius = e * 0.4f,
     )
     val ray = e * 1.25f
-    val thin = (e * 0.09f).coerceAtLeast(1.2f * density)
+    val thin = (e * 0.14f).coerceAtLeast(2.2f * density)
     val rays = Path().apply {
         moveTo(dot.x, dot.y - ray); lineTo(dot.x + thin, dot.y); lineTo(dot.x, dot.y + ray); lineTo(dot.x - thin, dot.y); close()
         moveTo(dot.x - ray, dot.y); lineTo(dot.x, dot.y - thin); lineTo(dot.x + ray, dot.y); lineTo(dot.x, dot.y + thin); close()
@@ -69,6 +69,18 @@ internal fun Modifier.cardShine(em: Dp, radius: Dp, light: Boolean): Modifier = 
         drawRect(body)
         drawRect(sheen)
         drawContent()
+        // Pantulan cahaya mengikuti kemiringan kartu dan selalu ada (alas 0,12), jadi tidak hilang saat kartu miring atau naik turun
+        val tl = tilt()
+        val tx = (tl.x / 30f).coerceIn(-1f, 1f)
+        val ty = (tl.y / 10f).coerceIn(-1f, 1f)
+        val gc = Offset(w * (0.5f - tx * 0.42f), h * (0.32f - ty * 0.34f))
+        val gr = w * 0.85f
+        val ga = 0.10f + 0.12f * maxOf(kotlin.math.abs(tx), kotlin.math.abs(ty))
+        drawCircle(
+            Brush.radialGradient(0f to white.copy(alpha = ga), 0.55f to white.copy(alpha = ga * 0.35f), 1f to Color.Transparent, center = gc, radius = gr),
+            radius = gr,
+            center = gc,
+        )
         drawRoundRect(
             brush = edge,
             topLeft = Offset(sw / 2f, sw / 2f),

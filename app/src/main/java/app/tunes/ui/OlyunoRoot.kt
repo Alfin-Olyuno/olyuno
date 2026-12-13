@@ -144,6 +144,8 @@ fun OlyunoRoot(
     val localPlaylists by vm.localPlaylists.collectAsStateWithLifecycle()
     // Halaman penuh dari tab Anda
     var andaPage by rememberSaveable { mutableIntStateOf(-1) }
+    // Status alur Poster yang dibuka dari tab Anda
+    val posterState = remember { PosterState() }
     // Recap layar penuh, dibuka dari tombol Recap di halaman Statistik
     var showRecap by rememberSaveable { mutableStateOf(false) }
     // Halaman Tentang Olyuno bisa dibuka dari tab Anda atau Pengaturan
@@ -331,6 +333,15 @@ fun OlyunoRoot(
     // Gaya Kaca: isi halaman direkam supaya bilah di bawahnya bisa menampilkannya dengan blur
     val backdrop = rememberGlassBackdrop()
     val barsCollapse = rememberBarsCollapse()
+    val tabList = listOf(
+        Icons.Rounded.Home to t("Beranda"),
+        IosIcons.Search to t("Cari"),
+        Icons.Rounded.LibraryMusic to t("Koleksi"),
+        Icons.Rounded.Person to t("Anda"),
+    )
+    // Tab yang sedang di bawah jari saat menggeser di bilah (State saja, supaya akar tidak ikut tergambar ulang)
+    val tabHover = remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    val tabPull = remember { androidx.compose.runtime.mutableStateOf(0f) }
     // Pindah tab: bilah kembali membesar
     LaunchedEffect(tab) { barsCollapse.expand() }
     val glass = LocalGlass.current.let { remember(it.enabled, backdrop) { GlassConfig(it.enabled, backdrop) } }
@@ -372,14 +383,13 @@ fun OlyunoRoot(
                     player = player,
                     collapsed = barsCollapse.collapsed,
                     selectedTab = tab,
-                    tabs = listOf(
-                        Icons.Rounded.Home to t("Beranda"),
-                        IosIcons.Search to t("Cari"),
-                        Icons.Rounded.LibraryMusic to t("Koleksi"),
-                        Icons.Rounded.Person to t("Anda"),
-                    ),
+                    tabs = tabList,
                     infoUnread = infoUnread,
                     onTab = { tab = it },
+                    onTabDrag = { i, pull ->
+                        tabHover.value = i
+                        tabPull.value = pull
+                    },
                     onExpand = barsCollapse::expand,
                     onOpenPlayer = { showPlayer = true },
                     onToggle = vm::togglePlay,
@@ -401,8 +411,8 @@ fun OlyunoRoot(
                 LocalBottomInset provides padding.calculateBottomPadding(),
                 LocalTabTopInset provides padding.calculateTopPadding(),
               ) {
-                TabEnter(tab) {
-                when (tab) {
+                TabEnter(tab, tabHover, tabPull, tabList.size) { shownTab ->
+                when (shownTab) {
                     0 -> HomeScreen(vm, mostPlayed, currentId, onOpenLiked = { libraryPage = 1 }, onOpenAccount = { accountPage = true }, onOpenStreak = { andaPage = 14 }, onOpenAi = { prompt ->
                         // Saran dari Beranda: obrolan baru yang langsung mengirim pertanyaannya
                         if (andaPage != 16) {
@@ -448,6 +458,7 @@ fun OlyunoRoot(
                         onOpenStats = { andaPage = 11 },
                         onOpenStreak = { andaPage = 14 },
                         onOpenBadges = { andaPage = 21 },
+                        onOpenPoster = { posterState.step = -1; posterState.viewing = null; andaPage = 22 },
                         onOpenInfo = { andaPage = 2 },
                         onOpenSettings = { andaPage = 3 },
                         onOpenAbout = {
@@ -678,6 +689,16 @@ fun OlyunoRoot(
                 onBack = { andaPage = -1 },
                 onOpenPlayer = { showPlayer = true },
             )
+        }
+
+        // Poster: dibuka dari menu di tab Anda, alur sama dengan Buat poster di pemutar
+        PageTransition(visible = andaPage == 22) {
+            PageBackHandler {
+                if (posterState.viewing != null) posterState.viewing = null
+                else if (posterState.step >= 0) posterState.step--
+                else andaPage = -1
+            }
+            PosterPage(vm = vm, current = player.current, state = posterState, onClose = { andaPage = -1 })
         }
 
         // Lencana: dibuka dari menu di tab Anda
