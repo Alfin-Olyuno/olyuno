@@ -261,14 +261,25 @@ private suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { c
     addOnFailureListener { c.resumeWithException(it) }
 }
 
+/** Sisi terpanjang foto poster: makin besar makin tajam, tapi makan memori; disesuaikan dengan kelas memori HP */
+private fun photoMaxSide(context: Context): Int {
+    val mc = runCatching { (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).memoryClass }.getOrDefault(128)
+    return when {
+        mc >= 256 -> 2048
+        mc >= 192 -> 1600
+        else -> 1280
+    }
+}
+
 /** Baca foto dari [uri] */
 private fun decodePhoto(context: Context, uri: Uri): Bitmap? {
+    val cap = photoMaxSide(context)
     val cr = context.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
     if (bounds.outWidth <= 0) return null
     var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1024) sample *= 2
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= cap) sample *= 2
     val raw = cr.openInputStream(uri)?.use {
         BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
     } ?: return null
@@ -283,7 +294,7 @@ private fun decodePhoto(context: Context, uri: Uri): Bitmap? {
         ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
         ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
     }
-    val scale = 1024f / maxOf(raw.width, raw.height)
+    val scale = cap.toFloat() / maxOf(raw.width, raw.height)
     if (scale < 1f) m.postScale(scale, scale)
     return if (m.isIdentity) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
 }

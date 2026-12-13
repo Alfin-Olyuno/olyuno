@@ -203,10 +203,18 @@ internal suspend fun savePosterLive(
     val total = fps * opts.seconds
     // Sepanjang lagu: cukup rekam satu putaran animasi, sisanya diulang dari hasil encode
     val captured = if (opts.full) minOf(total, (fps * LIVE_LOOP_SEC).toInt()) else total
+    audioFail = 0
     val audio: AudioClip? = opts.song?.let { song ->
         withContext(Dispatchers.IO) { runCatching { readAudioClip(app, song, opts.startSec * 1_000_000L, opts.seconds * 1_000_000L) }.getOrNull() }
     }
-    if (opts.song != null && audio == null) SystemToast.show(t("Lagu tidak bisa diambil, disimpan tanpa suara."))
+    if (opts.song != null && audio == null) SystemToast.show(
+        when (audioFail) {
+            1 -> t("Lagu tidak bisa diambil (internet bermasalah), disimpan tanpa suara.")
+            2 -> t("Lagu tidak bisa diambil (link lagu ditolak atau kedaluwarsa), disimpan tanpa suara.")
+            3 -> t("Lagu tidak bisa diambil (format audio tidak didukung HP), disimpan tanpa suara.")
+            else -> t("Lagu tidak bisa diambil, disimpan tanpa suara.")
+        },
+    )
     val jpg: ByteArray? = try { withPosterLayer(context, state, scheme, typo, textStyle, phase, opts.width) { layer ->
         val still = captureLayer(layer) ?: return@withPosterLayer null
         run?.progress = 0.1f
@@ -283,13 +291,21 @@ internal suspend fun savePosterLive(
 private class AudioSample(val data: ByteArray, val ptsUs: Long)
 private class AudioClip(val format: android.media.MediaFormat, val samples: List<AudioSample>)
 
+/** Sebab gagal ambil audio terakhir: 0 tidak diketahui, 1 internet, 2 link lagu, 3 format audio */
+@Volatile private var audioFail = 0
+
 /** Ambil potongan [durUs] mikrodetik dari lagu mulai [startUs], diubah ke AAC */
 private suspend fun readAudioClip(app: Context, song: SongItem, startUs: Long, durUs: Long): AudioClip? {
     if (song.isLocal) {
         val ex = android.media.MediaExtractor()
         try {
             ex.setDataSource(app, android.net.Uri.parse("content://media/external/audio/media/" + song.videoId.substringAfter(':')), null)
-            return transcodeAudio(ex, startUs, durUs)
+            return transcodeAudio(ex, startUs, durUs) ?: run { audioFail = 3; null }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            audioFail = 3
+            throw e
         } finally {
             runCatching { ex.release() }
         }
@@ -298,13 +314,22 @@ private suspend fun readAudioClip(app: Context, song: SongItem, startUs: Long, d
     for (attempt in 0..1) {
         val f = java.io.File(app.cacheDir, "olyuno-song-" + System.nanoTime() + ".tmp")
         val ex = android.media.MediaExtractor()
+        var downloaded = false
         try {
             downloadSongFile(app, song.videoId, f)
+            downloaded = true
             ex.setDataSource(f.absolutePath)
             transcodeAudio(ex, startUs, durUs)?.let { return it }
+            audioFail = 3
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
+            audioFail = when {
+                downloaded -> 3
+                e is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException || e.javaClass.simpleName == "InnerTubeException" -> 2
+                e is java.io.IOException -> 1
+                else -> 2
+            }
             android.util.Log.w("PosterAudio", "lagu ${song.videoId} gagal (percobaan ${attempt + 1}): " + e)
         } finally {
             runCatching { ex.release() }

@@ -1075,7 +1075,8 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     val collection: StateFlow<CollectionState> = _collection.asStateFlow()
 
     private val collectionCache = HashMap<String, CollectionData>()
-    private var collectionJob: Job? = null
+    /** Pemuatan koleksi per kunci; tidak dibatalkan saat halaman ditutup supaya hasilnya masuk cache */
+    private val collectionJobs = HashMap<String, Job>()
 
     /** Kunci paket unduhan yang sedang dibuka dari halaman Diunduh */
     private var downloadedKey: String? = null
@@ -1098,7 +1099,6 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
 
     /** Buka paket playlist/album yang sudah diunduh */
     fun openDownloadedCollection(dc: DownloadedCollection) {
-        collectionJob?.cancel()
         downloadedKey = dc.ref.key
         _openCollection.value = dc.ref
         _collection.value = downloadedState(dc)
@@ -1133,14 +1133,15 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
     }
 
     private fun loadCollection(ref: CollectionRef) {
-        collectionJob?.cancel()
         collectionCache[ref.key]?.let {
             _collection.value = CollectionState.Loaded(it.songs, it.info, it.playlists)
             return
         }
         _collection.value = CollectionState.Loading
-        collectionJob = viewModelScope.launch {
-            _collection.value = try {
+        // Pemuatan untuk halaman ini masih jalan: tunggu hasilnya, jangan mulai dari nol
+        if (collectionJobs[ref.key]?.isActive == true) return
+        collectionJobs[ref.key] = viewModelScope.launch {
+            val state = try {
                 val data = if (ref.kind == CollectionKind.MIX) {
                     val songs = container.sync.fetchMixSongs(ref.browseId.orEmpty()).orEmpty()
                     app.tunes.innertube.CollectionData(songs, CollectionInfo(thumbnail = ref.thumbnail))
@@ -1159,11 +1160,12 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
             } catch (e: Exception) {
                 CollectionState.Error(e.userMessage("Gagal memuat"))
             }
+            // Tampilkan hanya kalau halaman ini masih yang terbuka; kalau tidak, hasilnya cukup masuk cache
+            if (_openCollection.value?.key == ref.key && downloadedKey == null) _collection.value = state
         }
     }
 
     fun closeCollection() {
-        collectionJob?.cancel()
         downloadedKey = null
         val parent = moodParent
         moodParent = null
@@ -2262,6 +2264,8 @@ class MainViewModel(appContext: Application) : AndroidViewModel(appContext) {
         _mixPlaylists.value = emptyList()
         _mixOwner.value = null
         collectionCache.clear()
+        collectionJobs.values.forEach { it.cancel() }
+        collectionJobs.clear()
         accountLibJobs.values.forEach { it.cancel() }
         accountLibJobs.clear()
         _accountLib.value = emptyMap()
