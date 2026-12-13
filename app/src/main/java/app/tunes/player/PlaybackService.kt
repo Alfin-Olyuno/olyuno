@@ -518,7 +518,15 @@ class PlaybackService : MediaSessionService() {
                     failSkips = 0
                     player.pause()
                     if ((application as app.tunes.OlyunoApp).appVisible.value) {
-                        app.tunes.ui.SystemToast.show(app.tunes.i18n.t("Lagu tidak bisa diputar"))
+                        // Alasan gagal tiap client (nama, status, kode HTTP) supaya penyebabnya kelihatan
+                        var c: Throwable? = error
+                        var diag = ""
+                        while (c != null && diag.isEmpty()) {
+                            if (c is app.tunes.innertube.InnerTubeException) diag = c.message.orEmpty().substringAfter("-> ", "")
+                            c = c.cause
+                        }
+                        val text = app.tunes.i18n.t("Lagu tidak bisa diputar")
+                        app.tunes.ui.TopMessages.show(if (diag.isBlank()) text else text + ". " + diag.take(220))
                     }
                 }
             }
