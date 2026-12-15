@@ -57,13 +57,21 @@ object UpdateChecker {
         }.getOrDefault(UpdateResult.Failed)
     }
 
-    /** Deskripsi rilis -> daftar baris */
-    internal fun parseNotes(body: String): List<String> = body.lines()
-        .map { it.trim() }
+    /** Deskripsi rilis -> isi bagian "Catatan Perubahan" tanpa baris Versi; tanpa bagian itu, 8 baris pertama */
+    internal fun parseNotes(body: String): List<String> {
+        val lines = body.lines().map { it.trim() }
+        val start = lines.indexOfFirst { it.startsWith("#") && it.trimStart('#', ' ').equals("Catatan Perubahan", ignoreCase = true) }
+        val changes = if (start < 0) emptyList() else {
+            cleanNotes(lines.drop(start + 1).takeWhile { !it.startsWith("## ") })
+                .filterNot { it.startsWith("Versi:", ignoreCase = true) }
+        }
+        return changes.ifEmpty { cleanNotes(lines).take(8) }
+    }
+
+    private fun cleanNotes(lines: List<String>): List<String> = lines
         .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("---") && !it.startsWith("```") }
         .map { it.trimStart('-', '*', '•', ' ').replace("**", "").trim() }
         .filter { it.isNotEmpty() }
-        .take(8)
 
     private fun formatDate(iso: String): String = runCatching {
         val d = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(iso)!!

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -43,8 +46,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.tunes.i18n.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -89,29 +90,19 @@ fun ProfilePhotoCropper(uri: Uri, onDone: (Bitmap) -> Unit, onDismiss: () -> Uni
             onDismiss()
         } else bmp = b
     }
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        // Jendela dialog dibuat layar penuh sampai ke bawah bar sistem, tanpa dim dan bar abu-abu
-        val view = androidx.compose.ui.platform.LocalView.current
-        androidx.compose.runtime.SideEffect {
-            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
-                w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-                w.setDimAmount(0f)
-                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
-                w.statusBarColor = android.graphics.Color.TRANSPARENT
-                w.navigationBarColor = android.graphics.Color.TRANSPARENT
-                if (android.os.Build.VERSION.SDK_INT >= 29) {
-                    w.isNavigationBarContrastEnforced = false
-                    w.isStatusBarContrastEnforced = false
-                }
-            }
-        }
+    // Digambar di lapisan atas jendela utama, bukan Dialog, supaya tidak ada strip di atas dan bawah layar
+    val pageOverlay = LocalPageOverlay.current
+    val latestOverlay by rememberUpdatedState<@Composable () -> Unit> {
+        BackHandler(onBack = onDismiss)
+        OverlaySystemBars(darkBackground = true)
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             val b = bmp
             if (b != null) CropBody(b, onDone, onDismiss)
         }
+    }
+    DisposableEffect(pageOverlay) {
+        pageOverlay?.value = { latestOverlay() }
+        onDispose { pageOverlay?.value = null }
     }
 }
 
